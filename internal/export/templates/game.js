@@ -819,6 +819,9 @@
             // would read as an empty or wrong board with no error anywhere.
             if (!hexgridReadable(hexgrid, 'board data')) return;
 
+            // Whole hexes ship without geometry: rebuild them from the lattice.
+            PvmtCommon.fillHexGeometry(hexgrid);
+
             // 2. The board is the hexgrid's city-jurisdiction road hexes: those
             //    carrying k (their decay rate). Road area is the map's own
             //    city-scope roads area, so Play bills exactly what the map shows.

@@ -399,8 +399,8 @@ func TestBuildHexGeoJSON_CarriesFormatVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildHexGeoJSON: %v", err)
 	}
-	if fc["v"] != HexGridFileVersion || HexGridFileVersion != 6 {
-		t.Errorf("v = %v; want 6 — the client refuses to render an unrecognized version", fc["v"])
+	if fc["v"] != HexGridFileVersion || HexGridFileVersion != 7 {
+		t.Errorf("v = %v; want 7 — the client refuses to render an unrecognized version", fc["v"])
 	}
 }
 
@@ -991,4 +991,50 @@ func encodedHexFeature(hexID string, agg *hexAgg, hexMap map[string]*geo.Hex, pr
 		return nil, false
 	}
 	return buildHexFeature(hexID, agg, gjson), true
+}
+
+// TestBuildHexGeoJSON_WholeHexesCarryNoGeometry pins the v7 shape: a hex the
+// boundary clip left whole ships without geometry, one it cut keeps its own,
+// and the FeatureCollection names the lattice the page rebuilds whole hexes
+// on. The JS spec in hexgrid.test.mjs checks the rebuild reproduces the
+// exporter's encoding exactly.
+func TestBuildHexGeoJSON_WholeHexesCarryNoGeometry(t *testing.T) {
+	entry := minifyFixture(t, &config.Config{Grid: config.GridConfig{HexEdgeM: 200}}, "Alpha", "alpha", exportBoundaryA)
+	_, lon, lat, err := entry.BBoxAndCenter(t.Context())
+	if err != nil {
+		t.Fatalf("BBoxAndCenter: %v", err)
+	}
+	proj := geo.NewUTMProjector(lon, lat)
+	fc, err := BuildHexGeoJSON(t.Context(), entry, proj)
+	if err != nil || fc == nil {
+		t.Fatalf("BuildHexGeoJSON: %v (nil: %v)", err, fc == nil)
+	}
+	want := latticeJSON{HexEdgeM: 200, UTMZone: "10N", CoordinateDecimals: config.DefaultCoordinateDecimals}
+	if got := fc["lattice"]; got != want {
+		t.Errorf("lattice = %+v; want %+v", got, want)
+	}
+	hexes, err := cityHexGrid(t.Context(), entry, proj)
+	if err != nil {
+		t.Fatalf("cityHexGrid: %v", err)
+	}
+	whole := map[string]bool{}
+	for _, h := range hexes {
+		whole[h.ID] = h.IsWhole(200)
+	}
+	var bare, kept int
+	for _, f := range fc["features"].([]map[string]any) {
+		id := f["properties"].(map[string]any)["id"].(string)
+		_, has := f["geometry"]
+		if has == whole[id] {
+			t.Errorf("%s: geometry present = %v, whole = %v; want geometry exactly when cut", id, has, whole[id])
+		}
+		if has {
+			kept++
+		} else {
+			bare++
+		}
+	}
+	if bare == 0 || kept == 0 {
+		t.Errorf("%d features without geometry, %d with; the fixture should have both", bare, kept)
+	}
 }

@@ -92,8 +92,8 @@ interface PvmtSelectorsAPI {
 declare const PvmtSelectors: PvmtSelectorsAPI;
 
 // window.PvmtCommon, assigned by common.js (loaded before the page script):
-// the number and money formatters, typed DOM accessors, error banner, JSON fetch and WASM plumbing both pages
-// share.
+// the number and money formatters, typed DOM accessors, error banner, JSON
+// fetch, WASM plumbing and the hexgrid's whole-hex rebuild both pages share.
 interface PvmtCommonAPI {
   fmtNum(n: number): string;
   fmtNum1(n: number): string;
@@ -133,6 +133,8 @@ interface PvmtCommonAPI {
   scopeCohorts(seed: any, scope: string): any[];
   hexgridReadable(hexgrid: any, label: string): boolean;
   hexScope(props: any, scope: string): any;
+  fillHexGeometry(fc: { lattice?: any; features?: any[] }): { lattice?: any; features?: any[] };
+  latticeHexGeometry(id: string, lattice: { hex_edge_m: number; utm_zone: string; coordinate_decimals: number }): { type: 'Polygon'; coordinates: number[][][] } | null;
 }
 declare const PvmtCommon: PvmtCommonAPI;
 
@@ -478,6 +480,7 @@ interface PvmtHexProps {
 // hexgrid.geojson (export.BuildHexGeoJSONOn).
 interface PvmtHexGrid extends GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, PvmtHexProps> {
   v: number;
+  lattice?: { hex_edge_m: number; utm_zone: string; coordinate_decimals: number };
 }
 
 // ---- The play board's engine (internal/game) ----------------------------

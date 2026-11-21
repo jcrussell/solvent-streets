@@ -113,6 +113,12 @@ func NewUTMProjector(lon, lat float64) *UTMProjector {
 	}
 }
 
+// Code is the projection's UTM zone code: the zone number, two digits, and
+// N or S for the hemisphere ("10N").
+func (u *UTMProjector) Code() string {
+	return u.utm.Code()
+}
+
 // ToProjected converts WGS84 (lon, lat) degrees to UTM (easting, northing) in meters.
 func (u *UTMProjector) ToProjected(lon, lat float64) (float64, float64) {
 	xy := u.utm.Forward(geom.XY{X: lon, Y: lat})

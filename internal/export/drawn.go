@@ -72,10 +72,25 @@ func (g *DrawnGrid) keptRows(key, subject string, read func() ([]db.HexMetric, e
 }
 
 // drawnHexes is a built DrawnGrid: the drawn hexes' encoded geometries,
-// keyed by hex id, and the ids in sorted order (hexgrid.geojson's order).
+// keyed by hex id, the ids in sorted order (hexgrid.geojson's order), and
+// the lattice they were drawn on. A whole hex (geo.Hex.IsWhole) maps to ""
+// rather than its encoding: hexgrid.geojson leaves its geometry out, and the
+// page rebuilds it from the id and the lattice.
 type drawnHexes struct {
 	geometry map[string]string
 	order    []string
+	lattice  latticeJSON
+}
+
+// latticeJSON is hexgrid.geojson's "lattice": what the page needs to rebuild
+// a whole hex from its id ("hex:{col}:{row}"), exactly as the exporter would
+// have encoded it. HexEdgeM is the flat-top hex edge in projected meters,
+// UTMZone the projection the lattice lives in ("10N"), and
+// CoordinateDecimals the rounding of every emitted [lon, lat].
+type latticeJSON struct {
+	HexEdgeM           float64 `json:"hex_edge_m"`
+	UTMZone            string  `json:"utm_zone"`
+	CoordinateDecimals int     `json:"coordinate_decimals"`
 }
 
 // NewDrawnGrid returns entry's DrawnGrid. proj is the projector
@@ -103,7 +118,11 @@ func NewDrawnGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) 
 		if err != nil {
 			return nil, err
 		}
-		d := encodeDrawnHexes(ctx, hexes, p, entry.Config.CoordinateDecimals())
+		edge, err := entry.HexEdge(ctx)
+		if err != nil {
+			return nil, err
+		}
+		d := encodeDrawnHexes(ctx, hexes, p, edge, entry.Config.CoordinateDecimals())
 		if err := ctx.Err(); err != nil {
 			return nil, err // canceled part-way: the grid is incomplete
 		}
@@ -130,16 +149,24 @@ func NewDrawnGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) 
 }
 
 // encodeDrawnHexes encodes each hex's geometry once, in parallel, keeping
-// the hexes that encode.
-func encodeDrawnHexes(ctx context.Context, hexes []geo.Hex, proj *geo.UTMProjector, decimals int) *drawnHexes {
+// the hexes that encode. A whole hex of the lattice at edge is kept with an
+// empty encoding, since the page rebuilds it (drawnHexes).
+func encodeDrawnHexes(ctx context.Context, hexes []geo.Hex, proj *geo.UTMProjector, edge float64, decimals int) *drawnHexes {
 	type encoded struct{ id, gjson string }
 	enc := geo.ParallelMap(ctx, hexes, func(_ int, h geo.Hex) []encoded {
+		if h.IsWhole(edge) {
+			return []encoded{{h.ID, ""}}
+		}
 		if gjson, ok := hexGeometryJSON(&h, proj, decimals); ok {
 			return []encoded{{h.ID, gjson}}
 		}
 		return nil
 	}, nil)
-	d := &drawnHexes{geometry: make(map[string]string, len(enc)), order: make([]string, 0, len(enc))}
+	d := &drawnHexes{
+		geometry: make(map[string]string, len(enc)),
+		order:    make([]string, 0, len(enc)),
+		lattice:  latticeJSON{HexEdgeM: edge, UTMZone: proj.Code(), CoordinateDecimals: decimals},
+	}
 	for _, e := range enc {
 		d.geometry[e.id] = e.gjson
 		d.order = append(d.order, e.id)

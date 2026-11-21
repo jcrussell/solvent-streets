@@ -314,6 +314,12 @@ per-metric summaries in `meta.json` cover exactly the drawn hexes
 The drawn grid encodes each hex's geometry once, and both the features and
 the drawn id set come from that, so they cannot disagree.
 
+A hex the clip left whole (`geo.Hex.IsWhole`), most of a city's, ships no
+`geometry`. The page rebuilds it from the column and row in its id and the
+file's `lattice` (hex edge, UTM zone, coordinate decimals) with a port of the
+exporter's inverse UTM (`PvmtCommon.fillHexGeometry`), to the same rounded
+coordinates. A reader that wants plain GeoJSON has to do the same.
+
 The clip (`geo.Boundary.ClipHexes`) cuts each straddling hex against a
 quadtree piece of the boundary rather than all of it. That takes under a
 second where clipping against the whole boundary takes tens of seconds

@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
-import { fullData, seedJSON, forecastJSON, hexgridJSON } from './fixtures.mjs';
+import { fullData, seedJSON, forecastJSON, hexgridJSON, readFixture } from './fixtures.mjs';
 
 // bootBoard loads the play page with a working WASM and the board files, then
 // fires the map 'load' event boot() waits for.
@@ -58,8 +58,12 @@ test('play: without the city seed the board does not boot', async () => {
 test('play: the map is fitted to the board, not left on the region', async () => {
   const { win } = await bootBoard(boardData(seedJSON));
 
+  // Every board hex's geometry, whole hexes included (the file leaves theirs
+  // out for the page to rebuild).
+  const geoms = readFixture('hexgrid-geometry.json');
   const coords = boardFeatures()
-    .flatMap((f) => f.geometry.coordinates.flat(f.geometry.type === 'MultiPolygon' ? 2 : 1));
+    .map((f) => geoms[f.properties.id])
+    .flatMap((g) => g.coordinates.flat(g.type === 'MultiPolygon' ? 2 : 1));
   const lngs = coords.map((c) => c[0]);
   const lats = coords.map((c) => c[1]);
   const want = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];

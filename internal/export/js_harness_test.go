@@ -338,6 +338,35 @@ func writeJSFixtureBoard(t *testing.T, dir string) {
 		t.Fatal("board hexgrid has no hex with k; the play specs would boot no board")
 	}
 	writeFixtureJSON(t, dir, "hexgrid.geojson", hexgrid)
+
+	// The geometry the exporter would have written for every drawn hex,
+	// whole ones included, keyed by id: the reference the page's whole-hex
+	// rebuild (PvmtCommon.fillHexGeometry) must reproduce exactly.
+	proj := geo.NewUTMProjector(lon, lat)
+	hexes, err := cityHexGrid(ctx, entry, proj)
+	if err != nil {
+		t.Fatalf("board grid: %v", err)
+	}
+	edge, err := entry.HexEdge(ctx)
+	if err != nil {
+		t.Fatalf("board edge: %v", err)
+	}
+	geoms := map[string]json.RawMessage{}
+	whole := 0
+	for i := range hexes {
+		gjson, ok := hexGeometryJSON(&hexes[i], proj, entry.Config.CoordinateDecimals())
+		if !ok {
+			continue
+		}
+		geoms[hexes[i].ID] = json.RawMessage(gjson)
+		if hexes[i].IsWhole(edge) {
+			whole++
+		}
+	}
+	if whole == 0 || whole == len(geoms) {
+		t.Fatalf("board grid has %d whole hexes of %d; the rebuild spec needs some of each", whole, len(geoms))
+	}
+	writeFixtureJSON(t, dir, "hexgrid-geometry.json", geoms)
 }
 
 // assertFundingScenarios pins the fixture's scenario set: the baseline and

@@ -47,6 +47,14 @@ func (h Hex) InteriorXY() (float64, float64) {
 	return h.CenterX, h.CenterY
 }
 
+// IsWhole reports whether h's geometry is exactly the lattice hexagon of
+// the given edge at its center, as HexGrid built it: a hex no clip has cut.
+// A reader that knows the lattice (hexgrid.geojson's "lattice") can rebuild
+// such a hex from its id alone.
+func (h Hex) IsWhole(edge float64) bool {
+	return geom.ExactEquals(h.Geom, hexPolygon(h.CenterX, h.CenterY, edge))
+}
+
 // HexGrid generates a flat-top hex tiling over a projected bounding box.
 // edge is the hex edge length in projected units (meters for UTM).
 // Returns hexes that intersect the bounding box.

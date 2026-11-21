@@ -20,8 +20,9 @@ import (
 // other value. Any change to the feature property shape must bump it — the
 // client and the exporter ship together, so a bump costs nothing, while a
 // client misreading a changed shape (e.g. expanding "city" but not
-// "city_same") would silently drop features instead of failing.
-const HexGridFileVersion = 6
+// "city_same", or not rebuilding a whole hex's geometry) would silently drop
+// features instead of failing.
+const HexGridFileVersion = 7
 
 // hexAgg accumulates a single hex's coverage across resources and scopes.
 // all/city map a bare resource name -> {"area", "share"}; city stays nil until
@@ -57,6 +58,14 @@ type hexAgg struct {
 // Every hex of the clipped grid is a feature: a hex with no pavement rows
 // carries only "id", so a stored metric such as population can still paint it.
 // The FeatureCollection's "v" is HexGridFileVersion.
+//
+// A hex the boundary clip left whole, most of them, carries no "geometry":
+// the FeatureCollection's "lattice" (latticeJSON) holds the hex edge, the UTM
+// zone and the coordinate rounding, and the page rebuilds the hexagon from
+// the id's column and row exactly as geo.HexGrid and the encoder would have
+// drawn it (PvmtCommon.fillHexGeometry). Only a hex the clip cut carries its
+// geometry. That halves the file, since a whole hex's six vertices are most
+// of its bytes.
 //
 // A parking entry additionally carries "spaces" — the estimated parking spaces
 // apportioned to the hex, rounded to a whole count — when it is at least one.
@@ -111,6 +120,7 @@ func buildHexGeoJSONFromGrid(ctx context.Context, entry CityEntry, grid drawnHex
 	return map[string]any{
 		"type":     "FeatureCollection",
 		"v":        HexGridFileVersion,
+		"lattice":  drawn.lattice,
 		"features": features,
 	}, nil
 }
@@ -369,21 +379,22 @@ func cityHexGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) (
 
 // buildHexFeature builds one GeoJSON feature for a hex from its aggregated
 // per-resource coverage and its encoded geometry (DrawnGrid). Geometry is
-// emitted once (clipped to the boundary); properties carry "id" plus nested
+// emitted once (clipped to the boundary), and not at all for a whole hex,
+// whose encoding is "" (the page rebuilds it); properties carry "id" plus nested
 // scope objects {all, city?} keyed by bare resource name -> {"area",
 // "share"}. The scope dimension lives in these per-feature objects rather
 // than in separate files, and "city" is omitted when the hex has no ":city"
 // rows.
 func buildHexFeature(hexID string, agg *hexAgg, gjson string) map[string]any {
 	props := map[string]any{"id": hexID}
+	feature := map[string]any{"type": "Feature", "properties": props}
+	if gjson != "" {
+		feature["geometry"] = json.RawMessage(gjson)
+	}
 	if agg == nil {
 		// A grid hex with no pavement rows: geometry only, so stored metrics
 		// can still paint it.
-		return map[string]any{
-			"type":       "Feature",
-			"geometry":   json.RawMessage(gjson),
-			"properties": props,
-		}
+		return feature
 	}
 	props["all"] = agg.all
 	if agg.k > 0 {
@@ -402,11 +413,7 @@ func buildHexFeature(hexID string, agg *hexAgg, gjson string) map[string]any {
 	default:
 		props["city"] = agg.city
 	}
-	return map[string]any{
-		"type":       "Feature",
-		"geometry":   json.RawMessage(gjson),
-		"properties": props,
-	}
+	return feature
 }
 
 // hexGeometryJSON is h's WGS84 GeoJSON geometry as hexgrid.geojson emits it;

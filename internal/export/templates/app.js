@@ -2591,6 +2591,9 @@
             if (hexData && !hexgridReadable(hexData, dataURL(prefix, 'hexgrid.geojson'))) {
                 return;
             }
+            // A hex the boundary clip left whole ships without geometry; rebuild
+            // it from its id and the file's lattice before anything reads it.
+            if (hexData) PvmtCommon.fillHexGeometry(hexData);
             if (hexData && hexData.features) expandHexGrid(hexData);
 
             repairScope();

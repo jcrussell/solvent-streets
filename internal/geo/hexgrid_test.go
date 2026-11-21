@@ -165,6 +165,32 @@ func TestClipHexes(t *testing.T) {
 	}
 }
 
+// TestHex_IsWhole: a hex the clip keeps as is reads as whole, one it cuts
+// does not, and neither does a whole hex asked about at another edge.
+func TestHex_IsWhole(t *testing.T) {
+	hexes := HexGrid(0, 0, 500, 500, 100)
+	clipped := NewBoundary(makeRect(50, 50, 450, 450)).ClipHexes(context.Background(), hexes, nil)
+	var whole, cut int
+	for _, h := range clipped {
+		if h.IsWhole(100) {
+			whole++
+			if h.IsWhole(101) {
+				t.Errorf("%s reads as whole at an edge of 101 m", h.ID)
+			}
+		} else {
+			cut++
+		}
+	}
+	if whole == 0 || cut == 0 {
+		t.Errorf("whole = %d, cut = %d; want some of each", whole, cut)
+	}
+	for _, h := range hexes {
+		if !h.IsWhole(100) {
+			t.Errorf("unclipped %s does not read as whole", h.ID)
+		}
+	}
+}
+
 func BenchmarkComputeHexStats(b *testing.B) {
 	// Realistic workload: grid of hexes + scattered rectangles as candidates.
 	hexes := HexGrid(0, 0, 10000, 10000, 100) // ~4400 hexes

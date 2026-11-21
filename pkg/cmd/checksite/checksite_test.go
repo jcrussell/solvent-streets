@@ -1041,7 +1041,7 @@ func writeDecayFiles(t *testing.T, dataDir string, k float64) {
 		},
 	})
 	writeJSONFile(t, filepath.Join(dataDir, "hexgrid.geojson"), map[string]any{
-		"type": "FeatureCollection", "v": 6,
+		"type": "FeatureCollection", "v": 7,
 		"features": []map[string]any{
 			{"properties": map[string]any{"id": "a", "k": k, "city_same": 1, "all": map[string]any{"roads": map[string]any{"area": 50}}}},
 			{"properties": map[string]any{"id": "b", "k": k, "all": map[string]any{"roads": map[string]any{"area": 90}}, "city": map[string]any{"roads": map[string]any{"area": 50}}}},

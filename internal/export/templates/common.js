@@ -649,7 +649,121 @@ window.PvmtCommon = (function () {
         return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     }
 
+    // UTM constants, as simplefeatures' carto.UTM (the exporter's projection)
+    // defines them: WGS84's semi-major axis and its rounded e², the UTM
+    // scale factor and false easting.
+    const UTM_A = 6378137;
+    const UTM_K0 = 0.9996;
+    const UTM_E2 = 0.00669438;
+    const UTM_FALSE_EASTING = 500e3;
+
+    /**
+     * utmToLonLat is carto.UTM.Reverse (Snyder's inverse Transverse
+     * Mercator), term for term, so a vertex rebuilt here rounds to the
+     * coordinate the exporter would have written.
+     * @param {number} zone UTM zone, 1..60
+     * @param {boolean} north northern hemisphere
+     * @param {number} easting meters
+     * @param {number} northing meters
+     * @returns {[number, number]} [lon, lat] degrees
+     */
+    function utmToLonLat(zone, north, easting, northing) {
+        const a = UTM_A, k0 = UTM_K0, e2 = UTM_E2;
+        const e4 = e2 * e2, e6 = e4 * e2;
+        const y = northing - (north ? 0 : 10e6);
+        const x = easting - UTM_FALSE_EASTING;
+        const eps = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+        const M = y / k0;
+        const mu = M / (a * (1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256));
+        const eps2 = eps * eps, eps3 = eps2 * eps, eps4 = eps3 * eps;
+        const J1 = 3 * eps / 2 - 27 * eps3 / 32;
+        const J2 = 21 * eps2 / 16 - 55 * eps4 / 32;
+        const J3 = 151 * eps3 / 96;
+        const J4 = 1097 * eps4 / 512;
+        const phi0 = mu + J1 * Math.sin(2 * mu) + J2 * Math.sin(4 * mu) + J3 * Math.sin(6 * mu) + J4 * Math.sin(8 * mu);
+        const ee2 = e2 / (1 - e2);
+        const sin0 = Math.sin(phi0), cos0 = Math.cos(phi0), tan0 = Math.tan(phi0);
+        const C1 = ee2 * cos0 * cos0;
+        const T1 = tan0 * tan0;
+        const N1 = a / Math.sqrt(1 - e2 * sin0 * sin0);
+        const R1 = a * (1 - e2) / Math.pow(1 - e2 * sin0 * sin0, 1.5);
+        const D = x / (N1 * k0);
+        const D2 = D * D, D3 = D2 * D, D4 = D3 * D, D5 = D4 * D, D6 = D5 * D;
+        const Q1 = N1 * tan0 / R1;
+        const Q2 = (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ee2) * D4 / 24;
+        const Q3 = (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 3 * C1 * C1 - 252 * ee2) * D6 / 720;
+        const phi = phi0 - Q1 * (D2 / 2 - Q2 + Q3);
+        const Q4 = (1 + 2 * T1 + C1) * D3 / 6;
+        const Q5 = (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ee2 + 24 * T1 * T1) * D5 / 120;
+        const lambda0 = ((zone - 1) * 6 - 180 + 3) * Math.PI / 180;
+        const lambda = lambda0 + (D - Q4 + Q5) / cos0;
+        return [lambda * 180 / Math.PI, phi * 180 / Math.PI];
+    }
+
+    /**
+     * roundTo is geo.RoundTo: half away from zero, zero passed through.
+     * @param {number} v @param {number} pow 10^decimals
+     */
+    function roundTo(v, pow) {
+        if (v === 0) return v;
+        return Math.sign(v) * Math.round(Math.abs(v) * pow) / pow;
+    }
+
+    /**
+     * latticeHexGeometry rebuilds a whole hex's GeoJSON polygon from its id
+     * ("hex:{col}:{row}") and the hexgrid's lattice, as geo.HexGrid places
+     * it (flat-top, odd columns half a row up) and the exporter encodes it.
+     * null for an id that is not a lattice id.
+     * @param {string} id
+     * @param {{hex_edge_m: number, utm_zone: string, coordinate_decimals: number}} lattice
+     * @returns {{type: 'Polygon', coordinates: number[][][]} | null}
+     */
+    function latticeHexGeometry(id, lattice) {
+        const m = /^hex:(-?\d+):(-?\d+)$/.exec(id);
+        const z = /^(\d{2})([NS])$/.exec(lattice.utm_zone || '');
+        const edge = lattice.hex_edge_m;
+        if (!m || !z || !(edge > 0)) return null;
+        const col = Number(m[1]), row = Number(m[2]);
+        const zone = Number(z[1]), north = z[2] === 'N';
+        const pow = Math.pow(10, lattice.coordinate_decimals);
+        const w = 2 * edge;
+        const h = Math.sqrt(3) * edge;
+        const cx = col * (w * 3 / 4);
+        let cy = row * h;
+        if (col % 2 !== 0) cy += h / 2;
+        const ring = [];
+        for (let i = 0; i < 6; i++) {
+            const angle = i * Math.PI / 3;
+            const ll = utmToLonLat(zone, north, cx + edge * Math.cos(angle), cy + edge * Math.sin(angle));
+            ring.push([roundTo(ll[0], pow), roundTo(ll[1], pow)]);
+        }
+        ring.push(ring[0].slice());
+        return { type: 'Polygon', coordinates: [ring] };
+    }
+
+    /**
+     * fillHexGeometry gives every hexgrid.geojson feature that carries no
+     * geometry (a hex the boundary clip left whole) its lattice hexagon, in
+     * place, so the file reads as plain GeoJSON afterwards. A feature that
+     * cannot be rebuilt (no lattice, or an id off the lattice) is dropped.
+     * @param {{lattice?: any, features?: any[]}} fc
+     */
+    function fillHexGeometry(fc) {
+        if (!fc || !Array.isArray(fc.features)) return fc;
+        const lattice = fc.lattice;
+        fc.features = fc.features.filter((f) => {
+            if (f.geometry) return true;
+            const g = lattice && f.properties ? latticeHexGeometry(f.properties.id, lattice) : null;
+            if (!g) return false;
+            f.geometry = g;
+            return true;
+        });
+        return fc;
+    }
+
     return {
+        fillHexGeometry: fillHexGeometry,
+        latticeHexGeometry: latticeHexGeometry,
         cssVar: cssVar,
         osmStyle: osmStyle,
         createMap: createMap,
