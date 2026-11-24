@@ -44,7 +44,7 @@ func TestFetchCityBoundary_Success(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	result, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Livermore")
+	result, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Livermore")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestFetchCityBoundary_ConstrainsToUS(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	if _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Windsor, CA"); err != nil {
+	if _, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Windsor, CA"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(gotQuery, "countrycodes=us") {
@@ -87,7 +87,10 @@ func TestFetchCityBoundary_PrefersCityOverCounty(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	result, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Alameda, CA")
+	result, fallbackType, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Alameda, CA")
+	if fallbackType != "" {
+		t.Errorf("fallbackType = %q for a city-typed match, want none", fallbackType)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +103,7 @@ func TestFetchCityBoundary_EmptyResults(t *testing.T) {
 	srv := nominatimTestServer(t, `[]`)
 	t.Cleanup(srv.Close)
 
-	_, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Nonexistent")
+	_, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Nonexistent")
 	if err == nil {
 		t.Fatal("expected error for empty results")
 	}
@@ -120,7 +123,7 @@ func TestFetchCityBoundary_Non200(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
+	_, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
 	if err == nil {
 		t.Fatal("expected error for non-200 status")
 	}
@@ -144,7 +147,7 @@ func TestFetchCityBoundary_AllPointResults_ErrorsWithHint(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	_, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Albuquerque, NM")
+	_, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Albuquerque, NM")
 	if err == nil {
 		t.Fatal("expected error when no polygon-typed result exists")
 	}
@@ -168,7 +171,7 @@ func TestFetchCityBoundary_SkipsCityTypedPointForLaterPolygon(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	result, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
+	result, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,12 +192,16 @@ func TestFetchCityBoundary_FallsBackToNonCityTypedPolygon(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	result, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
+	result, fallbackType, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if result != adminPoly {
 		t.Errorf("expected admin polygon as fallback, got: %s", result)
+	}
+	// The caller is told what kind of place it got, so it can warn.
+	if fallbackType != "administrative" {
+		t.Errorf("fallbackType = %q, want %q", fallbackType, "administrative")
 	}
 }
 
@@ -213,7 +220,7 @@ func TestFetchCityBoundary_OversizedBodyRejected(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	_, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
+	_, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
 	if err == nil {
 		t.Fatal("expected size-limit error on oversized response")
 	}
@@ -229,7 +236,7 @@ func TestFetchCityBoundary_MultiPolygon(t *testing.T) {
 	srv := nominatimTestServer(t, body)
 	t.Cleanup(srv.Close)
 
-	result, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
+	result, _, err := fetchCityBoundary(context.Background(), uaClient(srv), srv.URL, "Test")
 	if err != nil {
 		t.Fatal(err)
 	}

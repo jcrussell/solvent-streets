@@ -25,11 +25,16 @@ var cityAddressTypes = map[string]bool{
 // Returns the GeoJSON geometry string (Polygon or MultiPolygon).
 // Fetches multiple results and picks the first city/town match to avoid
 // returning county or state boundaries (e.g., "Alameda, CA" → City of Alameda, not Alameda County).
-func FetchCityBoundary(ctx context.Context, client *http.Client, cityName string) (string, error) {
+//
+// When no city-typed result has a polygon, it takes the first polygon of
+// any type and returns that result's addresstype as fallbackType, so the
+// caller can say the boundary may be a county or a neighbourhood.
+// fallbackType is empty for a city-typed match.
+func FetchCityBoundary(ctx context.Context, client *http.Client, cityName string) (gjson, fallbackType string, err error) {
 	return fetchCityBoundary(ctx, client, nominatimBaseURL, cityName)
 }
 
-func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string, cityName string) (string, error) {
+func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string, cityName string) (gjson, fallbackType string, err error) {
 	// countrycodes=us constrains results to the United States. Without it,
 	// Nominatim parses the state suffix in names like "Windsor, CA" or
 	// "Richmond, CA" as the ISO country code CA (Canada) and returns
@@ -46,14 +51,14 @@ func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string,
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return "", fmt.Errorf("create nominatim request: %w", err)
+		return "", "", fmt.Errorf("create nominatim request: %w", err)
 	}
 	// User-Agent is stamped unconditionally by userAgentTransport.RoundTrip,
 	// so an explicit set here would be redundant.
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("nominatim request: %w", err)
+		return "", "", fmt.Errorf("nominatim request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -62,11 +67,11 @@ func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string,
 	// the overpass/arcgis idiom.
 	body, err := httpio.ReadAllLimit(resp.Body, maxResponseBodyBytes)
 	if err != nil {
-		return "", fmt.Errorf("read nominatim response: %w", err)
+		return "", "", fmt.Errorf("read nominatim response: %w", err)
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("nominatim returned status %d: %s", resp.StatusCode, truncate(string(body)))
+		return "", "", fmt.Errorf("nominatim returned status %d: %s", resp.StatusCode, truncate(string(body)))
 	}
 
 	var results []struct {
@@ -74,11 +79,11 @@ func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string,
 		GeoJSON     json.RawMessage `json:"geojson"`
 	}
 	if err := json.Unmarshal(body, &results); err != nil {
-		return "", fmt.Errorf("parse nominatim response: %w", err)
+		return "", "", fmt.Errorf("parse nominatim response: %w", err)
 	}
 
 	if len(results) == 0 {
-		return "", fmt.Errorf("nominatim returned no results for %q", cityName)
+		return "", "", fmt.Errorf("nominatim returned no results for %q", cityName)
 	}
 
 	// Pick the first result that is BOTH a city/town addresstype AND has
@@ -92,15 +97,19 @@ func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string,
 			continue
 		}
 		if isPolygonGeometry(r.GeoJSON) {
-			return string(r.GeoJSON), nil
+			return string(r.GeoJSON), "", nil
 		}
 	}
 	for _, r := range results {
 		if isPolygonGeometry(r.GeoJSON) {
-			return string(r.GeoJSON), nil
+			fallbackType = r.AddressType
+			if fallbackType == "" {
+				fallbackType = "unknown"
+			}
+			return string(r.GeoJSON), fallbackType, nil
 		}
 	}
-	return "", fmt.Errorf("nominatim returned no Polygon/MultiPolygon result for %q "+
+	return "", "", fmt.Errorf("nominatim returned no Polygon/MultiPolygon result for %q "+
 		"(set [[cities]].boundary_relation_id to fetch the admin boundary from Overpass)", cityName)
 }
 

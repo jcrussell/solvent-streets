@@ -746,6 +746,15 @@ func (s boundarySource) fetch(ctx context.Context, client *http.Client, cityName
 	return fetch.byName(ctx, client, cityName)
 }
 
+// nonCityBoundaryWarning is what ingest says when Nominatim had no
+// city-typed polygon for cityName and the boundary is the first polygon of
+// another type, which may be a county or a neighbourhood of the same name.
+func nonCityBoundaryWarning(cityName, addressType string) string {
+	return fmt.Sprintf("boundary for %s: Nominatim has no city-typed polygon, so this is its first match, "+
+		"typed %q, which may not be the city; set [[cities]].boundary_relation_id to pin the right one",
+		cityName, addressType)
+}
+
 // liveBoundaryFetchers wires the real upstream fetchers. The roads come
 // from every road source city configures, whatever --source says: they are
 // the water strip's land evidence, and the roads step reuses them.
@@ -753,7 +762,13 @@ func (s boundarySource) fetch(ctx context.Context, client *http.Client, cityName
 func liveBoundaryFetchers(opts *Options, city *config.CityConfig) boundaryFetchers {
 	overpassURL := opts.overpassURL
 	return boundaryFetchers{
-		byName: ingestpkg.FetchCityBoundary,
+		byName: func(ctx context.Context, client *http.Client, cityName string) (string, error) {
+			gjson, fallbackType, err := ingestpkg.FetchCityBoundary(ctx, client, cityName)
+			if err == nil && fallbackType != "" {
+				warn.Fprintf(opts.IO.ErrOut, "%s", nonCityBoundaryWarning(cityName, fallbackType))
+			}
+			return gjson, err
+		},
 		byRelation: func(ctx context.Context, client *http.Client, relationID int64) (string, error) {
 			return ingestpkg.FetchCityBoundaryFromRelation(ctx, client, overpassURL, relationID)
 		},
