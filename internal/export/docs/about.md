@@ -9,7 +9,9 @@ are loaded, Compare ranks them side by side.
 ### Where the data comes from
 
 - **Streets, parking lots and sidewalks:** OpenStreetMap, the volunteer-built
-  map of the world.
+  map of the world. That data is ©
+  [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+  available under the Open Database License.
 - **Population and housing:** the 2020 U.S. Census, block by block.
 - **Budgets and pavement condition:** each city's own published figures,
   where it has them. The Config tab lists the sources.

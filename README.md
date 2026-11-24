@@ -73,3 +73,8 @@ work on the code, start with [CONTRIBUTING.md](CONTRIBUTING.md) and
 ## License
 
 BSD-3-Clause. See [LICENSE](LICENSE).
+
+That license covers the code. The OpenStreetMap data `pvmt` ingests is ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under
+the Open Database License. A site published with `pvmt export` credits them
+on its maps and About tab; keep that credit.
