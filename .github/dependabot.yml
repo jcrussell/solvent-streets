@@ -26,3 +26,17 @@ updates:
       gomod:
         patterns:
           - "*"
+
+  # Dev tooling only (eslint, typescript, jsdom): nothing from npm ships in
+  # the binary or the exported site.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm:
+        patterns:
+          - "*"
