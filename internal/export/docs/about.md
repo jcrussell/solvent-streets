@@ -1,10 +1,13 @@
 ## About
 
 Solvent Streets estimates what it costs a city to keep its streets in good
-repair, and whether today's paving budget is enough. The map shows a city's
-streets, parking lots and sidewalks. The Financials tab forecasts their
-condition and repair costs over the next 30 years, and where several cities
-are loaded, Compare ranks them side by side.
+repair, and whether today's paving budget is enough. The Map shows a city's
+streets, parking lots and sidewalks. Financials forecasts the streets'
+condition and repair costs, by default over the next 30 years, and Materials
+estimates the asphalt that work takes. Where several cities are loaded,
+Compare ranks them side by side and Aggregate adds them up as one network.
+Config shows the settings a city's figures are computed under, and Play
+turns the paving budget into a game.
 
 ### Where the data comes from
 
@@ -12,9 +15,15 @@ are loaded, Compare ranks them side by side.
   map of the world. That data is ©
   [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
   available under the Open Database License.
+  A city can be set up to use its own agency's published street centerlines
+  instead.
+- **City boundaries:** OpenStreetMap's administrative boundaries, with open
+  water removed.
+- **Fire stations:** OpenStreetMap, plus any a city's settings add.
 - **Population and housing:** the 2020 U.S. Census, block by block.
 - **Budgets and pavement condition:** each city's own published figures,
-  where it has them. The Config tab lists the sources.
+  where it has them. Each figure's source is cited beside it in the
+  project's [example configs](../../../examples).
 
 ### How the forecast works
 
@@ -22,9 +31,10 @@ Pavement condition is scored from 0 to 100, the Pavement Condition Index
 (PCI). In the model every street wears down a little each year, side
 streets faster than main roads, and repairs cost more the worse a road gets:
 about $5 per square metre to seal a good road, $50 to resurface a worn one
-and $150 to rebuild a failed one. The **hold-steady budget** is what a city
-would have to spend each year to keep its streets from falling further
-behind.
+and $150 to rebuild a failed one. Those prices and the 30 years are the
+defaults: a city's settings can replace them, and the Config tab shows what
+each city uses. The **hold-steady budget** is what a city would have to
+spend each year to keep its streets from falling further behind.
 
 ### What "solvent" means here
 
@@ -42,7 +52,7 @@ scored and shows N/A.
 A city that falls far enough behind reaches its **tipping point**: the
 year its postponed repairs add up to a full repair cycle of work, a whole
 network's worth, more than it could catch up on. The headline names that
-year only when it comes within the 30-year forecast.
+year only when it comes within the forecast.
 [How both are computed](../../../docs/methodology.md#solvency-metrics-streetsroads-only).
 
 ### Map colorings
