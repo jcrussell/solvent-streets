@@ -171,6 +171,14 @@ func TestRegionBoundary_ReadErrorFails(t *testing.T) {
 		t.Errorf("regionBBox err = %v, want the read error", err)
 	}
 
+	// A stored boundary that does not parse fails the sum too: its city's
+	// pavement is still in the region's totals.
+	garbled := newMockEntryWithBoundary(nil, `{"type":"Polygon","coordinates":`)
+	garbled.City.Name = "Garbled City"
+	if _, err := summedBoundaryArea(t.Context(), []CityEntry{ok, garbled}); err == nil || !strings.Contains(err.Error(), "Garbled City") {
+		t.Errorf("summedBoundaryArea err = %v, want a parse error naming the city", err)
+	}
+
 	area, err := summedBoundaryArea(t.Context(), []CityEntry{ok, none})
 	if err != nil || area <= 0 {
 		t.Errorf("summedBoundaryArea without a boundary = (%v, %v), want the one city's area", area, err)

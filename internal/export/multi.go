@@ -100,9 +100,9 @@ func aggregatePerResourceStats(ctx context.Context, entries []CityEntry) ([]Stat
 // zone (so far-apart sub-cities are not biased by a single shared projection)
 // and sums them. Returns 0 when no usable boundaries are available. A city
 // with no stored boundary, or one whose geometry has no area, adds nothing; a
-// boundary that cannot be read fails the sum (db.ErrSnapshotGone included),
-// so the region's paved share is never taken over a smaller area than its
-// paved totals cover.
+// boundary that cannot be read (db.ErrSnapshotGone included) or parsed fails
+// the sum, so the region's paved share is never taken over a smaller area
+// than its paved totals cover.
 //
 // Sub-city boundaries are assumed to be disjoint, which holds for the typical
 // multi-metro config (Bay Area, statewide rollups). Overlapping sub-city
@@ -121,7 +121,7 @@ func summedBoundaryArea(ctx context.Context, entries []CityEntry) (float64, erro
 		}
 		a, err := geo.BoundaryArea(cityLogCtx(ctx, entry), gjson)
 		if err != nil {
-			continue
+			return 0, fmt.Errorf("boundary area for %s: %w", entry.City.Name, err)
 		}
 		total += a
 	}
