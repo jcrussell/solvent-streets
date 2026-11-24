@@ -29,8 +29,8 @@ func run() error {
 
 	// Generate man pages
 	manDir := "manpages"
-	if err := os.MkdirAll(manDir, 0o755); err != nil {
-		return fmt.Errorf("create man dir: %w", err)
+	if err := freshDir(manDir); err != nil {
+		return err
 	}
 
 	header := &cobradoc.GenManHeader{Section: "1"}
@@ -51,8 +51,8 @@ func run() error {
 
 	// Generate Markdown reference docs
 	mdDir := "docs/reference"
-	if err := os.MkdirAll(mdDir, 0o755); err != nil {
-		return fmt.Errorf("create markdown dir: %w", err)
+	if err := freshDir(mdDir); err != nil {
+		return err
 	}
 	if err := cobradoc.GenMarkdownTree(cmd, mdDir); err != nil {
 		return fmt.Errorf("generate markdown docs: %w", err)
@@ -60,8 +60,8 @@ func run() error {
 
 	// Generate shell completions
 	compDir := "completions"
-	if err := os.MkdirAll(compDir, 0o755); err != nil {
-		return fmt.Errorf("create completions dir: %w", err)
+	if err := freshDir(compDir); err != nil {
+		return err
 	}
 
 	// Bash
@@ -94,6 +94,19 @@ func run() error {
 		return fmt.Errorf("generate fish completion: %w", err)
 	}
 
+	return nil
+}
+
+// freshDir empties dir and recreates it, so a page for a command that has
+// since been renamed or removed does not survive into the next package.
+// Every output directory holds generated files only.
+func freshDir(dir string) error {
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("clear %s: %w", dir, err)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("create %s: %w", dir, err)
+	}
 	return nil
 }
 
