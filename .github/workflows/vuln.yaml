@@ -1,0 +1,29 @@
+name: Govulncheck (weekly)
+
+# CI runs govulncheck on every push and pull request, which says nothing
+# while the repo is quiet. This runs the same check weekly, so a
+# vulnerability disclosed in a dependency or the standard library shows up
+# as a failed run without waiting for the next commit. GitHub pauses
+# scheduled workflows after 60 days with no repository activity.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: Govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Run govulncheck
+        run: make vuln
