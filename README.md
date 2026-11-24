@@ -32,6 +32,22 @@ github.com/jcrussell/solvent-streets/cmd/pvmt@latest` also works, but builds
 without the in-browser forecast, so it can't export or serve a dashboard (see
 [troubleshooting](docs/troubleshooting.md#export-errnowasm)).
 
+Every release file is signed in the release workflow with
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/), and
+its signature is the `.cosign.bundle` file beside it. To check a download,
+fetch `checksums.txt` and its bundle too:
+
+```
+cosign verify-blob checksums.txt --bundle checksums.txt.cosign.bundle \
+  --certificate-identity https://github.com/jcrussell/solvent-streets/.github/workflows/release.yaml@refs/tags/v<version> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum --check --ignore-missing checksums.txt
+```
+
+The first command proves `checksums.txt` came from this repository's release
+of that tag, and the second that your download matches it. Each tarball also
+has a CycloneDX SBOM, `<file>.sbom.cdx.json`.
+
 ## Quickstart
 
 Create a `pvmt.toml`:
