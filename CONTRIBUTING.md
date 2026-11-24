@@ -233,7 +233,7 @@ of [`examples/all/`](examples/all/pvmt.toml), which `[[include]]`s every other
 example and stores no data of its own: an ingest or compute run from it fills
 each example's data (see
 [Config identity](docs/configuration.md#config-identity-config_id)). Ingest and
-compute can't run in CI: the database is about 1 GB, and the upstream pulls are
+compute can't run in CI: the database runs to several gigabytes, and the upstream pulls are
 slow and rate-limited. So the site is built from a developer machine. To
 publish, from the repo root (the `pvmt` steps run in a subshell inside
 `examples/all`, and the `make` targets run from the root):

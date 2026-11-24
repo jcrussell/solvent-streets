@@ -68,6 +68,10 @@ pvmt serve                    # http://localhost:8080; publishes the newest snap
 pvmt export                   # or: a static site in ./site for any web host
 ```
 
+The data does not live beside `pvmt.toml`: every config on the machine shares
+one database and one download cache (see
+[Files and directories](docs/configuration.md#files-and-directories)).
+
 `pvmt forecast` prints the same deterioration and cost projections in the
 terminal. The forecast is simulated whenever it is read, so tuning `[forecast]`
 never needs a recompute.

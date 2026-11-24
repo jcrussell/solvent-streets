@@ -342,6 +342,11 @@ also resolve to public addresses only, the guard `arcgis_url` gets, and the run
 prints `overpass endpoint: <host>` on stderr. Only the loaded file's
 `[overpass]` applies; an `[[include]]`d file's is ignored.
 
+An instance that takes its API key as a path segment
+(`https://host/<key>/api/interpreter`) is not supported. Don't put a key in
+the URL: it would be stored in the cache's metadata, printed in messages and
+published on the exported site's Config tab.
+
 Every instance serves the same OpenStreetMap data, give or take replication
 lag, so the endpoint is not part of the config hash, and its rows are still
 stored under the source `overpass`. The HTTP cache keys on the full URL, so

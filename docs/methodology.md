@@ -104,7 +104,7 @@ model's *whole-program* output already matches a loaded municipal budget:
 bare tiers, the condition spread and the treatment cycle together reproduce
 a real city's published hold-steady spend, so loading the tiers as well
 would count the overhead twice. The
-[validation report](https://github.com/jcrussell/solvent-streets/blob/main/docs/validation.md)
+[validation report](validation.md)
 gives the evidence.
 
 The multiplier exists as `cost_multiplier` (default `1.0`) so the regime is
@@ -144,7 +144,7 @@ prices the whole network every year.
 The default of 12 years is anchored to the rate at which a real city
 repaves (lane-miles per year, not dollars), and with it the default cost
 tiers reproduce that city's published budget. The
-[validation report](https://github.com/jcrussell/solvent-streets/blob/main/docs/validation.md)
+[validation report](validation.md)
 gives the derivation and the limits of that anchor.
 
 ### Materials
@@ -309,7 +309,10 @@ covers is a claim about streets. They are derived from a
   A do-nothing network defers a full slice every year and crosses around
   year `N`; a city funding a fraction `f` of each slice crosses around
   `N / (1 − f)`, so a city funding 90% of its slice crosses only after about
-  120 years. The headline names the year only when it falls within the
+  120 years. That rule of thumb is optimistic, because it holds the need
+  constant: an underfunded network's condition falls, its need rises, and the
+  same budget covers a shrinking share of it, so the simulated year comes
+  sooner. The headline names the year only when it falls within the
   forecast (Compare shows "Not within 30 yrs" otherwise). It says nothing
   about condition: a city that starts in good shape can cross while its
   streets are still better than another city's today. The **share
@@ -657,7 +660,7 @@ encodes; and OSM's station coverage is uneven (see 8).
   estimate.
 - [pvmt source](https://github.com/jcrussell/solvent-streets) —
   implementation reference. See
-  [`docs/architecture.md`](https://github.com/jcrussell/solvent-streets/blob/main/docs/architecture.md)
+  [`docs/architecture.md`](architecture.md)
   for the ingest and compute pipeline, and
-  [`docs/validation.md`](https://github.com/jcrussell/solvent-streets/blob/main/docs/validation.md)
+  [`docs/validation.md`](validation.md)
   for the comparison against published city data.
