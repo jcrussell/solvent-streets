@@ -78,7 +78,11 @@ signs:
 
 changelog:
   sort: asc
-  use: github
+  # git, not github: "github" asks the GitHub API for each commit's author
+  # login, and on a release with hundreds of commits the job sits in
+  # rate-limit sleeps. Subjects come from local history either way, so the
+  # filters and groups below match the same text; only the @login is lost.
+  use: git
   filters:
     exclude:
       # Optional scope, because this repo writes scoped conventional commits
