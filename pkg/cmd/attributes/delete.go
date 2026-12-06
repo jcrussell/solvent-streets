@@ -81,7 +81,7 @@ imply.
 }
 
 func runDelete(ctx context.Context, opts *DeleteOptions) error {
-	ctx = contextOr(ctx)
+	ctx = cmdutil.ContextOr(ctx)
 	def, err := attributeOf(opts.Resource, opts.Attribute)
 	if err != nil {
 		return err

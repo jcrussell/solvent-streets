@@ -138,7 +138,7 @@ what is stored makes the computes that read the attribute stale.`,
 }
 
 func runImport(ctx context.Context, opts *ImportOptions) error {
-	ctx = contextOr(ctx)
+	ctx = cmdutil.ContextOr(ctx)
 	def, err := attributeOf(opts.Resource, opts.Attribute)
 	if err != nil {
 		return err

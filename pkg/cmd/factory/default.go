@@ -204,6 +204,29 @@ func httpClientFactory(f *cmdutil.Factory) func() (*http.Client, error) {
 	})
 }
 
+// uncachedHeaderTimeout is the response header deadline of the uncached
+// client's transport. Its one caller, 'pvmt widths', asks an image service
+// that draws a whole export before it answers: about 0.5 s and 0.03 s a
+// tile, nearly 30 s for the largest it asks for, which the 30 s deadline of
+// newPVMTTransport would cut off. The caller's own timeout bounds each
+// request.
+const uncachedHeaderTimeout = 2 * time.Minute
+
+// uncachedHTTPClientFactory builds the lazy closure that backs
+// f.UncachedHttpClient: the stack httpClientFactory builds less its disk
+// cache, ingest.NewTransport (UA → Retry) over newTransport, which dials
+// only public addresses, with checkRedirect's rules for every redirect.
+// Like HttpClient it has no client-wide timeout.
+func uncachedHTTPClientFactory() func() (*http.Client, error) {
+	return sync.OnceValues(func() (*http.Client, error) {
+		return &http.Client{
+			Transport:     ingest.NewTransport(newTransport(uncachedHeaderTimeout)),
+			Timeout:       0,
+			CheckRedirect: checkRedirect,
+		}, nil
+	})
+}
+
 // checkRedirect re-runs the SSRF guard on every redirect hop. The per-call
 // ingest.validatePublicHTTPURL only checks the INITIAL URL; without this, a
 // 302 to 169.254.169.254/127.0.0.1 from a hostile or MITM'd upstream defeats
@@ -494,6 +517,7 @@ func New() *cmdutil.Factory {
 	}
 
 	f.HttpClient = httpClientFactory(f)
+	f.UncachedHttpClient = uncachedHTTPClientFactory()
 	f.OverpassURL = overpassURLFactory(f)
 	f.RootDB, f.CloseRootDB = rootDBWithClose(rootDBFactory(f, ""))
 

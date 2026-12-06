@@ -4,7 +4,6 @@
 package attributes
 
 import (
-	"context"
 	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -93,13 +92,4 @@ func attributeCompletion(_ *cobra.Command, args []string, _ string) ([]string, c
 		keys = append(keys, featattr.Keys(rt)...)
 	}
 	return keys, cobra.ShellCompDirectiveNoFileComp
-}
-
-// contextOr returns ctx, or a background context for a command run without
-// one (a test calling the run function directly).
-func contextOr(ctx context.Context) context.Context {
-	if ctx == nil {
-		return context.Background()
-	}
-	return ctx
 }

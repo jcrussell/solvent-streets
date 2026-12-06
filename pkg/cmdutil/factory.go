@@ -26,6 +26,11 @@ type Factory struct {
 	ExecutableName string
 	IOStreams      *iostreams.IOStreams
 	HttpClient     func() (*http.Client, error)
+	// UncachedHttpClient is HttpClient without the HTTP disk cache, for
+	// answers a command keeps itself (the imagery 'pvmt widths' keeps in
+	// its tile cache). Its redirects are held to the same rules. It has no
+	// client-wide timeout: a command that wants one sets it on a copy.
+	UncachedHttpClient func() (*http.Client, error)
 	// OverpassURL is the Overpass interpreter endpoint ingest queries:
 	// PVMT_OVERPASS_URL, else the config's [overpass] url, else
 	// ingest.DefaultOverpassURL. Lazy and resolved once; a non-default

@@ -94,7 +94,7 @@ again and the id changed) stays stored and is not used.`,
 }
 
 func runList(ctx context.Context, opts *ListOptions) error {
-	ctx = contextOr(ctx)
+	ctx = cmdutil.ContextOr(ctx)
 	city, err := opts.CurrentCity()
 	if err != nil {
 		return err

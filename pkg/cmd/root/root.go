@@ -29,6 +29,7 @@ import (
 	"github.com/jcrussell/solvent-streets/pkg/cmd/status"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/validate"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/version"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/widths"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 
 	"github.com/spf13/cobra"
@@ -264,7 +265,7 @@ func skipMiddleware(c *cobra.Command) bool {
 	return false
 }
 
-// wireUnitSystem makes f.UnitSystem honour --units, falling back to the
+// wireUnitSystem makes f.UnitSystem honor --units, falling back to the
 // config's unit system.
 func wireUnitSystem(root *cobra.Command, f *cmdutil.Factory) {
 	f.UnitSystem = func() units.System {
@@ -304,6 +305,7 @@ func addSubcommands(cmd *cobra.Command, f *cmdutil.Factory) {
 	addGroupedCommand(cmd, censuscmd.NewCmdCensus(f), groupResource)
 	addGroupedCommand(cmd, all.NewCmdAll(f), groupResource)
 	addGroupedCommand(cmd, attributes.NewCmdAttributes(f), groupResource)
+	addGroupedCommand(cmd, widths.NewCmdWidths(f), groupResource)
 
 	addGroupedCommand(cmd, snapshots.NewCmdSnapshots(f), groupPublish)
 	addGroupedCommand(cmd, export.NewCmdExport(f, nil), groupPublish)

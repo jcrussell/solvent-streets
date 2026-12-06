@@ -75,6 +75,11 @@ func TestCobraTree_SubcommandRouting(t *testing.T) {
 		"pvmt snapshots diff",
 		"pvmt status",
 		"pvmt version",
+		"pvmt widths",
+		"pvmt widths import",
+		"pvmt widths measure",
+		"pvmt widths review",
+		"pvmt widths status",
 	}
 
 	gotPaths := collectCommandPaths(rootCmd)

@@ -3,6 +3,7 @@ package fsutil
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -24,6 +25,17 @@ func TempPattern(base string) string { return base + ".tmp-*" }
 // If a write or rename fails, the temp file is removed so the target
 // never sees a partial body and the directory accumulates no garbage.
 func WriteFile(path string, data []byte, perm fs.FileMode) error {
+	return WriteFileFunc(path, perm, func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
+}
+
+// WriteFileFunc is WriteFile for a body that write streams out rather than
+// one held in memory: the file takes path's place only once write has
+// returned nil and the body is synced, so a step that fails or is killed
+// leaves no part of a file for the next one to take for all of it.
+func WriteFileFunc(path string, perm fs.FileMode, write func(io.Writer) error) error {
 	dir, base := filepath.Split(path)
 	if dir == "" {
 		dir = "."
@@ -35,7 +47,7 @@ func WriteFile(path string, data []byte, perm fs.FileMode) error {
 	tmpName := tmp.Name()
 	cleanup := func() { _ = os.Remove(tmpName) }
 
-	if _, err := tmp.Write(data); err != nil {
+	if err := write(tmp); err != nil {
 		_ = tmp.Close()
 		cleanup()
 		return fmt.Errorf("writing %q: %w", tmpName, err)

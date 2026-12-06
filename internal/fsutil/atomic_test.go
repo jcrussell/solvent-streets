@@ -2,6 +2,7 @@ package fsutil_test
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -109,5 +110,28 @@ func TestWriteFile_MissingParent(t *testing.T) {
 	}
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("error = %v, want fs.ErrNotExist", err)
+	}
+}
+
+// A body whose writer fails leaves neither the file nor a temp file behind.
+func TestWriteFileFunc_AFailedWriteLeavesNothing(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "out.csv")
+	boom := errors.New("boom")
+	err := fsutil.WriteFileFunc(target, 0o644, func(w io.Writer) error {
+		_, _ = w.Write([]byte("half"))
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want the writer's", err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("left %d files behind", len(entries))
+	}
+	if err := fsutil.WriteFileFunc(target, 0o644, func(w io.Writer) error { _, err := w.Write([]byte("whole")); return err }); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "whole" {
+		t.Errorf("read %q, %v; want the body written", got, err)
 	}
 }

@@ -495,6 +495,7 @@ func newTestFactoryForHTTP(t *testing.T) *cmdutil.Factory {
 		return &paths.Paths{Cache: tmp, Data: tmp}, nil
 	}
 	f.HttpClient = httpClientFactory(f)
+	f.UncachedHttpClient = uncachedHTTPClientFactory()
 	return f
 }
 
@@ -775,6 +776,45 @@ func TestHttpClient_RefusesHTTPSDowngradeRedirect(t *testing.T) {
 	}
 	if err := client.CheckRedirect(req("https://10.0.0.2/q"), []*http.Request{req("https://10.0.0.1/q")}); err != nil {
 		t.Errorf("https to https: %v", err)
+	}
+}
+
+// TestUncachedHttpClient_KeepsTheClientsRulesWithoutTheCache: the uncached
+// client is built once, is not wrapped in the disk cache, and holds its
+// redirects to HttpClient's rules: none from https to plain http, even
+// under AllowPrivate, and none to a private address, end to end.
+func TestUncachedHttpClient_KeepsTheClientsRulesWithoutTheCache(t *testing.T) {
+	f := newTestFactoryForHTTP(t)
+	client, err := f.UncachedHttpClient()
+	if err != nil {
+		t.Fatalf("UncachedHttpClient: %v", err)
+	}
+	if again, _ := f.UncachedHttpClient(); again != client {
+		t.Error("UncachedHttpClient built a second client; want it built once")
+	}
+	if got := fmt.Sprintf("%T", client.Transport); got == "*cache.CachingTransport" || client.Timeout != 0 {
+		t.Errorf("transport %s, timeout %v; want no disk cache and no client-wide timeout", got, client.Timeout)
+	}
+	ctx := ingest.WithAllowPrivate(context.Background())
+	req := func(u string) *http.Request {
+		r, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		return r
+	}
+	if err := client.CheckRedirect(req("http://10.0.0.1/q"), []*http.Request{req("https://10.0.0.1/q")}); err == nil {
+		t.Error("CheckRedirect followed https to http")
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Redirect(w, &http.Request{}, "http://169.254.169.254/latest/meta-data/", http.StatusFound)
+	}))
+	t.Cleanup(srv.Close)
+	r, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/start", nil)
+	resp, err := client.Do(r)
+	if resp != nil && resp.Body != nil {
+		_ = resp.Body.Close()
+	}
+	if err == nil || !strings.Contains(err.Error(), "redirect blocked") {
+		t.Errorf("redirect to link-local: err = %v, want it blocked", err)
 	}
 }
 

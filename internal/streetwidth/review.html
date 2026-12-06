@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Street widths to review: {{.Run}}</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font: 13px sans-serif; }
+  header, section h2 { padding: 6px 8px; margin: 0; font-size: 13px; font-weight: normal; }
+  header { background: #222; }
+  section { border-top: 1px solid #444; }
+  .row { display: flex; }
+  figure { margin: 0; position: relative; width: 300px; height: 300px; flex: none; }
+  figure img { width: 300px; height: 300px; display: block; }
+  figcaption { position: absolute; top: 0; left: 0; background: #000c; padding: 1px 4px; font-size: 12px; }
+  .dropped { color: #f99; }
+</style>
+</head>
+<body>
+<header>Run {{.Run}}: {{len .Streets}} streets. Each street's points, top row color infrared as the reader saw it,
+bottom row true color. Curbs as read: left yellow, right cyan. The ruler reads meters from the left edge.
+A point under confidence {{printf "%.2f" .Floor}} is dropped from its street's width.</header>
+{{range .Streets}}
+<section>
+<h2>{{.Slug}}: {{if .Name}}{{.Name}}{{else}}(no name){{end}} [{{.Class}}, lanes {{or .Lanes "-"}}, oneway {{or .Oneway "-"}}]
+{{.Basis}}, street width {{or .Width "none"}}{{if .Width}} m{{end}}: {{.ID}}</h2>
+<div class="row">{{range .Points}}<figure>{{if .Infrared}}<img src="{{.Infrared}}" alt="{{.Crop}}">{{end}}<figcaption{{if .Dropped}} class="dropped"{{end}}>{{.Label}}</figcaption></figure>{{end}}</div>
+{{if .TrueColor}}<div class="row">{{range .Points}}<figure>{{if .TrueColor}}<img src="{{.TrueColor}}" alt="{{.Crop}}">{{else}}<figcaption>no true-color crop</figcaption>{{end}}</figure>{{end}}</div>{{end}}
+</section>
+{{end}}
+</body>
+</html>
