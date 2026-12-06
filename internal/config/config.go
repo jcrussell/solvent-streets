@@ -61,7 +61,7 @@ const (
 	// of magnitude below anything the heatmap can express. It costs a digit per
 	// coordinate across the two largest files in the export.
 	//
-	// This does NOT open gaps between adjacent hexes: neighbours share vertices
+	// This does NOT open gaps between adjacent hexes: neighbors share vertices
 	// computed from the same col*colSpacing arithmetic, so identical inputs
 	// round identically and the shared edge stays shared.
 	//
@@ -787,7 +787,7 @@ type forecastPresence struct {
 // explicitly. Decode errors are impossible here (the same bytes already decoded
 // into a full Config above) and are ignored rather than reported: presence is a
 // refinement, and failing the whole load over it would be worse than falling
-// back to the zero-as-unset behaviour.
+// back to the zero-as-unset behavior.
 func applyForecastPresence(cfg *Config, data []byte) {
 	var p forecastPresence
 	if _, err := toml.Decode(string(data), &p); err != nil {
@@ -972,7 +972,7 @@ func (c *Config) validate(requireCities bool) error {
 	// non-termination property, which is why the simplifier short-circuits the
 	// opt-out before calling Simplify rather than passing it through.)
 	//
-	// The upper bound is a typo guard: past a kilometre the "boundary" is no
+	// The upper bound is a typo guard: past a kilometer the "boundary" is no
 	// longer recognizable as the city, and nobody wants that on purpose.
 	const maxBoundarySimplifyM = 1000.0
 	if nonFinite(c.Export.BoundarySimplifyM) {

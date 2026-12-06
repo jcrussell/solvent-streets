@@ -3,7 +3,7 @@
 // runtime from wasm_exec.js, and the window.PVMT_CONFIG payload injected by the
 // template (see TemplateData.IndexConfigJSON / GameConfigJSON in
 // internal/export/meta.go). The CDN surfaces are `any` so tsc --checkJs focuses
-// on the extracted code's own correctness, not on modelling third-party APIs we
+// on the extracted code's own correctness, not on modeling third-party APIs we
 // don't control; the boundaries we DO own (PVMT_CONFIG shape, the Go WASM
 // exports) are typed so their call sites get checked.
 

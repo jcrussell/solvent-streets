@@ -733,7 +733,7 @@ func (u *unreplayableBody) Close() error               { return nil }
 // gate: even with AllowRetry and an otherwise-retryable response, a
 // non-nil Body with GetBody==nil must NOT retry because the body has
 // already been consumed and the second attempt would send an empty
-// request. Silently dropping retry is the correct behaviour.
+// request. Silently dropping retry is the correct behavior.
 func TestRetryTransport_NoRetryWhenBodyUnreplayable(t *testing.T) {
 	srv := newSeqServer(t,
 		seqResponse{status: 500, body: "error"},
@@ -856,7 +856,7 @@ func TestParseRetryAfter_HTTPDate(t *testing.T) {
 // TestBackoffWait_FullJitterInRange runs the backoff calculator many times
 // and asserts every draw lands in [0, exp) for the attempt's exp window.
 // Full jitter is a contract piece — a "constant" backoff (e.g. just
-// base * 2^attempt with no jitter) would synchronise retry waves across
+// base * 2^attempt with no jitter) would synchronize retry waves across
 // clients, which full jitter exists to prevent.
 func TestBackoffWait_FullJitterInRange(t *testing.T) {
 	cfg := RetryConfig{MaxRetries: 4, MaxBackoff: 60 * time.Second}
@@ -906,7 +906,7 @@ func TestBackoffWait_RetryAfterIgnoredWhenDisabled(t *testing.T) {
 	got := tr.backoffWait(0, resp)
 	exp := time.Second // attempt=0 → exp=1s
 	if got >= exp {
-		t.Errorf("backoffWait with UseRetryAfter=false honoured Retry-After: got %v >= exp %v", got, exp)
+		t.Errorf("backoffWait with UseRetryAfter=false honored Retry-After: got %v >= exp %v", got, exp)
 	}
 }
 

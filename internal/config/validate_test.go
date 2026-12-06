@@ -171,7 +171,7 @@ func TestConfig_Validate_DisplayUnits(t *testing.T) {
 
 	bad := map[string]string{
 		"typo":       "metirc",
-		"wrong word": "metres",
+		"wrong word": "metres", //nolint:misspell // the British spelling is the input under test
 		"nonsense":   "furlongs",
 	}
 	for name, u := range bad {
@@ -474,7 +474,7 @@ func TestLoad_OverpassURL(t *testing.T) {
 
 // TestOverpassURL_Precedence pins config.OverpassURL's layers: a usable
 // PVMT_OVERPASS_URL wins over the file, the file over the default, and a nil
-// Config (no pvmt.toml) still honours the env.
+// Config (no pvmt.toml) still honors the env.
 func TestOverpassURL_Precedence(t *testing.T) {
 	const fileURL = "https://overpass.example.org/api/interpreter"
 	const envURL = "https://overpass.example.net/api/interpreter"

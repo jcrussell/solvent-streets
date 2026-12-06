@@ -90,11 +90,11 @@ func TestRegistry_FireRegistersItsMetric(t *testing.T) {
 	}
 }
 
-// TestResolve_ExplicitZeroIsHonoured: turnout_s = 0 and
+// TestResolve_ExplicitZeroIsHonored: turnout_s = 0 and
 // travel_threshold_s = 0 replace the registry defaults (travel time alone,
 // covered only at a station) rather than reading as "unset", while an
 // override that leaves a field unset keeps that field's default.
-func TestResolve_ExplicitZeroIsHonoured(t *testing.T) {
+func TestResolve_ExplicitZeroIsHonored(t *testing.T) {
 	spec := Registry["fire"]
 	got := Resolve(spec, []config.ServiceOverride{{Name: "fire", TurnoutS: new(0.0), TravelThresholdS: new(0.0)}})
 	if got.TurnoutS != 0 || got.TravelThresholdS != 0 || got.LegendBands()[0] != 0 {

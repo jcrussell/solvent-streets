@@ -244,11 +244,11 @@ func TestServicesCompute_CanceledSavesNothing(t *testing.T) {
 	}
 }
 
-// TestServicesCompute_ZeroTurnoutIsHonoured: [[services]] turnout_s = 0
+// TestServicesCompute_ZeroTurnoutIsHonored: [[services]] turnout_s = 0
 // stores travel time alone, so every hex comes out exactly the registry
 // turnout faster than with no override, rather than the 0 being read as
 // "unset" and the default staying in force.
-func TestServicesCompute_ZeroTurnoutIsHonoured(t *testing.T) {
+func TestServicesCompute_ZeroTurnoutIsHonored(t *testing.T) {
 	byHex := func(override []config.ServiceOverride) map[string]float64 {
 		t.Helper()
 		var saved []db.HexMetric
@@ -484,7 +484,7 @@ func TestServicesCompute_FreezesFacilitiesAndTurnout(t *testing.T) {
 }
 
 // TestServicesCompute_StationOutsideTheBoundaryServesEdgeHexes pins:
-// A neighbouring station 2 km west of the boundary,
+// A neighboring station 2 km west of the boundary,
 // 2.5 km from the city's own road, is routed in over the routing roads
 // fetched around the city and serves the west edge hexes. Without the
 // routing roads it is unplaced and reaches nothing.
@@ -497,7 +497,7 @@ func TestServicesCompute_StationOutsideTheBoundaryServesEdgeHexes(t *testing.T) 
 		store.ListFeaturesFunc = func(ctx context.Context, rt resource.Type) ([]db.Feature, error) {
 			switch {
 			case rt.IsFacility():
-				return []db.Feature{{ID: "osm:node:west", ResourceType: rt, Name: "Neighbour", SourceAPI: "overpass",
+				return []db.Feature{{ID: "osm:node:west", ResourceType: rt, Name: "Neighbor", SourceAPI: "overpass",
 					GeometryJSON: `{"type":"Point","coordinates":[-121.8030000,37.6805000]}`}}, nil
 			case rt == resource.TypeRoutingRoads && withRouting:
 				// Joins the city's road at its west end, a shared OSM node.

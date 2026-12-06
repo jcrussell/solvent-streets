@@ -849,7 +849,7 @@ func liangBarsky(a, b [2]float64, bbox [4]float64) (p, q [2]float64, ok bool) {
 	}
 	// Preserve the original endpoints when the parametric bounds are
 	// untouched — otherwise float multiplication drifts and the
-	// clipped endpoint stops exactly equalling the input point, which
+	// clipped endpoint stops exactly equaling the input point, which
 	// breaks downstream identity checks (chain continuation, ring
 	// closure).
 	if t0 == 0 {

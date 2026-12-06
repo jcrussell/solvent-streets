@@ -7,9 +7,9 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/geo"
 )
 
-// ServiceAreaPadM is how far beyond the city's boundary bbox, in metres,
+// ServiceAreaPadM is how far beyond the city's boundary bbox, in meters,
 // service facilities and the roads they are routed over are fetched, so a
-// neighbouring city's station just across the line can serve the edge hexes
+// neighboring city's station just across the line can serve the edge hexes
 // it is closest to. 5 km is the NFPA 1710 240 s first-engine travel time at
 // 75 km/h: a station farther out than that could reach an edge hex within
 // the threshold only by freeway. Facilities are never filtered back to the
@@ -18,7 +18,7 @@ import (
 const ServiceAreaPadM = 5000.0
 
 // FetchPadder is implemented by a Source fetched over the city's boundary
-// bbox grown by FetchPadM metres on every side (geo.PadBBox) rather than over
+// bbox grown by FetchPadM meters on every side (geo.PadBBox) rather than over
 // the bbox itself. Pavement is fetched unpadded: its stored results are
 // clipped to the boundary, but its feature counts and the inverted-boundary
 // gate are not.

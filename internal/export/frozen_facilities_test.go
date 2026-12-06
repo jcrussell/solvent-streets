@@ -15,7 +15,7 @@ import (
 )
 
 // TestBuildHexMetrics_MarkersAndLegendFromTheRun: the station markers and the
-// coverage legend come from the service run that produced the colours. A
+// coverage legend come from the service run that produced the colors. A
 // station moved or added after the compute, and a turnout_s edit, change
 // neither; the travel threshold, a presentation setting, still follows the
 // config.

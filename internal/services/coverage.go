@@ -10,7 +10,7 @@ import (
 // plus travel to the first road position inside the hex any facility reaches
 // (first arrival anywhere in the hex). A hex with no road inside it is timed
 // to the reachable road position nearest its interior point
-// (geo.Hex.InteriorXY: its centre, or for a boundary-clipped hex whose centre
+// (geo.Hex.InteriorXY: its center, or for a boundary-clipped hex whose center
 // fell outside, a point on what remains).
 type HexCoverage struct {
 	HexID    string
@@ -40,7 +40,7 @@ type Coverage struct {
 // and reports, per hex on the network, the total response seconds and which
 // facility arrives first. A hex is timed to the earliest-reached position on
 // any road inside it (Graph.PartsInside; motorway carriageways only pass
-// through), so a driveway or private service road nearest the hex centre,
+// through), so a driveway or private service road nearest the hex center,
 // joined to the streets far away, does not decide its time. A hex with no
 // reached road inside falls back to the reachable position nearest its
 // interior point (geo.Hex.InteriorXY) within HexSnapM.

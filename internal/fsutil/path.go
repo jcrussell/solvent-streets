@@ -50,7 +50,7 @@ func SafePath(base, input string) (string, error) {
 
 // ResolveOutputDir abs-resolves the user-supplied outputDir, follows
 // symlinks on its existing prefix, and rejects locations no export should
-// write into or clean, as a defence beside the export manifest: the filesystem root,
+// write into or clean, as a defense beside the export manifest: the filesystem root,
 // the user's home directory, the working directory, and any directory that
 // is or contains the working directory, the home directory or one of
 // protected (the directory of the config file, say). It allows an absolute
@@ -188,7 +188,7 @@ func WritableDir(path string) error {
 // of p, returning that resolved prefix joined with any non-existent
 // trailing components. Plain filepath.EvalSymlinks rejects non-existent
 // paths; this idiom is the documented workaround for "I'm about to
-// create this path, but I want it canonicalised first."
+// create this path, but I want it canonicalized first."
 func evalExistingSymlinks(p string) (string, error) {
 	p = filepath.Clean(p)
 	var trailing []string

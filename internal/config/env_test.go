@@ -9,7 +9,7 @@ import (
 )
 
 // clearOverrideEnv unsets every override variable for the test, so the
-// developer's shell cannot colour the result. t.Setenv registers the restore;
+// developer's shell cannot color the result. t.Setenv registers the restore;
 // it cannot itself unset.
 func clearOverrideEnv(t *testing.T) {
 	t.Helper()

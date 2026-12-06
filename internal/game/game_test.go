@@ -489,7 +489,7 @@ func TestStateJSONShape(t *testing.T) {
 		}
 	}
 	// The pregame projection owns the insolvency year, and the front-end
-	// colours hexes by band, so neither is in the live state.
+	// colors hexes by band, so neither is in the live state.
 	if _, ok := m["insolvency_year"]; ok {
 		t.Error("StateJSON carries insolvency_year")
 	}
@@ -886,7 +886,7 @@ func TestForecastBoundsHoldForNewAndTheProjection(t *testing.T) {
 		"cycle over 40":            func(c *Config) { c.TreatmentCycleYears = 41 },
 		"free tier":                func(c *Config) { c.CostTiers[0].CostPerSqM = 0 },
 		"inverted tier band":       func(c *Config) { c.CostTiers[0].MinPCI, c.CostTiers[0].MaxPCI = 90, 80 },
-		"unlabelled tier":          func(c *Config) { c.CostTiers[0].Label = "" },
+		"unlabeled tier":           func(c *Config) { c.CostTiers[0].Label = "" },
 		"negative cohort area":     func(c *Config) { c.Cohorts[0].Area = -1 },
 	}
 	for name, mutate := range cases {
@@ -949,7 +949,7 @@ func TestCostMultiplierLoadsEveryCost(t *testing.T) {
 }
 
 // TestOutOfFunds: the warning fires when nothing the brush would treat is
-// affordable. A sliver hex the map rounds to a fraction of a square metre does
+// affordable. A sliver hex the map rounds to a fraction of a square meter does
 // not hold it off, and each hex is priced at the tier its condition calls for.
 func TestOutOfFunds(t *testing.T) {
 	cfg := baseConfig()

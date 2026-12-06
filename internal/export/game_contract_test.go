@@ -37,7 +37,7 @@ func boardEntry(t *testing.T) CityEntry {
 	return entry
 }
 
-// playFiles is one city's three board files, marshalled as the export writes
+// playFiles is one city's three board files, marshaled as the export writes
 // them.
 type playFiles struct {
 	hexgrid, seed, forecast []byte

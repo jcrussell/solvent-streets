@@ -167,7 +167,7 @@ func TestOptions_Validate_ConfigDir(t *testing.T) {
 }
 
 // TestOptions_Validate_ExistingWithClean accepts the same existing dir
-// once --clean is passed. The Validate call also canonicalises OutputDir
+// once --clean is passed. The Validate call also canonicalizes OutputDir
 // (abs-resolved, symlinks followed) — assert that the resolved value
 // roundtrips through the field so downstream code reads the resolved
 // path, not the raw flag value.

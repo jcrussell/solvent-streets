@@ -44,7 +44,7 @@ func CityDataPrefix(slug string) string {
 
 // EmptyHexGrid is hexgrid.geojson for a city with no per-hex results. It
 // carries the file version: the page refuses a hex grid whose version it does
-// not recognise, which would turn "no hex stats yet" into a failed city load.
+// not recognize, which would turn "no hex stats yet" into a failed city load.
 func EmptyHexGrid() map[string]any {
 	return map[string]any{"type": "FeatureCollection", "v": HexGridFileVersion, "features": []any{}}
 }

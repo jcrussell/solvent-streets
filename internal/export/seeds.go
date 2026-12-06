@@ -47,7 +47,7 @@ type ForecastSeedJSON struct {
 	CityMaintainedArea float64 `json:"city_maintained_area"`
 	// CostTiers ships the BARE per-m2 schedule, unscaled by CostMultiplier. The
 	// browser renders these into the editable #tier-inputs, so scaling them
-	// here would show the user loaded prices in boxes labelled with the tier's
+	// here would show the user loaded prices in boxes labeled with the tier's
 	// own cost — and the WASM bridge would then apply CostMultiplier on top,
 	// pricing everything at multiplier^2. Tiers and multiplier travel separately
 	// and are combined exactly once, in TieredCostProjector.

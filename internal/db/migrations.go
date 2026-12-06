@@ -211,7 +211,7 @@ func migrateFS(ctx context.Context, d *sql.DB, source fs.FS, root string) error 
 	// Parse the numeric version prefix up front, then sort by the parsed
 	// integer (ascending) rather than lexically. Lexical order would run
 	// "10_*.sql" before "2_*.sql", applying dependency-ordered DDL
-	// backwards. Entries without a ".sql" suffix or a valid numeric
+	// backward. Entries without a ".sql" suffix or a valid numeric
 	// prefix are dropped here, before the sort.
 	type pending struct {
 		version int

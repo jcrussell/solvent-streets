@@ -53,7 +53,7 @@ test('the static markup names the configured horizon and initial PCI before any 
   assert.equal(text('pci-value'), pci);
 });
 
-test('a city with no forecast to read is labelled with the page horizon', async () => {
+test('a city with no forecast to read is labeled with the page horizon', async () => {
   const { $, flush } = load({
     data: {},
     config: (cfg) => { cfg.forecast_defaults.horizon_years = 17; cfg.forecast_seed = null; },

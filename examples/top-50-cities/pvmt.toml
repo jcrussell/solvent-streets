@@ -465,7 +465,7 @@ overpass = true
 # 48.
 [[cities]]
 name = "Tulsa, OK"
-# No current_budget (2026-11-18): the cited $20M is a modelling assumption for arterials only, not a published budget.
+# No current_budget (2026-11-18): the cited $20M is a modeling assumption for arterials only, not a published budget.
 #     https://www.cityoftulsa.org/media/7018/pci_presentation.pdf
 overpass = true
 # 416,209 residents

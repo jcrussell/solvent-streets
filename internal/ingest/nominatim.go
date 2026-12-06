@@ -28,7 +28,7 @@ var cityAddressTypes = map[string]bool{
 //
 // When no city-typed result has a polygon, it takes the first polygon of
 // any type and returns that result's addresstype as fallbackType, so the
-// caller can say the boundary may be a county or a neighbourhood.
+// caller can say the boundary may be a county or a neighborhood.
 // fallbackType is empty for a city-typed match.
 func FetchCityBoundary(ctx context.Context, client *http.Client, cityName string) (gjson, fallbackType string, err error) {
 	return fetchCityBoundary(ctx, client, nominatimBaseURL, cityName)

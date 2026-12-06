@@ -45,7 +45,7 @@ func snapshotLatest(t *testing.T, store Store, hash string) int64 {
 	return snap.ID
 }
 
-// roadsRun / fireRun / parkingRun write recognisable rows, so a read can
+// roadsRun / fireRun / parkingRun write recognizable rows, so a read can
 // tell which run they came from by the value. roadsRun writes two city rows
 // (total and one cohort class) and one hex row.
 func roadsRun(t *testing.T, store Store, area float64) func(int64) {

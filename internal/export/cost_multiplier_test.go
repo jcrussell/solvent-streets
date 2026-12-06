@@ -126,7 +126,7 @@ func TestCostMultiplier_ExportScalesDollarsOnly(t *testing.T) {
 // plus the multiplier as its own field. The browser renders those tiers into the
 // editable cost inputs and sends both back to the WASM bridge, which combines
 // them exactly once. Pre-scaling here would show the user loaded prices in
-// boxes labelled with the tier's own cost AND price the interactive line at
+// boxes labeled with the tier's own cost AND price the interactive line at
 // multiplier squared.
 func TestCostMultiplier_SeedShipsUnscaledTiers(t *testing.T) {
 	entry := fixtureEntry(t)

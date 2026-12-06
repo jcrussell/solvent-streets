@@ -1674,7 +1674,7 @@ func TestRunIngest_DisabledSourceFailsBeforeBoundary(t *testing.T) {
 
 // TestRunResourceForCity_FacilitiesFetchPaddedWithRoutingRoads pins:
 // A service's facilities are fetched over the boundary
-// bbox padded by resource.ServiceAreaPadM, so a neighbouring station just
+// bbox padded by resource.ServiceAreaPadM, so a neighboring station just
 // across the line exists, and the ingest also fetches the routing roads (a
 // companion) over the same padded bbox, so the graph reaches it. Each is
 // saved under its own type.

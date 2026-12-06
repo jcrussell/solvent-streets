@@ -51,7 +51,7 @@ func TestMetricSummary_StationsInsideAndOutside(t *testing.T) {
 			caveat: "Station list from OpenStreetMap may be incomplete: few stations inside the city for its population",
 		},
 		{
-			name:    "only a neighbour's station serves the city",
+			name:    "only a neighbor's station serves the city",
 			rows:    []db.HexMetric{fire(h[0], "osm:node:out", 300), fire(h[1], "osm:node:out", 400)},
 			outside: 1,
 			caveat:  "Station list from OpenStreetMap may be incomplete: no station inside the city serves it",

@@ -19,7 +19,7 @@ import (
 //
 // Berkeley is the anchor: it is the only city with a clean, independent
 // {budget, hold-steady $/m2-yr, paving cadence} triplet (docs/validation.md §6).
-// If the modelled break-even drifts away from its published $18.3M, either the
+// If the modeled break-even drifts away from its published $18.3M, either the
 // cost regime or the treatment cycle moved — those two are multiplicatively
 // confounded in the dollar figures, so this catches the product of them, which
 // is the thing that can actually be validated.
@@ -40,7 +40,7 @@ func TestEvaluate_BerkeleyMatchesItsPublishedFigure(t *testing.T) {
 		t.Fatal("Berkeley has no residual; it must be gated")
 	}
 	if math.Abs(*berkeley.Residual) > DefaultTolerance {
-		t.Errorf("Berkeley residual %+.1f%% exceeds ±%.0f%%: modelled %.0f vs published %.0f",
+		t.Errorf("Berkeley residual %+.1f%% exceeds ±%.0f%%: modeled %.0f vs published %.0f",
 			*berkeley.Residual*100, DefaultTolerance*100, berkeley.BreakEvenBudget, berkeley.PublishedBreakEvenBudget)
 	}
 

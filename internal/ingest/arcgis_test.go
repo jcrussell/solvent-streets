@@ -856,7 +856,7 @@ func TestFetch_DeduplicatesAcrossPages(t *testing.T) {
 // TestParseArcGISGeoJSON_LargeOBJECTIDPrecision pins UseNumber decoding:
 // an OBJECTID above 2^53 must keep full integer precision as the feature id /
 // dedupe key. Plain json.Unmarshal into `any` decodes numbers to float64, which
-// would round 9007199254740993 down to ...992 and collide with a neighbour.
+// would round 9007199254740993 down to ...992 and collide with a neighbor.
 func TestParseArcGISGeoJSON_LargeOBJECTIDPrecision(t *testing.T) {
 	const bigOID = "9007199254740993" // 2^53 + 1, not representable as float64
 	data := `{
@@ -1653,7 +1653,7 @@ func TestArcGISQuery_ProgressLabel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(progress.String(), "TIGERweb: fetched 2 features") {
-		t.Errorf("progress = %q, want it labelled TIGERweb", progress.String())
+		t.Errorf("progress = %q, want it labeled TIGERweb", progress.String())
 	}
 }
 

@@ -29,11 +29,11 @@ When reporting, please include:
 
 ## Disclosure Expectations
 
-- You will receive an acknowledgement within **5 business days** of your
+- You will receive an acknowledgment within **5 business days** of your
   report.
 - We aim to provide an initial assessment (accept / need-more-info /
   decline) within **14 days**, and to ship a fix or mitigation within
-  **90 days** of acknowledgement for accepted reports.
+  **90 days** of acknowledgment for accepted reports.
 - We coordinate disclosure with the reporter. Public advisories are
   published via [GitHub Security Advisories](https://github.com/jcrussell/solvent-streets/security/advisories)
   once a fix is released, and credit the reporter unless they request

@@ -39,7 +39,7 @@ export function fixtureDir() {
 function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
   // MapLibre GL, not Leaflet. app.js constructs `new maplibregl.Map(...)` at
   // top level and later swaps sources and layers on it, so this needs real
-  // behaviour rather than a no-op: updateHexGrid reads back the source it just
+  // behavior rather than a no-op: updateHexGrid reads back the source it just
   // added, and loadCityData tears layers down and rebuilds them.
   const sources = new Map();
   const layers = new Map();

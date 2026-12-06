@@ -115,16 +115,16 @@ test('Area-Weighted PCI weights each city by the area its PCI describes', async 
   assert.equal(headline(doc, CARD.pci), want.toFixed(0));
 });
 
-// The resource colours are the page config's
-// (PVMT_CONFIG.layer_colors, which also colours the map toggles), so the
+// The resource colors are the page config's
+// (PVMT_CONFIG.layer_colors, which also colors the map toggles), so the
 // Aggregate mix chart and Compare's stacked area chart cannot drift from them.
-test('the resource charts take their colours from the page config', async () => {
+test('the resource charts take their colors from the page config', async () => {
   const { win, get, chartsOn } = await page([city('Alpha'), city('Beta')]);
   const config = get('PVMT_CONFIG.layer_colors');
   for (const t of ['roads', 'parking', 'sidewalks']) {
-    assert.match(config[t], /^#[0-9a-f]{6}$/, `the page config has no ${t} colour`);
+    assert.match(config[t], /^#[0-9a-f]{6}$/, `the page config has no ${t} color`);
   }
-  // Recolour the config: charts drawn afterwards must follow it.
+  // Recolor the config: charts drawn afterward must follow it.
   Object.assign(config, { roads: '#010101', parking: '#020202', sidewalks: '#030303' });
   win.__charts.length = 0;
   win.renderAggregate([city('Alpha'), city('Beta')]);

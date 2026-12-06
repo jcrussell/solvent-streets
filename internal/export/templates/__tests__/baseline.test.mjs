@@ -1,7 +1,7 @@
 // Which scenario is "the baseline": Financials,
 // Materials and Compare all pick it by findBaseline, so a set that does not
 // list the baseline first still reads the baseline everywhere. And the Play
-// legend is drawn from the colours the Play map paints with.
+// legend is drawn from the colors the Play map paints with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
@@ -58,15 +58,15 @@ test('compare.json\'s stripped set is its only entry; a set with no baseline has
   assert.equal(win.findBaseline(null), null);
 });
 
-test('play: the legend ramp and gravel swatch are the map\'s colours', async () => {
+test('play: the legend ramp and gravel swatch are the map\'s colors', async () => {
   const { $, get } = load({ page: 'play', data: {} });
   const colors = get('BAND_COLORS');
   assert.equal(colors.length, 6);
 
   const ramp = $('#legend .legend-bar').style.backgroundImage.toLowerCase().replace(/\s+/g, '');
   assert.match(ramp, /^linear-gradient\(90deg,/);
-  // jsdom may hand colours back as rgb(); compare each stop through the
-  // same normalisation.
+  // jsdom may hand colors back as rgb(); compare each stop through the
+  // same normalization.
   const probe = $('#legend .gravel-swatch').ownerDocument.createElement('span');
   const norm = (c) => { probe.style.color = c; return probe.style.color.replace(/\s+/g, ''); };
   const stops = ramp.slice('linear-gradient(90deg,'.length, -1).match(/#[0-9a-f]{6}|rgb\([^)]*\)/g);

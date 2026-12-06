@@ -284,7 +284,7 @@ func closeBody(resp *http.Response) {
 
 // sleepCtx waits for d to elapse or ctx to be canceled, whichever happens
 // first. Returns ctx.Err() on cancellation, nil otherwise. This is how
-// the middlewares honour the "propagate ctx.Err() from the
+// the middlewares honor the "propagate ctx.Err() from the
 // inner transport" contract during their own waits.
 func sleepCtx(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
@@ -387,7 +387,7 @@ func isRetryableErr(err error) bool {
 // backoffWait computes the wait before the next attempt:
 // Bounded exponential backoff with full jitter.
 // wait ∈ [0, min(base * 2^attempt, MaxBackoff)). Retry-After (if
-// honoured and larger) overrides the jittered value but is still capped
+// honored and larger) overrides the jittered value but is still capped
 // by MaxBackoff so a hostile server cannot pin the client.
 //
 // Uses math/rand/v2 — auto-seeded since Go 1.22, so successive process

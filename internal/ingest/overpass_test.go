@@ -442,7 +442,7 @@ func TestCoordsToPolygonGeoJSON(t *testing.T) {
 // TestIsParseError_BodyTooLarge: an oversized response body
 // belongs to the "response unusable, shrink the bbox and retry" class that
 // fetchSplitting splits quadrants for. Both routes to the sentinel must be
-// recognised: this package's own ReadAllLimit call, and the cache transport's,
+// recognized: this package's own ReadAllLimit call, and the cache transport's,
 // which surfaces through client.Do wrapped in a *url.Error.
 func TestIsParseError_BodyTooLarge(t *testing.T) {
 	cases := map[string]error{

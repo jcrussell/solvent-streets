@@ -69,7 +69,7 @@ async function loadWithMetrics(url) {
   return h;
 }
 
-test('the Color-by selector lists the available derived metrics plus each stored metric, and the stats card summarises it', async () => {
+test('the Color-by selector lists the available derived metrics plus each stored metric, and the stats card summarizes it', async () => {
   const h = await loadWithMetrics();
   const { $, $$, win, get } = h;
   const opts = $$('#hex-metric option').map((o) => o.value);
@@ -158,7 +158,7 @@ test('selecting a metric paints discrete bands guarded for missing values, redra
   assert.equal(paint[0], 'case');
   assert.deepEqual(paint[1], ['has', 'metric_v'], 'a hex without a value must not hit the step expression');
   assert.equal(paint[2][0], 'step');
-  assert.equal(paint[2].length, 3 + 2 * fire.scale.bands.length, 'one colour per band');
+  assert.equal(paint[2].length, 3 + 2 * fire.scale.bands.length, 'one color per band');
 
   const fc = plain(win.buildBlendedHexFC());
   const byId = Object.fromEntries(fc.features.map((f) => [f.properties.hex_id, f.properties]));
@@ -170,7 +170,7 @@ test('selecting a metric paints discrete bands guarded for missing values, redra
 
   assert.equal($('#legend-title').textContent, $('#hex-metric').selectedOptions[0].textContent,
     'the legend is titled by the metric it keys');
-  // One label per band, centred under its colour block: "≤ first", ranges,
+  // One label per band, centered under its color block: "≤ first", ranges,
   // "> last"; the exact strings follow the fixture's resolved bands.
   const labels = $$('#legend .legend-labels span').map((s) => s.textContent);
   assert.equal(labels.length, fire.scale.bands.length + 1, 'one label per band');
@@ -275,7 +275,7 @@ test('Back across a city change restores the metric for the returned-to city', a
 });
 
 // Goldens: % Paved and fire paint and label through the same band path.
-// Colours resolve to '' in jsdom (no stylesheet), so the expression SHAPE
+// Colors resolve to '' in jsdom (no stylesheet), so the expression SHAPE
 // and stops are what is pinned. Every pavement hex carries metric_v ===
 // share, so the has-value guard never fires for % Paved.
 test('golden: % Paved paint bands, legend labels and definition', async () => {

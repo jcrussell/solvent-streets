@@ -17,7 +17,7 @@
 # boundary=administrative polygon. Checked 2026-11-14 for all 50 states.
 # Left out:
 #   - not incorporated, or OSM holds only a point: VA (a census-designated
-#     place), AR (a node), and the states where the name is a neighbourhood,
+#     place), AR (a node), and the states where the name is a neighborhood,
 #     hamlet or unincorporated community (AL, AZ, CA, CT, ID, IN, KS, MD,
 #     MS, MT, NC, NM, NV, OK, RI, TX, UT, WA, WV, WY);
 #   - ambiguous: PA and WI each have several Springfield townships or towns,

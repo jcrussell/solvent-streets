@@ -236,7 +236,7 @@ func faceAt(faces []coastFace, sub [][2]float64, side float64) int {
 	if n == 0 {
 		return -1
 	}
-	const off = 1e-7 // degrees, about a centimetre
+	const off = 1e-7 // degrees, about a centimeter
 	p := [2]float64{(a[0]+b[0])/2 - side*off*dy/n, (a[1]+b[1])/2 + side*off*dx/n}
 	for i, f := range faces {
 		if lonLatContains(f.polys, p) {

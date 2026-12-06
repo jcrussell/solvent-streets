@@ -3,7 +3,7 @@
 Each directory here holds a ready-to-run `pvmt.toml`, and each config's
 header comment says what it covers and which settings it demonstrates. They
 come in two kinds. Most are metro configs, covering one metro area so the
-dashboard's **Compare** tab can rank neighbouring cities against each other —
+dashboard's **Compare** tab can rank neighboring cities against each other —
 the question solvent-streets exists to answer. The rest are national rollups
 that pick cities by a category instead of by place, so Compare ranks cities
 that share a size, a role or a name across the whole country. To try one:

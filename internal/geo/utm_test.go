@@ -111,7 +111,7 @@ func TestUTMLonSpanExceeds(t *testing.T) {
 	}
 }
 
-// ProjectorForBoundary centres the projector on the boundary's bbox, and
+// ProjectorForBoundary centers the projector on the boundary's bbox, and
 // BBoxExceedsUTMZone flags a bbox wider than one zone.
 func TestProjectorForBoundary(t *testing.T) {
 	const gj = `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`

@@ -54,7 +54,7 @@ const (
 	FieldCohorts        = "cohorts"
 )
 
-// Inputs is everything a forecast run is parameterised by, in the form the
+// Inputs is everything a forecast run is parameterized by, in the form the
 // bounds are stated on.
 type Inputs struct {
 	// InitialPCI is the mean starting condition, in [0, MaxPCI].

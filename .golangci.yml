@@ -111,8 +111,14 @@ linters:
     gocognit:
       min-complexity: 20
     misspell:
-      # One spelling across messages and comments: "canceled", as the
+      # American English throughout, and one spelling of "canceled", as the
       # standard library's context.Canceled prints it.
+      locale: US
+      # OSM tag values are spelled as OSM spells them (parking=multi-storey,
+      # man_made=groyne).
+      ignore-rules:
+        - storey
+        - groyne
       extra-words:
         - typo: cancelled
           correction: canceled

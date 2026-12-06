@@ -138,7 +138,7 @@ func simplifyRing(ring [][2]float64, proj *UTMProjector, tolMeters float64, deci
 
 	// Rounding happens AFTER simplification and can itself degenerate a ring
 	// that passed the check above: RDP keeps vertices that are far from the
-	// chord but can still be centimetres apart, and at coarse precision those
+	// chord but can still be centimeters apart, and at coarse precision those
 	// collapse onto each other. A 4-coordinate ring with only 2 distinct points
 	// has zero area and draws as a spike, so re-check and step back to the
 	// unsimplified ring, then to the raw ring, rather than emitting it.
@@ -151,7 +151,7 @@ func simplifyRing(ring [][2]float64, proj *UTMProjector, tolMeters float64, deci
 	// Last resort: the raw input ring, emitted UNROUNDED, and deliberately so.
 	//
 	// unprojectAndRound's contract wants every path rounded, and this one
-	// cannot honour it. Reaching here means both checks above failed, which
+	// cannot honor it. Reaching here means both checks above failed, which
 	// takes a ring smaller than the coordinate precision itself (~1.1 m at
 	// decimals=5) — measured: a ~0.1 m ring at decimals=5 rounds to ONE
 	// distinct point. Any ring big enough to survive rounding here already

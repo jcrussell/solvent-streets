@@ -298,7 +298,7 @@ func TestCommandGroups_AllSubcommandsGrouped(t *testing.T) {
 
 	// Cobra's auto-injected help/completion commands carry no GroupID and
 	// surface under "Additional Commands" — that's the intended cobra
-	// behaviour, not a regression.
+	// behavior, not a regression.
 	exempt := map[string]bool{"help": true, "completion": true}
 	for _, sub := range cmd.Commands() {
 		if exempt[sub.Name()] {

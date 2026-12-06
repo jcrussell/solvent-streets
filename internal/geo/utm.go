@@ -61,9 +61,9 @@ func BBoxExceedsUTMZone(bbox [4]float64) bool {
 }
 
 // ProjectorForBoundary derives a boundary's bbox ([south, west, north, east])
-// and the UTM projector centred on it. It is the one derivation of a city's
+// and the UTM projector centered on it. It is the one derivation of a city's
 // projection: compute, export and the boundary-area and water-subtraction
-// maths all project through it, so their metres and hex ids agree.
+// math all project through it, so their meters and hex ids agree.
 func ProjectorForBoundary(boundaryGJSON string) ([4]float64, *UTMProjector, error) {
 	bbox, err := BBoxFromGeoJSON(boundaryGJSON)
 	if err != nil {

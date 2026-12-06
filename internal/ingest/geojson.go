@@ -8,7 +8,7 @@ import (
 )
 
 // coordDecimals is the precision ingest writes coordinates at: 7 decimal
-// degrees, about a centimetre and the precision OSM stores.
+// degrees, about a centimeter and the precision OSM stores.
 const coordDecimals = 7
 
 // errNonFiniteCoord is returned for a NaN or infinite coordinate, which

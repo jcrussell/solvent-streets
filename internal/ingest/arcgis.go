@@ -546,7 +546,7 @@ func repeatedPageOutcome(rawCount, maxRecordCount int, metaErr error) pageOutcom
 
 // fetchPage fetches one page of rows and reports the id of every row the
 // server returned (before geometry filtering, so its length is the raw row
-// count) and whether the server signalled that more rows remain
+// count) and whether the server signaled that more rows remain
 // (exceededTransferLimit).
 func (q *ArcGISQuery) fetchPage(ctx context.Context, client *http.Client, offset int) ([]ArcGISRow, []string, bool, bool, error) {
 	endpoint := q.Endpoint
@@ -622,7 +622,7 @@ func (q *ArcGISQuery) fetchPage(ctx context.Context, client *http.Client, offset
 	// Parse the body exactly ONCE into a combined envelope that carries the
 	// error, the features, and the exceededTransferLimit flag. The three
 	// concerns (error detection, feature parsing, pagination flag) are then
-	// derived from that single parse rather than re-unmarshalling the body
+	// derived from that single parse rather than re-unmarshaling the body
 	// three times.
 	page, err := parseArcGISPage(body)
 	if err != nil {
@@ -652,7 +652,7 @@ type arcgisErrorEnvelope struct {
 	Details []string `json:"details"`
 }
 
-// arcgisPage is the single combined shape an ArcGIS page body is unmarshalled
+// arcgisPage is the single combined shape an ArcGIS page body is unmarshaled
 // into. It carries every concern the caller needs — the error envelope, the
 // GeoJSON features, and the exceededTransferLimit pagination flag (which
 // f=geojson nests under top-level "properties", while some deployments emit it

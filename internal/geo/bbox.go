@@ -137,21 +137,21 @@ func CenterFromBBox(bbox [4]float64) (lon, lat float64) {
 // (110.574 km), and a degree of longitude at latitude φ is at least the
 // equatorial 111.32 km times cos φ.
 const (
-	metresPerDegreeLat      = 110574.0
-	metresPerDegreeLonEquat = 111320.0
+	metersPerDegreeLat      = 110574.0
+	metersPerDegreeLonEquat = 111320.0
 )
 
-// PadBBox grows a [south, west, north, east] bbox by at least m metres on
+// PadBBox grows a [south, west, north, east] bbox by at least m meters on
 // every side. The longitude pad is taken at the edge farther from the
 // equator, where a degree is shortest, so no side gets less than m; the
 // latitudes are clamped to ±90.
 func PadBBox(bbox [4]float64, m float64) [4]float64 {
-	dLat := m / metresPerDegreeLat
+	dLat := m / metersPerDegreeLat
 	lat := math.Max(math.Abs(bbox[0]), math.Abs(bbox[2]))
 	cos := math.Cos(lat * math.Pi / 180)
 	dLon := 180.0 // at a pole every longitude is within m
 	if cos > 1e-9 {
-		dLon = math.Min(180, m/(metresPerDegreeLonEquat*cos))
+		dLon = math.Min(180, m/(metersPerDegreeLonEquat*cos))
 	}
 	return [4]float64{
 		math.Max(-90, bbox[0]-dLat),

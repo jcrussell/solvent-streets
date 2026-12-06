@@ -218,7 +218,7 @@ initial_pci = 70
 		t.Error("quiet: growth_rate marked present, but this city never stated it")
 	}
 	if got := growthRateOf(t, cfg, "quiet"); got != 0.02 {
-		t.Errorf("quiet growth_rate = %v, want 0.02 — a neighbour's explicit zero must not leak", got)
+		t.Errorf("quiet growth_rate = %v, want 0.02 — a neighbor's explicit zero must not leak", got)
 	}
 }
 

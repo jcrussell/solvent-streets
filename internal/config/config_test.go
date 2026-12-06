@@ -623,7 +623,7 @@ func TestForecastDefaults_OneStep(t *testing.T) {
 		if got := fileHorizon(cfg); got != normalized.HorizonYears {
 			t.Errorf("%+v: fileHorizon = %d, NormalizeForecast years = %d", fc, got, normalized.HorizonYears)
 		}
-		// A field is labelled default exactly when the default step filled it.
+		// A field is labeled default exactly when the default step filled it.
 		for name, c := range map[string]struct {
 			filled bool
 			src    Source

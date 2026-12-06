@@ -36,7 +36,7 @@ expect pass ''
 
 expect fail 'ingest: page ArcGIS by exceededTransferLimit\n'
 expect fail 'test,docs: comma-joined types\n'
-expect fail 'Fix: capitalised type\n'
+expect fail 'Fix: capitalized type\n'
 expect fail 'fix:no space after colon\n'
 expect fail 'fix(): empty scope\n'
 expect fail 'fix(ingest) missing colon\n'

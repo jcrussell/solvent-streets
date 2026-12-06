@@ -284,7 +284,7 @@ func sourceConfigID(child *Config, incAbs string) string {
 // SourceDivergence compares against to explain a hash that differs from the
 // source's). A src that child itself pulled in through [[include]] arrives
 // already stamped with the file that declared it; that stamp is kept, so a
-// nested city never gets relabelled as the middle file's.
+// nested city never gets relabeled as the middle file's.
 func stampSource(dst *CityConfig, child *Config, src *CityConfig, configID string) {
 	if src.SourceConfigID != "" {
 		dst.SourceConfigID, dst.sourceInputs, dst.sourceServices = src.SourceConfigID, src.sourceInputs, src.sourceServices
@@ -461,7 +461,7 @@ func unionCalibration(existing *CityConfig, child *Config, src *CityConfig) (con
 //
 // Adopting the pair also moves the source identity (SourceConfigID and the
 // stamped compute inputs) onto src's config — that is the caller's job,
-// signalled by the return, and it is not optional. Hex ids come from the grid
+// signaled by the return, and it is not optional. Hex ids come from the grid
 // and the per-hex result rows join BY id, so the include that supplies the edge has to be the
 // include whose stored data is read. mergeIncludedCities stamps identity only
 // from the FIRST include, so without the move a backfilled edge would leave the

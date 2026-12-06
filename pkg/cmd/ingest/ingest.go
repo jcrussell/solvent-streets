@@ -748,7 +748,7 @@ func (s boundarySource) fetch(ctx context.Context, client *http.Client, cityName
 
 // nonCityBoundaryWarning is what ingest says when Nominatim had no
 // city-typed polygon for cityName and the boundary is the first polygon of
-// another type, which may be a county or a neighbourhood of the same name.
+// another type, which may be a county or a neighborhood of the same name.
 func nonCityBoundaryWarning(cityName, addressType string) string {
 	return fmt.Sprintf("boundary for %s: Nominatim has no city-typed polygon, so this is its first match, "+
 		"typed %q, which may not be the city; set [[cities]].boundary_relation_id to pin the right one",

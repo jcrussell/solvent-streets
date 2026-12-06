@@ -647,7 +647,7 @@ func TestTierIndexForPCI(t *testing.T) {
 }
 
 // TestSimulate_CostTierFollowsShownPCI: a year whose blended PCI rounds to
-// 70 on the site (69.995) is labelled with the band that starts at 70.
+// 70 on the site (69.995) is labeled with the band that starts at 70.
 func TestSimulate_CostTierFollowsShownPCI(t *testing.T) {
 	if got := ShownPCI(69.995); got != 70 {
 		t.Fatalf("ShownPCI(69.995) = %v, want 70", got)

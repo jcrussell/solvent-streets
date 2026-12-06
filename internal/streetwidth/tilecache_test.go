@@ -160,7 +160,7 @@ func TestProfileCached_SameBytesAsInTheSamplesOrder(t *testing.T) {
 	}
 }
 
-// TestProfileCached_AFailedCallLeavesNothing: a cancelled call leaves
+// TestProfileCached_AFailedCallLeavesNothing: a canceled call leaves
 // neither a grid nor its scratch file.
 func TestProfileCached_AFailedCallLeavesNothing(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
@@ -168,7 +168,7 @@ func TestProfileCached_AFailedCallLeavesNothing(t *testing.T) {
 	var asked atomic.Int64
 	dir := t.TempDir()
 	if _, err := ProfileCached(ctx, dir, texturedTiles(&asked), 19, texturedSamples(10)); !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want cancelled", err)
+		t.Fatalf("err = %v, want canceled", err)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {

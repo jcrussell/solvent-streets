@@ -157,7 +157,7 @@ func TestRunPrune_RemovesStaleEntriesAndReports(t *testing.T) {
 }
 
 // endsAcknowledged reports whether a plan block closes with a line of its
-// own after the indented rows: the acknowledgement that there is nothing to
+// own after the indented rows: the acknowledgment that there is nothing to
 // prune.
 func endsAcknowledged(plan string) bool {
 	lines := strings.Split(plan, "\n")

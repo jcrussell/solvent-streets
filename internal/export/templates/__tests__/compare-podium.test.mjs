@@ -108,7 +108,7 @@ function cycleBoard(h, c) {
 }
 const lbMedals = (block) => Array.from(block.querySelectorAll('.lb-row .lb-medal')).map((e) => e.textContent);
 const rowSlugs = (block) => Array.from(block.querySelectorAll('.lb-row'), (r) => r.getAttribute('data-slug'));
-// place reads an unmedalled row's marker as its number; a medal is NaN.
+// place reads an unmedaled row's marker as its number; a medal is NaN.
 const place = (marker) => (/^\d+\D*$/.test(marker) ? parseInt(marker, 10) : NaN);
 
 test('a Street Funding Gap row takes a medal only at a Solvency Score of 50', async () => {
@@ -143,7 +143,7 @@ test('Backlog-cycle medals follow the same floor', async () => {
 // That board sorts by insolvency year, not by score, so its leader can fail
 // the floor while the runner-up passes. Medals stop at the first city under
 // the floor: no silver without a gold, and no award.
-test('the backlog-cycle board shows no silver under an unmedalled leader', async () => {
+test('the backlog-cycle board shows no silver under an unmedaled leader', async () => {
   const alpha = city('alpha-ca', 40, 20);
   const ins = cycleBoard(await renderWith([alpha, city('beta-ca', 60, 12)]), alpha);
   assert.deepEqual(rowSlugs(ins), ['alpha-ca', 'beta-ca']);

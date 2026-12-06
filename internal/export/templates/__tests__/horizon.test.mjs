@@ -51,7 +51,7 @@ test('Financials: the deficit tile is read at the year its label names', async (
   assert.equal($('#hl-start-pci').textContent, '80', 'the tile does not start at the run\'s Initial PCI');
 });
 
-test('Financials: a seed without horizon_years is labelled with the series length', async () => {
+test('Financials: a seed without horizon_years is labeled with the series length', async () => {
   const seed = readFixture('forecast_seed.json');
   delete seed.horizon_years;
   const { win, $ } = await financials(seed);
@@ -110,7 +110,7 @@ test('a city that stops short shows its last year on both pages, flagged', async
   // Compare: the horizon-year bars beside the year-1 bars.
   const need = chartsOn('#compare-need-chart').at(-1);
   assert.ok(need, 'the need chart did not render');
-  assert.match(need.data.datasets[1].label, namesNumber(HORIZON), 'the need chart is not labelled with the horizon');
+  assert.match(need.data.datasets[1].label, namesNumber(HORIZON), 'the need chart is not labeled with the horizon');
   assert.deepEqual(Array.from(need.data.datasets[1].data), [full.annual_need, short.annual_need]);
 
   // Compare: the backlog leaderboard row. Each row shows its per-area

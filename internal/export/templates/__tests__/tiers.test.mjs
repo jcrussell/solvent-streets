@@ -1,7 +1,7 @@
 // Financials -> Advanced options cost-tier table: bad
 // input is caught inline, in display units, before it reaches the simulator,
 // and the table reads cleanly (rounded costs, 100 for the open top bound,
-// labelled inputs).
+// labeled inputs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
@@ -88,7 +88,7 @@ test('an inverted or overlapping range is flagged', async () => {
   assert.match(overlap, /\d+\u2013\d+/, 'the overlap does not name the shared range: ' + overlap);
 });
 
-test('costs show rounded, the open top shows 100, inputs are labelled', async () => {
+test('costs show rounded, the open top shows 100, inputs are labeled', async () => {
   const { $ } = await ready();
   const tiers = seedJSON.cost_tiers;
   tiers.forEach((t, i) => {

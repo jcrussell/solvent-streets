@@ -68,7 +68,7 @@ func TestRunOptionalSteps_RequiredFailureFailsTheRun(t *testing.T) {
 	}
 	got := runOptionalSteps(nil, ios, steps)
 	if !errors.Is(got, boom) || !strings.Contains(got.Error(), "fire ingest") {
-		t.Errorf("result %v; want the fire failure, labelled", got)
+		t.Errorf("result %v; want the fire failure, labeled", got)
 	}
 	if strings.Join(ran, ",") != "fire,census" {
 		t.Errorf("ran %v; want every step to run past the failure", ran)

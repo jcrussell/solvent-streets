@@ -160,7 +160,7 @@ func (r gcRow) ExportData(fields []string) map[string]any {
 // rows sweepable, which is what gc advertises.
 //
 // "overpass" is the asymmetric case, and it is asymmetric on purpose.
-// ingest.AllSources only started honouring city.Overpass recently; before that
+// ingest.AllSources only started honoring city.Overpass recently; before that
 // it appended OverpassSource unconditionally. `overpass` defaults to false and
 // validateCityFields accepts a city that sets arcgis_url and omits it entirely,
 // so a user who never touched the flag can hold a full set of legitimately

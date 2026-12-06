@@ -1745,7 +1745,7 @@ path = "../second/pvmt.toml"
 // Nothing covered both at once — a nested city that also reaches the merge path
 // — and there mergeExistingCity stamped identity from the file being folded in,
 // unconditionally. Livermore, declared in leaf and pulled through mid, came out
-// of `all` labelled as mid's: CityConfigID keys EnsureCity on a brand-new empty
+// of `all` labeled as mid's: CityConfigID keys EnsureCity on a brand-new empty
 // cities row, and CityHash pins every compute/serve/export lookup to a merged
 // hash no compute run ever wrote (no snapshot to export, or a blank city).
 //

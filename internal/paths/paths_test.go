@@ -114,7 +114,7 @@ func TestResolveIgnoresRelativeXDG(t *testing.T) {
 			t.Errorf("%s = %q, want an absolute path", name, d)
 		}
 	}
-	// Ignored, not honoured: the spec-compliant fallback is the $HOME default.
+	// Ignored, not honored: the spec-compliant fallback is the $HOME default.
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Skipf("no home dir: %v", err)

@@ -495,9 +495,9 @@ const (
 // formatted with maximumFractionDigits: 0, so this is display-identical.
 func roundMoney(v float64) float64 { return geo.RoundTo(v, 0) }
 
-// roundArea rounds to whole square metres. Areas are displayed in acres or km2
+// roundArea rounds to whole square meters. Areas are displayed in acres or km2
 // to one decimal (1 acre ~ 4047 m2), so 1 m2 granularity is far below anything
-// visible, and area_pct is self-normalising over the same rounded values.
+// visible, and area_pct is self-normalizing over the same rounded values.
 func roundArea(v float64) float64 { return geo.RoundTo(v, 0) }
 
 // roundMaterials rounds masses to the kilogram and oil to a hundredth of a

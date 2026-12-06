@@ -300,7 +300,7 @@ test('the hex popup groups pavement, people and services', async () => {
   clickHex(h, 'hex:0:0');
   const p = popup(h);
   assert.ok(p.querySelector('h3').textContent.trim().length > 0, 'the popup has no heading');
-  assert.equal(p.querySelector('h3').id, p.getAttribute('aria-labelledby'), 'the dialog is not labelled by its heading');
+  assert.equal(p.querySelector('h3').id, p.getAttribute('aria-labelledby'), 'the dialog is not labeled by its heading');
   assert.doesNotMatch(p.textContent, /hex:0:0/, 'the popup shows the internal hex id');
   // Land is the first listed resource's area over its share: 3000 m² of
   // parking at 0.7 is a 4,286 m² hex, 1.1 acres. Roads and parking

@@ -75,12 +75,12 @@ func TestBBoxFromGeoJSON_AntimeridianCrossing(t *testing.T) {
 }
 
 // PadBBox grows every side by at least the distance asked, measured in
-// projected metres, and clamps at the poles.
+// projected meters, and clamps at the poles.
 func TestPadBBox(t *testing.T) {
 	bbox := [4]float64{37.62, -121.85, 37.72, -121.69} // Livermore-ish
 	p := PadBBox(bbox, 5000)
 	proj := NewUTMProjector(-121.77, 37.67)
-	// dist is the projected metres between two lon/lat points.
+	// dist is the projected meters between two lon/lat points.
 	dist := func(lon0, lat0, lon1, lat1 float64) float64 {
 		x0, y0 := proj.ToProjected(lon0, lat0)
 		x1, y1 := proj.ToProjected(lon1, lat1)

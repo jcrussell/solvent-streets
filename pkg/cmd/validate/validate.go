@@ -63,12 +63,12 @@ const (
 	statusContext = "context"
 )
 
-// Result is one city's modelled-vs-published comparison. Emitted verbatim by
+// Result is one city's modeled-vs-published comparison. Emitted verbatim by
 // --json so a downstream consumer gets the same numbers the table shows.
 type Result struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
-	// BreakEvenBudget is the modelled smallest constant annual budget that
+	// BreakEvenBudget is the modeled smallest constant annual budget that
 	// holds the network steady, with the treatment cycle applied.
 	BreakEvenBudget float64 `json:"break_even_budget"`
 	// BreakEvenPerSqM is BreakEvenBudget / area — the figure §6's anchor is expressed
@@ -80,7 +80,7 @@ type Result struct {
 	// named for it. Zero means "not published"; those rows are reported for
 	// context and are not gated.
 	PublishedBreakEvenBudget float64 `json:"published_break_even_budget,omitempty"`
-	// Residual is (modelled - published) / published against PublishedBreakEvenBudget.
+	// Residual is (modeled - published) / published against PublishedBreakEvenBudget.
 	// Nil when the city publishes no hold-steady figure.
 	Residual *float64 `json:"residual,omitempty"`
 	// Status is one of "pass", "fail", "context". "context" means there was
@@ -271,7 +271,7 @@ func evaluateCity(c referenceCity, tolerance float64) Result {
 		res.Status = statusPass
 	} else {
 		res.Status = statusFail
-		res.Note = fmt.Sprintf("modelled %s vs published %s",
+		res.Note = fmt.Sprintf("modeled %s vs published %s",
 			fmtDollars(breakEven), fmtDollars(c.PublishedBreakEvenBudget))
 	}
 	return res

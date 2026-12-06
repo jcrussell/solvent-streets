@@ -163,7 +163,7 @@ func TestInputsValidate_NamesAndFormat(t *testing.T) {
 	in = validInputs()
 	in.CostTiers[0].Label = ""
 	if got, want := in.Validate(nil).Error(), "cost_tiers[0]: label must not be empty"; got != want {
-		t.Errorf("unlabelled tier error = %q, want %q", got, want)
+		t.Errorf("unlabeled tier error = %q, want %q", got, want)
 	}
 }
 

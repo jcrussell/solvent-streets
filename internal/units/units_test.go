@@ -157,7 +157,7 @@ func TestIsKnown(t *testing.T) {
 		}
 	}
 	// Empty is unset (not known); typos and unrelated words are rejected.
-	unknown := []string{"", "furlongs", "SI", "metirc", "metres"}
+	unknown := []string{"", "furlongs", "SI", "metirc", "metres"} //nolint:misspell // the British spelling is the input under test
 	for _, s := range unknown {
 		if IsKnown(s) {
 			t.Errorf("IsKnown(%q) = true, want false", s)

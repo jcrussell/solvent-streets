@@ -18,7 +18,7 @@ type CostTier struct {
 }
 
 // Default tier labels, shared by the cost and material schedules. The
-// export page colours a tier by these names (DEFAULT_TIER_LABELS in
+// export page colors a tier by these names (DEFAULT_TIER_LABELS in
 // internal/export/templates/app.js), so keep the two in step.
 const (
 	TierPreventive     = "preventive"
