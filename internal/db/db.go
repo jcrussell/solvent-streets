@@ -1,14 +1,18 @@
 package db
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -176,6 +180,10 @@ type SnapshotPart struct {
 	Part       string    `json:"part"`
 	RunID      int64     `json:"run_id"`
 	ComputedAt time.Time `json:"computed_at"`
+	// Inputs maps each input the part's run read to the digest it had then,
+	// as LatestPart.Inputs does. Filled by Store.ViewSnapshot alone; the
+	// lists leave it nil.
+	Inputs map[string]string `json:"-"`
 }
 
 type City struct {
@@ -224,6 +232,14 @@ func (r GCReport) Total() int {
 type Store interface {
 	UpsertFeatures(ctx context.Context, resourceType resource.Type, features []Feature, sourceAPIs []string) error
 	ListFeatures(ctx context.Context, resourceType resource.Type) ([]Feature, error)
+	// ReplaceFeatureAttributes replaces every stored value of attribute for
+	// resourceType with rows (none deletes them all) and refreshes the
+	// attribute's input digest (AttributeInput), in one transaction. A row
+	// CheckFeatureAttributes refuses fails the whole call.
+	ReplaceFeatureAttributes(ctx context.Context, resourceType resource.Type, attribute string, rows []FeatureAttribute) error
+	// ListFeatureAttributes returns the live values of attribute for
+	// resourceType, ordered by feature id, whatever the view is pinned to.
+	ListFeatureAttributes(ctx context.Context, resourceType resource.Type, attribute string) ([]FeatureAttribute, error)
 	// SaveCityMetrics writes city-wide measures for runID, in one
 	// transaction. Every row is stored under runID regardless of its own
 	// RunID. Rows are write-once: a (metric, subject, class) the run already
@@ -517,6 +533,29 @@ func Open(ctx context.Context, path string) (retStore *RootStore, retErr error) 
 	return &RootStore{db: db}, nil
 }
 
+// OpenReadOnly opens the existing database at path for reading only: it
+// creates nothing, runs no migration and writes no data (SQLite may still
+// open a WAL database's -wal and -shm files), so it can read a
+// database another pvmt is using. A database of a schema generation Open
+// would refuse is refused. A test that measures rules over a real corpus
+// (internal/corpustest) reads through it.
+func OpenReadOnly(ctx context.Context, path string) (*RootStore, error) {
+	if strings.Contains(path, "?") {
+		return nil, fmt.Errorf("open sqlite: db path must not contain '?': %q", path)
+	}
+	if _, err := os.Stat(path); err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	if err := probeGeneration(ctx, path); err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	d, err := sql.Open("sqlite", readOnlyURI(path, 5000))
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	return &RootStore{db: d}, nil
+}
+
 // EnsureCity inserts or retrieves a city by (slug, configID), returning
 // its ID. Two configs that share a slug (e.g. both define a city named
 // "Austin") get distinct city_ids when they have distinct config IDs,
@@ -576,6 +615,170 @@ func (r *RootStore) ListCities(ctx context.Context) ([]City, error) {
 // WAL mode (set at open time) allows concurrent readers.
 func (r *RootStore) ForCity(id int64) Store {
 	return &sqliteStore{db: r.db, cityID: id}
+}
+
+// CityRoads is one city's stored roads, as a reader across the cities of
+// every config takes them (RootStore.CityRoads).
+type CityRoads struct {
+	// Roads are the stored roads in id order, decoded as Store.ListFeatures
+	// decodes them.
+	Roads []Feature
+	// Boundary is the city's boundary as GeoJSON.
+	Boundary string
+	// Digest names the stored roads: it changes when a road is added,
+	// dropped, moved or tagged anew. It is a sha256 in hex over each road's
+	// source, id, tags and geometry as stored, in (source, id) order, each
+	// part after its length. A street draw records it to tell later whether
+	// the roads it drew from are still the stored ones.
+	Digest string
+}
+
+// ErrNoStoredRoads says a city has no roads stored under its slug.
+var ErrNoStoredRoads = errors.New("no roads stored")
+
+// cityRoadsType is the resource CityRoads reads.
+const cityRoadsType = resource.TypeRoads
+
+// CityRoads returns every stored road of the city whose slug is slug, with
+// its boundary and the roads' digest. It is the street draw's reader
+// (internal/streetwidth), which reads cities by slug rather than through one
+// config's city-scoped Store. A slug of no city with roads is an error
+// wrapping ErrNoStoredRoads, and so is one that more than one config's city
+// holds roads under.
+func (r *RootStore) CityRoads(ctx context.Context, slug string) (CityRoads, error) {
+	// The city first, then its roads by the table's key: joined in one
+	// query, SQLite reads every city's features to find one city's.
+	ids, err := r.cityIDsWithSlug(ctx, slug)
+	if err != nil {
+		return CityRoads{}, err
+	}
+	var out CityRoads
+	var cityID int64
+	held := 0
+	for _, id := range ids {
+		roads, digest, err := r.cityRoads(ctx, id)
+		if err != nil {
+			return CityRoads{}, err
+		}
+		if len(roads) > 0 {
+			out.Roads, out.Digest, cityID = roads, digest, id
+			held++
+		}
+	}
+	switch held {
+	case 0:
+		return CityRoads{}, fmt.Errorf("city %q: %w", slug, ErrNoStoredRoads)
+	case 1:
+	default:
+		return CityRoads{}, fmt.Errorf("city %q: %d cities are stored under that slug", slug, held)
+	}
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT geometry_json FROM city_boundaries WHERE city_id = ?`, cityID).Scan(&out.Boundary); err != nil {
+		return CityRoads{}, fmt.Errorf("city %q boundary: %w", slug, err)
+	}
+	return out, nil
+}
+
+// cityIDsWithSlug are the ids of the cities stored under slug: one for each
+// config that has such a city.
+func (r *RootStore) cityIDsWithSlug(ctx context.Context, slug string) ([]int64, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id FROM cities WHERE slug = ? ORDER BY id`, slug)
+	if err != nil {
+		return nil, fmt.Errorf("query: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // best-effort close; rows.Err is checked below
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// cityRoads reads the stored roads of one city in id order, and their
+// digest (CityRoads.Digest).
+func (r *RootStore) cityRoads(ctx context.Context, cityID int64) ([]Feature, string, error) {
+	var raw []storedRoad
+	roads, err := listFeatures(ctx, r.db, cityID, cityRoadsType, func(f Feature, tags string, geometry []byte) {
+		raw = append(raw, storedRoad{f.SourceAPI, f.ID, tags, geometry})
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	return roads, roadsDigest(raw), nil
+}
+
+// CityRoadsDigest is CityRoads(ctx, slug).Digest, read without decoding the
+// roads, with the same errors.
+func (r *RootStore) CityRoadsDigest(ctx context.Context, slug string) (string, error) {
+	ids, err := r.cityIDsWithSlug(ctx, slug)
+	if err != nil {
+		return "", err
+	}
+	var digest string
+	held := 0
+	for _, id := range ids {
+		raw, err := r.storedRoads(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		if len(raw) > 0 {
+			digest = roadsDigest(raw)
+			held++
+		}
+	}
+	switch held {
+	case 0:
+		return "", fmt.Errorf("city %q: %w", slug, ErrNoStoredRoads)
+	case 1:
+		return digest, nil
+	default:
+		return "", fmt.Errorf("city %q: %d cities are stored under that slug", slug, held)
+	}
+}
+
+// storedRoad is one road's row as stored, the parts its digest is over.
+type storedRoad struct {
+	source, id, tags string
+	geometry         []byte
+}
+
+// storedRoads reads one city's roads as stored, undecoded.
+func (r *RootStore) storedRoads(ctx context.Context, cityID int64) ([]storedRoad, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT source_api, id, tags, geometry FROM features WHERE city_id = ? AND resource_type = ?`, cityID, cityRoadsType)
+	if err != nil {
+		return nil, fmt.Errorf("query roads: %w", err)
+	}
+	defer func() { _ = rows.Close() }() // best-effort close; rows.Err is checked below
+	var raw []storedRoad
+	for rows.Next() {
+		var row storedRoad
+		if err := rows.Scan(&row.source, &row.id, &row.tags, &row.geometry); err != nil {
+			return nil, fmt.Errorf("scan road: %w", err)
+		}
+		raw = append(raw, row)
+	}
+	return raw, rows.Err()
+}
+
+// roadsDigest is CityRoads.Digest over raw, in any order.
+func roadsDigest(raw []storedRoad) string {
+	slices.SortFunc(raw, func(a, b storedRoad) int {
+		return cmp.Or(strings.Compare(a.source, b.source), strings.Compare(a.id, b.id))
+	})
+	h := sha256.New()
+	for _, row := range raw {
+		// Each part with its length before it, so no two rows read as one.
+		for _, part := range [][]byte{[]byte(row.source), []byte(row.id), []byte(row.tags), row.geometry} {
+			_, _ = fmt.Fprintf(h, "%d:", len(part)) // a hash's Write does not fail
+			_, _ = h.Write(part)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // Close closes the underlying database connection.

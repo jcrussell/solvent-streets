@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 // TestWithSnapshot_GoneFailsEveryRead: a view pinned to a snapshot that was
@@ -160,5 +162,50 @@ func TestWithRuns(t *testing.T) {
 	}
 	if _, err := pinned.ListCityMetrics(ctx, []string{"roads"}); !errors.Is(err, ErrSnapshotGone) {
 		t.Errorf("swept run: err = %v, want ErrSnapshotGone", err)
+	}
+}
+
+// TestViewSnapshot_PartInputs: the snapshot a view reads carries the digests
+// each part's run recorded, so a reader can tell whether a layer is still
+// stored as the snapshot read it. The lists leave them out.
+func TestViewSnapshot_PartInputs(t *testing.T) {
+	ctx := context.Background()
+	_, store, _ := openInputsStore(t)
+	parts := map[string]int64{}
+	for producer, inputs := range map[string]map[string]string{
+		"roads":   {InputBoundary: "b1", "roads": "r1"},
+		"parking": nil,
+	} {
+		run, err := store.CreateRun(ctx, producer, "h", inputs)
+		if err != nil {
+			t.Fatalf("CreateRun(%s): %v", producer, err)
+		}
+		parts[producer] = run.ID
+	}
+	if err := store.CommitLatest(ctx, "h", testEpoch, parts); err != nil {
+		t.Fatal(err)
+	}
+	id := snapshotLatest(t, store, "h")
+
+	snap, err := store.WithSnapshot(id, "").ViewSnapshot(ctx)
+	if err != nil || snap == nil || len(snap.Parts) != 2 {
+		t.Fatalf("ViewSnapshot = (%+v, %v), want two parts", snap, err)
+	}
+	got := map[string]map[string]string{}
+	for _, p := range snap.Parts {
+		got[p.Part] = p.Inputs
+	}
+	want := map[string]map[string]string{"roads": {InputBoundary: "b1", "roads": "r1"}, "parking": {}}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("part inputs (-want +got):\n%s", diff)
+	}
+	list, err := store.ListSnapshots(ctx)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("ListSnapshots = (%+v, %v)", list, err)
+	}
+	for _, p := range list[0].Parts {
+		if p.Inputs != nil {
+			t.Errorf("ListSnapshots filled %s's inputs: %v", p.Part, p.Inputs)
+		}
 	}
 }

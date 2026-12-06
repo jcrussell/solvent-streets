@@ -69,6 +69,7 @@ func (l Level) AtHex() bool { return l == Hex || l == Both }
 const (
 	UnitCount                   = "count"
 	UnitShare                   = "share" // a proportion in 0..1
+	UnitMeters                  = "m"
 	UnitSquareMeters            = "m2"
 	UnitSeconds                 = "s"
 	UnitDollars                 = "usd"
@@ -81,7 +82,7 @@ const (
 
 // units is every unit a Def may declare.
 var units = []string{
-	UnitCount, UnitShare, UnitSquareMeters, UnitSeconds, UnitDollars,
+	UnitCount, UnitShare, UnitMeters, UnitSquareMeters, UnitSeconds, UnitDollars,
 	UnitPerSquareMeter, UnitPerYear, UnitSquareMetersPerResident,
 	UnitDollarsPerResident, UnitDollarsPerSquareMeter,
 }
@@ -120,27 +121,42 @@ func (d Def) Validate() error {
 	if d.Description == "" {
 		return fmt.Errorf("metric: %s has no description", d.Key)
 	}
-	segs := strings.Split(d.Key, "_")
+	if err := CheckKey(d.Key, d.Unit); err != nil {
+		return fmt.Errorf("metric: %w", err)
+	}
+	return nil
+}
+
+// CheckKey checks a stored key against the naming rule for a value of unit:
+// lowercase snake_case, with the unit kept out of the key (it belongs in the
+// declaration, and the stored value is canonical), but for a duration, which
+// ends in _s, and a proportion, which ends in _share. The feature-attribute
+// catalog (internal/featattr) holds its keys to the same rule.
+func CheckKey(key, unit string) error {
+	if !keyRe.MatchString(key) {
+		return fmt.Errorf("key %q must be lowercase snake_case", key)
+	}
+	segs := strings.Split(key, "_")
 	for i, s := range segs {
 		if s == "s" && i != len(segs)-1 {
-			return fmt.Errorf("metric: %s: %q is a unit and only ends a duration's key", d.Key, s)
+			return fmt.Errorf("%s: %q is a unit and only ends a duration's key", key, s)
 		}
 		if s == "sqm" && i > 0 && segs[i-1] == "per" {
 			continue
 		}
 		if slices.Contains(unitWords, s) {
-			return fmt.Errorf("metric: %s carries the unit %q in its key; the unit is %q and belongs in Unit", d.Key, s, d.Unit)
+			return fmt.Errorf("%s carries the unit %q in its key; the unit is %q and belongs in Unit", key, s, unit)
 		}
 	}
 	last := segs[len(segs)-1]
-	if (last == "s") != (d.Unit == UnitSeconds) {
-		return fmt.Errorf("metric: %s: a duration (unit %q) ends in _s, and only a duration does", d.Key, UnitSeconds)
+	if (last == "s") != (unit == UnitSeconds) {
+		return fmt.Errorf("%s: a duration (unit %q) ends in _s, and only a duration does", key, UnitSeconds)
 	}
-	if (last == "share") != (d.Unit == UnitShare) {
-		return fmt.Errorf("metric: %s: a proportion (unit %q) ends in _share, and only a proportion does", d.Key, UnitShare)
+	if (last == "share") != (unit == UnitShare) {
+		return fmt.Errorf("%s: a proportion (unit %q) ends in _share, and only a proportion does", key, UnitShare)
 	}
-	if slices.Contains(segs, "per") && !strings.Contains(d.Unit, "/") {
-		return fmt.Errorf("metric: %s is named as a rate but its unit %q is not one", d.Key, d.Unit)
+	if slices.Contains(segs, "per") && !strings.Contains(unit, "/") {
+		return fmt.Errorf("%s is named as a rate but its unit %q is not one", key, unit)
 	}
 	return nil
 }

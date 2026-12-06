@@ -581,7 +581,48 @@ func (s *sqliteStore) ViewSnapshot(ctx context.Context) (*SnapshotCity, error) {
 		}
 		return nil, s.snapshotGone()
 	}
+	if err := fillPartInputs(ctx, s.db, snaps[0].Parts); err != nil {
+		return nil, err
+	}
 	return &snaps[0], nil
+}
+
+// fillPartInputs sets each part's Inputs from the digests its run recorded
+// (run_inputs); a run that read none gets an empty map.
+func fillPartInputs(ctx context.Context, q queryer, parts []SnapshotPart) error {
+	if len(parts) == 0 {
+		return nil
+	}
+	byRun := make(map[int64]map[string]string, len(parts))
+	args := make([]any, len(parts))
+	for i, p := range parts {
+		byRun[p.RunID] = map[string]string{}
+		args[i] = p.RunID
+	}
+	// placeholders is only "?,?,..."; every run id is a bound parameter.
+	query := `SELECT run_id, input, digest FROM run_inputs WHERE run_id IN (` + placeholders(len(parts)) + `)`
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("query snapshot run inputs: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			run           int64
+			input, digest string
+		)
+		if err := rows.Scan(&run, &input, &digest); err != nil {
+			return fmt.Errorf("scan snapshot run input: %w", err)
+		}
+		byRun[run][input] = digest
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range parts {
+		parts[i].Inputs = byRun[parts[i].RunID]
+	}
+	return nil
 }
 
 // ResolveSnapshot returns the id of the snapshot named name when it covers

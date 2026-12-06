@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync/atomic"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -26,40 +27,42 @@ var _ db.Store = (*MockStore)(nil)
 // Tests that assert the empty-path JSON shape (nil -> `null` vs
 // `[]`) must therefore use a real in-memory store, not this mock.
 type MockStore struct {
-	UpsertFeaturesFunc    func(context.Context, resource.Type, []db.Feature, []string) error
-	ListFeaturesFunc      func(context.Context, resource.Type) ([]db.Feature, error)
-	SaveCityMetricsFunc   func(context.Context, int64, []db.CityMetric) error
-	ListCityMetricsFunc   func(context.Context, []string) ([]db.CityMetric, error)
-	SaveHexMetricsFunc    func(context.Context, int64, []db.HexMetric) error
-	ListHexMetricsFunc    func(context.Context, string, string) ([]db.HexMetric, error)
-	HasHexMetricFunc      func(context.Context, string, []string) (bool, error)
-	SaveRunFacilitiesFunc func(context.Context, int64, []db.RunFacility) error
-	ListRunFacilitiesFunc func(context.Context, string) ([]db.RunFacility, error)
-	CreateRunFunc         func(context.Context, string, string, map[string]string) (*db.Run, error)
-	DiscardRunFunc        func(context.Context, int64) error
-	CommitLatestFunc      func(context.Context, string, map[string]int64) error
-	LatestComputeFunc     func(context.Context, string) ([]db.LatestPart, error)
-	ListSnapshotsFunc     func(context.Context) ([]db.SnapshotCity, error)
-	ResolveSnapshotFunc   func(context.Context, string) (int64, error)
-	ViewSnapshotFunc      func(context.Context) (*db.SnapshotCity, error)
-	WithSnapshotFunc      func(id int64, name string) db.Store
-	WithLatestComputeFunc func(string) db.Store
-	WithRunsFunc          func([]int64) db.Store
-	GCScanFunc            func(context.Context, []string) (*db.GCReport, error)
-	GCSweepFunc           func(context.Context, []string) (*db.GCReport, error)
-	InputStatesFunc       func(context.Context) ([]db.InputState, error)
-	InputDigestsFunc      func(context.Context, ...string) (map[string]string, error)
-	SaveBoundaryFunc      func(context.Context, string, string) error
-	GetBoundaryFunc       func(context.Context) (string, error)
-	StatsFunc             func(context.Context, resource.Type) (*db.StatusInfo, error)
-	IngestHistoryFunc     func(context.Context) ([]db.IngestHistory, error)
-	CloseFunc             func() error
+	UpsertFeaturesFunc           func(context.Context, resource.Type, []db.Feature, []string) error
+	ListFeaturesFunc             func(context.Context, resource.Type) ([]db.Feature, error)
+	ReplaceFeatureAttributesFunc func(context.Context, resource.Type, string, []db.FeatureAttribute) error
+	ListFeatureAttributesFunc    func(context.Context, resource.Type, string) ([]db.FeatureAttribute, error)
+	SaveCityMetricsFunc          func(context.Context, int64, []db.CityMetric) error
+	ListCityMetricsFunc          func(context.Context, []string) ([]db.CityMetric, error)
+	SaveHexMetricsFunc           func(context.Context, int64, []db.HexMetric) error
+	ListHexMetricsFunc           func(context.Context, string, string) ([]db.HexMetric, error)
+	HasHexMetricFunc             func(context.Context, string, []string) (bool, error)
+	SaveRunFacilitiesFunc        func(context.Context, int64, []db.RunFacility) error
+	ListRunFacilitiesFunc        func(context.Context, string) ([]db.RunFacility, error)
+	CreateRunFunc                func(context.Context, string, string, map[string]string) (*db.Run, error)
+	DiscardRunFunc               func(context.Context, int64) error
+	CommitLatestFunc             func(context.Context, string, map[string]int64) error
+	LatestComputeFunc            func(context.Context, string) ([]db.LatestPart, error)
+	ListSnapshotsFunc            func(context.Context) ([]db.SnapshotCity, error)
+	ResolveSnapshotFunc          func(context.Context, string) (int64, error)
+	ViewSnapshotFunc             func(context.Context) (*db.SnapshotCity, error)
+	WithSnapshotFunc             func(id int64, name string) db.Store
+	WithLatestComputeFunc        func(string) db.Store
+	WithRunsFunc                 func([]int64) db.Store
+	GCScanFunc                   func(context.Context, []string) (*db.GCReport, error)
+	GCSweepFunc                  func(context.Context, []string) (*db.GCReport, error)
+	InputStatesFunc              func(context.Context) ([]db.InputState, error)
+	InputDigestsFunc             func(context.Context, ...string) (map[string]string, error)
+	SaveBoundaryFunc             func(context.Context, string, string) error
+	GetBoundaryFunc              func(context.Context) (string, error)
+	StatsFunc                    func(context.Context, resource.Type) (*db.StatusInfo, error)
+	IngestHistoryFunc            func(context.Context) ([]db.IngestHistory, error)
+	CloseFunc                    func() error
 
 	// CityMetrics and HexMetrics are the rows the default result methods
 	// read and write: SaveCityMetrics / SaveHexMetrics append (tagged with
 	// the run), and the List / Has methods filter them, ordered like the real
 	// store. Seed them with internal/results' row builders. Snapshots are not
-	// modelled: every row is visible.
+	// modeled: every row is visible.
 	CityMetrics []db.CityMetric
 	HexMetrics  []db.HexMetric
 
@@ -73,6 +76,11 @@ type MockStore struct {
 	// the facilities its run recorded. The default SaveRunFacilities files
 	// rows under the producer the default CreateRun gave the run.
 	Facilities map[string][]db.RunFacility
+
+	// Attributes is what the default feature-attribute methods read and
+	// write, keyed by db.AttributeInput. The default replace also files a
+	// digest of the rows under the same key in Digests, "" for none.
+	Attributes map[string][]db.FeatureAttribute
 
 	// Attempts is what the default RecordIngestAttempts appends to.
 	Attempts []db.IngestAttempt
@@ -93,6 +101,47 @@ func (m *MockStore) ListFeatures(ctx context.Context, rt resource.Type) ([]db.Fe
 		return m.ListFeaturesFunc(ctx, rt)
 	}
 	return []db.Feature{}, nil
+}
+
+// ReplaceFeatureAttributes delegates to ReplaceFeatureAttributesFunc if set,
+// otherwise checks rows as the real store does and replaces Attributes'
+// entry, ordered by feature id.
+func (m *MockStore) ReplaceFeatureAttributes(ctx context.Context, rt resource.Type, attribute string, rows []db.FeatureAttribute) error {
+	if m.ReplaceFeatureAttributesFunc != nil {
+		return m.ReplaceFeatureAttributesFunc(ctx, rt, attribute, rows)
+	}
+	if err := db.CheckFeatureAttributes(rt, attribute, rows); err != nil {
+		return err
+	}
+	key := db.AttributeInput(rt, attribute)
+	if m.Attributes == nil {
+		m.Attributes = map[string][]db.FeatureAttribute{}
+	}
+	if m.Digests == nil {
+		m.Digests = map[string]string{}
+	}
+	sorted := slices.Clone(rows)
+	slices.SortFunc(sorted, func(a, b db.FeatureAttribute) int { return cmp.Compare(a.FeatureID, b.FeatureID) })
+	m.Attributes[key] = sorted
+	var digest strings.Builder
+	for _, r := range sorted {
+		represents := ""
+		if r.Represents != nil {
+			represents = fmt.Sprint(*r.Represents)
+		}
+		fmt.Fprintf(&digest, "%s=%v/%s/%s/%d/%s;", r.FeatureID, r.Value, r.Method, r.Source, r.ObservedAt.Unix(), represents)
+	}
+	m.Digests[key] = digest.String()
+	return nil
+}
+
+// ListFeatureAttributes delegates to ListFeatureAttributesFunc if set,
+// otherwise returns Attributes' entry (non-nil).
+func (m *MockStore) ListFeatureAttributes(ctx context.Context, rt resource.Type, attribute string) ([]db.FeatureAttribute, error) {
+	if m.ListFeatureAttributesFunc != nil {
+		return m.ListFeatureAttributesFunc(ctx, rt, attribute)
+	}
+	return append([]db.FeatureAttribute{}, m.Attributes[db.AttributeInput(rt, attribute)]...), nil
 }
 
 // SaveCityMetrics delegates to SaveCityMetricsFunc if set, otherwise

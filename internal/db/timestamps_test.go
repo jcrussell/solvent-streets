@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
@@ -23,6 +24,10 @@ func TestTimestamps_EveryWriterStoresInteger(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
+	if err := store.ReplaceFeatureAttributes(ctx, resource.TypeRoads, featattr.Width,
+		[]FeatureAttribute{{FeatureID: "w1", Value: 9, Method: featattr.MethodRead, Source: "test", ObservedAt: now}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.RecordIngestAttempts(ctx, []IngestAttempt{{Input: "roads", Source: "overpass", StartedAt: now, FinishedAt: now, Outcome: IngestOK}}); err != nil {
 		t.Fatal(err)
 	}

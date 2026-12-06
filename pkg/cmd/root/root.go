@@ -11,6 +11,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/all"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/attributes"
 	cachecmd "github.com/jcrussell/solvent-streets/pkg/cmd/cache"
 	censuscmd "github.com/jcrussell/solvent-streets/pkg/cmd/census"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/checksite"
@@ -302,6 +303,7 @@ func addSubcommands(cmd *cobra.Command, f *cmdutil.Factory) {
 	addGroupedCommand(cmd, servicescmd.NewCmdServices(f), groupResource)
 	addGroupedCommand(cmd, censuscmd.NewCmdCensus(f), groupResource)
 	addGroupedCommand(cmd, all.NewCmdAll(f), groupResource)
+	addGroupedCommand(cmd, attributes.NewCmdAttributes(f), groupResource)
 
 	addGroupedCommand(cmd, snapshots.NewCmdSnapshots(f), groupPublish)
 	addGroupedCommand(cmd, export.NewCmdExport(f, nil), groupPublish)

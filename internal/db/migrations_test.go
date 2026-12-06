@@ -45,6 +45,7 @@ func TestColdMigration_SchemaShape(t *testing.T) {
 			"city_boundaries",
 			"city_inputs",
 			"city_metrics",
+			"feature_attributes",
 			"features",
 			"hex_metrics",
 			"ingest_attempts",
@@ -82,6 +83,7 @@ func TestColdMigration_SchemaShape(t *testing.T) {
 		scoped := []string{
 			"city_boundaries",
 			"city_inputs",
+			"feature_attributes",
 			"features",
 			"runs",
 			"snapshot_boundaries",
@@ -129,14 +131,15 @@ func TestColdMigration_SchemaShape(t *testing.T) {
 	})
 
 	t.Run("cold migration records the latest schema version", func(t *testing.T) {
-		// Generation 1 is a single squashed 001_init.sql, so the highest
-		// recorded schema_version is 1. Bump this when an additive 002 lands.
+		// Generation 1 is the squashed 001_init.sql and the additive
+		// migrations after it; 002 adds feature_attributes. Bump this with
+		// each new migration.
 		var version int
 		if err := root.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_version`).Scan(&version); err != nil {
 			t.Fatalf("schema_version: %v", err)
 		}
-		if version != 1 {
-			t.Errorf("schema_version = %d; want 1 (the squashed 001_init.sql)", version)
+		if version != 2 {
+			t.Errorf("schema_version = %d; want 2 (002_feature_attributes.sql)", version)
 		}
 	})
 
@@ -363,6 +366,30 @@ func TestQueryPlan_FeaturesStatements(t *testing.T) {
 			}
 			if !strings.Contains(plan, "SEARCH features USING PRIMARY KEY (city_id=? AND resource_type=?") &&
 				!strings.Contains(plan, "SEARCH city_inputs USING INDEX sqlite_autoindex_city_inputs_1 (city_id=? AND input=?)") {
+				t.Errorf("query %q does not seek the primary key:\n%s", query, plan)
+			}
+			if strings.Contains(plan, "SCAN ") || strings.Contains(plan, "USE TEMP B-TREE") {
+				t.Errorf("query %q scans or sorts:\n%s", query, plan)
+			}
+		})
+	}
+}
+
+// TestQueryPlan_AttributeStatements is TestQueryPlan_FeaturesStatements for
+// feature_attributes: the replace's delete and the list (which the digest
+// reads through) seek the primary key's (city, resource, attribute) prefix,
+// and the list's ORDER BY feature_id comes from key order.
+func TestQueryPlan_AttributeStatements(t *testing.T) {
+	ctx := context.Background()
+	root, err := Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatalf("Open(context.Background(), :memory:): %v", err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	for name, query := range map[string]string{"replace": sqlDeleteAttributes, "list in id order": sqlListAttributes} {
+		t.Run(name, func(t *testing.T) {
+			plan := queryPlan(t, ctx, root.db, query)
+			if !strings.Contains(plan, "SEARCH feature_attributes USING PRIMARY KEY (city_id=? AND resource_type=? AND attribute=?") {
 				t.Errorf("query %q does not seek the primary key:\n%s", query, plan)
 			}
 			if strings.Contains(plan, "SCAN ") || strings.Contains(plan, "USE TEMP B-TREE") {
@@ -599,7 +626,7 @@ func TestMigrateFS_AcceptsCustomFS(t *testing.T) {
 // TestMigrateFS_NumericVersionOrder: migrations must
 // apply in ascending numeric version order, not lexical filename order.
 // Lexically "10_*.sql" < "2_*.sql", so a lexical sort would run version 10
-// before version 2 and apply dependency-ordered DDL backwards. Here
+// before version 2 and apply dependency-ordered DDL backward. Here
 // migration 10 ALTERs a column that migration 2 creates the table for; if
 // they run out of numeric order, migration 10 fails. We also assert the
 // recorded schema_version rows are in ascending order.
@@ -1083,7 +1110,8 @@ var releasedMigrations = struct {
 }{
 	generation: 1,
 	files: map[string]string{
-		"001_init.sql": "5094ecbc4740ae79a6d3dd967cdf354288befc0554c5a2ba4ca89df06d56c1aa",
+		"001_init.sql":               "5094ecbc4740ae79a6d3dd967cdf354288befc0554c5a2ba4ca89df06d56c1aa",
+		"002_feature_attributes.sql": "cb1e3b330d214fd616265b8ef9b5992ea09aee1f0b341b6c0e419300bee5e606",
 	},
 }
 
