@@ -490,7 +490,7 @@ func TestCheckSite_SizeBudgetBreachWarns(t *testing.T) {
 // TestCheckSite_SizeBudgetIsWorstCityNotMean is the regression that the budget
 // mechanism exists for. One bloated city must breach even when the tree average
 // stays comfortably under, because a mean moves the wrong way: it lets an
-// outlier hide behind its neighbours, and adding cities would un-trip an
+// outlier hide behind its neighbors, and adding cities would un-trip an
 // existing breach rather than surfacing it.
 //
 // The fixture is deliberately built so the two readings disagree. Exactly one
@@ -703,7 +703,7 @@ func buildValidRootSite(t *testing.T) string {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(dir, "cities.json"), `[{"slug":"demo","name":"Demo"}]`)
-	writeFile(t, filepath.Join(dir, "compare.json"), `{"v":1,"cities":[]}`)
+	writeFile(t, filepath.Join(dir, "compare.json"), fmt.Sprintf(`{"v":%d,"cities":[]}`, export.CompareFileVersion))
 	writeDataDir(t, filepath.Join(dir, "cities", "demo", "data"), 0.525, 50000)
 
 	return dir
@@ -760,7 +760,7 @@ func addMultiCityExample(t *testing.T, dir, exSlug, citySlug string, totalPaved,
 	writeFile(t, filepath.Join(exDir, "index.html"),
 		`<html><head><script src="../wasm_exec.js"></script></head><body>map</body></html>`)
 	writeFile(t, filepath.Join(exDir, "cities.json"), `[{"slug":"`+citySlug+`","name":"Demo"}]`)
-	writeFile(t, filepath.Join(exDir, "compare.json"), `{"v":1,"cities":[]}`)
+	writeFile(t, filepath.Join(exDir, "compare.json"), fmt.Sprintf(`{"v":%d,"cities":[]}`, export.CompareFileVersion))
 	writeDataDir(t, filepath.Join(exDir, "cities", citySlug, "data"), pavedShare, totalPaved)
 }
 

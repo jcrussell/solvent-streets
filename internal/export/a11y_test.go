@@ -38,6 +38,8 @@ func TestDashboardTablistAria(t *testing.T) {
 	}{
 		{"map-tab-btn", "map-tab", "true", "0"},
 		{"financials-tab-btn", "financials-tab", "false", "-1"},
+		{"materials-tab-btn", "materials-tab", "false", "-1"},
+		{"data-tab-btn", "data-tab", "false", "-1"},
 		{"compare-tab-btn", "compare-tab", "false", "-1"},
 		{"aggregate-tab-btn", "aggregate-tab", "false", "-1"},
 		{"config-tab-btn", "config-tab", "false", "-1"},
@@ -53,10 +55,20 @@ func TestDashboardTablistAria(t *testing.T) {
 			t.Errorf("panel %q missing", tc.panelID)
 			continue
 		}
-		labelledBy := `role="tabpanel" aria-labelledby="` + tc.id + `"`
-		if !strings.Contains(out, labelledBy) {
+		labeledBy := `role="tabpanel" aria-labelledby="` + tc.id + `"`
+		if !strings.Contains(out, labeledBy) {
 			t.Errorf("panel %q missing role=tabpanel aria-labelledby=%q", tc.panelID, tc.id)
 		}
+	}
+
+	// The Data tab's sections are a tablist of their own. Its buttons and
+	// panels must not be page tabs: app.js selects .tab-btn and .tab-content
+	// across the whole document.
+	if !regexp.MustCompile(`class="subtab-list" id="data-views" role="tablist" aria-label="[^"]+"`).MatchString(out) {
+		t.Error("the Data tab's sections are not a named tablist")
+	}
+	if n := len(regexp.MustCompile(`class="tab-btn[ "]`).FindAllString(out, -1)); n != len(tabs) {
+		t.Errorf("%d .tab-btn buttons, want the %d page tabs and no sub-tab among them", n, len(tabs))
 	}
 }
 
@@ -151,7 +163,7 @@ func TestDashboardCompareChartLabels(t *testing.T) {
 		// Canvas aria-labels are static HTML (not updated by JS), so they are
 		// kept horizon-agnostic; the visible <h3> titles carry the dynamic
 		// "N-Year" label set in renderCompare().
-		`id="compare-cost-chart" role="img" aria-label="Cost Trajectory chart"`,
+		`id="compare-cost-chart" role="img" aria-label="Deferred backlog trajectory chart"`,
 		`id="compare-need-chart" role="img" aria-label="Year 1 vs final-year Maintenance Need chart"`,
 	}
 	for _, s := range wantChartLabels {
@@ -243,7 +255,7 @@ func TestCitySelectorOptgroups(t *testing.T) {
 		t.Errorf("expected one Bay Area filter option, got %d", n)
 	}
 	if n := strings.Count(out, `<option value="state:CA">CA</option>`); n != 1 {
-		t.Errorf("expected one state:CA filter option labelled CA, got %d", n)
+		t.Errorf("expected one state:CA filter option labeled CA, got %d", n)
 	}
 	if tagFilterHidden(group) {
 		t.Error("the two-value group filter must not be hidden")

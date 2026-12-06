@@ -36,3 +36,14 @@ test('the cohort table follows the scope toggle', async () => {
   await flush();
   assert.equal(totalBacklog(doc), money(sum(roads.city_baseline.final_cohorts)));
 });
+
+test('under every owner\'s scope the solvency headline says it is still the city-maintained streets', async () => {
+  const { win, doc, flush } = load({ data: fullData });
+  await flush();
+  win.selectScope('city', { push: false });
+  await flush();
+  assert.equal(doc.getElementById('headline-scope-note'), null);
+  win.selectScope('all', { push: false });
+  await flush();
+  assert.match(doc.getElementById('headline-scope-note').textContent, /maintains, which its budget pays for; the charts and tiles below cover every owner/);
+});

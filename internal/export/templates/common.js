@@ -14,6 +14,7 @@ window.PvmtCommon = (function () {
     // Compact money units, largest first: the divisor, its suffix and the
     // decimals shown at that magnitude.
     const MONEY_UNITS = [
+        { div: 1e12, suffix: 'T', decimals: 2 },
         { div: 1e9, suffix: 'B', decimals: 2 },
         { div: 1e6, suffix: 'M', decimals: 1 },
         { div: 1e3, suffix: 'K', decimals: 1 },
@@ -26,7 +27,7 @@ window.PvmtCommon = (function () {
 
     /**
      * compactDollars renders a non-negative amount at its magnitude:
-     * billions to two decimals, millions and thousands to one, and whole
+     * trillions and billions to two decimals, millions and thousands to one, and whole
      * dollars below $1,000. An amount that would round up to 1000 of a unit
      * is shown in the next unit ($999,960 is "$1.0M", not "$1000.0K").
      * @param {number} abs

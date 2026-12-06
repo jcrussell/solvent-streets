@@ -127,8 +127,8 @@
         /* Color legend — bottom right */
         #legend { padding: 10px 14px; font-size: 11px; }
         #legend .legend-title { font-weight: 600; margin-bottom: 6px; color: #9aa4b2; }
-        /* The bar's ramp and the gravel swatch's colour are set by game.js
-           (paintLegend) from the colours the map paints with. */
+        /* The bar's ramp and the gravel swatch's color are set by game.js
+           (paintLegend) from the colors the map paints with. */
         #legend .legend-bar { width: 170px; height: 12px; border-radius: 3px; }
         #legend .legend-labels { display: flex; justify-content: space-between; margin-top: 3px; color: #9aa4b2; }
         #legend .gravel-key { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
@@ -291,7 +291,7 @@
 
     <div class="panel" id="start-overlay">
         <div class="headline">Solvent Streets</div>
-        <div class="sub">Keep the network solvent through the horizon.</div>
+        <div class="sub">Keep the streets from reaching their tipping point before the horizon.</div>
         <label id="horizon-label">Horizon</label>
         <div class="row-buttons" id="horizon-buttons" role="group" aria-labelledby="horizon-label">
             {{range .GameHorizons}}<button class="btn" type="button" aria-pressed="false" data-horizon="{{.}}">{{.}}y</button>
@@ -300,6 +300,7 @@
         </div>
         <label for="start-budget-slider" style="margin-top:16px">Annual budget: <span class="ctrl-value" id="start-budget-value"></span>/yr</label>
         <input type="range" id="start-budget-slider" min="0" max="100" value="50" step="1" style="width:100%">
+        <div id="start-budget-note" class="sub" hidden></div>
         <div id="start-projection">&mdash;</div>
         <div id="start-no-match" hidden role="status">No cities match these filters. Clear them to pick a city to play.</div>
         <button class="btn" id="start-btn" type="button">Start</button>

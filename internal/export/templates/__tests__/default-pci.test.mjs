@@ -66,6 +66,12 @@ test('the Financials headline names an assumed PCI', async () => {
   const detail = h.$('#solvency-headline .default-pci-detail');
   assert.ok(detail, 'the headline does not flag the assumed PCI');
   assert.ok(detail.textContent.includes('(' + seedJSON.initial_pci + ')'), 'the assumed PCI is not named: ' + detail.textContent);
+  // The note's dagger marks the figure it explains: the PCI tile's start.
+  assert.ok(detail.textContent.startsWith('†'));
+  h.win.fillTiles('hl', { years: [{ pci: 70, annual_spend: 0, deferred_backlog: 0 }] }, 0, Number(seedJSON.initial_pci));
+  assert.equal(h.$('#hl-start-pci').textContent, Math.round(seedJSON.initial_pci) + '†');
+  h.win.fillTiles('hl', { years: [{ pci: 70, annual_spend: 0, deferred_backlog: 0 }] }, 0, 99);
+  assert.equal(h.$('#hl-start-pci').textContent, '99', 'a PCI the reader set is not the assumed one');
 
   const cited = await ready(forecastJSON, 'https://example.test/index.html?tab=financials');
   cited.win.renderSolvencyHeadline();

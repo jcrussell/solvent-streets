@@ -61,7 +61,7 @@ test('the stats panel says a missing layer is unavailable instead of showing 0',
 });
 
 // unrankedCard is the city's Infrastructure Index card, asserted unranked:
-// muted, without a place, and labelled as the page describes its gaps.
+// muted, without a place, and labeled as the page describes its gaps.
 /** @param {any} win @param {any} c */
 function unrankedCard(win, c) {
   const card = win.document.querySelector(`#infra-cards .score-card[data-slug="${c.slug}"]`);
@@ -190,4 +190,26 @@ test('Compare keeps a city with partial roads out of City Ownership and its awar
   // A partial layer is described differently from a missing one.
   assert.ok(win.unrankedLabel(alpha).includes('roads'), win.unrankedLabel(alpha));
   assert.notEqual(win.unrankedLabel(alpha), win.unrankedLabel({ missing: alpha.partial, partial: [] }));
+});
+
+// A layer with features but no area reads as none mapped, as a missing one
+// does, not as a card of zeros.
+test('a layer with no area is shown as none mapped, not 0.0', async () => {
+  const zero = (stats) => stats.map((s) => (s.resource_type === 'parking' ? { ...s, area: 0, parking_spaces: 0 } : s));
+  const { cards } = await panel({ ...metaJSON, stats: zero(metaJSON.stats), city_stats: zero(metaJSON.city_stats) }, 'parking');
+  assert.equal(cards.length, 1);
+  assert.ok(cards[0].classList.contains('missing-card'));
+  assert.match(cards[0].textContent, /None mapped with any area/);
+});
+
+test('under the city scope a layer only other owners have reads as none the city maintains', async () => {
+  const zero = (stats) => stats.map((s) => (s.resource_type === 'parking' ? { ...s, area: 0, parking_spaces: 0 } : s));
+  assert.ok(metaJSON.stats.find((s) => s.resource_type === 'parking').area > 0, 'fixture: every owner has parking');
+  const { cards } = await panel({ ...metaJSON, city_stats: zero(metaJSON.city_stats) }, 'parking');
+  assert.equal(cards.length, 1);
+  assert.match(cards[0].textContent, /None maintained by the city/);
+  // A layer the city has no row for at all is not dropped from the panel.
+  const noRow = await panel({ ...metaJSON, city_stats: metaJSON.city_stats.filter((s) => s.resource_type !== 'parking') }, 'parking');
+  assert.equal(noRow.cards.length, 1);
+  assert.match(noRow.cards[0].textContent, /None maintained by the city/);
 });

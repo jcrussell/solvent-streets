@@ -217,7 +217,9 @@ test('a city never a full cycle behind reads the horizon it stays within, explai
   assert.equal(crossing.textContent, h.win.inYearsText(12));
   assert.equal(crossing.querySelector('[title]'), null);
   assert.notEqual(never.textContent, h.win.inYearsText(horizon), 'a city that never crosses reads as one crossing in the last year');
-  // inYearsText counts years, singular for one.
-  assert.match(h.win.inYearsText(12), /\b12\b/);
-  assert.notEqual(h.win.inYearsText(1).replace('1', ''), h.win.inYearsText(2).replace('2', ''));
+  // inYearsText counts years from the snapshot, whose own year is forecast
+  // year 1 (as the Financials headline dates it), singular for one.
+  assert.equal(h.win.inYearsText(12), 'In 11 yrs');
+  assert.equal(h.win.inYearsText(2), 'In 1 yr');
+  assert.equal(h.win.inYearsText(1), 'This year');
 });

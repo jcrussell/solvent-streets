@@ -90,7 +90,7 @@ func aggregatePerResourceStats(ctx context.Context, entries []CityEntry) ([]Stat
 			summed[t] = sum
 		}
 	}
-	if stats := statsFromTotals(summed); stats != nil {
+	if stats := statsFromTotals(summed, resource.ScopeAll); stats != nil {
 		return stats, nil
 	}
 	return []StatJSON{}, nil

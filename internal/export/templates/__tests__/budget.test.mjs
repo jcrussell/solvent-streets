@@ -70,7 +70,7 @@ test('the anchors show today and hold-steady, and snap the budget', async () => 
   assert.equal($('#budget-slider').max, '1500', 'the range runs to 150% of hold steady');
   assert.equal($('#budget-slider').value, budgetAt(TODAY), 'the thumb is not at today\'s budget');
   // Notches every 25%, named in percent with their dollars on hover; 100% is
-  // labelled by the hold-steady button, in dollars.
+  // labeled by the hold-steady button, in dollars.
   const notches = Array.from(win.document.querySelectorAll('.budget-notch'), (n) => n.textContent);
   assert.deepEqual(notches, ['0%', '25%', '50%', '75%', '', '125%', '150%']);
   assert.ok(win.document.querySelector('.budget-notch.hold').title.includes('$30.0M'));
@@ -108,10 +108,11 @@ test('?budget= seeds the slider and a drag writes it back', async () => {
   assert.equal(new URL(win.location.href).searchParams.get('budget'), '9000000');
 });
 
-test('the solvency headline follows the cost multiplier', async () => {
+test('the solvency headline stays on the city\'s data and a line follows the cost multiplier', async () => {
   const { win, doc } = await ready();
   const headline = () => doc.getElementById('solvency-headline').textContent;
   assert.match(headline(), /\$30\.0M/, 'the headline is not the live figure');
+  assert.equal(doc.getElementById('headline-your-settings'), null, 'at the city\'s settings there is no "your settings" line');
   // It leads with the share of the hold-steady budget today's funds: $20M of $30M.
   assert.equal(win.fundedShareText(TODAY, HOLD), '66%');
   assert.equal(doc.querySelector('#solvency-headline .lead .num').textContent, '66%', 'the headline leads with the share funded');
@@ -124,12 +125,14 @@ test('the solvency headline follows the cost multiplier', async () => {
     new RegExp('\\b' + (win.forecastYearOne() + win.financialsHorizon() - 1) + '\\b'));
 
   drag(win, '#multiplier-slider', '2');
-  assert.match(headline(), /\$60\.0M/, 'the headline ignored the multiplier');
-  // The basis note carries the slider's multiplier, and does not attribute
-  // it to the city's config (which it marks up as <code>).
-  const basis = doc.getElementById('cost-regime-note');
-  assert.match(basis.querySelector('strong').textContent, /\b2\.0\b/, 'the basis note must carry the multiplier');
-  assert.equal(basis.querySelector('code'), null, 'a slider multiplier was attributed to the config');
+  // The claim about the city does not move with a hypothetical: its lead
+  // and detail still read the city's figures and its calibration note.
+  assert.equal(doc.querySelector('#solvency-headline .lead .num').textContent, '66%', 'the headline followed the slider');
+  assert.doesNotMatch(doc.querySelector('#solvency-headline .detail').textContent, /\$60\.0M/);
+  assert.match(doc.getElementById('cost-regime-note').textContent, /^Calibrated against real city pavement budgets/);
+  // The slider's effect is its own line, said to be the reader's settings.
+  assert.match(doc.getElementById('headline-your-settings').textContent,
+    /^With your settings, holding the streets steady would take \$60\.0M a year, of which today’s budget covers 33%\.$/);
 
   // The headline probe is roads-only at today's budget, worst-first.
   const probe = win.__simCalls.filter((c) => c.solvency && c.annual_budget === TODAY).at(-1);
@@ -275,7 +278,7 @@ test('a range grown past 150% labels the ends and 100% without crowding', async 
   assert.equal(labels[0], '0%');
   assert.ok(win.document.querySelector('.budget-notch.hold:not(.quiet)'), '100% must keep its notch');
   const notches = win.document.querySelectorAll('.budget-notch');
-  assert.equal(labels.at(-1), notches[notches.length - 1].textContent, 'the end of the range must be labelled');
+  assert.equal(labels.at(-1), notches[notches.length - 1].textContent, 'the end of the range must be labeled');
   assert.ok(labels.length <= 8, `${labels.length} labels crowd the track: ${labels}`);
   const pcts = Array.from(win.document.querySelectorAll('.budget-notch:not(.quiet)'),
     (n) => (n.classList.contains('hold') ? 100 : parseInt(n.textContent, 10)));
@@ -312,4 +315,21 @@ test('the spend tile names the budget when part of it buys nothing', async () =>
   const full = h.$('#hl-spend-sub').textContent;
   assert.ok(full.trim().length > 0);
   assert.doesNotMatch(full, /\$/, 'a fully spent budget is still set against the spend: ' + full);
+});
+
+// Full Funding and Do Nothing answer the same question as Today's budget:
+// once Initial PCI or the multiplier moves off the city's data, the
+// reference set is re-simulated at the controls' settings, and back at the
+// city's own it is the exported set again.
+test('the reference lines follow Initial PCI and the multiplier', async () => {
+  const { win } = await ready();
+  const refs = () => win.__simCalls.filter((c) => c.scenarios);
+  const before = refs().length;
+  drag(win, '#pci-slider', '100');
+  const atPCI = refs().at(-1);
+  assert.ok(refs().length > before, 'moving Initial PCI did not re-simulate the reference lines');
+  assert.equal(atPCI.initial_pci, 100);
+  drag(win, '#multiplier-slider', '2');
+  assert.equal(refs().at(-1).cost_multiplier, 2);
+  assert.equal(refs().at(-1).initial_pci, 100);
 });

@@ -100,8 +100,6 @@ test('a small site shows every tile and no selector', async () => {
 // The charts plot the same top N, up to 25 cities: the infrastructure
 // charts by the Infrastructure Index, the money charts by the Solvency
 // Score, each in its ranking's order, and each says which cities it shows.
-// The cost trajectory drops its legend past 10 lines, where it would cover
-// the plot.
 test('the charts plot the top N of their ranking and follow the selector', async () => {
   const h = await render(30);
   const chart = (id) => h.chartsOn('#' + id).at(-1);
@@ -123,19 +121,61 @@ test('the charts plot the top N of their ranking and follow the selector', async
   for (const t of scopes()) assert.match(t, /^Top 25 by /);
 });
 
-test('the cost trajectory names its lines in a legend only while they fit', async () => {
+test('the cost trajectory picks out the city in view, says so, and names a line under the pointer', async () => {
   const h = await render(30);
   const cost = () => h.chartsOn('#compare-cost-chart').at(-1);
-  assert.notEqual(cost().options.plugins.legend.display, false, 'no legend at the default 10');
-  assert.equal(cost().options.interaction.mode, 'index');
-  choose(h, '25');
-  assert.equal(cost().data.datasets.length, 25);
-  assert.equal(cost().options.plugins.legend.display, false, 'a 25-line legend covers the plot');
-  assert.equal(cost().options.interaction.mode, 'nearest', 'the tooltip lists every line');
+  // Ten lines cannot be told apart by color: one is picked out, and no legend.
+  assert.equal(cost().options.plugins.legend.display, false);
+  assert.equal(cost().options.interaction.mode, 'nearest', 'the tooltip lists lines it cannot tell apart');
+  const [series, muted] = [h.win.cssVar('--series'), h.win.cssVar('--series-muted')];
+  assert.ok(series && muted && series !== muted, 'the theme has no series colors');
+  const look = () => cost().data.datasets.map((d) => [d.borderColor(), d.borderWidth(), d.order]);
+  const said = () => h.$('#compare-cost-marked').textContent;
 
-  // One line past the cutoff already drops it.
-  const h11 = await render(11, 'https://example.test/index.html?tab=compare&top=all');
-  const cost11 = h11.chartsOn('#compare-cost-chart').at(-1);
-  assert.equal(cost11.data.datasets.length, 11);
-  assert.equal(cost11.options.plugins.legend.display, false, 'an 11-line legend is drawn');
+  // The view moves to the fourth city: its line is heavy, colored and drawn
+  // over the rest, the chart is redrawn, and the text names it.
+  const city = cities(10)[3];
+  let redrawn = 0;
+  cost().update = () => { redrawn++; };
+  h.get(`DATA_PREFIX = 'cities/${city.slug}/'`);
+  h.win.markCurrentCity();
+  assert.ok(redrawn > 0, 'the chart is not redrawn when the city in view changes');
+  assert.deepEqual(look(), cities(10).map((c) => (c.slug === city.slug ? [series, 3, 0] : [muted, 1.5, 1])));
+  assert.match(said(), /^The heavy line is .+\. Point at a line for its city\.$/);
+
+  // A city outside the lines: none is picked out, and the text says why.
+  h.get("DATA_PREFIX = 'cities/city-029/'");
+  h.win.markCurrentCity();
+  assert.ok(look().every((l) => l[0] === muted && l[2] === 1));
+  assert.match(said(), / is not one of these lines\./);
+});
+
+test('the city in view stays findable when the top N cuts it', async () => {
+  const h = await render(30);
+  h.get("DATA_PREFIX = 'cities/city-020/'");
+  h.win.renderCompareTiles();
+  // Its card follows the cut, under its rank, and is marked.
+  assert.deepEqual(tiles(h, 'solvency-cards'), cities(10).map((c) => c.slug).concat('city-020'));
+  assert.match(h.$('#solvency-cards .pinned-city-note').textContent, /: rank 21 of 30$/);
+  assert.ok(h.$('#solvency-cards .score-card[data-slug="city-020"]').classList.contains('current-city'));
+  const board = h.$$('#leaderboard-list .lb-category')[0];
+  const rows = [...board.querySelectorAll('.lb-row')].map((r) => r.dataset.slug);
+  assert.equal(rows.length, 11);
+  assert.equal(rows.at(-1), 'city-020');
+  assert.ok(board.querySelector('.lb-row[data-slug="city-020"]').classList.contains('current-city'));
+  // A city with no cited budget is listed after the ranked ones and gets
+  // no rank.
+  const noBudget = cities(30).map((c) => (c.slug !== 'city-020' ? c : {
+    ...c, forecast: c.forecast.map((f) => (f.resource_type === 'roads' ? { ...f, current_budget: 0 } : f)),
+  }));
+  h.win.renderCompare(noBudget);
+  h.get("DATA_PREFIX = 'cities/city-020/'");
+  h.win.renderCompareTiles();
+  assert.match(h.$('#solvency-cards .pinned-city-note').textContent, /: not ranked$/);
+  h.win.renderCompare(cities(30));
+  // A city inside the cut is not repeated.
+  h.get("DATA_PREFIX = 'cities/city-002/'");
+  h.win.renderCompareTiles();
+  assert.equal(h.$('#solvency-cards .pinned-city-note'), null);
+  assert.equal(tiles(h, 'solvency-cards').length, 10);
 });

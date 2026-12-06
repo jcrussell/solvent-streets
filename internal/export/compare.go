@@ -22,7 +22,10 @@ const CompareFileName = "compare.json"
 // CompareFileVersion is compare.json's format version. The client falls back
 // to the per-city files when the version is not one it knows, or the file is
 // absent (`pvmt serve` does not serve it).
-const CompareFileVersion = 1
+//
+// History: 2 adds the city scope's stats, paved area and paved share, and
+// the widths block.
+const CompareFileVersion = 2
 
 // CompareJSON is compare.json: one entry per exported city, each holding the
 // parts of its data files the Compare and Aggregate tabs read. Every field
@@ -50,6 +53,29 @@ type compareMeta struct {
 	CityArea   float64       `json:"city_area,omitempty"`
 	TotalPaved float64       `json:"total_paved,omitempty"`
 	PavedShare float64       `json:"paved_share,omitempty"`
+	// CityStats, CityTotalPaved and CityPavedShare are the city scope's
+	// (MetaJSON's), which the tabs show under the city scope.
+	CityStats      []compareStat `json:"city_stats,omitempty"`
+	CityTotalPaved float64       `json:"city_total_paved,omitempty"`
+	CityPavedShare float64       `json:"city_paved_share,omitempty"`
+	// Widths is the part of meta.json's widths the Compare tab reads.
+	Widths *compareWidths `json:"widths,omitempty"`
+}
+
+// compareWidths is WidthsJSON less its classes and readings, with the total
+// cut down to the length, the two mean widths and the length read.
+type compareWidths struct {
+	Scope       string                `json:"scope"`
+	Measured    bool                  `json:"measured"`
+	Total       compareWidthTotal     `json:"total"`
+	Uncertainty *WidthUncertaintyJSON `json:"uncertainty,omitempty"`
+}
+
+type compareWidthTotal struct {
+	LengthM    float64 `json:"length_m"`
+	MeanWidthM float64 `json:"mean_width_m"`
+	TagWidthM  float64 `json:"tag_width_m"`
+	ReadM      float64 `json:"read_m"`
 }
 
 type compareStat struct {

@@ -536,7 +536,9 @@ func TestCityResolvedTOML_OneCity(t *testing.T) {
 		},
 	}
 	out := CityResolvedTOML(cfg, cfg.Cities[1], 150)
-	for _, want := range []string{`name = "Fine City, CA"`, "hex_edge_m = 150.0", "decay_rate = 0.088", "current_budget = 4200000.0", `units = "imperial"`} {
+	// The horizon is top-level only, so the city's view shows it there.
+	horizon := fmt.Sprintf("[forecast]\n  horizon_years = %d", config.DefaultHorizonYears)
+	for _, want := range []string{`name = "Fine City, CA"`, "hex_edge_m = 150.0", "decay_rate = 0.088", "current_budget = 4200000.0", `units = "imperial"`, horizon} {
 		if !strings.Contains(out, want) {
 			t.Errorf("city settings lack %q:\n%s", want, out)
 		}

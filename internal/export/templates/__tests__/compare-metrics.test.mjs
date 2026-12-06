@@ -72,7 +72,7 @@ test('Year-1 need per area divides by the year-1 area', async () => {
   const cat = boardWith(win.document, c.slug, win.PvmtCommon.fmtMoney(want));
   assert.ok(cat, 'no ranking shows the year-1 need per area');
   const row = cat.querySelector('.lb-row .lb-name').textContent;
-  assert.ok(row.includes(win.fmtNum(win.toAreaLarge(y1.area)) + ' ' + win.areaLargeUnit()), row);
+  assert.ok(row.includes(win.fmtNum(win.toAreaLarge(y1.area)) + ' ' + win.areaLargeUnit() + ' in year 1'), row);
   assert.ok(!row.includes(win.fmtNum(win.toAreaLarge(c.seed.city_maintained_area)) + ' '), 'the row names the base area: ' + row);
 
   const noArea = city((x) => { delete x.scenarios.city[0].years[0].area; });
@@ -97,4 +97,31 @@ test('Deferred backlog per area divides by the horizon year\'s area', async () =
   const want = at.deferred_backlog / win.toAreaLarge(at.area);
   assert.ok(Math.abs(m.horizonBacklogPerAreaUnit - want) < 1e-9 * want, `${m.horizonBacklogPerAreaUnit} != ${want}`);
   assert.ok(Math.abs(want - at.deferred_backlog / m.scopeAreaLarge) > 1e-3 * want, 'fixture cannot tell the two areas apart');
+});
+
+// Paved Share, the per-type areas and Parking Spaces are the city's own
+// under the city scope (meta city_stats / city_paved_share), every owner's
+// under All, as on the Map panel and the Data tab; a city with no city
+// stats falls back to every owner's.
+test('the pavement figures follow the scope', async () => {
+  const c = city();
+  const m = c.meta;
+  const park = (stats) => stats.find((s) => s.resource_type === 'parking').parking_spaces;
+  assert.ok(m.city_paved_share > 0 && m.city_paved_share !== m.paved_share, 'fixture cannot tell the scopes apart');
+
+  const { win } = await page('?scope=city');
+  let got = win.extractMetrics(c);
+  assert.ok(Math.abs(got.pctPaved - m.city_paved_share * 100) < 1e-9);
+  assert.equal(got.totalPavedSqM, m.city_total_paved);
+  assert.equal(got.parkingSpaces, park(m.city_stats) || 0);
+  assert.equal(got.ownersScope, 'city');
+
+  const all = await page('?scope=all');
+  got = all.win.extractMetrics(c);
+  assert.ok(Math.abs(got.pctPaved - m.paved_share * 100) < 1e-9);
+  assert.equal(got.totalPavedSqM, m.total_paved);
+  assert.equal(got.parkingSpaces, park(m.stats) || 0);
+
+  const noCity = city((x) => { delete x.meta.city_stats; });
+  assert.ok(Math.abs(win.extractMetrics(noCity).pctPaved - m.paved_share * 100) < 1e-9);
 });

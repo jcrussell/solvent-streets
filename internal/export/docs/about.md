@@ -4,10 +4,12 @@ Solvent Streets estimates what it costs a city to keep its streets in good
 repair, and whether today's paving budget is enough. The Map shows a city's
 streets, parking lots and sidewalks. Financials forecasts the streets'
 condition and repair costs, by default over the next 30 years, and Materials
-estimates the asphalt that work takes. Where several cities are loaded,
+estimates the asphalt that work takes. Data lays out what the figures are
+built from: the city's pavement, roads and their widths, parking, people and
+services, and the sources behind each. Where several cities are loaded,
 Compare ranks them side by side and Aggregate adds them up as one network.
-Config shows the settings a city's figures are computed under, and Play
-turns the paving budget into a game.
+Config shows the settings its figures are computed under, and Play turns the
+paving budget into a game.
 
 ### Where the data comes from
 
@@ -17,6 +19,11 @@ turns the paving budget into a game.
   available under the Open Database License.
   A city can be set up to use its own agency's published street centerlines
   instead.
+- **Street widths:** read curb to curb off public aerial imagery (NAIP, US
+  Department of Agriculture) where a city's streets have been measured, and
+  otherwise the mean measured width of each street class across 30 cities.
+  The Data tab says which, under Roads, and how far off the result
+  could be.
 - **City boundaries:** OpenStreetMap's administrative boundaries, with open
   water removed.
 - **Fire stations:** OpenStreetMap, plus any a city's settings add.
@@ -30,10 +37,11 @@ turns the paving budget into a game.
 Pavement condition is scored from 0 to 100, the Pavement Condition Index
 (PCI). In the model every street wears down a little each year, side
 streets faster than main roads, and repairs cost more the worse a road gets:
-about $5 per square metre to seal a good road, $50 to resurface a worn one
+about $5 per square meter to seal a good road, $50 to resurface a worn one
 and $150 to rebuild a failed one. Those prices and the 30 years are the
-defaults: a city's settings can replace them, and the Config tab shows what
-each city uses. The **hold-steady budget** is what a city would have to
+model's defaults. Some cities set their own repair prices, often in more
+condition tiers, and the Config tab shows the prices and the horizon each
+city uses. The **hold-steady budget** is what a city would have to
 spend each year to keep its streets from falling further behind.
 
 ### What "solvent" means here
@@ -66,6 +74,11 @@ legend says what that measure is.
 - **Parking spaces**: estimated parking spaces.
 - **Year-1 need**: what the first year of repairs would cost, backlog
   included.
+- **Road width**: how wide the roads in the hexagon are on average, curb to
+  curb.
+- **Width measured nearby**: how much of the hexagon's road length has a
+  width measured on that street or on streets close by, rather than taken
+  from an average.
 - **Population**, **Housing units** and **Population density**: from the
   2020 Census.
 - **Fire response time**: the estimated time for a fire engine to arrive
@@ -76,7 +89,7 @@ The pavement colorings follow the layers switched on under the gear menu.
 
 ### Keep in mind
 
-- **Modelled, not measured.** These are planning-grade estimates built on
+- **Modeled, not measured.** These are planning-grade estimates built on
   national averages for how fast pavement wears and typical contractor
   prices, not on a city's own engineering data.
 - **Starting condition is often assumed.** Where a city cites no pavement

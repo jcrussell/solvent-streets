@@ -129,7 +129,7 @@ type CityOption struct {
 	Selected bool
 }
 
-// CityOptionGroup is a run of city options: one <optgroup> labelled Label
+// CityOptionGroup is a run of city options: one <optgroup> labeled Label
 // when Grouped, bare options otherwise (the untagged cities).
 type CityOptionGroup struct {
 	Grouped bool
@@ -296,6 +296,35 @@ var resourceColorsJSOnce = sync.OnceValue(func() template.JS {
 // ResourceColorsJS returns ResourceColors as a template.JS JSON object.
 func ResourceColorsJS() template.JS { return resourceColorsJSOnce() }
 
+// parkingConfig is PVMT_CONFIG.parking: what the Data tab's parking view
+// needs from compute, so the page holds no copy of it. SpaceM2 is the ground
+// one parked car takes, aisles included (resource.ParkingSpaceAreaM2), and
+// Kinds groups meta.json's kinds of parking for a reader, in the order shown.
+type parkingConfig struct {
+	SpaceM2 float64            `json:"space_m2"`
+	Kinds   []parkingKindGroup `json:"kinds"`
+}
+
+type parkingKindGroup struct {
+	Label string   `json:"label"`
+	Kinds []string `json:"kinds"`
+}
+
+// parkingPageConfig is the one parkingConfig. A feature with no parking
+// value is nearly always a surface lot a mapper did not label, so it is
+// shown as one.
+var parkingPageConfig = parkingConfig{
+	SpaceM2: resource.ParkingSpaceAreaM2,
+	Kinds: []parkingKindGroup{
+		{Label: "Surface lots", Kinds: []string{resource.ParkingSurface, resource.ParkingUnspecified}},
+		{Label: "Multi-story garages", Kinds: []string{resource.ParkingMultiStory}},
+		{Label: "Underground garages", Kinds: []string{resource.ParkingUnderground}},
+		{Label: "Rooftop decks", Kinds: []string{resource.ParkingRooftop}},
+		{Label: "Street-side bays", Kinds: []string{resource.ParkingStreetSide}},
+		{Label: "Other", Kinds: []string{resource.ParkingOther}},
+	},
+}
+
 // jsTagDimension / jsTagValue are the PVMT_CONFIG.tag_dimensions payload both
 // pages read to drive their tag filters and to rebuild the city selector
 // client-side: one entry per dimension, values in selector order, each value
@@ -376,6 +405,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexGridV      int              `json:"hexgrid_version"`
 		HexMetricsV   int              `json:"hex_metrics_version"`
 		CompareV      int              `json:"compare_version"`
+		Parking       parkingConfig    `json:"parking"`
 	}{
 		Cities:        citiesOrEmpty(d.Cities),
 		TagDimensions: jsTagDimensions(d.TagDimensions),
@@ -391,6 +421,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexGridV:    HexGridFileVersion,
 		HexMetricsV: HexMetricsFileVersion,
 		CompareV:    CompareFileVersion,
+		Parking:     parkingPageConfig,
 	}
 	data, _ := json.Marshal(cfg)
 	return template.JS(data)
@@ -457,7 +488,13 @@ type MetaJSON struct {
 	CityArea      float64    `json:"city_area,omitempty"`
 	TotalPaved    float64    `json:"total_paved,omitempty"`
 	PavedShare    float64    `json:"paved_share,omitempty"` // total_paved / city_area, 0..1
-	// Metrics summarises each per-hex metric (hex-metrics.json) over the
+	// CityStats, CityTotalPaved and CityPavedShare are Stats, TotalPaved and
+	// PavedShare over the pavement the city maintains. Omitted for a city
+	// with no city-maintained view, and on a multi-city page's own meta.
+	CityStats      []StatJSON `json:"city_stats,omitempty"`
+	CityTotalPaved float64    `json:"city_total_paved,omitempty"`
+	CityPavedShare float64    `json:"city_paved_share,omitempty"`
+	// Metrics summarizes each per-hex metric (hex-metrics.json) over the
 	// painted hexes, for the Map stats card. Omitted when none has rows.
 	Metrics map[string]MetricSummaryJSON `json:"metrics,omitempty"`
 	// MissingResources names, in resource.All order, each resource the
@@ -488,6 +525,13 @@ type MetaJSON struct {
 	// (CityResolvedTOML), which a multi-city page's Config tab shows for
 	// the city in view. Omitted when the entry carries no config.
 	SettingsTOML string `json:"settings_toml,omitempty"`
+	// Widths says where the city's road widths come from (WidthsJSON).
+	// Omitted when the roads compute stored no width summary.
+	Widths *WidthsJSON `json:"widths,omitempty"`
+	// Sources says when the city's results were computed and where the
+	// layers behind them were fetched from (SourcesJSON). Omitted for a city
+	// with no results, and on a multi-city page's own meta.
+	Sources *SourcesJSON `json:"sources,omitempty"`
 }
 
 type StatJSON struct {
@@ -498,6 +542,16 @@ type StatJSON struct {
 	// (OSM capacity tags, else footprint area over a per-space constant; see
 	// resource.EstimateParkingSpaces). Omitted for other resources.
 	ParkingSpaces int `json:"parking_spaces,omitempty"`
+	// LengthM is the centerline length inside the boundary of the roads'
+	// carriageways or of the sidewalks. Omitted for parking, and for a city
+	// whose compute did not store it.
+	LengthM float64 `json:"length_m,omitempty"`
+	// Classes is the roads split by highway class. Omitted for the other
+	// resources.
+	Classes []StatClassJSON `json:"classes,omitempty"`
+	// Parking is what the parking is made of. Omitted for the other
+	// resources, and for a city whose parking compute did not store it.
+	Parking *ParkingJSON `json:"parking,omitempty"`
 }
 
 // ResourceColors maps resource type names to their display colors.
@@ -584,7 +638,7 @@ func groupCitiesInDimension(cities []CityInfo, dim string) []CityGroup {
 			}
 			if t == "" {
 				// An explicit empty tag parses into the default dimension; keep
-				// it in the untagged bucket rather than a group labelled "".
+				// it in the untagged bucket rather than a group labeled "".
 				continue
 			}
 			matched = true
@@ -691,6 +745,13 @@ func BuildMetaOn(ctx context.Context, entry CityEntry, snapshotID int64, grid *D
 	}
 	meta.Metrics = metrics
 
+	if err := addWidths(ctx, entry, stamp.latest, &meta); err != nil {
+		return MetaJSON{}, fmt.Errorf("city %s: %w", entry.City.Name, err)
+	}
+	if err := addSources(ctx, entry, &meta); err != nil {
+		return MetaJSON{}, fmt.Errorf("city %s sources: %w", entry.City.Name, err)
+	}
+
 	if entry.Config != nil {
 		edge, err := entry.HexEdge(ctx)
 		if err != nil {
@@ -699,14 +760,32 @@ func BuildMetaOn(ctx context.Context, entry CityEntry, snapshotID int64, grid *D
 		meta.SettingsTOML = CityResolvedTOML(entry.Config, entry.City, edge)
 	}
 
+	if err := addPavedTotals(ctx, entry, &meta); err != nil {
+		return MetaJSON{}, err
+	}
+
+	return meta, nil
+}
+
+// addPavedTotals fills meta's paved totals, city area and paved shares, for
+// every owner's pavement and for the city's own.
+func addPavedTotals(ctx context.Context, entry CityEntry, meta *MetaJSON) error {
 	// Total paved area across all resource types: prefer the cross-resource
 	// union row written by `pvmt all compute` (RunCombined). Fall back to
 	// summing per-resource rows when the combined row is missing — the sum
 	// inflates paved_share by the road/sidewalk/parking buffer overlap, but
 	// keeps single-resource workflows usable until `all compute` runs.
+	var err error
 	meta.TotalPaved, _, err = results.PavedArea(ctx, entry.Store, resource.ScopeAll)
 	if err != nil {
-		return MetaJSON{}, fmt.Errorf("paved area for %s: %w", entry.City.Name, err)
+		return fmt.Errorf("paved area for %s: %w", entry.City.Name, err)
+	}
+
+	if len(meta.CityStats) > 0 {
+		meta.CityTotalPaved, _, err = results.PavedArea(ctx, entry.Store, resource.ScopeCity)
+		if err != nil {
+			return fmt.Errorf("city paved area for %s: %w", entry.City.Name, err)
+		}
 	}
 
 	// Compute city boundary area and the paved share of it. A read failure
@@ -714,7 +793,7 @@ func BuildMetaOn(ctx context.Context, entry CityEntry, snapshotID int64, grid *D
 	// boundary only leaves the area out.
 	boundaryGJSON, err := entry.Store.GetBoundary(ctx)
 	if err != nil {
-		return MetaJSON{}, fmt.Errorf("boundary for %s: %w", entry.City.Name, err)
+		return fmt.Errorf("boundary for %s: %w", entry.City.Name, err)
 	}
 	if boundaryGJSON != "" {
 		if cityArea, err := geo.BoundaryArea(cityLogCtx(ctx, entry), boundaryGJSON); err == nil && cityArea > 0 {
@@ -722,10 +801,12 @@ func BuildMetaOn(ctx context.Context, entry CityEntry, snapshotID int64, grid *D
 			if meta.TotalPaved > 0 {
 				meta.PavedShare = meta.TotalPaved / cityArea
 			}
+			if meta.CityTotalPaved > 0 {
+				meta.CityPavedShare = meta.CityTotalPaved / cityArea
+			}
 		}
 	}
-
-	return meta, nil
+	return nil
 }
 
 // cityLogCtx attaches the entry's city to ctx's logger, so a warning a geo
@@ -820,8 +901,8 @@ func ingestGaps(ctx context.Context, entry CityEntry, missing []string) (failure
 	return failures, empty, nil
 }
 
-// addPavementStats fills meta's Stats and MissingResources from each pavement
-// resource's stored totals.
+// addPavementStats fills meta's Stats, CityStats and MissingResources from
+// each pavement resource's stored results.
 func addPavementStats(ctx context.Context, entry CityEntry, meta *MetaJSON) error {
 	totals, err := results.LoadTotals(ctx, entry.Store, resource.AllTypes(resource.ScopeAll))
 	if err != nil {
@@ -835,16 +916,21 @@ func addPavementStats(ctx context.Context, entry CityEntry, meta *MetaJSON) erro
 			meta.MissingResources = append(meta.MissingResources, string(rt.Type()))
 		}
 	}
-	meta.Stats = statsFromTotals(totals)
+	if meta.Stats, err = scopeStats(ctx, entry, resource.ScopeAll); err != nil {
+		return fmt.Errorf("pavement stats: %w", err)
+	}
+	if meta.CityStats, err = scopeStats(ctx, entry, resource.ScopeCity); err != nil {
+		return fmt.Errorf("city pavement stats: %w", err)
+	}
 	return nil
 }
 
-// statsFromTotals is meta.json's per-resource cards from all-scope totals: one
+// statsFromTotals is meta.json's per-resource cards from scope's totals: one
 // per resource in totals, in resource.All order, nil when there is none.
-func statsFromTotals(totals map[resource.Type]results.Totals) []StatJSON {
+func statsFromTotals(totals map[resource.Type]results.Totals, scope resource.Scope) []StatJSON {
 	var out []StatJSON
 	for _, rt := range resource.All {
-		result, ok := totals[rt.Type()]
+		result, ok := totals[rt.Type().With(scope)]
 		if !ok {
 			continue
 		}

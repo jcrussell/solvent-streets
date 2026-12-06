@@ -23,8 +23,8 @@
             right: 0;
             height: var(--banner-h);
             line-height: var(--banner-h);
-            background: #fef3c7;
-            color: #92400e;
+            background: var(--fair-bg);
+            color: var(--fair-fg);
             text-align: center;
             font-size: 12px;
             font-weight: 600;
@@ -194,16 +194,16 @@
            labels spread over, so each label sits under its band. */
         #legend .legend-bar { min-width: 180px; height: 12px; border-radius: 3px; }
         #legend .legend-labels { display: flex; justify-content: space-between; margin-top: 2px; color: var(--text-muted); }
-        /* Metric legend: one label centred under each colour block. */
+        /* Metric legend: one label centered under each color block. */
         #legend .legend-labels.discrete { display: grid; text-align: center; font-size: 11px; gap: 2px; }
         #legend .legend-labels.discrete span { white-space: nowrap; }
         /* A metric legend paints discrete bands; the bar background is set by
-           renderLegend to hard colour stops. */
+           renderLegend to hard color stops. */
         #legend .legend-bar.discrete { border: 1px solid var(--border); }
         /* ...and stretches to the legend's width, which the label grid sets:
            range labels such as "10,000–20,000" need more than the ramp's
            fixed width, and a fixed bar under a wider grid would put each
-           label beside its colour block instead of under it. */
+           label beside its color block instead of under it. */
         #legend .legend-bar.discrete { width: auto; box-sizing: border-box; }
 
         /* Hex tooltip */
@@ -251,8 +251,8 @@
         #region-select-btn:hover { border-color: var(--text); }
         #region-rubberband {
             position: absolute; z-index: 10; pointer-events: none;
-            /* The theme's strongest text colour, not the accent: the
-               accent is the blue of the colour scales under it. */
+            /* The theme's strongest text color, which shows on every
+               color of the scales under it. */
             border: 2px solid var(--text-strong);
             background: color-mix(in srgb, var(--text-strong) 14%, transparent);
         }
@@ -323,7 +323,7 @@
 
         /* Financials tab */
         .financials { padding: 24px; max-width: 1200px; margin: 0 auto; overflow-y: auto; height: 100%; }
-        /* Lives inside the gear-menu popover (panel-coloured surface), so
+        /* Lives inside the gear-menu popover (panel-colored surface), so
            buttons use panel/border tokens rather than header tokens. */
         .jurisdiction-toggle {
             display: flex;
@@ -486,7 +486,7 @@
         .solvency-headline a { color: var(--link); }
         .default-pci { color: var(--text-muted); cursor: help; }
         /* The default-PCI flag on a Compare score card (defaultPCIBadge):
-           a quiet pill in the corner, clear of the centred medal. */
+           a quiet pill in the corner, clear of the centered medal. */
         .score-card .default-pci-badge {
             position: absolute; top: 10px; right: 10px;
             min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box;
@@ -531,6 +531,102 @@
         .cohort-section { margin-bottom: 32px; }
         /* The Materials note sits between the headline cards and the tier table. */
         .materials-note { margin: 0 0 24px; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+        /* Data tab: the headline tiles, the sub-tabs under them, and the
+           text of every section. */
+        #data-header-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 20px; }
+        #data-header-tiles .headline-card { padding: 16px 18px; }
+        .subtab-list { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border-strong); overflow-x: auto; scrollbar-width: none; }
+        .subtab-list::-webkit-scrollbar { display: none; }
+        .subtab-btn {
+            padding: 8px 14px; border: none; border-bottom: 3px solid transparent; margin-bottom: -1px;
+            background: none; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+        }
+        .subtab-btn:hover { color: var(--text); border-bottom-color: var(--border-strong); }
+        .subtab-btn[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--accent); }
+        .subtab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .subtab-btn[hidden], .subtab-panel[hidden] { display: none; }
+        .subtab-panel p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; max-width: 75ch; }
+        .subtab-panel h3 { font-size: 15px; margin: 28px 0 10px; color: var(--text); }
+        .subtab-panel > h3:first-child, #data-roads-types > h3:first-child { margin-top: 0; }
+        #data-roads-types:empty + #data-city-widths > h3:first-child { margin-top: 0; }
+        .subtab-panel .widths-note { font-size: 13px; color: var(--text-muted); }
+        /* One measure for a section's tables, bars, strips and tiles. */
+        .subtab-panel .table-scroll, .subtab-panel .headlines { max-width: 900px; }
+        .subtab-panel .cohort-table th { cursor: default; }
+        .subtab-panel .cohort-table td small { display: block; font-size: 12px; color: var(--text-muted); }
+        /* A share of the city against a target: met, and the rest. */
+        .share-good { background: var(--good); }
+        .share-rest { background: var(--border-strong); }
+        #sources-gaps { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+        #data-city-widths .headlines { margin-bottom: 20px; }
+        /* One bar per row on a shared scale: a label, the bar, its value. */
+        .data-bars { max-width: 900px; margin-bottom: 12px; }
+        .data-bars .bar-row { display: grid; grid-template-columns: 210px 1fr 130px; gap: 12px; align-items: center; padding: 5px 0; }
+        .data-bars .bar-label { font-size: 13px; color: var(--text); }
+        .data-bars .bar-label small { display: block; font-size: 12px; color: var(--text-muted); }
+        .data-bars .bar-track { height: 16px; border-left: 1px solid var(--border-strong); }
+        .data-bars .bar-fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series); }
+        .data-bars .bar-value { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+        .data-bars .bar-value small { display: block; font-size: 12px; color: var(--text-muted); }
+        #data-city-widths #widths-lead { font-size: 15px; }
+        /* Where each road's width comes from: one bar of the road length,
+           split by source, strongest evidence first. */
+        .width-sources { max-width: 900px; margin-bottom: 16px; }
+        .width-sources .bar { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+        .width-sources .bar span { display: block; min-width: 2px; }
+        .width-sources ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 20px; font-size: 13px; }
+        .width-sources li { display: flex; align-items: baseline; gap: 8px; }
+        .width-sources li .swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; align-self: center; }
+        .width-sources li .pct { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-strong); font-weight: 600; }
+        /* Strongest evidence stands out most; a guess from tags is the track's own gray. */
+        .width-src-read { background: var(--evidence-5); }
+        .width-src-name { background: var(--evidence-4); }
+        .width-src-near { background: var(--evidence-3); }
+        .width-src-class { background: var(--evidence-2); }
+        .width-src-prior { background: var(--evidence-1); }
+        .width-src-tags { background: var(--border-strong); }
+        /* How wide the measured streets are: one strip per road type on a
+           shared width axis. */
+        .width-dist { max-width: 900px; margin-bottom: 8px; }
+        .width-dist .dist-row, .width-dist .dist-axis { display: grid; grid-template-columns: 170px 1fr 84px; gap: 12px; align-items: center; }
+        .width-dist .dist-row { padding: 5px 0; }
+        .width-dist .dist-row.harvest { padding-top: 0; }
+        .width-dist .dist-row.dist-head { padding: 0; }
+        .width-dist .dist-row.dist-head .dist-value { font-size: 12px; color: var(--text-muted); }
+        .width-dist .dist-label { font-size: 13px; color: var(--text); }
+        .width-dist .dist-label small { display: block; font-size: 12px; color: var(--text-muted); }
+        .width-dist .dist-row.harvest .dist-label { font-size: 12px; color: var(--text-muted); }
+        .width-dist .dist-value { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+        .width-dist .dist-track { position: relative; height: 22px; }
+        .width-dist .dist-row.harvest .dist-track { height: 12px; }
+        .width-dist .dist-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border-strong); }
+        /* A strip with no figure beside it. */
+        .width-dist.no-value .dist-row, .width-dist.no-value .dist-axis { grid-template-columns: 170px 1fr; }
+        .width-dist .dist-line, .width-dist .dist-box, .width-dist .dist-median, .width-dist .dist-used, .width-dist .dist-tags { position: absolute; top: 50%; }
+        .width-dist .dist-line { height: 2px; margin-top: -1px; background: var(--series); }
+        .width-dist .dist-box { height: 12px; margin-top: -6px; border-radius: 3px; background: var(--series); min-width: 4px; }
+        .width-dist .dist-median { width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--panel); }
+        .width-dist .dist-row.harvest .dist-line, .width-dist .dist-row.harvest .dist-box { opacity: 0.45; }
+        .width-dist .dist-row.harvest .dist-box { height: 8px; margin-top: -4px; }
+        .width-dist .dist-row.harvest .dist-median { height: 8px; margin-top: -4px; }
+        /* Hollow, so the midpoint under it still shows. */
+        .width-dist .dist-used { width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); border: 2px solid var(--text-strong); box-shadow: 0 0 0 1px var(--bg); box-sizing: border-box; }
+        .width-dist .dist-tags { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--text-muted); background: var(--bg); box-sizing: border-box; box-shadow: 0 0 0 1px var(--bg); }
+        .width-dist .dist-axis { margin-top: 2px; }
+        .width-dist .dist-ticks { position: relative; height: 20px; border-top: 1px solid var(--border-strong); }
+        .width-dist .dist-ticks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        /* The end labels stay inside the axis, so neither is cut off at a phone's edge. */
+        .width-dist .dist-ticks span:first-child { transform: none; }
+        .width-dist .dist-ticks span:last-child { transform: translateX(-100%); }
+        .width-dist-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-muted); max-width: 900px; }
+        .width-dist-key li { display: flex; align-items: center; gap: 8px; }
+        .width-dist-key .key-mark { position: relative; flex: none; width: 26px; height: 14px; }
+        .width-dist-key .key-mark > span { position: absolute; top: 50%; }
+        .width-dist-key .k-box { left: 0; width: 26px; height: 12px; margin-top: -6px; border-radius: 3px; background: var(--series); }
+        .width-dist-key .k-line { left: 0; width: 26px; height: 2px; margin-top: -1px; background: var(--series); }
+        .width-dist-key .k-median { left: 12px; width: 2px; height: 12px; margin-top: -6px; background: var(--panel); }
+        .width-dist-key .k-used { left: 7px; width: 12px; height: 12px; margin-top: -6px; transform: rotate(45deg); border: 2px solid var(--text-strong); box-sizing: border-box; }
+        .width-dist-key .k-tags { left: 8px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--text-muted); box-sizing: border-box; }
         .cohort-section > h3 { font-size: 15px; margin-bottom: 12px; color: var(--text); }
         .cohort-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px; }
         .cohort-table th { text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--border); color: var(--text-muted); font-weight: 600; cursor: pointer; user-select: none; }
@@ -587,7 +683,7 @@
         .controls-grid .control-group label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* The budget track is a percentage of hold-steady: a notch every 25%,
            with 100% named Hold steady and showing its dollars. Notches sit at
-           the thumb centre's position, which travels the track less half a
+           the thumb center's position, which travels the track less half a
            thumb at each end (--thumb). */
         .budget-scale { --thumb: 16px; position: relative; height: 24px; margin-top: 2px; }
         .budget-scale[hidden] { display: none; }
@@ -600,7 +696,7 @@
         .budget-notch.hold { color: var(--text-strong); font-weight: 600; }
         .budget-notch.quiet { color: transparent; }
         .budget-notch.hold::before { background: var(--text-muted); height: 8px; }
-        /* The 100% notch is labelled with the hold-steady dollars, and the
+        /* The 100% notch is labeled with the hold-steady dollars, and the
            label is the button that snaps the budget there. */
         .budget-hold { position: absolute; top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; line-height: 1.2; font-weight: 600; padding: 0 2px; border: none; border-radius: 3px; background: transparent; color: var(--text-strong); cursor: pointer; }
         .budget-hold:hover, .budget-hold:focus-visible { text-decoration: underline; }
@@ -610,7 +706,7 @@
         .budget-today:hover, .budget-today:focus-visible { color: var(--text-strong); text-decoration: underline; }
         .control-group input[type="range"] {
             width: 100%;
-            /* One fixed height, so tracks in a row share a centre line. */
+            /* One fixed height, so tracks in a row share a center line. */
             height: var(--control-h, 16px);
             margin: 0;
             accent-color: var(--accent);
@@ -707,16 +803,19 @@
             transition: transform 0.15s, box-shadow 0.15s;
         }
         .score-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
-        .score-card.rank-1 { border-color: #fbbf24; background: linear-gradient(135deg, var(--fair-bg) 0%, var(--panel) 50%); }
-        .score-card.rank-2 { border-color: var(--text-muted); background: linear-gradient(135deg, var(--panel-2) 0%, var(--panel) 50%); }
-        .score-card.rank-3 { border-color: #d97706; background: linear-gradient(135deg, var(--fair-bg) 0%, var(--panel) 50%); }
+        /* The podium by weight of border, not by a medal color: amber is a
+           condition color. The medal itself names the place. */
+        .score-card.rank-1, .score-card.rank-2, .score-card.rank-3 { background: linear-gradient(135deg, var(--panel-2) 0%, var(--panel) 50%); }
+        .score-card.rank-1 { border-color: var(--text-strong); }
+        .score-card.rank-2 { border-color: var(--text-muted); }
+        .score-card.rank-3 { border-color: var(--border-strong); }
         .rank-medal { font-size: 32px; margin-bottom: 8px; }
         .rank-medal.rank-num { font-size: 20px; font-weight: 700; color: var(--text-muted); line-height: 38px; }
         /* The city in view (markCurrentCity): an outline that keeps a podium
-           card's own border colour readable. */
-        .score-card.current-city { outline: 3px solid var(--accent); outline-offset: 2px; }
+           card's own border color readable. */
+        .score-card.current-city { outline: 3px solid var(--series); outline-offset: 2px; }
         .lb-row.current-city .lb-name { font-weight: 700; color: var(--text-strong); }
-        .lb-row.current-city { box-shadow: inset 3px 0 0 var(--accent); }
+        .lb-row.current-city { box-shadow: inset 3px 0 0 var(--series); }
         .visually-hidden {
             position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
             overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -753,7 +852,7 @@
         .lb-row .lb-medal { width: 24px; text-align: center; font-size: 16px; }
         .lb-row .lb-name { width: 140px; font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .lb-row .lb-bar-wrap { flex: 1; height: 24px; background: var(--panel-2); border-radius: 4px; overflow: hidden; position: relative; }
-        .lb-row .lb-bar { height: 100%; border-radius: 4px; transition: width 0.4s ease; min-width: 2px; }
+        .lb-row .lb-bar { height: 100%; border-radius: 4px; transition: width 0.4s ease; min-width: 2px; background: var(--series); }
         .lb-row .lb-val { width: 100px; text-align: right; font-size: 13px; font-weight: 600; color: var(--text-strong); }
         .compare-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px; margin-bottom: 32px; }
         .compare-chart-card {
@@ -765,6 +864,12 @@
         .compare-chart-card h3 { font-size: 15px; margin-bottom: 4px; color: var(--text); }
         .compare-chart-card .compare-chart-scope { font-size: 12px; color: var(--text-muted); margin: 0 0 12px; }
         .compare-chart-card canvas { width: 100% !important; }
+        .compare-chart-card[hidden] { display: none; }
+        /* A chart of every city wants the full row. */
+        .compare-chart-wide { grid-column: 1 / -1; }
+        /* A height of its own: at a phone's width the chart's usual shape
+           leaves the plot a strip under its legend. */
+        .compare-width-plot { position: relative; height: 420px; }
         .compare-loading { text-align: center; padding: 80px; color: var(--text-muted); font-size: 16px; }
         .agg-note { background: var(--fair-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: var(--text); }
         .agg-footnote { font-size: 12px; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
@@ -883,10 +988,12 @@
             .panel-toggle svg { transform: rotate(180deg); }
             #panel.collapsed { right: auto; max-width: calc(100% - 16px); }
             #panel.collapsed .panel-toggle svg { transform: none; }
-            /* Legend pinned above the now-bottom panel. */
+            /* Legend pinned above the now-bottom panel, below the map
+               toolbar, which wraps to two rows of controls here (Color by,
+               then Select Region): 10px + 2 x 42px + 8px gap, and a margin. */
             #legend {
                 bottom: auto;
-                top: 56px;
+                top: 110px;
                 left: auto;
                 right: 8px;
                 padding: 6px 10px;
@@ -896,6 +1003,25 @@
                single column by dropping minmax floors below the viewport. */
             .financials, .compare, .config-tab { padding: 16px 12px; }
             .headlines { grid-template-columns: 1fr; gap: 12px; margin-bottom: 20px; }
+            /* The width strips: the label sits above its track. */
+            .width-dist .dist-row, .width-dist .dist-axis { grid-template-columns: 1fr 64px; gap: 2px 8px; }
+            .width-dist .dist-row .dist-label { grid-column: 1 / -1; }
+            .width-dist .dist-axis .dist-label { display: none; }
+            /* A Data table wider than the phone scrolls inside its
+               wrapper, and keeps its full-width rules. */
+            .subtab-panel .table-scroll { overflow-x: auto; }
+            .subtab-panel .cohort-table { font-size: 13px; }
+            .subtab-panel .cohort-table th, .subtab-panel .cohort-table td { padding: 6px 8px; }
+            #widths-table { min-width: 620px; }
+            .width-dist.no-value .dist-row, .width-dist.no-value .dist-axis { grid-template-columns: 1fr; }
+            /* The Data tab's tiles stay two to a row, so its sections start
+               within a screen; an odd one out leads at full width. */
+            #data-header-tiles { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+            #data-header-tiles .headline-card { padding: 10px 12px; }
+            #data-header-tiles .headline-card:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+            .subtab-btn { padding: 10px 9px; font-size: 13px; }
+            .data-bars .bar-row { grid-template-columns: 1fr auto; gap: 2px 8px; }
+            .data-bars .bar-row .bar-label { grid-column: 1 / -1; }
             .headline-card { padding: 14px; }
             .headline-card .value { font-size: 22px; }
             .chart-grid { grid-template-columns: 1fr; gap: 16px; }
@@ -947,6 +1073,7 @@
                 <button class="tab-btn active" data-tab="map-tab" id="map-tab-btn" role="tab" aria-selected="true" aria-controls="map-tab" tabindex="0">Map</button>
                 <button class="tab-btn" data-tab="financials-tab" id="financials-tab-btn" role="tab" aria-selected="false" aria-controls="financials-tab" tabindex="-1">Financials</button>
                 <button class="tab-btn" data-tab="materials-tab" id="materials-tab-btn" role="tab" aria-selected="false" aria-controls="materials-tab" tabindex="-1">Materials</button>
+                <button class="tab-btn" data-tab="data-tab" id="data-tab-btn" role="tab" aria-selected="false" aria-controls="data-tab" tabindex="-1">Data</button>
                 {{if .Cities}}
                 <button class="tab-btn" data-tab="compare-tab" id="compare-tab-btn" role="tab" aria-selected="false" aria-controls="compare-tab" tabindex="-1">Compare</button>
                 <button class="tab-btn" data-tab="aggregate-tab" id="aggregate-tab-btn" role="tab" aria-selected="false" aria-controls="aggregate-tab" tabindex="-1">Aggregate</button>
@@ -1013,7 +1140,7 @@
     </div>
     <div id="map-tab" class="tab-content active" data-city-scoped role="tabpanel" aria-labelledby="map-tab-btn">
         <div id="map"></div>
-        <!-- Map toolbar: what the hexes are coloured by, and region select.
+        <!-- Map toolbar: what the hexes are colored by, and region select.
              app.js populates #hex-metric with every registry metric available
              for the city (the derived pavement colorings in
              PVMT_CONFIG.hex_metrics plus the stored ones in hex-metrics.json)
@@ -1216,6 +1343,37 @@
         </div>
     </div>
 
+    <!-- What is known about the city in view (meta.json), filled by app.js
+         renderDataTab: headline figures, then a section per sub-tab. The
+         sub-tabs are a tablist of their own, with their own classes: the
+         page's tab code selects .tab-btn and .tab-content document-wide. -->
+    <div id="data-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="data-tab-btn">
+        <div class="financials data-tab">
+            <div class="page-lead">
+                <div class="lead">The data behind <span id="data-city-name">{{.HeadingName}}</span></div>
+                <div class="detail">What is paved in this city and how that was worked out. The figures below are what every forecast on this site starts from.</div>
+            </div>
+            <div class="headlines" id="data-header-tiles"></div>
+            <div class="subtab-list" id="data-views" role="tablist" aria-label="Data sections">
+                <button class="subtab-btn" data-view="pavement" id="data-view-pavement-btn" role="tab" aria-selected="true" aria-controls="data-view-pavement" tabindex="0">Overview</button>
+                <button class="subtab-btn" data-view="roads" id="data-view-roads-btn" role="tab" aria-selected="false" aria-controls="data-view-roads" tabindex="-1">Roads</button>
+                <button class="subtab-btn" data-view="parking" id="data-view-parking-btn" role="tab" aria-selected="false" aria-controls="data-view-parking" tabindex="-1" hidden>Parking</button>
+                <button class="subtab-btn" data-view="people" id="data-view-people-btn" role="tab" aria-selected="false" aria-controls="data-view-people" tabindex="-1" hidden>People</button>
+                <button class="subtab-btn" data-view="services" id="data-view-services-btn" role="tab" aria-selected="false" aria-controls="data-view-services" tabindex="-1" hidden>Services</button>
+                <button class="subtab-btn" data-view="sources" id="data-view-sources-btn" role="tab" aria-selected="false" aria-controls="data-view-sources" tabindex="-1" hidden>Sources</button>
+            </div>
+            <div class="subtab-panel" id="data-view-pavement" role="tabpanel" aria-labelledby="data-view-pavement-btn"></div>
+            <div class="subtab-panel" id="data-view-roads" role="tabpanel" aria-labelledby="data-view-roads-btn" hidden>
+                <div id="data-roads-types"></div>
+                <div id="data-city-widths"></div>
+            </div>
+            <div class="subtab-panel" id="data-view-parking" role="tabpanel" aria-labelledby="data-view-parking-btn" hidden></div>
+            <div class="subtab-panel" id="data-view-people" role="tabpanel" aria-labelledby="data-view-people-btn" hidden></div>
+            <div class="subtab-panel" id="data-view-services" role="tabpanel" aria-labelledby="data-view-services-btn" hidden></div>
+            <div class="subtab-panel" id="data-view-sources" role="tabpanel" aria-labelledby="data-view-sources-btn" hidden></div>
+        </div>
+    </div>
+
     <div id="about-tab" class="tab-content" role="tabpanel" aria-labelledby="about-tab-btn">
         {{template "about" .AboutHTML}}
     </div>
@@ -1267,14 +1425,21 @@
                 <div class="score-sub">Can each city afford to hold its street network steady? Higher is more solvent. Cities without a cited current budget are unranked.</div>
                 <div class="score-cards" id="solvency-cards"></div>
                 <div class="score-sub" id="default-pci-note" hidden>† Condition assumed: the city cites no pavement survey, so its forecast starts at the default PCI and its score is less certain.</div>
-                <h3 class="score-section-title">Infrastructure Index <span class="lb-note" title="A descriptive composite of asset scale, ownership share, walkability, cost and decay — normalized across the compared cities. It is NOT a solvency judgment; use the Solvency Score above for fiscal health.">ⓘ</span></h3>
-                <div class="score-sub">Asset scale, ownership, walkability &amp; condition — a descriptive index, not a solvency judgment.</div>
+                <h3 class="score-section-title">Infrastructure Index <span class="lb-note" title="A descriptive composite of asset scale, ownership share, walkability, cost and decay — scored 0–100 relative to the cities in view, so a city's score changes with the filter. It is NOT a solvency judgment; use the Solvency Score above for fiscal health.">ⓘ</span></h3>
+                <div class="score-sub">Asset scale, ownership, walkability &amp; condition — a descriptive index, not a solvency judgment. Scored relative to the cities in view, so it changes with the filter.</div>
                 <div class="score-cards" id="infra-cards"></div>
+                <div class="score-sub" id="widths-assumed-note" hidden>‡ Road widths assumed: no street in the city has been measured, so its road area is an estimate from other cities' averages and map tags, and is less certain. The Data tab says more.</div>
                 <div class="leaderboards">
                     <h3>Category Leaderboards</h3>
                     <div id="leaderboard-list"></div>
                 </div>
                 <div class="compare-charts" id="compare-charts">
+                    <div class="compare-chart-card compare-chart-wide" id="compare-width-card" hidden>
+                        <h3>Average Road Width</h3>
+                        <p class="compare-chart-scope"><span id="compare-width-scope"></span><span id="compare-width-ringed"></span></p>
+                        <p class="compare-chart-scope">How wide each city's roads are on average, curb to curb. The shaded bar is the uncertainty: the range the true average probably lies in. The hollow circle below each city is the width the map's tags would give that same city with no measuring at all. Gray marks are cities not yet measured.</p>
+                        <div class="compare-width-plot"><canvas id="compare-width-chart" role="img" aria-label="Average road width of each city, with the range it probably lies in and the width map tags alone would give"></canvas></div>
+                    </div>
                     <div class="compare-chart-card">
                         <h3>Infrastructure Breakdown</h3>
                         <p class="compare-chart-scope" data-rank="infra"></p>
@@ -1286,9 +1451,10 @@
                         <canvas id="compare-mix-chart" role="img" aria-label="Road Network Composition chart"></canvas>
                     </div>
                     <div class="compare-chart-card">
-                        <h3 id="compare-cost-title">{{.ForecastDefaults.HorizonYears}}-Year Cost Trajectory</h3>
+                        <h3 id="compare-cost-title">{{.ForecastDefaults.HorizonYears}}-Year Deferred Backlog Trajectory</h3>
                         <p class="compare-chart-scope" data-rank="solvency"></p>
-                        <canvas id="compare-cost-chart" role="img" aria-label="Cost Trajectory chart"></canvas>
+                        <p class="compare-chart-scope" id="compare-cost-marked"></p>
+                        <canvas id="compare-cost-chart" role="img" aria-label="Deferred backlog trajectory chart"></canvas>
                     </div>
                     <div class="compare-chart-card">
                         <h3 id="compare-need-title">Year 1 vs Year {{.ForecastDefaults.HorizonYears}} Maintenance Need</h3>
@@ -1312,7 +1478,7 @@
                 <div class="headlines" id="aggregate-headlines"></div>
                 <div class="compare-charts">
                     <div class="compare-chart-card">
-                        <h3 id="agg-cost-title">Region Cost Trajectory</h3>
+                        <h3 id="agg-cost-title">Region Annual Need</h3>
                         <canvas id="aggregate-cost-chart" role="img" aria-label="Region maintenance cost trajectory chart"></canvas>
                     </div>
                     <div class="compare-chart-card">
@@ -1329,7 +1495,7 @@
                     <table class="cohort-table" id="aggregate-contrib-table">
                         <thead><tr>
                             <th>City</th>
-                            <th class="number" title="Roads + parking + sidewalks, all owners, summed as the forecast prices them">Maintained Area</th>
+                            <th class="number" title="Roads + parking + sidewalks in the scope in view, summed as the forecast prices them">Maintained Area</th>
                             <th class="number">Year-1 Need</th>
                             <th class="number">Year-1 Share</th>
                             <th class="number" id="agg-contrib-backlog-th">Backlog</th>

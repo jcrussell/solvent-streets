@@ -619,8 +619,17 @@
         /**
          * @param {number} defaultBudget
          * @param {number} holdSteady roads break-even budget, or 0 when unknown
+         * @param {boolean} cited whether defaultBudget is the city's cited budget
          */
-        function wireStartOverlay(defaultBudget, holdSteady) {
+        function wireStartOverlay(defaultBudget, holdSteady, cited) {
+            startHoldSteady = holdSteady || 0;
+            // Without a cited budget the slider opens at hold steady: say so,
+            // so it does not read as the city's own budget.
+            const note = document.getElementById('start-budget-note');
+            if (note) {
+                note.hidden = cited;
+                note.textContent = cited ? '' : 'No cited street budget is on file for this city, so the budget starts at what holding its streets steady would take.';
+            }
             const hwrap = document.getElementById('horizon-buttons');
             offerHorizon(hwrap, gameConfig.horizon_years);
             const markActive = () => markPressed(queryAll('.btn', hwrap), b => {
@@ -689,6 +698,9 @@
         // hex-count-independent, so it is cheap; the short debounce just coalesces
         // rapid drags. No insolvency_year => solvent through the horizon.
         let projectionTimer = null;
+        // startHoldSteady is the roads hold-steady budget the start screen
+        // measures a budget against (wireStartOverlay), 0 when unknown.
+        let startHoldSteady = 0;
         function refreshProjection() {
             if (!gameConfig) return;
             if (projectionTimer) clearTimeout(projectionTimer);
@@ -708,17 +720,27 @@
                 if (!el) return;
                 if (!res) { el.className = ''; el.textContent = ''; return; }
                 const yr = res.insolvency_year;
+                // The projection is the tipping point (the repairs put off
+                // add up to a full treatment cycle), not whether the budget
+                // holds the streets steady: a budget short of that can still
+                // reach no tipping point within the horizon. So it is named as
+                // such, with the share of hold steady the budget funds, the
+                // dashboard's measure of solvent.
+                const budget = gameConfig.annual_budget;
+                const share = startHoldSteady > 0 && budget < startHoldSteady
+                    ? ', which funds ' + Math.floor(100 * budget / startHoldSteady) + '% of what holding the streets steady takes'
+                    : '';
                 if (yr == null) {
-                    el.className = 'ok';
-                    // Endless play has no fixed horizon, so "solvent through the
+                    el.className = share ? '' : 'ok';
+                    // Endless play has no fixed horizon, so "within the
                     // horizon" would misdescribe it — the projection only covers a
                     // finite preview window (horizon_years). Word it as a floor.
-                    el.textContent = gameConfig.endless
-                        ? 'Solvent for at least ' + gameConfig.horizon_years + ' years at this budget'
-                        : 'Solvent through the horizon at this budget';
+                    el.textContent = (gameConfig.endless
+                        ? 'No tipping point for at least ' + gameConfig.horizon_years + ' years at this budget'
+                        : 'No tipping point within the horizon at this budget') + share;
                 } else {
                     el.className = 'bad';
-                    el.innerHTML = 'Projected insolvent by <span class="num">yr ' + yr + '</span> at this budget';
+                    el.innerHTML = 'Reaches its tipping point by <span class="num">yr ' + yr + '</span> at this budget' + share;
                 }
             }, 60);
         }
@@ -744,9 +766,19 @@
          * @returns {number}
          */
         function pickStartingBudget(forecast) {
-            const roads = Array.isArray(forecast) ? forecast.find(f => f.resource_type === 'roads') : null;
-            if (roads && roads.current_budget > 0) return roads.current_budget;
+            if (hasCitedBudget(forecast)) return forecast.find(f => f.resource_type === 'roads').current_budget;
             return pickHoldSteady(forecast);
+        }
+
+        /**
+         * hasCitedBudget reports whether the roads forecast carries the city's
+         * cited annual street budget.
+         * @param {any} forecast
+         * @returns {boolean}
+         */
+        function hasCitedBudget(forecast) {
+            const roads = Array.isArray(forecast) ? forecast.find(f => f.resource_type === 'roads') : null;
+            return !!roads && roads.current_budget > 0;
         }
 
         // HEXGRID_VERSION is the hexgrid.geojson "v" this page reads
@@ -942,7 +974,7 @@
             //    picks the horizon and budget on the start overlay and presses Start
             //    (startGame() seeds). The budget default is the forecast-derived rate.
             wireControls();
-            wireStartOverlay(startingBudget, pickHoldSteady(forecast));
+            wireStartOverlay(startingBudget, pickHoldSteady(forecast), hasCitedBudget(forecast));
 
             document.getElementById('loading').style.display = 'none';
             setInGameUI(false);

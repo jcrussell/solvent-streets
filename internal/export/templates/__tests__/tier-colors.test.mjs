@@ -1,5 +1,5 @@
 // What the page derives from the city's cost tiers:
-// the cohort table's PCI badge, the tier colours and the chart legend all
+// the cohort table's PCI badge, the tier colors and the chart legend all
 // follow forecast_seed.json's cost_tiers, including a config's own bands and
 // labels.
 import { test } from 'node:test';
@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
 import { fullData, seedJSON, readFixture } from './fixtures.mjs';
 
-const GREEN = '#22c55e', AMBER = '#f59e0b', RED = '#ef4444', GREY = '#9ca3af';
+// The theme's good-to-bad colors (--good, --fair, --poor) and --status-unknown.
+const GREEN = '#059669', AMBER = '#f59e0b', RED = '#dc2626', GRAY = '#9ca3af';
 
 /** @param {any[]} [tiers] the seed's cost tiers; the fixture's by default */
 async function page(tiers, scenarios = readFixture('scenarios.json')) {
@@ -83,7 +84,7 @@ test('the default three tiers keep green, amber and red', async () => {
     [['Preventive', GREEN], ['Rehab', AMBER], ['Reconstruction', RED]]);
 });
 
-test('custom tier labels get their own legend entries and colours', async () => {
+test('custom tier labels get their own legend entries and colors', async () => {
   // Listed worst-first on purpose: rank comes from the PCI bands, not the order.
   const custom = [tier(0, 25, 'rebuild'), tier(25, 50, 'mill'), tier(50, 75, 'overlay'), tier(75, 101, 'seal')];
   const scenarios = readFixture('scenarios.json');
@@ -95,22 +96,22 @@ test('custom tier labels get their own legend entries and colours', async () => 
   const { win } = await page(custom, scenarios);
 
   const chart = win.__charts.find((c) => c.options?.plugins?.legend?.labels?.generateLabels);
-  assert.ok(chart, 'no tier-coloured chart rendered');
+  assert.ok(chart, 'no tier-colored chart rendered');
   win.Chart.defaults.color = '#c0ffee';
   const legend = chart.options.plugins.legend.labels.generateLabels();
   assert.deepEqual(legend.map((l) => l.text), ['Seal', 'Overlay', 'Mill', 'Rebuild']);
   assert.ok(legend.every((l) => l.fontColor === '#c0ffee'),
-    'the legend text takes the theme\'s chart colour, not Chart.js\'s black');
+    'the legend text takes the theme\'s chart color, not Chart.js\'s black');
   assert.equal(legend[0].fillStyle, GREEN, 'the best tier is green');
   assert.equal(legend.at(-1).fillStyle, RED, 'the worst tier is red');
-  assert.equal(new Set(legend.map((l) => l.fillStyle)).size, 4, 'every tier has its own colour');
+  assert.equal(new Set(legend.map((l) => l.fillStyle)).size, 4, 'every tier has its own color');
 
-  // The bars are drawn in the legend's colours, never the unknown-tier grey.
+  // The bars are drawn in the legend's colors, never the unknown-tier gray.
   const byLabel = new Map(legend.map((l) => [l.text.toLowerCase(), l.fillStyle]));
   const baseline = scenarios.city[0];
   const bars = Array.from(chart.data.datasets[0].backgroundColor);
   assert.deepEqual(bars, baseline.years.map((y) => byLabel.get(y.cost_tier)));
-  assert.ok(!bars.includes(GREY));
+  assert.ok(!bars.includes(GRAY));
 });
 
 /** The label of the band holding pci, for building a scenario in a custom schedule. */
@@ -118,17 +119,17 @@ function bandLabel(tiers, pci) {
   return tiers.find((t) => pci >= t.min_pci && pci < t.max_pci).label;
 }
 
-test('a material tier keeps its default colour under a custom cost schedule', async () => {
+test('a material tier keeps its default color under a custom cost schedule', async () => {
   const { win } = await page([tier(60, 101, 'light'), tier(0, 60, 'heavy')]);
   assert.equal(win.tierColor('light'), GREEN);
   assert.equal(win.tierColor('heavy'), RED);
   assert.equal(win.tierColor('rehab'), AMBER, 'material tiers use the default labels');
-  assert.equal(win.tierColor('no-such-tier'), GREY);
+  assert.equal(win.tierColor('no-such-tier'), GRAY);
 });
 
 // The Materials mix chart stacks the material tiers the tonnes were priced
 // at, which a custom cost schedule does not rename or re-band, so its legend
-// lists the seed's material tiers, in the stacks' colours.
+// lists the seed's material tiers, in the stacks' colors.
 test('the Materials mix legend lists the material tiers under a custom cost schedule', async () => {
   const custom = [tier(0, 25, 'rebuild'), tier(25, 50, 'mill'), tier(50, 75, 'overlay'), tier(75, 101, 'seal')];
   const { win, flush } = await page(custom);
@@ -143,13 +144,13 @@ test('the Materials mix legend lists the material tiers under a custom cost sche
   win.Chart.defaults.color = '#c0ffee';
   const legend = chart.options.plugins.legend.labels.generateLabels();
   assert.ok(legend.every((l) => l.fontColor === '#c0ffee'),
-    'the legend text takes the theme\'s chart colour, not Chart.js\'s black');
+    'the legend text takes the theme\'s chart color, not Chart.js\'s black');
   assert.deepEqual(legend.map((l) => [l.text, l.fillStyle]),
     [['Preventive', GREEN], ['Rehab', AMBER], ['Reconstruction', RED]]);
   const byLabel = new Map(legend.map((l) => [l.text.toLowerCase(), l.fillStyle]));
   const stacks = chart.data.datasets.map((d) => [d.label, d.backgroundColor]);
   assert.ok(stacks.length > 0, 'the mix chart has no stacks');
   for (const [label, color] of stacks) {
-    assert.equal(byLabel.get(label.toLowerCase()), color, `the ${label} stack is not in its legend colour`);
+    assert.equal(byLabel.get(label.toLowerCase()), color, `the ${label} stack is not in its legend color`);
   }
 });

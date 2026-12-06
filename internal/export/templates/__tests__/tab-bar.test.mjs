@@ -16,7 +16,7 @@ async function page() {
 
 test('the tablist owns only tabs, and the Play link is outside it', async () => {
   const { $, $$ } = await page();
-  const list = $('[role="tablist"]');
+  const list = $('.tab-bar [role="tablist"]');
   assert.ok(list);
   assert.ok((list.getAttribute('aria-label') || '').trim().length > 0, 'the tablist has no accessible name');
   const kids = Array.from(list.children);
@@ -26,7 +26,9 @@ test('the tablist owns only tabs, and the Play link is outside it', async () => 
   assert.ok(play, 'the Play link is gone');
   assert.equal(play.closest('[role="tablist"]'), null, 'the Play link is inside the tablist');
   assert.ok(play.closest('.tab-list'), 'the Play link left the scrolling tab strip');
-  assert.equal($$('[role="tablist"]').length, 1);
+  // The page's one other tablist is the Data tab's sections, inside its panel.
+  assert.equal($$('.tab-bar [role="tablist"]').length, 1);
+  assert.deepEqual($$('[role="tablist"]').filter(l => !l.closest('.tab-bar')).map(l => l.id), ['data-views']);
 });
 
 test('the gear is a disclosure, not a menu', async () => {

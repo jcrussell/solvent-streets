@@ -42,27 +42,36 @@ test('all four Financials charts render from real exporter data', async () => {
 // The other half of the same drift: meta.json's per-resource numbers live in
 // stats[], and a fixture that put them at the top level rendered a stats panel
 // with zero resource cards and Paved Footprint reading 0.0.
-test('the stats panel renders a card per resource from meta.stats[]', async () => {
+test('the stats panel renders a card per resource from meta.city_stats[] / stats[]', async () => {
   const { win, $$, flush } = await ready();
   await win.loadCityData();   // renderCityStats runs off the meta.json fetch
   await flush();
 
   // Per-hex metric cards (fire response, …) are separate from the resource
-  // cards meta.stats[] produces.
-  const cards = $$('#stats .stat-card:not(.metric-card):not(.summary-card) h3').map((h) => h.textContent.toLowerCase());
-  assert.deepEqual(cards, metaJSON.stats.map((s) => s.resource_type),
-    'meta.stats[] did not produce a card per resource');
-  assert.equal(cards.length, 3, 'fixture: meta.stats[] should carry roads, parking and sidewalks');
+  // cards the scope's stats produce. The panel opens on the city scope
+  // (city_stats); the toggle switches it to every owner's (stats).
+  const cards = () => $$('#stats .stat-card:not(.metric-card):not(.summary-card) h3').map((h) => h.textContent.toLowerCase());
+  assert.deepEqual(cards(), metaJSON.city_stats.map((s) => s.resource_type),
+    'meta.city_stats[] did not produce a card per resource');
+  assert.equal(cards().length, 3, 'fixture: meta.city_stats[] should carry roads, parking and sidewalks');
 
   // Read the number, do not pattern-match around it: the drift this guards
   // showed up as Paved Footprint rendering 0.0 off a missing total_paved key, and
   // "does not say 0.0" is satisfied by a panel that says nothing at all.
   // The summary card's rows carry no key, so look for the figure itself.
-  assert.ok(metaJSON.total_paved > 0, 'fixture: meta.json has no total_paved');
-  const want = win.fmtNum1(win.toAreaLarge(metaJSON.total_paved));
-  assert.ok(parseFloat(want) > 0);
-  const summary = $$('#stats .summary-card .stat-value').map((v) => v.textContent);
-  assert.ok(summary.includes(want), `no summary row reads the paved footprint ${want} — meta.total_paved did not reach the panel: ${summary}`);
+  const reads = (key) => {
+    assert.ok(metaJSON[key] > 0, 'fixture: meta.json has no ' + key);
+    const want = win.fmtNum1(win.toAreaLarge(metaJSON[key]));
+    assert.ok(parseFloat(want) > 0);
+    const summary = $$('#stats .summary-card .stat-value').map((v) => v.textContent);
+    assert.ok(summary.includes(want), `no summary row reads the paved footprint ${want} — meta.${key} did not reach the panel: ${summary}`);
+  };
+  reads('city_total_paved');
+  win.selectScope('all', { push: false });
+  await flush();
+  assert.deepEqual(cards(), metaJSON.stats.map((s) => s.resource_type),
+    'meta.stats[] did not produce a card per resource');
+  reads('total_paved');
 });
 
 // The seed's area and cohort keys are what getControlValues ships to the WASM
@@ -161,7 +170,7 @@ test('forecast controls stay hidden when the seed is missing', async () => {
 // renderFinancialsFromCache, selectScope, and the renderFinancials wrapper
 // firing inside both, so a render cost two custom scenarios where one would
 // do. Each runCustomScenario is one scenario simulation, plus solvency probes
-// (the slider's hold-steady anchor and the live headline) that are memoised
+// (the slider's hold-steady anchor and the live headline) that are memoized
 // on their inputs, so count the scenario runs.
 /** @param {any} win */
 const scenarioRuns = (win) => win.__simCalls.filter((c) => !c.solvency && !c.scenarios).length;
@@ -176,7 +185,7 @@ test('a cache re-render runs exactly one custom scenario', async () => {
   assert.equal(scenarioRuns(win), 1,
     `expected one custom scenario, got ${scenarioRuns(win)}`);
   assert.equal(win.__simCalls.length, 1,
-    'unchanged inputs must reuse the memoised solvency probes');
+    'unchanged inputs must reuse the memoized solvency probes');
 });
 
 test('a scope change runs exactly one custom scenario', async () => {

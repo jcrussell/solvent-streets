@@ -73,6 +73,7 @@
                     scope:    p.get('scope'),
                     snapshot: p.get('snapshot'),
                     metric:   p.get('metric'),
+                    view:     p.get('view'),
                     budget:   p.get('budget'),
                     strategy: p.get('strategy'),
                     pci:      p.get('pci'),
@@ -101,6 +102,8 @@
                 const onFinancials = tabBtn && tabBtn.dataset.tab === 'financials-tab';
                 // Compare's tile count, likewise, once it is not the default.
                 const onCompare = tabBtn && tabBtn.dataset.tab === 'compare-tab';
+                // The Data tab's sub-tab, likewise: Pavement is the default.
+                const onData = tabBtn && tabBtn.dataset.tab === 'data-tab';
                 // With no city matching the filters the select holds a disabled
                 // placeholder (value '') and no city is in view (the no-match
                 // panel replaces the city tabs), so the URL names none. A
@@ -117,6 +120,7 @@
                     scope:    (scopeVis && scopeBtn && scopeBtn.dataset.scope !== 'city') ? scopeBtn.dataset.scope : null,
                     snapshot: snapEl ? snapEl.value : null,
                     metric:   (onMap && hexMetric !== DEFAULT_METRIC) ? hexMetric : null,
+                    view:     (onData && dataView !== 'pavement') ? dataView : null,
                     budget:   (onFinancials && budgetUserSet) ? String(Math.round(budgetDollars)) : null,
                     // And the model settings (strategy, Initial PCI, cost
                     // multiplier, tier costs) that differ from the city's seed.
@@ -127,7 +131,7 @@
             // url serializes a state object to this page's path + query string.
             url(s) {
                 const p = new URLSearchParams();
-                for (const k of ['city', 'tab', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'top']) {
+                for (const k of ['city', 'tab', 'view', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'top']) {
                     if (s[k]) p.set(k, k === 'tab' ? String(s[k]).replace(/-tab$/, '') : s[k]);
                 }
                 PvmtSelectors.urlTags(s.tags, TAG_DIMS).forEach(t => p.append('tag', t));
@@ -196,6 +200,10 @@
         // Scope state. Declared above applyInitialState so the URL-state IIFE
         // can read/write it before the map state block runs.
         let currentScope = 'city';
+        // dataView is the Data tab's sub-tab in view (a .subtab-btn's
+        // data-view). selectDataView is the only function that changes it
+        // after boot.
+        let dataView = 'pavement';
 
         // Financials budget state, declared here for the
         // same reason: Router.current serializes it. budgetDollars is the
@@ -324,6 +332,10 @@
         // from the first financials load.
         /** @type {{break_even_budget: number, current_budget: number, tipping_point_year: number | null} | null} */
         let liveSolvency = null;
+        // headlineSolvency is the solvency headline's figures at the city's
+        // seeded settings (runCustomScenario); null before the simulator runs.
+        /** @type {{break_even_budget: number, current_budget: number, tipping_point_year: number | null} | null} */
+        let headlineSolvency = null;
 
         // Compare/Aggregate tab state. These MUST be initialized above the
         // applyInitialState IIFE: for a deep link (?tab=aggregate/compare)
@@ -341,11 +353,11 @@
         const COMPARE_TOP_OPTIONS = [3, 10, 25, 0];
         const COMPARE_TOP_DEFAULT = 10;
         // The charts follow N up to COMPARE_CHART_MAX cities: past that a bar
-        // per city is too thin to read. The cost trajectory names its lines
-        // in a legend up to COMPARE_LEGEND_MAX; past that the legend would
-        // cover the plot, so its tooltip names the line under the pointer.
+        // per city is too thin to read.
         const COMPARE_CHART_MAX = 25;
-        const COMPARE_LEGEND_MAX = 10;
+        // Road classes, minor to major: the order Road Network Composition
+        // stacks and shades them in (--ord-1..7).
+        const ROAD_CLASS_ORDER = ['service', 'residential', 'tertiary', 'secondary', 'primary', 'trunk', 'motorway'];
         var compareTopN = COMPARE_TOP_DEFAULT;
         // Whether this site offers the selector: null until Compare first
         // renders its tiles.
@@ -376,7 +388,7 @@
         // from hexgrid.geojson over the toggled resources; STORED ones arrive
         // per city in hex-metrics.json (hexMetrics). hexMetric is the selected
         // key. Declared here (like the tab guards) so a ?metric= deep link
-        // survives the init IIFE and the per-city load can honour it once the
+        // survives the init IIFE and the per-city load can honor it once the
         // city's files are in.
         const DEFAULT_METRIC = 'maintained_share';
         /** @type {Record<string, PvmtHexMetric>} */
@@ -491,6 +503,14 @@
             // The metric list arrives with the city's data; keep the requested
             // key and let loadCityData fall back to coverage if it is absent.
             if (init.metric) hexMetric = init.metric;
+            // The Data tab's sub-tab, likewise: a sub-tab the city has no
+            // data for stays hidden, and renderDataTab falls back from it.
+            // Read only on the Data tab, the one tab that writes it.
+            if (init.view && queryEl('.tab-btn.active')?.dataset.tab === 'data-tab' &&
+                queryAll('.subtab-btn').some(b => b.dataset.view === init.view)) {
+                dataView = init.view;
+                showDataView();
+            }
             compareTopN = parseTop(init.top);
             // Settle the budget and the model settings
             // before the replaceState below, or it would serialize the defaults
@@ -560,6 +580,11 @@
             }
             if (cityChanged) selectCity(s.city, { push: false });
             if (s.tab)  selectTab(s.tab,   { push: false });
+            // Only a Data entry carries a sub-tab; another tab's entry
+            // leaves the one in view alone.
+            if (queryEl('.tab-btn.active')?.dataset.tab === 'data-tab') {
+                selectDataView(s.view || 'pavement', { push: false });
+            }
             // A hand-edited URL can carry ?tag= with no ?tab=, so selectTab
             // never fired and nothing re-rendered. Router.push always writes
             // both, so this only guards that case.
@@ -578,7 +603,7 @@
                 selectScope(currentScope, { push: false });
             }
             // Restore the metric. When the city or snapshot changed,
-            // loadCityData has just reset hexMetrics and will honour (or fall
+            // loadCityData has just reset hexMetrics and will honor (or fall
             // back from) hexMetric once the reloaded files arrive — so set the
             // key directly, as the deep-link path does; selectHexMetric would
             // see an empty map and collapse to coverage.
@@ -695,6 +720,7 @@
             revealTabButton(btn);
             if (opts && opts.focus) btn.focus();
             if (tabId === 'map-tab' && window._map) window._map.resize();
+            if (tabId === 'data-tab') showDataView();
             if (WASM_TABS.includes(tabId)) bootWasm();
             if (tabId === 'compare-tab') loadCompareData();
             if (tabId === 'aggregate-tab') loadAggregateData();
@@ -781,6 +807,8 @@
         })();
 
         // Unit conversion helpers
+        const FT_PER_M = 3.28084;
+        const M_PER_MILE = 1609.344;
         const SQM_TO_SQFT = 10.763910417;
         const SQM_TO_ACRE = SQM_TO_SQFT / 43560;
         const SQM_TO_SQMI = SQM_TO_ACRE / 640;
@@ -1125,6 +1153,872 @@
             code.textContent = meta.settings_toml || 'No settings were published for this city.';
         }
 
+        // widthText is a road width in the viewer's units, to one decimal.
+        /** @param {number} m */
+        function widthText(m) {
+            return UNIT_SYSTEM === 'metric' ? m.toFixed(1) + ' m' : (m * FT_PER_M).toFixed(1) + ' ft';
+        }
+        // pctText is a 0..1 fraction as a whole percentage. The width
+        // uncertainties it states are rough figures, and a decimal would
+        // claim more than is known.
+        /** @param {number} f */
+        function pctText(f) {
+            return Math.round(f * 100) + '%';
+        }
+
+        // widthSureText says in a sentence or two how uncertain the city's
+        // road area is for its widths (meta.json widths.uncertainty, the
+        // figures of docs/widths.md), '' when there is no figure. The
+        // figures are spreads against careful readings of the same imagery,
+        // not against a survey of the streets, and the text says so.
+        /** @param {{basis: string, area_error: number, sampling_error?: number, area_bias?: number} | undefined} u */
+        function widthSureText(u) {
+            if (!u) return '';
+            const err = pctText(u.area_error);
+            const reader = 'Give or take about ' + err + ' on the total road area. The widths are read off aerial imagery by a program. Checked against careful readings of the same imagery in 30 cities, ' +
+                'its total for a city came out a little high in some and a little low in others, typically by about ' + err +
+                '. It has been set against a city\'s own published pavement area in only one city, Berkeley, where the two agreed within 1%: one city is too few to narrow the ' + err + ' figure, which stands for Berkeley too.';
+            switch (u.basis) {
+            case 'full':
+                return reader;
+            case 'sample':
+                return reader + ' A city measured street by street has the same figure: it comes from how widths are read, not from how many streets were read. ' +
+                    'Measuring a sample instead of every street is a smaller, separate source of error: about ' +
+                    pctText(u.sampling_error || 0) + ' on its own for a city of this size.';
+            case 'none':
+                return 'Less sure than a measured city. In 19 cities where streets were later measured, the road area drawn from other cities\' averages was typically off by about ' +
+                    err + (u.area_bias ? ', and more often too high than too low (' + pctText(u.area_bias) + ' high on average). So the true figure here is more likely a little lower than shown' : '') + '.';
+            }
+            return '';
+        }
+
+        // widthSources is the bar of the road length split by where each
+        // road's width comes from, strongest evidence first, with its legend.
+        // A source with no length is left out.
+        /** @param {any} t the widths total */
+        function widthSourcesHTML(t) {
+            const parts = [
+                ['read', 'Measured on the street itself', t.read_m],
+                ['name', 'From a measured street of the same name', t.name_m],
+                ['near', 'From the nearest measured streets', t.near_m],
+                ['class', 'This city\'s measured average for the type of road', t.class_mean_m],
+                ['prior', 'Average of the same type of road in other cities', t.prior_m],
+                ['tags', 'Guessed from map tags (road type, lanes, parking)', t.tags_m],
+            ].filter(function (p) { return p[2] > 0; });
+            const pct = function (m) { const v = 100 * m / t.length_m; return v > 0 && v < 1 ? '<1%' : Math.round(v) + '%'; };
+            return '<div class="width-sources" id="widths-sources"><div class="bar" role="img" aria-label="Road length by where its width comes from">' +
+                parts.map(function (p) { return '<span class="width-src-' + p[0] + '" style="flex-grow:' + (p[2] / t.length_m).toFixed(4) + ';flex-basis:0" title="' + esc(p[1]) + ': ' + pct(p[2]) + '"></span>'; }).join('') +
+                '</div><ul>' +
+                parts.map(function (p) { return '<li><span class="swatch width-src-' + p[0] + '"></span><span>' + esc(p[1]) + '</span><span class="pct">' + pct(p[2]) + '</span></li>'; }).join('') +
+                '</ul></div>';
+        }
+
+        // WIDTH_DIST_MIN is the fewest measured streets a strip is drawn for:
+        // quantiles of fewer say little.
+        const WIDTH_DIST_MIN = 10;
+
+        // widthDistHTML draws how wide the measured streets of each type of
+        // road are (meta.json widths: read_quantiles_m, the 10th, 25th, 50th,
+        // 75th and 90th percentile): a strip per type on one width axis, the
+        // total first, then the types by length. Where a type was sampled, the
+        // streets its sample's imagery also showed (harvest_quantiles_m) get a
+        // fainter strip of their own below it. '' when no type has enough
+        // measured streets.
+        /** @param {any} w meta.json widths */
+        function widthDistHTML(w) {
+            const harvestCount = function (c) { return c.harvest_count || 0; };
+            const mainCount = function (c) { return Math.max((c.read_count || 0) - harvestCount(c), 0); };
+            // A strip's streets are called sampled when every one of them is.
+            const allSampled = function (c) { return (c.sample_count || 0) > 0 && c.sample_count === mainCount(c); };
+            const drawn = function (c) { return Array.isArray(c.read_quantiles_m) && c.read_quantiles_m.length === 5 && mainCount(c) >= WIDTH_DIST_MIN; };
+            const classes = (w.classes || []).filter(drawn).sort(function (a, b) { return b.length_m - a.length_m; });
+            if (!classes.length) return '';
+            const rows = (drawn(w.total) ? [w.total] : []).concat(classes);
+            const metric = UNIT_SYSTEM === 'metric';
+            const conv = function (m) { return metric ? m : m * FT_PER_M; };
+            // The axis runs over everything drawn, out to round numbers.
+            let lo = Infinity, hi = -Infinity;
+            rows.forEach(function (c) {
+                const hq = harvestCount(c) >= WIDTH_DIST_MIN && Array.isArray(c.harvest_quantiles_m) ? c.harvest_quantiles_m : [];
+                [c.read_quantiles_m[0], c.read_quantiles_m[4], c.mean_width_m, c.tag_width_m].concat(hq.length === 5 ? [hq[0], hq[4]] : []).forEach(function (v) {
+                    if (v > 0) { lo = Math.min(lo, conv(v)); hi = Math.max(hi, conv(v)); }
+                });
+            });
+            // At most nine labels, so they stay apart on a phone.
+            let step = metric ? 2 : 5;
+            for (;;) {
+                const a = Math.floor((lo - step * 0.25) / step) * step, b = Math.ceil((hi + step * 0.25) / step) * step;
+                if ((b - a) / step <= 8) { lo = a; hi = b; break; }
+                step *= 2;
+            }
+            const at = function (m) { return (100 * (conv(m) - lo) / (hi - lo)).toFixed(2) + '%'; };
+            const span = function (a, b) { return 'left:' + at(a) + ';width:' + (100 * (conv(b) - conv(a)) / (hi - lo)).toFixed(2) + '%'; };
+            const strip = function (q) {
+                return '<span class="dist-line" style="' + span(q[0], q[4]) + '"></span><span class="dist-box" style="' + span(q[1], q[3]) + '"></span>' +
+                    '<span class="dist-median" style="left:' + at(q[2]) + '"></span>';
+            };
+            const streets = function (n, sampled) { return fmtNum(n) + (sampled ? ' sampled' : '') + (n === 1 ? ' street' : ' streets'); };
+            let html = '<div class="width-dist" id="widths-dist">' +
+                '<div class="dist-row dist-head" aria-hidden="true"><div class="dist-label"></div><div></div><div class="dist-value">Midpoint</div></div>';
+            rows.forEach(function (c) {
+                const q = c.read_quantiles_m;
+                const name = c.class ? c.class.charAt(0).toUpperCase() + c.class.slice(1) : 'All measured streets';
+                const says = name + ': ' + streets(mainCount(c), allSampled(c)) + ' measured. Half of their length is between ' + widthText(q[1]) + ' and ' + widthText(q[3]) +
+                    ' wide, and the midpoint is ' + widthText(q[2]) + '. Average width used for ' + (c.class ? 'this type of road' : 'all roads') + ': ' + widthText(c.mean_width_m) + '. Map tags alone would give ' + widthText(c.tag_width_m) + '.';
+                html += '<div class="dist-row" data-class="' + esc(c.class || '') + '" title="' + esc(says) + '"><div class="dist-label">' + esc(name) +
+                    '<small>' + streets(mainCount(c), allSampled(c)) + '</small></div>' +
+                    '<div class="dist-track" role="img" aria-label="' + esc(says) + '">' + strip(q) +
+                    (c.tag_width_m > 0 ? '<span class="dist-tags" style="left:' + at(c.tag_width_m) + '"></span>' : '') +
+                    (c.mean_width_m > 0 ? '<span class="dist-used" style="left:' + at(c.mean_width_m) + '"></span>' : '') + '</div>' +
+                    '<div class="dist-value">' + widthText(q[2]) + '</div></div>';
+                const hq = c.harvest_quantiles_m;
+                if (harvestCount(c) >= WIDTH_DIST_MIN && Array.isArray(hq) && hq.length === 5) {
+                    const also = 'Also measured: ' + streets(harvestCount(c), false) + ' that happened to be in the same imagery. Half of their length is between ' + widthText(hq[1]) + ' and ' + widthText(hq[3]) +
+                        ' wide, and the midpoint is ' + widthText(hq[2]) + '.';
+                    html += '<div class="dist-row harvest" data-class="' + esc(c.class || '') + '" title="' + esc(also) + '"><div class="dist-label">+ ' + streets(harvestCount(c), false) + ' in the same imagery</div>' +
+                        '<div class="dist-track" role="img" aria-label="' + esc(also) + '">' + strip(hq) + '</div><div class="dist-value">' + widthText(hq[2]) + '</div></div>';
+                }
+            });
+            html += '<div class="dist-axis" aria-hidden="true"><div class="dist-label"></div><div class="dist-ticks">';
+            for (let v = lo; v <= hi + 1e-9; v += step) {
+                html += '<span style="left:' + (100 * (v - lo) / (hi - lo)).toFixed(2) + '%">' + v + (metric ? ' m' : ' ft') + '</span>';
+            }
+            html += '</div><div class="dist-value"></div></div></div>' +
+                '<ul class="width-dist-key" id="widths-dist-key">' +
+                '<li><span class="key-mark"><span class="k-box"></span><span class="k-median"></span></span>Middle half of the measured length, with the midpoint marked</li>' +
+                '<li><span class="key-mark"><span class="k-line"></span></span>All but the narrowest and widest tenth</li>' +
+                '<li><span class="key-mark"><span class="k-used"></span></span>Average width used for the type of road</li>' +
+                '<li><span class="key-mark"><span class="k-tags"></span></span>Average width map tags alone would give</li></ul>';
+            return html;
+        }
+
+        // lengthText is a length in the viewer's units, km or miles. Under
+        // ten it keeps a decimal, so a short one is not "0 km".
+        /** @param {number} m */
+        function lengthText(m) {
+            const metric = UNIT_SYSTEM === 'metric';
+            const v = metric ? m / 1000 : m / M_PER_MILE;
+            return (v < 10 ? fmtNum1(v) : fmtNum(v)) + (metric ? ' km' : ' mi');
+        }
+        // headlineTile is one headline figure: what it is, the figure, and a
+        // line of context. value and sub are trusted HTML written in this
+        // file.
+        /** @param {string} label @param {string} value @param {string} sub */
+        function headlineTile(label, value, sub) {
+            return '<div class="headline-card"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="sub">' + sub + '</div></div>';
+        }
+
+        // renderCityWidths fills the Data tab's account of the city's road
+        // widths (meta.json widths): how they were arrived at, how sure they
+        // are, where each road's width comes from and what the measured
+        // streets look like. Lengths and widths follow the units toggle. A
+        // city whose compute stored no width summary says so.
+        function renderCityWidths(meta) {
+            const el = document.getElementById('data-city-widths');
+            if (!el) return;
+            const w = meta && meta.widths;
+            if (!w || !w.total || !(w.total.length_m > 0)) {
+                el.innerHTML = meta ? '<p class="no-data" id="widths-none">Road width details have not been published for this city yet.</p>' : '';
+                return;
+            }
+            const metric = UNIT_SYSTEM === 'metric';
+            const lenText = lengthText;
+            // A share that is not nothing never reads "0%".
+            const share = function (part, c) {
+                if (!(c.length_m > 0)) return '–';
+                const v = 100 * part / c.length_m;
+                return v > 0 && v < 0.5 ? '<1%' : Math.round(v) + '%';
+            };
+            const measured = function (c) { return c.read_m + c.name_m + c.near_m + c.class_mean_m; };
+            const t = w.total;
+            const u = w.uncertainty;
+            const basis = u ? u.basis : '';
+            const sampled = (t.sample_count || 0) > 0;
+            let html = '<h3>Road widths</h3>';
+            if (w.scope === 'all') {
+                html += '<p class="widths-note">This city maintains no roads of its own in the data, so these are every owner\'s roads.</p>';
+            } else if (currentScope === 'all') {
+                // Widths are measured on the roads the city maintains only;
+                // under the every-owner scope the figures above cover more.
+                const every = ((meta.stats || []).find(s => s.resource_type === 'roads') || {}).length_m;
+                html += '<p class="widths-note" id="widths-scope-note">These widths are for the ' + lenText(t.length_m) +
+                    ' of road the city maintains, the roads they were measured on' +
+                    (every > 0 ? '; the figures above count every owner\'s ' + lenText(every) : '') + '.</p>';
+            }
+            // The lead: how the widths were arrived at, in a sentence.
+            let lead;
+            if (!w.measured && t.prior_m > 0) {
+                lead = 'No street widths have been measured for this city yet. Its roads are drawn at the average width of the same type of road in the cities measured so far' +
+                    (t.tags_m > 0 ? ', and the types with no such average (' + share(t.tags_m, t) + ' of road length) are drawn as wide as their map tags suggest.' : '.');
+            } else if (!w.measured) {
+                lead = 'No street widths have been measured for this city. Every road is drawn as wide as its map tags suggest (road type, lanes, parking), ' +
+                    'which has come out narrow against measurements in the cities measured so far.';
+            } else if (sampled) {
+                lead = 'A sample of ' + fmtNum(t.sample_count) + ' streets was measured curb to curb on aerial imagery' +
+                    (t.read_count > t.sample_count ? ', along with ' + fmtNum(t.read_count - t.sample_count) + ' more that the same imagery showed' : '') +
+                    '. The city\'s other streets take their width from those measurements: ' +
+                    'from a measured street of the same name, from measured streets nearby, or from the measured average for their type of road.';
+            } else if (basis === 'full') {
+                lead = 'This city\'s streets were measured one by one, curb to curb, on aerial imagery: ' + share(t.read_m, t) + ' of its road length has a measurement of its own.';
+            } else {
+                lead = share(measured(t), t) + ' of this city\'s road length takes its width from curb-to-curb measurements on aerial imagery.';
+            }
+            html += '<p id="widths-lead">' + lead + '</p>';
+            // Three figures a reader can take away.
+            const tile = headlineTile;
+            let measuredValue = 'None', measuredSub = 'Widths are averages from other cities';
+            if (w.measured) {
+                measuredValue = t.read_count > 0 ? fmtNum(t.read_count) : share(measured(t), t);
+                measuredSub = t.read_count > 0 ? share(t.read_m, t) + ' of road length measured directly' : 'Of road length rests on measurements';
+            } else if (!(t.prior_m > 0)) {
+                measuredSub = 'Widths are guessed from map tags';
+            }
+            html += '<div class="headlines" id="widths-tiles">' +
+                tile('Average road width', widthText(t.mean_width_m), 'Curb to curb, parking lanes included. Map tags alone would give ' + widthText(t.tag_width_m) + '.') +
+                tile('Streets measured', measuredValue, measuredSub) +
+                tile('Total road area could be off by', u ? 'About ' + pctText(u.area_error) : 'Not estimated', u ? 'Higher or lower, for a city whose widths were found this way' : 'No estimate for this city yet') +
+                '</div>';
+            // Tags far wider than the measured streets are not pavement
+            // widths: some imports record the right-of-way between property
+            // lines (in Massachusetts, a 2007 state import put one on most
+            // streets). Say so, or the tile reads as an error.
+            if (w.measured && t.tag_width_m > 1.3 * t.mean_width_m) {
+                html += '<p class="widths-note" id="widths-tags-wide">Map tags here give roads ' + widthText(t.tag_width_m) +
+                    ' wide, far wider than the streets measured. Many of this city\'s width tags record the right-of-way between property lines, ' +
+                    'not the pavement (in Massachusetts, a 2007 state import added one to most streets), so the measured widths are the ones used.</p>';
+            }
+            const sure = widthSureText(u);
+            html += '<p id="widths-sure"><strong>How sure is this?</strong> ' +
+                (sure || 'How far the road area can be off has not yet been estimated for this city.') + '</p>';
+            html += '<h3>Where each road\'s width comes from</h3>' +
+                '<p class="widths-note">All ' + lenText(t.length_m) + ' of ' + (w.scope === 'city' ? 'city-maintained ' : '') + 'road, split by the best evidence there is for each road\'s width, strongest first.</p>' +
+                widthSourcesHTML(t) +
+                '<p class="widths-note" id="widths-tags-note">Map tags are what volunteer mappers recorded about a road on OpenStreetMap, such as its type and number of lanes. Nobody measured the road to make them.</p>';
+            if (w.area_change) {
+                html += '<p id="widths-change">Compared with guessing from map tags alone, ' + (w.measured ? 'the measured widths' : 'those averages') + ' ' +
+                    (w.area_change >= 0 ? 'add' : 'remove') + ' ' + (toAreaLarge(Math.abs(w.area_change)) < 0.5
+                        ? 'less than one ' + areaLargeUnitSingular()
+                        : 'roughly ' + fmtNum(toAreaLarge(Math.abs(w.area_change))) + ' ' + areaLargeUnit()) +
+                    ' of road area (a rough figure that counts junctions twice, so it runs a little high).</p>';
+            }
+            const dist = widthDistHTML(w);
+            if (dist) {
+                html += '<h3>How wide the measured streets are</h3>' +
+                    '<p class="widths-note">One bar for each type of road. Streets of one type are not all the same width: the bar shows the spread, in ' +
+                    (metric ? 'meters' : 'feet') + ' from curb to curb, counting each street by its length. The figure on the right is the midpoint: half the measured length is narrower, half wider. ' +
+                    'The diamond is the average used for every road of the type, measured or not, so it need not sit at the midpoint.</p>' + dist;
+            }
+            const r = w.readings;
+            const row = function (label, c) {
+                return '<tr><td>' + esc(label) + '</td><td class="number">' + lenText(c.length_m) + '</td><td class="number">' + widthText(c.mean_width_m) +
+                    '</td><td class="number">' + widthText(c.tag_width_m) + '</td><td class="number">' + share(measured(c), c) +
+                    '</td><td class="number">' + share(c.prior_m, c) + '</td><td class="number">' + share(c.tags_m, c) + '</td></tr>';
+            };
+            html += '<h3>Width by type of road</h3>' +
+                '<div class="table-scroll"><table class="cohort-table" id="widths-table"><thead><tr><th>Road type</th><th class="number">Length</th>' +
+                '<th class="number">Width used</th><th class="number">Width from tags</th><th class="number">Measured here, directly or filled in</th>' +
+                '<th class="number">Other cities\' average</th><th class="number">Map tags</th></tr></thead><tbody>' +
+                (w.classes || []).slice().sort(function (a, b) { return b.length_m - a.length_m; })
+                    .map(function (c) { return row(c.class.charAt(0).toUpperCase() + c.class.slice(1), c); }).join('') +
+                row('All roads', t).replace('<tr>', '<tr class="total-row">') + '</tbody></table></div>';
+            if (w.measured && r && r.reading_count > 0) {
+                const dated = r.observed_from_date
+                    ? ' Imagery dated ' + esc(r.observed_from_date) + (r.observed_to_date !== r.observed_from_date ? ' to ' + esc(r.observed_to_date) : '') + '.'
+                    : '';
+                html += '<p class="widths-note" id="widths-readings">Measurement record: ' + fmtNum(r.reading_count) + ' width measurements on file' +
+                    (r.sources && r.sources.length ? ' (' + r.sources.map(esc).join('; ') + ')' : '') + '.' + dated + '</p>';
+            }
+            html += '<p class="widths-note">How widths are measured and filled in is in the methodology, linked from About. The map can be colored by road width under Color by.</p>';
+            el.innerHTML = html;
+        }
+
+        // showDataView puts the Data tab's sub-tabs and panels in step with
+        // dataView: the selected button, the roving tabindex, the one panel
+        // shown.
+        function showDataView() {
+            queryAll('.subtab-btn').forEach(b => {
+                const on = b.dataset.view === dataView;
+                b.setAttribute('aria-selected', on ? 'true' : 'false');
+                b.setAttribute('tabindex', on ? '0' : '-1');
+                const panel = document.getElementById(b.getAttribute('aria-controls') || '');
+                if (panel) panel.hidden = !on;
+                if (on) revealSubtab(b);
+            });
+        }
+        // revealSubtab scrolls the sub-tab row, which scrolls sideways on a
+        // phone, so the selected sub-tab is in view (a ?view=sources link).
+        // While the Data tab is not on show the row has no width and this
+        // does nothing; selectTab calls showDataView again when it opens.
+        /** @param {HTMLElement} btn */
+        function revealSubtab(btn) {
+            const list = btn.parentElement;
+            if (!list || list.scrollWidth <= list.clientWidth) return;
+            const left = btn.offsetLeft - list.offsetLeft;
+            if (left < list.scrollLeft || left + btn.offsetWidth > list.scrollLeft + list.clientWidth) {
+                list.scrollLeft = Math.max(0, left - 16);
+            }
+        }
+        // selectDataView opens a Data sub-tab. One the city in view has no
+        // data for is hidden and cannot be opened: the overview (view
+        // "pavement"), which every city has, opens instead.
+        /** @param {string} view @param {{push?: boolean, focus?: boolean}} [opts] */
+        function selectDataView(view, opts) {
+            const btn = queryAll('.subtab-btn').find(b => b.dataset.view === view && !b.hidden);
+            dataView = btn ? view : 'pavement';
+            showDataView();
+            if (btn && opts && opts.focus) btn.focus();
+            if (!opts || opts.push !== false) Router.push();
+        }
+        queryAll('.subtab-btn').forEach(btn => {
+            btn.addEventListener('click', () => selectDataView(btn.dataset.view || ''));
+            // The tablist keyboard pattern, over the sub-tabs on show.
+            btn.addEventListener('keydown', (e) => {
+                const tabs = queryAll('.subtab-btn').filter(b => !b.hidden);
+                const idx = tabs.indexOf(btn);
+                let target = null;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') target = tabs[(idx + 1) % tabs.length];
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') target = tabs[(idx - 1 + tabs.length) % tabs.length];
+                else if (e.key === 'Home') target = tabs[0];
+                else if (e.key === 'End') target = tabs[tabs.length - 1];
+                if (target) {
+                    e.preventDefault();
+                    selectDataView(target.dataset.view || '', { focus: true });
+                }
+            });
+        });
+
+        // DATA_VIEW_HAS says, per Data sub-tab that not every city has data
+        // for, whether meta has any. Pavement and Roads always show.
+        /** @type {Object<string, (meta: any) => boolean>} */
+        const DATA_VIEW_HAS = {
+            parking: meta => !!dataPavementStat(meta, 'parking'),
+            people: meta => metaPopulation(meta) > 0,
+            services: meta => serviceMetrics(meta).length > 0,
+            sources: meta => !!(meta.sources && Array.isArray(meta.sources.parts) && meta.sources.parts.length > 0),
+        };
+        // syncDataViews shows the sub-tabs the city in view has data for. If
+        // the one in view is not among them, Pavement replaces it, and the
+        // address bar with it.
+        /** @param {any} meta */
+        function syncDataViews(meta) {
+            queryAll('.subtab-btn').forEach(b => {
+                const has = DATA_VIEW_HAS[b.dataset.view || ''];
+                b.hidden = !!has && !(meta && has(meta));
+            });
+            const btn = queryAll('.subtab-btn').find(b => b.dataset.view === dataView);
+            if (btn && !btn.hidden) {
+                // The row has changed width under the selected sub-tab.
+                revealSubtab(btn);
+                return;
+            }
+            dataView = 'pavement';
+            showDataView();
+            if (queryEl('.tab-btn.active')?.dataset.tab === 'data-tab') Router.replace();
+        }
+
+        // dataScope is the pavement the Data tab describes: the city's own
+        // when the scope toggle says so and meta.json has it (city_stats),
+        // else every owner's. fellBack marks a city-only view of a city that
+        // maintains none of its own in the data.
+        /** @param {any} meta */
+        function dataScope(meta) {
+            const own = Array.isArray(meta.city_stats) && meta.city_stats.length > 0;
+            if (currentScope === 'city' && own) {
+                return { city: true, fellBack: false, stats: meta.city_stats, paved: meta.city_total_paved || 0, share: meta.city_paved_share || 0 };
+            }
+            return { city: false, fellBack: currentScope === 'city', stats: meta.stats || [], paved: meta.total_paved || 0, share: meta.paved_share || 0 };
+        }
+        /** @param {{stats: any[]}} sc @param {string} rt */
+        function dataStat(sc, rt) {
+            return sc.stats.find(s => s.resource_type === rt) || null;
+        }
+        // shareText is part over whole as a whole percentage; a share that
+        // is not nothing never reads "0%".
+        /** @param {number} part @param {number} whole */
+        function shareText(part, whole) {
+            if (!(whole > 0)) return '–';
+            const v = 100 * part / whole;
+            return v > 0 && v < 0.5 ? '<1%' : Math.round(v) + '%';
+        }
+        // lotAreaText is one lot's area in the base display unit.
+        /** @param {number} sqm */
+        function lotAreaText(sqm) {
+            const v = toAreaBase(sqm);
+            return fmtNum(v >= 1000 ? Math.round(v / 100) * 100 : v) + ' ' + areaUnit();
+        }
+        // metaPopulation is the city's residents (meta.metrics, summed over
+        // its hexes), 0 when it has no census data.
+        /** @param {any} meta */
+        function metaPopulation(meta) {
+            const pop = meta && meta.metrics && meta.metrics.population;
+            return pop && pop.total > 0 ? pop.total : 0;
+        }
+
+        // renderDataTab fills the Data tab from the city's meta.json: its
+        // name, the headline tiles, and every sub-tab's section, then shows
+        // the sub-tabs the city has data for. Every figure follows the
+        // units toggle, and the pavement figures the scope toggle. null
+        // (the city's data did not load) names the city over an empty tab.
+        function renderDataTab(meta) {
+            // The heading names the city in view even when its data did not load.
+            const cityName = document.getElementById('data-city-name');
+            if (cityName) cityName.textContent = (meta && meta.name) || currentCityName();
+            renderDataHeader(meta);
+            renderDataPavement(meta);
+            renderDataRoads(meta);
+            renderCityWidths(meta);
+            renderDataParking(meta);
+            renderDataPeople(meta);
+            renderDataServices(meta);
+            renderDataSources(meta);
+            syncDataViews(meta);
+        }
+
+        // minSecText is a duration in words: "5 min 20 s".
+        /** @param {number} seconds */
+        function minSecText(seconds) {
+            const t = Math.round(seconds), m = Math.floor(t / 60), s = t % 60;
+            return m > 0 ? m + ' min' + (s ? ' ' + s + ' s' : '') : s + ' s';
+        }
+        // dataTable is a Data section's table: head and body are its cells'
+        // HTML. Its wrapper scrolls sideways on a phone when the table is
+        // wider than the screen, and the table keeps its full-width rules.
+        /** @param {string} id @param {string} head @param {string} body */
+        function dataTable(id, head, body) {
+            return '<div class="table-scroll"><table class="cohort-table" id="' + id + '"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+        }
+        // notStoredText ends a sentence about a figure the city's results
+        // lack: a snapshot is frozen, so it never gains one, while a latest
+        // compute has it once the city is computed again.
+        /** @param {any} meta */
+        function notStoredText(meta) {
+            return meta && meta.latest_compute ? 'has not been computed for this city yet' : 'is not part of this snapshot';
+        }
+
+        // renderDataHeader fills the tiles above the sub-tabs: the figures a
+        // reader should have in mind whichever section they open. Each
+        // pavement figure says whose pavement it is.
+        /** @param {any} meta */
+        function renderDataHeader(meta) {
+            const el = document.getElementById('data-header-tiles');
+            if (!el) return;
+            if (!meta) { el.innerHTML = ''; return; }
+            const sc = dataScope(meta);
+            const whose = sc.city ? 'City-maintained' : 'Every owner\'s';
+            let html = '';
+            if (meta.city_area > 0) {
+                html += headlineTile('City area', toAreaVeryLarge(meta.city_area).toFixed(1) + ' ' + areaVeryLargeUnit(),
+                    fmtNum(toAreaLarge(meta.city_area)) + ' ' + areaLargeUnit() + ' of land, open water left out');
+            }
+            if (sc.paved > 0) {
+                html += headlineTile('Paved area', fmtNum(toAreaLarge(sc.paved)) + ' ' + areaLargeUnit(),
+                    (sc.share > 0 ? (sc.share * 100).toFixed(1) + '% of the city\'s land. ' : '') + whose + ' pavement');
+            }
+            const roads = dataStat(sc, 'roads');
+            if (roads && roads.length_m > 0) {
+                html += headlineTile('Road length', lengthText(roads.length_m), whose + ' roads');
+            }
+            const parking = dataStat(sc, 'parking');
+            if (parking && parking.parking_spaces > 0) {
+                html += headlineTile('Parking spaces', fmtNum(parking.parking_spaces),
+                    'Estimated, in ' + (sc.city ? 'mapped parking not marked private' : 'all mapped parking'));
+            }
+            const pop = metaPopulation(meta);
+            if (pop > 0) {
+                const homes = meta.metrics.housing_units;
+                html += headlineTile('Residents', fmtNum(pop), (homes && homes.total > 0 ? fmtNum(homes.total) + ' homes. ' : '') + 'From 2020 Census blocks');
+            }
+            el.innerHTML = html;
+        }
+
+        // barRows draws one bar per row on a shared scale from zero, the
+        // longest bar the full width: a label (and a note under it), the
+        // bar, and its value in words. color is a CSS color, '' for the
+        // series color. A row of no value has no bar.
+        /** @param {{label: string, note?: string, value: number, text: string, sub?: string, color?: string}[]} rows @param {string} id @param {string} says */
+        function barRows(rows, id, says) {
+            const max = Math.max.apply(null, rows.map(r => r.value).concat(0));
+            return '<div class="data-bars" id="' + id + '" role="group" aria-label="' + esc(says) + '">' + rows.map(function (r) {
+                const told = r.label + ': ' + r.text + (r.sub ? ', ' + r.sub : '');
+                const fill = r.value > 0 && max > 0
+                    ? '<span class="bar-fill" style="width:' + (100 * r.value / max).toFixed(2) + '%' + (r.color ? ';background:' + r.color : '') + '"></span>' : '';
+                return '<div class="bar-row" title="' + esc(told) + '"><div class="bar-label">' + esc(r.label) + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</div>' +
+                    '<div class="bar-track" role="img" aria-label="' + esc(told) + '">' + fill + '</div>' +
+                    '<div class="bar-value">' + esc(r.text) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div></div>';
+            }).join('') + '</div>';
+        }
+
+        // PARKING_KINDS groups meta.json's kinds of parking for a reader, in
+        // the order shown (parkingPageConfig in internal/export/meta.go).
+        const PARKING_KINDS = PVMT_CONFIG.parking ? PVMT_CONFIG.parking.kinds : [];
+
+        // lotSizesHTML draws how large the city's surface lots are (the
+        // 10th, 25th, 50th, 75th and 90th percentile of their ground area):
+        // one strip on a logarithmic axis, since a few lots are many times
+        // the size of most. The axis is in bare numbers, the unit named
+        // once, so its labels stay apart on a phone. '' without the five
+        // figures.
+        /** @param {number[] | undefined} q */
+        function lotSizesHTML(q) {
+            if (!Array.isArray(q) || q.length !== 5 || !(q[0] > 0) || !(q[4] > q[0])) return '';
+            const lo = Math.log(q[0] / 1.5), hi = Math.log(q[4] * 1.5);
+            const at = function (v) { return (100 * (Math.log(v) - lo) / (hi - lo)).toFixed(2); };
+            const span = function (a, b) { return 'left:' + at(a) + '%;width:' + (Number(at(b)) - Number(at(a))).toFixed(2) + '%'; };
+            const bare = function (v) { return lotAreaText(v).replace(' ' + areaUnit(), ''); };
+            const spaces = Math.max(1, Math.round(q[2] / PARKING_SPACE_SQM));
+            const says = 'Half of the surface lots are between ' + lotAreaText(q[1]) + ' and ' + lotAreaText(q[3]) + '. The middle lot is ' + lotAreaText(q[2]) +
+                ', room for about ' + fmtNum(spaces) + (spaces === 1 ? ' car' : ' cars') + '. A tenth are under ' + lotAreaText(q[0]) + ' and a tenth over ' + lotAreaText(q[4]) + '.';
+            return '<p id="lot-sizes-says">' + says + '</p>' +
+                '<div class="width-dist no-value" id="lot-sizes"><div class="dist-row" title="' + esc(says) + '"><div class="dist-label">Surface lots<small>size in ' + areaUnit() + '</small></div>' +
+                '<div class="dist-track" role="img" aria-label="' + esc(says) + '"><span class="dist-line" style="' + span(q[0], q[4]) + '"></span>' +
+                '<span class="dist-box" style="' + span(q[1], q[3]) + '"></span><span class="dist-median" style="left:' + at(q[2]) + '%"></span></div></div>' +
+                '<div class="dist-axis" aria-hidden="true"><div class="dist-label"></div><div class="dist-ticks">' +
+                [q[0], q[2], q[4]].map(function (v) { return '<span style="left:' + at(v) + '%">' + bare(v) + '</span>'; }).join('') +
+                '</div></div></div>' +
+                '<ul class="width-dist-key"><li><span class="key-mark"><span class="k-box"></span><span class="k-median"></span></span>Middle half of the lots, with the middle lot marked</li>' +
+                '<li><span class="key-mark"><span class="k-line"></span></span>All but the smallest and largest tenth</li>' +
+                '<li>The scale is logarithmic: each equal step to the right multiplies the size</li></ul>';
+        }
+        // PARKING_SPACE_SQM is the ground one parked car takes, aisles
+        // included, as the space estimate assumes (methodology, Parking
+        // space estimate; resource.ParkingSpaceAreaM2).
+        const PARKING_SPACE_SQM = PVMT_CONFIG.parking ? PVMT_CONFIG.parking.space_m2 : NaN;
+
+        // renderDataPavement fills the first sub-tab, the overview: how much
+        // of each resource there is, and how long the sidewalks are. Roads
+        // and parking have sub-tabs of their own. A city computed before a
+        // figure was stored shows what it has.
+        /** @param {any} meta */
+        function renderDataPavement(meta) {
+            const el = document.getElementById('data-view-pavement');
+            if (!el) return;
+            if (!meta) { el.innerHTML = ''; return; }
+            const sc = dataScope(meta);
+            const missing = missingLayers(meta);
+            const stats = sc.stats.filter(s => !missing.includes(s.resource_type));
+            if (!stats.length) {
+                el.innerHTML = '<p class="no-data" id="pavement-none">No pavement has been computed for this city yet.</p>';
+                return;
+            }
+            const names = { roads: 'Roads', parking: 'Parking', sidewalks: 'Sidewalks' };
+            let html = '<h3>What is paved</h3>' +
+                '<p class="widths-note" id="pavement-scope-note">' + (sc.fellBack
+                    ? 'This city maintains no pavement of its own in the data, so these are every owner\'s figures.'
+                    : sc.city ? 'Pavement the city itself maintains: what the map does not mark as private, or as a state or county road.'
+                    : 'All pavement inside the city boundary, whoever maintains it.') + '</p>';
+            html += barRows(stats.map(function (s) {
+                return {
+                    label: names[s.resource_type] || s.resource_type, value: s.area, color: layerColors[s.resource_type] || '',
+                    text: fmtNum(toAreaLarge(s.area)) + ' ' + areaLargeUnit(),
+                    sub: meta.city_area > 0 ? shareText(s.area, meta.city_area) + ' of the city\'s land' : '',
+                };
+            }), 'pavement-areas', 'Paved area by kind of pavement');
+            if (stats.length > 1) {
+                html += '<p class="widths-note">The three overlap where a sidewalk runs beside a road or a lot\'s edge meets a street, so they add up to more than the paved area above, which counts shared ground once.</p>';
+            }
+            html += '<p class="widths-note" id="pavement-more">Roads and parking are broken down under their own tabs above. What the pavement costs to maintain is under Financials.</p>';
+            if (missing.length > 0) {
+                html += '<p class="widths-note" id="pavement-missing">No data for ' + esc(missing.join(' or ')) + ' in this city, so ' + (missing.length > 1 ? 'they are' : 'it is') + ' left out.</p>';
+            }
+            const roads = dataStat({ stats: stats }, 'roads');
+            const sidewalks = dataStat({ stats: stats }, 'sidewalks');
+            if (sidewalks) {
+                const area = fmtNum1(toAreaLarge(sidewalks.area)) + ' ' + areaLargeUnit();
+                const unit = UNIT_SYSTEM === 'metric' ? 'km' : 'mile';
+                html += '<h3>Sidewalks</h3>';
+                if (sidewalks.length_m > 0) {
+                    html += '<p id="pavement-sidewalks">' + lengthText(sidewalks.length_m) + ' of sidewalk is mapped' +
+                        (roads && roads.length_m > 0 ? ', ' + (sidewalks.length_m / roads.length_m).toFixed(1) + ' ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'mi') + ' for every ' + unit + ' of road' : '') +
+                        ', covering ' + area + '. Few mapped sidewalks record a width, so most are drawn at a standard one: the area is an estimate, and the length is the reliable figure.</p>';
+                } else {
+                    html += '<p id="pavement-sidewalks">Mapped sidewalks cover ' + area + '. Their length ' + notStoredText(meta) + '.</p>';
+                }
+                html += '<p class="widths-note">Only sidewalks drawn as their own line on OpenStreetMap are counted, and a street with a sidewalk on each side counts twice. ' +
+                    'A city with well under two ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'miles') + ' of sidewalk for every ' + unit + ' of road most likely has sidewalks that are not on the map yet.</p>';
+            }
+            el.innerHTML = html;
+        }
+
+        // dataPavementStat is resource rt's stat in the scope the Data tab
+        // describes, null when the city has no data for it.
+        /** @param {any} meta @param {string} rt */
+        function dataPavementStat(meta, rt) {
+            if (!meta || missingLayers(meta).includes(rt)) return null;
+            return dataStat(dataScope(meta), rt);
+        }
+
+        // renderDataRoads fills the top of the Roads sub-tab: the roads by
+        // type, largest first, with each type's length where the roads
+        // compute stored it. The road widths follow it (renderCityWidths).
+        // Empty for a city with no roads.
+        /** @param {any} meta */
+        function renderDataRoads(meta) {
+            const el = document.getElementById('data-roads-types');
+            if (!el) return;
+            const roads = dataPavementStat(meta, 'roads');
+            if (!roads || !Array.isArray(roads.classes) || !roads.classes.length) { el.innerHTML = ''; return; }
+            const sc = dataScope(meta);
+            const withLength = roads.length_m > 0;
+            const classes = roads.classes.slice().sort(function (a, b) { return b.area - a.area; });
+            const row = function (label, c, cls) {
+                return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(label) + '</td>' + (withLength ? '<td class="number">' + (c.length_m > 0 ? lengthText(c.length_m) : '–') + '</td>' : '') +
+                    '<td class="number">' + fmtNum1(toAreaLarge(c.area)) + ' ' + areaLargeUnit() + '</td><td class="number">' + shareText(c.area, roads.area) + '</td></tr>';
+            };
+            el.innerHTML = '<h3>Roads by type</h3>' +
+                '<p class="widths-note" id="roads-scope-note">' + (sc.fellBack ? 'This city maintains no roads of its own in the data, so these are every owner\'s roads. '
+                    : sc.city ? 'Roads the city itself maintains. ' : 'Every road inside the city boundary, whoever maintains it. ') +
+                'The types are OpenStreetMap\'s: residential streets are local ones, tertiary, secondary and primary are busier through streets in rising order, and service roads are alleys and access drives. ' +
+                'Where two roads cross, the shared pavement is counted once, with the larger road, so a type\'s area is a little less than its length times its width.</p>' +
+                dataTable('roads-types', '<th>Road type</th>' + (withLength ? '<th class="number">Length</th>' : '') + '<th class="number">Area</th><th class="number">Share of road area</th>',
+                    classes.map(function (c) { return row(c.class.charAt(0).toUpperCase() + c.class.slice(1), c, ''); }).join('') +
+                    row('All roads', { area: roads.area, length_m: roads.length_m }, 'total-row'));
+        }
+
+        // renderDataParking fills the Parking sub-tab from the parking stat:
+        // its spaces, how they were arrived at, the kinds of parking and the
+        // surface lots' sizes (meta.json stats[].parking). Empty for a city
+        // with no parking, whose sub-tab is hidden.
+        /** @param {any} meta */
+        function renderDataParking(meta) {
+            const el = document.getElementById('data-view-parking');
+            if (!el) return;
+            const s = dataPavementStat(meta, 'parking');
+            el.innerHTML = s ? parkingHTML(s, meta) : '';
+        }
+
+        // parkingHTML is the Parking sub-tab's account of the parking stat
+        // s. The city-only view is what the map does not mark as private,
+        // which is not the same as what the city owns, and it says so.
+        /** @param {any} s @param {any} meta */
+        function parkingHTML(s, meta) {
+            const sc = dataScope(meta);
+            let html = '<h3>Parking spaces</h3>' +
+                '<p class="widths-note" id="parking-scope-note">' + (sc.fellBack ? 'This city maintains no pavement of its own in the data, so this is every owner\'s parking.'
+                    : sc.city ? 'Parking the map does not mark as private or as another government\'s. The map rarely records who owns a lot, so some of this is privately owned. ' +
+                        'For all mapped parking, set Jurisdiction to All under the gear.'
+                    : 'All mapped parking inside the city boundary, whoever owns it.') + '</p>';
+            const p = s.parking;
+            if (!p) {
+                return html + '<p id="parking-lead">Mapped parking covers ' + fmtNum1(toAreaLarge(s.area)) + ' ' + areaLargeUnit() +
+                    (s.parking_spaces > 0 ? ', room for an estimated ' + fmtNum(s.parking_spaces) + ' cars' : '') +
+                    '. A breakdown by kind of parking ' + notStoredText(meta) + '.</p>';
+            }
+            const lots = p.parking_lot_count;
+            html += '<p id="parking-lead">' + fmtNum(lots) + ' mapped ' + (lots === 1 ? 'lot or garage holds' : 'lots and garages hold') + ' an estimated ' + fmtNum(s.parking_spaces || 0) + ' spaces. ' +
+                (p.parking_spaces_tagged > 0
+                    ? shareText(p.parking_spaces_tagged, s.parking_spaces || 0) + ' of those spaces were counted by the volunteer mappers who drew the lots on OpenStreetMap. The rest are estimated from each lot\'s area'
+                    : 'None were counted by the volunteer mappers who drew the lots on OpenStreetMap: all are estimated from each lot\'s area') +
+                ', at one space for every ' + lotAreaText(PARKING_SPACE_SQM) + ' including aisles. Read the total as a rough figure.</p>';
+            const rows = [];
+            PARKING_KINDS.forEach(function (g) {
+                const kinds = (p.kinds || []).filter(function (k) { return g.kinds.includes(k.kind); });
+                if (!kinds.length) return;
+                const sum = function (key) { return kinds.reduce(function (n, k) { return n + (k[key] || 0); }, 0); };
+                const n = sum('parking_lot_count'), area = sum('parking_lot_area');
+                // A kind the city's features are all outside the boundary of.
+                if (n === 0 && sum('parking_spaces') === 0) return;
+                rows.push({
+                    label: g.label, note: fmtNum(n) + ' mapped' + (area > 0 ? ', ' + fmtNum1(toAreaLarge(area)) + ' ' + areaLargeUnit() + ' of ground' : ''),
+                    value: sum('parking_spaces'), text: fmtNum(sum('parking_spaces')) + ' spaces', sub: shareText(sum('parking_spaces'), s.parking_spaces || 0) + ' of spaces',
+                });
+            });
+            if (rows.length) {
+                html += barRows(rows, 'parking-kinds', 'Parking spaces by kind of parking') +
+                    '<p class="widths-note">Surface lots include lots the map gives no kind for. A garage counts once toward paved ground, but its spaces are counted on every level the map records. ' +
+                    'An underground garage paves nothing at ground level. Parking along the street is not counted unless it is mapped as an area of its own, and home garages and driveways are not counted at all.</p>';
+            }
+            const sizes = lotSizesHTML(p.parking_lot_area_quantiles);
+            if (sizes) html += '<h3>How large the surface lots are</h3>' + sizes;
+            return html;
+        }
+
+        // renderDataPeople fills the People sub-tab: who lives in the city
+        // (the census figures of meta.json metrics) and how much pavement
+        // there is for each of them. The header already gives the residents
+        // and homes, so the tiles here are ratios. Empty for a city with no
+        // census data, whose sub-tab is hidden.
+        /** @param {any} meta */
+        function renderDataPeople(meta) {
+            const el = document.getElementById('data-view-people');
+            if (!el) return;
+            const pop = metaPopulation(meta);
+            if (!(pop > 0)) { el.innerHTML = ''; return; }
+            const metric = UNIT_SYSTEM === 'metric';
+            const homes = (meta.metrics.housing_units && meta.metrics.housing_units.total) || 0;
+            const sc = dataScope(meta);
+            const roads = dataStat(sc, 'roads'), parking = dataStat(sc, 'parking'), sidewalks = dataStat(sc, 'sidewalks');
+            const roadUnits = roads && roads.length_m > 0 ? (metric ? roads.length_m / 1000 : roads.length_m / M_PER_MILE) : 0;
+            let html = '<h3>Who lives here</h3>' +
+                '<p class="widths-note">' + fmtNum(pop) + ' residents' + (homes > 0 ? ' in ' + fmtNum(homes) + ' homes' : '') +
+                ', from the 2020 Census. It counts people block by block, and each block\'s count is shared among the map\'s hexagons by area, so the total can differ by a percent or so from the published figure.</p>' +
+                '<div class="headlines" id="people-tiles">';
+            if (meta.city_area > 0) {
+                html += headlineTile('Residents per ' + (metric ? 'sq km' : 'sq mi'), fmtNum(Math.round(pop / toAreaVeryLarge(meta.city_area) / 100) * 100), 'Over all the city\'s land, to the nearest hundred');
+            }
+            if (homes > 0) html += headlineTile('Residents for each home', (pop / homes).toFixed(1), 'Homes of every kind, occupied or not');
+            if (roadUnits > 0) {
+                html += headlineTile('Residents for each ' + (metric ? 'km' : 'mile') + ' of road', fmtNum(pop / roadUnits),
+                    'The people sharing the cost of each ' + (metric ? 'km' : 'mile') + '. ' + (sc.city ? 'City-maintained roads' : 'Every owner\'s roads'));
+            }
+            html += '</div>';
+            const perArea = function (sqm) { return fmtNum(toAreaBase(sqm / pop)) + ' ' + areaUnit(); };
+            const mapped = 'Lots and garages on the map only: no home garages or driveways, and no unmarked parking along the street';
+            const rows = [];
+            if (sc.paved > 0) rows.push(['Paved area for each resident', perArea(sc.paved), 'Roads, parking and sidewalks, shared ground counted once']);
+            if (roads && roads.area > 0) rows.push(['Road area for each resident', perArea(roads.area), '']);
+            if (roads && roads.length_m > 0) {
+                rows.push(['Road length for each resident', fmtNum1(metric ? roads.length_m / pop : roads.length_m * FT_PER_M / pop) + (metric ? ' m' : ' ft'), '']);
+            }
+            if (parking && parking.area > 0) rows.push(['Parking area for each resident', perArea(parking.area), '']);
+            if (parking && parking.parking_spaces > 0) {
+                rows.push(['Mapped parking spaces for each resident', (parking.parking_spaces / pop).toFixed(2), mapped]);
+                if (homes > 0) rows.push(['Mapped parking spaces for each home', (parking.parking_spaces / homes).toFixed(2), mapped]);
+            }
+            if (sidewalks && sidewalks.area > 0) rows.push(['Sidewalk area for each resident', perArea(sidewalks.area), '']);
+            if (rows.length) {
+                html += '<h3>Pavement for each resident</h3>' +
+                    '<p class="widths-note" id="people-scope-note">' + (sc.city
+                        ? 'Pavement the city itself maintains, divided among everyone who lives in the city.'
+                        : 'All pavement inside the city boundary, whoever maintains it, divided among everyone who lives in the city.') + '</p>' +
+                    dataTable('people-table', '<th>Figure</th><th class="number">Value</th>',
+                        rows.map(function (r) { return '<tr><td>' + esc(r[0]) + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</td><td class="number">' + esc(r[1]) + '</td></tr>'; }).join(''));
+            }
+            el.innerHTML = html;
+        }
+
+        // serviceMetrics is the keys of the city's coverage metrics, in card
+        // order: those of meta.json metrics that are held to a response
+        // threshold (fire response time).
+        /** @param {any} meta @returns {string[]} */
+        function serviceMetrics(meta) {
+            const m = (meta && meta.metrics) || {};
+            return byMetricOrder(Object.keys(m).filter(k => m[k] && m[k].threshold_s > 0), k => m[k]);
+        }
+
+        // renderDataServices fills the Services sub-tab: for each coverage
+        // metric, how much of the city is reached within the service's
+        // threshold, the typical time, and the points it is served from.
+        // The share is drawn as a bar only when it is a split: all or
+        // nothing is said by its tile. Empty for a city with no coverage
+        // computed, whose sub-tab is hidden.
+        /** @param {any} meta */
+        function renderDataServices(meta) {
+            const el = document.getElementById('data-view-services');
+            if (!el) return;
+            let html = '';
+            serviceMetrics(meta).forEach(function (key) {
+                const s = meta.metrics[key];
+                const within = Math.max(0, Math.min(1, s.within_threshold_share || 0));
+                const limit = minSecText(s.threshold_s);
+                const pct = function (f) { const v = 100 * f; return v > 0 && v < 1 ? '<1%' : v > 99 && v < 100 ? '>99%' : Math.round(v) + '%'; };
+                const points = s.point_label || 'Points of service';
+                const parts = [
+                    { cls: 'share-good', label: 'Reached within ' + limit, share: within },
+                    { cls: 'share-rest', label: 'Not reached within ' + limit, share: 1 - within },
+                ].filter(function (p) { return p.share > 0; });
+                const says = pct(within) + ' of the places a road reaches are reached within ' + limit + '.';
+                html += '<section class="service" data-metric="' + esc(key) + '"><h3>' + esc(s.label) + '</h3>' +
+                    '<p class="service-lead">' + says + ' The typical time is ' + minSecText(s.median) + ', and it ranges from ' +
+                    minSecText(s.min) + ' to ' + minSecText(s.max) + ' across the city.</p>' +
+                    '<div class="headlines">' +
+                    headlineTile('Within ' + limit, pct(within), 'Of the places a road reaches') +
+                    headlineTile('Typical time', minSecText(s.median), 'Half the places are reached sooner, half later') +
+                    (s.point_count > 0 ? headlineTile(esc(points), fmtNum(s.point_count),
+                        s.outside_point_count > 0 ? fmtNum(s.outside_point_count) + ' of them outside the city' : 'All inside the city') : '') +
+                    (s.unreachable_count > 0 ? headlineTile('Places not reached', fmtNum(s.unreachable_count), 'On a road, but no route to them was found') : '') +
+                    '</div>' +
+                    (parts.length > 1 ? '<div class="width-sources service-share"><div class="bar" role="img" aria-label="' + esc(says) + '">' +
+                        parts.map(function (p) { return '<span class="' + p.cls + '" style="flex-grow:' + p.share.toFixed(4) + ';flex-basis:0" title="' + esc(p.label) + ': ' + pct(p.share) + '"></span>'; }).join('') +
+                        '</div><ul>' +
+                        parts.map(function (p) { return '<li><span class="swatch ' + p.cls + '"></span><span>' + esc(p.label) + '</span><span class="pct">' + pct(p.share) + '</span></li>'; }).join('') +
+                        '</ul></div>' : '') +
+                    (s.points_caveat ? '<p class="widths-note points-caveat">' + esc(s.points_caveat) + '</p>' : '') +
+                    '<p class="widths-note">' + limit + ' is the target this site holds every city to. A place is one hexagon of the map that a road runs through. ' +
+                    'Times are measured along the roads from the nearest station, and every one includes the time a crew takes to get under way, which is why the shortest is not zero. ' +
+                    'Stations just outside the city count when they are the nearest. The map can be colored by these times under Color by.</p></section>';
+            });
+            el.innerHTML = html;
+        }
+
+        // SOURCE_LAYERS, SOURCE_UPSTREAMS and SOURCE_PARTS name meta.json
+        // sources' layers, upstreams and result parts for a reader. One not
+        // listed is shown by its own name, underscores as spaces.
+        /** @type {Object<string, string>} */
+        const SOURCE_LAYERS = {
+            boundary: 'City boundary', roads: 'Roads', parking: 'Parking', sidewalks: 'Sidewalks',
+            census_blocks: 'Census blocks', fire_stations: 'Fire stations', routing_roads: 'Road network, for travel times',
+        };
+        /** @type {Object<string, string>} */
+        const SOURCE_UPSTREAMS = {
+            overpass: 'OpenStreetMap', 'overpass-relation': 'OpenStreetMap', nominatim: 'OpenStreetMap (boundary search)',
+            arcgis: 'The local government\'s own map data (ArcGIS)', tigerweb: 'US Census Bureau',
+        };
+        /** @type {Object<string, string>} */
+        const SOURCE_PARTS = {
+            roads: 'Roads', parking: 'Parking', sidewalks: 'Sidewalks', combined: 'Paved area, shared ground counted once',
+            census: 'Residents and homes', 'service:fire': 'Fire response',
+        };
+        /** @param {Object<string, string>} names @param {string} key */
+        function sourceLabel(names, key) {
+            if (names[key]) return names[key];
+            const s = String(key).replace(/^service:/, '').replace(/_/g, ' ');
+            return s.charAt(0).toUpperCase() + s.slice(1);
+        }
+
+        // renderDataSources fills the Sources sub-tab from meta.json sources:
+        // which snapshot the figures are, where each layer behind them was
+        // fetched from and when, what is missing, and when each part was
+        // computed. Empty for a city with no results, whose sub-tab is
+        // hidden.
+        /** @param {any} meta */
+        function renderDataSources(meta) {
+            const el = document.getElementById('data-view-sources');
+            if (!el) return;
+            const src = meta && meta.sources;
+            if (!src || !Array.isArray(src.parts) || !src.parts.length) { el.innerHTML = ''; return; }
+            const frozen = 'A snapshot is a frozen copy of the results: it does not change when the map data behind it is fetched again.';
+            let html = '<h3>Where the data comes from</h3><p id="sources-lead">' + (meta.latest_compute
+                ? 'These figures are this city\'s latest results, which have not been published as a snapshot yet. ' + frozen
+                : 'These figures are ' + (meta.snapshot ? 'the snapshot <strong>' + esc(meta.snapshot) + '</strong>' : 'a snapshot') +
+                    (meta.snapshot_date ? ', taken on ' + esc(meta.snapshot_date) : '') + '. ' + frozen) +
+                '</p>';
+            const layers = Array.isArray(src.layers) ? src.layers : [];
+            if (layers.length) {
+                const stale = layers.some(function (l) { return !l.fetched_date; });
+                html += dataTable('sources-layers', '<th>Data</th><th>Fetched from</th><th>Fetched on</th><th class="number">Records</th>',
+                    layers.map(function (l) {
+                        return '<tr data-layer="' + esc(l.layer) + '"><td>' + esc(sourceLabel(SOURCE_LAYERS, l.layer)) + '</td><td>' + esc(sourceLabel(SOURCE_UPSTREAMS, l.source)) + '</td><td>' +
+                            (l.fetched_date ? esc(l.fetched_date) : 'Fetched again since *') + '</td><td class="number">' + (l.feature_count > 0 ? fmtNum(l.feature_count) : '–') + '</td></tr>';
+                    }).join('')) +
+                    (stale ? '<p class="widths-note" id="sources-stale">* Fetched again after these figures were computed, so the newest fetch is not the one they came from, and its date and count are left out.</p>' : '') +
+                    '<p class="widths-note" id="sources-records">A record is one item as the source holds it: a stretch of road, a lot, a census block. They are fetched for a rectangle around the city, ' +
+                    'so there are more of them than the city has, and more than the counts on the other tabs.</p>';
+            }
+            // What is missing or partial, in the Map card's words.
+            const missing = missingLayers(meta), failures = ingestFailures(meta), empty = emptyLayers(meta);
+            const gaps = missing.map(function (rt) {
+                return sourceLabel(SOURCE_LAYERS, rt) + ': no data, ' + (failures[rt] ? 'the last fetch from ' + sourceNames(failures[rt]) + ' failed'
+                    : empty[rt] ? 'none mapped in ' + sourceNames(empty[rt]) : 'not fetched for this city');
+            }).concat(partialLayers(meta).map(function (rt) {
+                return sourceLabel(SOURCE_LAYERS, rt) + ': partial, the last fetch from ' + sourceNames(failures[rt]) + ' failed';
+            }));
+            // Services are not a pavement layer, so missingLayers never names
+            // them: a city with no fire stations fetched says so here, as it
+            // does for sidewalks.
+            if (layers.length && !layers.some(function (l) { return l.layer === 'fire_stations'; })) {
+                gaps.push(sourceLabel(SOURCE_LAYERS, 'fire_stations') + ': no data, so fire response times are left out');
+            }
+            if (gaps.length) {
+                html += '<h3>What is missing</h3><ul id="sources-gaps">' + gaps.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul>';
+            }
+            html += '<h3>When the figures were worked out</h3>' +
+                '<p class="widths-note">The roads, the parking and so on are each worked out separately from the data above, so their dates can differ.</p>' +
+                dataTable('sources-parts', '<th>Figures</th><th>Worked out on</th>',
+                    src.parts.map(function (p) { return '<tr data-part="' + esc(p.part) + '"><td>' + esc(sourceLabel(SOURCE_PARTS, p.part)) + '</td><td>' + esc(p.computed_date) + '</td></tr>'; }).join('')) +
+                '<p class="widths-note">Licenses and credits for every source are under About. The settings these figures were computed with are under Config.</p>';
+            el.innerHTML = html;
+        }
+
         // lastCityMeta holds the most recently loaded city's meta.json so a units
         // toggle can re-render the (always-visible) stats panel from it without
         // rebuilding the map layers loadCityData otherwise touches.
@@ -1150,13 +2044,20 @@
             const failures = ingestFailures(meta);
             const empty = emptyLayers(meta);
             const partial = partialLayers(meta);
+            // The pavement figures follow the scope toggle, as the Data tab's
+            // do (dataScope), and say whose pavement they count.
+            const sc = dataScope(meta);
+            const whose = sc.city ? 'City-maintained pavement'
+                : sc.fellBack ? 'Every owner\'s pavement (the city maintains none of its own in the data)'
+                : 'Every owner\'s pavement';
             if (meta.city_area && meta.city_area > 0) {
                 statsHTML +=
                     '<div class="stat-card summary-card"><h3>City Summary</h3>' +
+                    '<div class="stat-row stat-note" id="stats-scope-note">' + esc(whose) + '</div>' +
                     '<div class="stat-row"><span class="stat-label">City Area (' + areaLargeUnit() + ')</span><span class="stat-value">' + fmtNum1(toAreaLarge(meta.city_area)) + '</span></div>' +
                     '<div class="stat-row"><span class="stat-label">City Area (' + areaVeryLargeUnit() + ')</span><span class="stat-value">' + toAreaVeryLarge(meta.city_area).toFixed(2) + '</span></div>' +
-                    '<div class="stat-row"><span class="stat-label" title="' + PAVED_FOOTPRINT_TIP + '">Paved Footprint (' + areaLargeUnit() + ')</span><span class="stat-value">' + fmtNum1(toAreaLarge(meta.total_paved || 0)) + '</span></div>' +
-                    '<div class="stat-row"><span class="stat-label">Paved Share</span><span class="stat-value">' + ((meta.paved_share || 0) * 100).toFixed(1) + '%</span></div>' +
+                    '<div class="stat-row"><span class="stat-label" title="' + PAVED_FOOTPRINT_TIP + '">Paved Footprint (' + areaLargeUnit() + ')</span><span class="stat-value">' + fmtNum1(toAreaLarge(sc.paved)) + '</span></div>' +
+                    '<div class="stat-row"><span class="stat-label">Paved Share</span><span class="stat-value">' + (sc.share * 100).toFixed(1) + '%</span></div>' +
                     (missing.length > 0 ? '<div class="stat-row stat-note">Excludes ' + esc(missing.join(', ')) + ' (no data)</div>' : '') +
                     (partial.length > 0 ? '<div class="stat-row stat-note">Partial: ' + esc(partial.join(', ')) + ' (a source failed)</div>' : '') +
                     '</div>';
@@ -1176,7 +2077,24 @@
                     '<div class="stat-row"><span class="stat-label">Data unavailable: ' + esc(why) + '</span></div>' +
                     '</div>';
             });
-            (meta.stats || []).filter(s => !missing.includes(s.resource_type)).forEach(s => {
+            // Under the city scope a layer every owner has but the city has
+            // no row for is shown as none the city maintains, not dropped.
+            const shown = sc.city
+                ? (meta.stats || []).map(a => sc.stats.find(c => c.resource_type === a.resource_type) || { resource_type: a.resource_type, area: 0 })
+                    .concat(sc.stats.filter(c => !(meta.stats || []).some(a => a.resource_type === c.resource_type)))
+                : sc.stats;
+            shown.filter(s => !missing.includes(s.resource_type)).forEach(s => {
+                // A layer with features but no area (every lot a point, say)
+                // reads like a missing one, not as "0.0".
+                if (!(s.area > 0)) {
+                    // Under the city scope a layer other owners have is one
+                    // the city maintains none of, not one nobody mapped.
+                    const any = (meta.stats || []).find(a => a.resource_type === s.resource_type);
+                    const why = sc.city && any && any.area > 0 ? 'None maintained by the city' : 'None mapped with any area';
+                    statsHTML += '<div class="stat-card missing-card"><h3>' + esc(s.resource_type) + '</h3>' +
+                        '<div class="stat-row"><span class="stat-label">' + why + '</span></div></div>';
+                    return;
+                }
                 const areaLargeVal = toAreaLarge(s.area);
                 statsHTML +=
                     '<div class="stat-card"><h3>' + s.resource_type + '</h3>' +
@@ -1187,7 +2105,7 @@
                     (partial.includes(s.resource_type) ? '<div class="stat-row stat-note">Partial: no ' + esc(sourceNames(failures[s.resource_type])) + ' data (its last ingest failed)</div>' : '') +
                     '</div>';
             });
-            // One card per per-hex metric (meta.metrics, summarised over the
+            // One card per per-hex metric (meta.metrics, summarized over the
             // painted hexes so it describes what the map shows).
             byMetricOrder(Object.keys(meta.metrics || {}), k => meta.metrics[k]).forEach(key => {
                 const s = meta.metrics[key];
@@ -1237,6 +2155,7 @@
         function refreshCityStats() {
             refreshHexPopup();
             const statsEl = document.getElementById('stats');
+            if (lastCityMeta) renderDataTab(lastCityMeta);
             if (!statsEl || !lastCityMeta) return;
             if (!renderOpenDetail) {
                 renderCityStats(lastCityMeta);
@@ -1297,7 +2216,7 @@
             { label: 'Maintained area per resident', prop: 'area', format: 'area' },
             { label: 'Year-1 need per resident', prop: 'year1_need', format: 'usd' },
         ];
-        // ratioTotalsCard is the "Per resident (city)" stats card: each
+        // ratioTotalsCard is the "Per resident" stats card: each
         // PER_RESIDENT figure as the city's total over its population.
         function ratioTotalsCard() {
             const pop = hexMetrics.population;
@@ -1310,7 +2229,7 @@
                 rows += '<div class="stat-row"><span class="stat-label">' + esc(r.label) + '</span><span class="stat-value">' +
                     fmtMetric(blendedTotal(r.prop) / d, r.format) + '</span></div>';
             }
-            return rows ? '<div class="stat-card metric-card ratio-card"><h3>Per resident (city)</h3>' + rows + '</div>' : '';
+            return rows ? '<div class="stat-card metric-card ratio-card"><h3>Per resident</h3>' + rows + '</div>' : '';
         }
 
         async function loadCityData() {
@@ -1350,6 +2269,7 @@
                     lastCityMeta = meta;
                     renderCityStats(meta);
                     renderCitySettings(meta);
+                    renderDataTab(meta);
                 } else {
                     lastCityMeta = null;
                     const statsEl = document.getElementById('stats');
@@ -1357,6 +2277,7 @@
                     savedPanelHTML = '';
                     renderOpenDetail = null;
                     renderCitySettings({ settings_toml: 'This city\'s settings could not be loaded.' });
+                    renderDataTab(null);
                 }
                 // The headline dates its insolvency year from snapshot_date,
                 // and the Financials load can finish first.
@@ -1388,7 +2309,7 @@
                         map.addSource('boundary', { type: 'geojson', data });
                         map.addLayer({
                             id: 'boundary-line', type: 'line', source: 'boundary',
-                            paint: { 'line-color': '#333', 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
+                            paint: { 'line-color': cssVar('--map-outline'), 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
                         });
                     }
                     const frame = framingBounds(data);
@@ -1528,7 +2449,7 @@
                             });
                             map.addLayer({
                                 id: 'hex-outline', type: 'line', source: 'hexgrid',
-                                paint: { 'line-color': '#333', 'line-width': 0.5, 'line-opacity': 0.3 }
+                                paint: { 'line-color': cssVar('--map-outline'), 'line-width': 0.5, 'line-opacity': 0.3 }
                             });
                         }
                         updateMetricPoints();
@@ -1731,7 +2652,7 @@
             return { types, total, land };
         }
 
-        // geomAreaM2 is a polygon's area in square metres, from its outer
+        // geomAreaM2 is a polygon's area in square meters, from its outer
         // ring on a local equirectangular projection: close enough for a
         // hex-sized cell. 0 for anything else.
         /** @param {any} geom */
@@ -1747,20 +2668,21 @@
             return Math.abs(twice / 2) * mPerDeg * mPerDeg * Math.cos(ring[0][1] * Math.PI / 180);
         }
 
-        // metricGroup files a stored per-hex metric under the popup's People
-        // or Services heading, by its registry group.
+        // metricGroup files a stored per-hex metric under the popup's
+        // Pavement, People or Services heading, by its registry group.
         /** @param {PvmtHexMetric} m */
         function metricGroup(m) {
-            return m.group === 'services' ? 'Services' : 'People';
+            return m.group === 'services' ? 'Services' : (m.group === 'pavement' ? 'Pavement' : 'People');
         }
 
         // hexMetricRows lists the stored metrics this city has a value for in
         // one hex, each in its registry format, grouped as metricGroup files
-        // them. The pavement sums are the Pavement table.
+        // them. The pavement sums are the Pavement table, which the stored
+        // pavement metrics (the road widths) follow.
         /** @param {string} hexId */
         function hexMetricRows(hexId) {
             /** @type {Record<string, string>} */
-            const groups = { People: '', Services: '' };
+            const groups = { Pavement: '', People: '', Services: '' };
             for (const key of availableMetricKeys()) {
                 const m = lookupMetric(key);
                 if (!m || m.derive) continue;
@@ -1808,7 +2730,7 @@
                 html:
                     '<h3 id="hex-popup-title">Hex details</h3>' +
                     '<div class="hex-sub">' + sub + '</div>' +
-                    section('Pavement', pavement) +
+                    section('Pavement', pavement + groups.Pavement) +
                     section('People', groups.People) +
                     section('Services', groups.Services),
                 summary: 'Hex details: ' + sub +
@@ -1820,15 +2742,22 @@
         registerHexHandlers();
 
         // Heatmap colors are read from CSS vars (which differ per theme), and
-        // the legend bar is built from the same colours and edges, so the map
+        // the legend bar is built from the same colors and edges, so the map
         // and its legend always agree. Rebuilt on theme toggle. Every metric
         // paints its value (metric_v) through its registry scale: Kind picks
-        // the colour family (sequential → --metric-seq-*, diverging →
-        // --metric-div-*) and each band gets one discrete colour. A hex with
+        // the color family (sequential → --metric-seq-*, diverging →
+        // --metric-div-*) and each band gets one discrete color. A hex with
         // no value gets --metric-none (a bare step on a missing property
         // would be an expression error).
         function cssVar(name) {
             return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        }
+        // themed is a chart color that follows the theme: a Chart.js
+        // scriptable option reading the token on every update, which the
+        // theme switch triggers. alpha is two hex digits appended for a tint.
+        /** @param {string} name @param {string} [alpha] */
+        function themed(name, alpha) {
+            return function() { return cssVar(name) + (alpha || ''); };
         }
         /** @param {{kind?: string}} scale */
         function scaleFamily(scale) {
@@ -1836,7 +2765,7 @@
             if (kind === 'diverging') return '--metric-div-';
             return '--metric-seq-';
         }
-        // scaleColors spreads n colours over the family's 6 stops.
+        // scaleColors spreads n colors over the family's 6 stops.
         /** @param {{kind?: string}} scale */
         function scaleColors(scale, n) {
             const family = scaleFamily(scale);
@@ -1850,7 +2779,7 @@
         /** @param {{kind?: string, bands?: number[] | null}} scale */
         function metricBandColors(scale) {
             const bands = (scale && scale.bands) || [];
-            // One colour per band: the edges plus one.
+            // One color per band: the edges plus one.
             return scaleColors(scale, bands.length + 1);
         }
         // lookupMetric resolves a key against the derived specs and this
@@ -1894,7 +2823,7 @@
             return metricAvailable(hexMetric) ? lookupMetric(hexMetric) : null;
         }
         // shownMetric is the metric the paint and legend describe: the active
-        // one, or the default for a city with nothing to colour yet (no hex
+        // one, or the default for a city with nothing to color yet (no hex
         // data), so the legend still explains the map's default meaning.
         /** @returns {PvmtHexMetric | null} */
         function shownMetric() {
@@ -1928,7 +2857,7 @@
             if (bands.length === 0) {
                 // The style spec's `step` needs at least one stop; a bandless
                 // scale (rejected by the registry, but the file is data) is
-                // one flat colour.
+                // one flat color.
                 expr = colors[0];
             } else {
                 /** @type {any[]} */
@@ -1963,6 +2892,7 @@
                 case 'usd': return fmtMoney(v);
                 case 'percent': return Math.round(v * 100) + '%';
                 case 'area': return fmtArea(v);
+                case 'meters': return widthText(v);
                 case 'density': return Math.round(densityInUnit(v)).toLocaleString('en-US') + ' / ' + areaVeryLargeUnit();
                 default: return Math.round(v).toLocaleString('en-US');
             }
@@ -1995,6 +2925,13 @@
             }
             if (format === 'density') {
                 return compactNum(densityInUnit(v)) + (withUnit ? ' / ' + areaVeryLargeUnit() : '');
+            }
+            // A width edge is a round number of meters; in feet it is rounded
+            // to the whole foot, so a row of ranges reads "20–26", not
+            // "19.7–26.2".
+            if (format === 'meters') {
+                const metric = UNIT_SYSTEM === 'metric';
+                return (metric ? String(Math.round(v * 10) / 10) : String(Math.round(v * FT_PER_M))) + (withUnit ? (metric ? ' m' : ' ft') : '');
             }
             // A dollar edge is compacted like the count and area edges, so a
             // row of ranges stays narrow ("$2.5K–$5K").
@@ -2076,7 +3013,7 @@
 
         // renderLegend redraws the legend for the active metric: its title,
         // its one-line definition (the registry's source), and one hard-stop
-        // block per band, labelled with its range ("≤ 5:20", "5:20–6:40", …,
+        // block per band, labeled with its range ("≤ 5:20", "5:20–6:40", …,
         // "> 11:20").
         function renderLegend() {
             const bar = queryEl('#legend .legend-bar');
@@ -2088,6 +3025,12 @@
             const def = document.getElementById('legend-def');
             if (def) {
                 def.textContent = (metric && metric.source) || '';
+                // A city with no street measured has every width from other
+                // cities' averages and map tags: say which case applies.
+                const w = lastCityMeta && lastCityMeta.widths;
+                if (hexMetric === 'mean_width' && w && w.total && !w.measured) {
+                    def.textContent += ' No street in this city has been measured yet, so these are other cities\' average widths for each type of road, or map tags.';
+                }
                 def.hidden = !def.textContent;
             }
             if (!metric) {
@@ -2105,7 +3048,7 @@
             const stops = colors.map((c, i) => c + ' ' + (i * 100 / n) + '% ' + ((i + 1) * 100 / n) + '%');
             bar.classList.add('discrete');
             bar.style.background = 'linear-gradient(90deg, ' + stops.join(', ') + ')';
-            // One label per band, each centred under its colour block (a grid
+            // One label per band, each centered under its color block (a grid
             // with as many columns as bands), naming the band's range: the
             // first is "≤ edge", the last "> edge" (which also names the unit,
             // once for the row), the rest "lo–hi".
@@ -2123,7 +3066,7 @@
         // updateMetricPoints shows the active metric's points of service
         // (stations) as circles, or removes the layer for a metric without.
         function metricPointColor() {
-            return cssVar('--metric-seq-6') || '#b2182b';
+            return cssVar('--metric-seq-6');
         }
         function updateMetricPoints() {
             const metric = activeMetric();
@@ -2137,7 +3080,7 @@
             } });
             map.addLayer({
                 id: 'metric-points', type: 'circle', source: 'metric-points',
-                paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 7, 13, 10, 16, 14], 'circle-color': metricPointColor(), 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 },
+                paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 7, 13, 10, 16, 14], 'circle-color': metricPointColor(), 'circle-stroke-color': cssVar('--map-point-ring'), 'circle-stroke-width': 2.5 },
             });
         }
 
@@ -2162,7 +3105,7 @@
 
         // The selected region's hexes, outlined on the map over the heatmap
         // while the region card is open, in the theme's strongest text
-        // colour: the accent is the blue of the colour scales under it.
+        // color, which shows on every color of the scales under it.
         // Cleared with the card (its close and Clear selection buttons), and
         // on a city change.
         /** @param {any[]} features */
@@ -2174,7 +3117,7 @@
             map.addLayer({
                 id: 'region-highlight', type: 'line', source: 'region-highlight',
                 // Thin while the hexes are small on screen, so the outlines
-                // do not cover the colours they enclose.
+                // do not cover the colors they enclose.
                 paint: { 'line-color': cssVar('--text-strong'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 13, 1.2, 15, 2.5] },
             });
         }
@@ -2230,7 +3173,7 @@
 
             // Tear down selection mode and restore normal map interaction. Safe
             // to call from any exit path (mouseup, Esc, error). ALWAYS re-enables
-            // dragPan so panning works again afterwards.
+            // dragPan so panning works again afterward.
             function stopSelecting() {
                 selecting = false;
                 startPt = null;
@@ -2353,7 +3296,7 @@
             }
 
             // renderRegionDetail totals the hexes with toggled pavement whose
-            // centre falls in bbox, highlights them on the map, and renders
+            // center falls in bbox, highlights them on the map, and renders
             // the region into #stats with the city panel's cards: a summary
             // (hex count, land and paved area, the share paved — paved over
             // land, so a dense hex counts by its land, not its paving — and
@@ -2500,7 +3443,10 @@
             loadSnapshots(slug);
             loadCityData();
             loadFinancials();
-            markCurrentCity();
+            // The tiles pin the city in view when the top N cuts it, so a
+            // switch redraws them; before Compare has rendered, only marks.
+            if (compareTiles.solvency.length || compareTiles.infra.length) renderCompareTiles();
+            else markCurrentCity();
             reloadMaterialsIfActive();
             if (!opts || opts.push !== false) Router.push();
         }
@@ -2589,7 +3535,6 @@
         }
 
         // Financials
-        const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899'];
 
         // Shared forecast helpers, used by the Financials, Materials, and
         // interactive-forecast views.
@@ -2599,7 +3544,7 @@
         // preventive / rehab / reconstruction, and a config can set its own
         // bands and labels). Everything the page derives from a tier goes
         // through the helpers below: which tier a PCI falls in, a tier's
-        // colour, the chart legend, and the cohort table's PCI badge.
+        // color, the chart legend, and the cohort table's PCI badge.
         //
         // rankedCostTiers is the schedule from the best condition (highest
         // PCI, cheapest work) to the worst.
@@ -2619,34 +3564,35 @@
             }
             return best;
         }
-        // Tier colours run green (best) to red (worst) by rank, through amber:
-        // three tiers get exactly the three stops.
-        const TIER_RAMP = [[0x22, 0xc5, 0x5e], [0xf5, 0x9e, 0x0b], [0xef, 0x44, 0x44]];
-        const TIER_COLOR_UNKNOWN = '#9ca3af';
+        // Tier colors run good (best) to poor (worst) by rank, through fair:
+        // three tiers get exactly the three stops. They are the theme's
+        // good-to-bad colors, the same in both themes.
+        const TIER_STOPS = ['--good', '--fair', '--poor'];
         /** @param {number} rank @param {number} count */
         function tierRampColor(rank, count) {
-            const pos = count > 1 ? rank / (count - 1) * (TIER_RAMP.length - 1) : 0;
-            const i = Math.min(Math.floor(pos), TIER_RAMP.length - 2), f = pos - i;
-            return '#' + TIER_RAMP[i].map((c, k) =>
-                Math.round(c + (TIER_RAMP[i + 1][k] - c) * f).toString(16).padStart(2, '0')).join('');
+            const ramp = TIER_STOPS.map(v => [1, 3, 5].map(k => parseInt(cssVar(v).slice(k, k + 2), 16)));
+            const pos = count > 1 ? rank / (count - 1) * (ramp.length - 1) : 0;
+            const i = Math.min(Math.floor(pos), ramp.length - 2), f = pos - i;
+            return '#' + ramp[i].map((c, k) =>
+                Math.round(c + (ramp[i + 1][k] - c) * f).toString(16).padStart(2, '0')).join('');
         }
-        // tierColor is the colour of the tier with this label. Material tiers
+        // tierColor is the color of the tier with this label. Material tiers
         // carry the default labels whatever the city's cost schedule, so a
-        // label the schedule lacks takes its default colour; any other is grey.
+        // label the schedule lacks takes its default color; any other is gray.
         const DEFAULT_TIER_LABELS = ['preventive', 'rehab', 'reconstruction'];
         function tierColor(label) {
             const tiers = rankedCostTiers();
             const rank = tiers.findIndex(t => t.label === label);
             if (rank >= 0) return tierRampColor(rank, tiers.length);
             const dflt = DEFAULT_TIER_LABELS.indexOf(label);
-            return dflt >= 0 ? tierRampColor(dflt, DEFAULT_TIER_LABELS.length) : TIER_COLOR_UNKNOWN;
+            return dflt >= 0 ? tierRampColor(dflt, DEFAULT_TIER_LABELS.length) : cssVar('--status-unknown');
         }
-        // Chart.js legend items for the Financials tier-coloured bar charts:
+        // Chart.js legend items for the Financials tier-colored bar charts:
         // the city's cost tiers, best first.
         // A legend built with generateLabels draws its text in the item's
         // fontColor, and Chart.js leaves an item without one black, so the
-        // tier legends set it to the theme's chart text colour. It is read
-        // on every draw, so a theme switch recolours the legend too.
+        // tier legends set it to the theme's chart text color. It is read
+        // on every draw, so a theme switch recolors the legend too.
         function tierLegendItem(label, color) {
             const name = String(label || '');
             return { text: name.charAt(0).toUpperCase() + name.slice(1), fillStyle: color, strokeStyle: color, fontColor: Chart.defaults.color };
@@ -2655,7 +3601,7 @@
             return rankedCostTiers().map(t => tierLegendItem(t.label, tierColor(t.label)));
         }
         // Material tiers are banded on their own, not by the city's cost
-        // tiers (forecast.MaterialTier), so the Materials tab colours and
+        // tiers (forecast.MaterialTier), so the Materials tab colors and
         // lists them by their own rank, best condition first.
         // rankedMaterialTiers is seed.material_tiers in that order.
         /** @param {any} seed @returns {{label: string, min_pci: number}[]} */
@@ -2666,7 +3612,7 @@
         /** @param {string} label @param {{label: string}[]} ranked */
         function materialTierColor(label, ranked) {
             const rank = ranked.findIndex(t => t.label === label);
-            return rank >= 0 ? tierRampColor(rank, ranked.length) : TIER_COLOR_UNKNOWN;
+            return rank >= 0 ? tierRampColor(rank, ranked.length) : cssVar('--status-unknown');
         }
         /** @param {{label: string}[]} ranked */
         function materialTierLegendLabels(ranked) {
@@ -2742,9 +3688,9 @@
         // where a sidewalk or lot meets a road; the maintained area sums the
         // resources the forecast prices, so a sidewalk beside a road counts in
         // both.
-        const PAVED_FOOTPRINT_TIP = 'Paved footprint: the ground covered by pavement, every owner, with overlaps between roads, sidewalks and lots counted once.';
+        const PAVED_FOOTPRINT_TIP = 'Paved footprint: the ground covered by pavement, in the scope in view, with overlaps between roads, sidewalks and lots counted once.';
         const MAINTAINED_AREA_TIP = 'Maintained area: roads + parking + sidewalks summed as the forecast prices them, so a sidewalk beside a road counts in both. Larger than the paved footprint.';
-        const PER_AREA_TIP = 'Divides by the maintained area the forecast prices, in the current scope (city-maintained or all owners), shown beside each city.';
+        const PER_AREA_TIP = 'Divides by the maintained area the forecast prices that year, in the current scope (city-maintained or all owners), shown beside each city. The network grows over the forecast, so a later year divides by a larger area.';
 
         // scopeName names the current scope for an area label.
         function scopeName() {
@@ -2754,10 +3700,15 @@
         // perAreaNote shows a per-area row's denominator: area, else the
         // scope's maintained area.
         /** @param {any} m @param {number} [area] @returns {string} */
-        function perAreaNote(m, area) {
+        // year, when given, names the forecast year the area is of: each
+        // per-area figure divides by the network it prices, which grows, so
+        // one city's year-1 and year-30 rows name different areas.
+        /** @param {any} m @param {number} [area] @param {string} [year] */
+        function perAreaNote(m, area, year) {
             var a = area === undefined ? m.scopeAreaLarge : area;
             if (!(a > 0)) return '';
-            return ' <span class="lb-note" title="' + PER_AREA_TIP + '">(÷ ' + fmtNum(a) + ' ' + areaLargeUnit() + ')</span>';
+            var of = year && a !== m.scopeAreaLarge ? ' in ' + year : '';
+            return ' <span class="lb-note" title="' + PER_AREA_TIP + '">(÷ ' + fmtNum(a) + ' ' + areaLargeUnit() + of + ')</span>';
         }
 
         function shortSeriesNote(m) {
@@ -2771,17 +3722,20 @@
         // compare.json keeps only that scenario per scope,
         // stripped to its years, so a set whose entries carry no scenario
         // metadata is its first entry. null when the set has no baseline.
+        /** @param {any} s */
+        function isBaselineScenario(s) {
+            return !!s.scenario && (s.scenario.strategy === 'do_nothing' || s.scenario.name === 'baseline');
+        }
         function findBaseline(scenarios) {
             if (!scenarios || scenarios.length === 0) return null;
-            const marked = scenarios.find(s => s.scenario &&
-                (s.scenario.strategy === 'do_nothing' || s.scenario.name === 'baseline'));
+            const marked = scenarios.find(isBaselineScenario);
             if (marked) return marked;
             return scenarios.some(s => s.scenario) ? null : scenarios[0];
         }
 
         // describedScenarios is the entries of a scope's set the charts plot one
         // line each for: those carrying their scenario's name and label, in the
-        // set's own order (which the COLORS follow). Go defines the set
+        // set's own order. Go defines the set
         // (forecast.ReferenceScenarios); compare.json's stripped entries carry
         // no scenario and are never charted.
         function describedScenarios(scenarios) {
@@ -2795,10 +3749,12 @@
             const baseline = findBaseline(scenarios);
             return describedScenarios(scenarios).filter(s => s === baseline || !!s.scenario.full_funding);
         }
-        // scenarioColor is a scenario's line colour: its place in the
-        // described set, so a line keeps its colour whichever others are drawn.
-        function scenarioColor(scenarios, s) {
-            return COLORS[describedScenarios(scenarios).indexOf(s) % COLORS.length];
+        // scenarioColor is a charted scenario's line color, by what the
+        // scenario is: the do-nothing baseline a neutral reference, the
+        // funded bound the first of the scenario colors.
+        /** @param {any} s @param {string} [alpha] */
+        function scenarioColor(s, alpha) {
+            return themed(isBaselineScenario(s) ? '--scenario-baseline' : '--scenario-full', alpha);
         }
         // scenarios.json / city.scenarios is scope-keyed ({city, all, summary}).
         // effectiveScope resolves a preferred scope to one actually present;
@@ -2862,7 +3818,7 @@
                     ctx.moveTo(cs.pinnedX, area.top);
                     ctx.lineTo(cs.pinnedX, area.bottom);
                     ctx.lineWidth = 1.5;
-                    ctx.strokeStyle = 'rgba(100, 100, 100, 0.8)';
+                    ctx.strokeStyle = cssVar('--text-muted');
                     ctx.setLineDash([]);
                     ctx.stroke();
                     ctx.restore();
@@ -2873,7 +3829,7 @@
                     ctx.moveTo(cs.x, area.top);
                     ctx.lineTo(cs.x, area.bottom);
                     ctx.lineWidth = 1;
-                    ctx.strokeStyle = 'rgba(100, 100, 100, 0.4)';
+                    ctx.strokeStyle = cssVar('--text-muted');
                     ctx.setLineDash([4, 4]);
                     ctx.stroke();
                     ctx.restore();
@@ -2881,6 +3837,13 @@
             }
         };
         Chart.register(verticalCrosshairPlugin);
+
+        // On a phone a 2:1 chart is about 170px tall, and its legend and
+        // rotated labels leave the plot a sliver: the charts that keep an
+        // aspect ratio keep a taller one there.
+        if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
+            Chart.defaults.aspectRatio = 1.1;
+        }
 
         function applyChartTheme() {
             var s = getComputedStyle(document.documentElement);
@@ -2942,7 +3905,6 @@
             // The two bounds, one line each (boundScenarios). The interactive
             // lines (today's budget, the what-if) fall between them.
             const fundingScenarios = boundScenarios(scenarios);
-            const colorOf = s => scenarioColor(scenarios, s);
 
             // 1. PCI over time
             if (fundingScenarios.length > 0) {
@@ -2956,7 +3918,7 @@
                         datasets: fundingScenarios.map(s => ({
                             label: s.scenario.label,
                             data: s.years.map(y => y.pci),
-                            borderColor: colorOf(s),
+                            borderColor: scenarioColor(s),
                             backgroundColor: 'transparent',
                             tension: 0.3,
                             pointRadius: 0
@@ -2978,8 +3940,8 @@
                         datasets: fundingScenarios.map(s => ({
                             label: s.scenario.label,
                             data: s.years.map(y => y.deferred_backlog),
-                            borderColor: colorOf(s),
-                            backgroundColor: colorOf(s) + '20',
+                            borderColor: scenarioColor(s),
+                            backgroundColor: scenarioColor(s, '20'),
                             fill: s === baseline,
                             tension: 0.3,
                             pointRadius: 0
@@ -3004,7 +3966,7 @@
                             return {
                                 label: s.scenario.label,
                                 data: s.years.map(y => { cum += y.annual_spend; return cum; }),
-                                borderColor: colorOf(s),
+                                borderColor: scenarioColor(s),
                                 backgroundColor: 'transparent',
                                 tension: 0.3,
                                 pointRadius: 0
@@ -3185,7 +4147,7 @@
             // "End Area", not "Area": CohortSummary.Area reports the FINAL-year
             // grown area, so at growth_rate > 0 it runs above the year-0 "Total
             // paved" / network-area figures elsewhere on this page. Named to
-            // match its sibling "End PCI" column. area_pct is self-normalising,
+            // match its sibling "End PCI" column. area_pct is self-normalizing,
             // so it still sums to 100 against this basis.
             const areaTh = document.getElementById('cohort-area-th');
             areaTh.textContent = 'End Area (' + areaLargeUnit() + ')';
@@ -3266,6 +4228,7 @@
             // screen — a wrong dollar claim under the new city's name.
             forecastData = null;
             liveSolvency = null;
+            headlineSolvency = null;
             // A tier error dimmed the previous city's figures; they are being
             // replaced, and a city without a seed never re-validates.
             markForecastStale(false);
@@ -3411,7 +4374,7 @@
         const LB_PER_KG = 2.20462262185;
         // massUnitSingular names the unit fmtMass prints, for rates ("per tonne").
         function massUnitSingular() {
-            return UNIT_SYSTEM === 'metric' ? 'tonne' : 'ton';
+            return UNIT_SYSTEM === 'metric' ? 'metric ton' : 'ton';
         }
         // perTonneToDisplay converts a per-tonne rate to per-massUnitSingular().
         /** @param {number} perTonne */
@@ -3561,12 +4524,19 @@
             document.getElementById('hl-mix').textContent = fmtMass(avgMix) + '/yr';
             document.getElementById('hl-binder').textContent = fmtMass(avgBinder) + '/yr';
             document.getElementById('hl-oil').textContent = fmtBarrels(avgOil) + '/yr';
-            document.getElementById('hl-mix-sub').textContent = 'Avg/yr under "' + best.scenario.label + '"';
+            document.getElementById('hl-mix-sub').textContent = 'Avg/yr to keep it in repair (' + best.scenario.label + ')';
             document.getElementById('hl-oil-sub').textContent = '~' + Number(perTonneToDisplay(barrelsPerTonBinder).toFixed(1)) +
                 ' bbl per ' + massUnitSingular() + ' binder';
             document.getElementById('materials-headlines').style.display = '';
+            // The cards are what keeping the network in repair takes (the
+            // funded bound); with a cited budget the lead also says what that
+            // budget lays, the line the tier chart below shows.
+            var todayMix = todayRun ? (function(ts) {
+                return ts.length ? ts.reduce(function(acc, r) { return acc + r.mixTonnes; }, 0) / ts.length : 0;
+            })(materialSeries(todayRun)) : 0;
             document.getElementById('materials-lead-text').innerHTML = 'Keeping ' + esc(currentCityName()) +
-                (streetsOnly ? '’s streets' : '’s pavement') + ' in repair takes about <span class="num">' + esc(fmtMass(avgMix)) + '</span> of asphalt mix a year.';
+                (streetsOnly ? '’s streets' : '’s pavement') + ' in repair takes about <span class="num">' + esc(fmtMass(avgMix)) + '</span> of asphalt mix a year' +
+                (todayRun ? '; at today’s budget it lays about <span class="num" id="materials-today-mix">' + esc(fmtMass(todayMix)) + '</span>.' : '.');
             document.getElementById('materials-lead').style.display = '';
 
             var note = document.getElementById('materials-note');
@@ -3616,19 +4586,19 @@
             var labels = bestSeries.map(function(r) { return 'Year ' + r.year; });
             // The series are plotted in display mass units (massToDisplay), so
             // the axis ticks are round in tons as well as tonnes.
-            var massAxis = function() { return { title: { display: true, text: UNIT_SYSTEM === 'metric' ? 'Tonnes' : 'Tons' }, ticks: { callback: function(v) { return fmtDisplayMass(v); } } }; };
+            var massAxis = function() { return { title: { display: true, text: UNIT_SYSTEM === 'metric' ? 'Metric tons' : 'Tons' }, ticks: { callback: function(v) { return fmtDisplayMass(v); } } }; };
             // materialLines is the charts' lines, each carrying its series: the
             // bounds, then Today's budget when there is one, solid in the
-            // Financials tab's status-quo colour.
+            // Financials tab's status-quo color.
             var todaySeries = todayRun ? materialSeries(todayRun) : null;
             /** @param {(r: any) => number} pick */
             var materialLines = function(pick) {
                 var lines = fundingScenarios.map(function(s) {
                     var series = seriesByName[s.scenario.name];
-                    return { label: s.scenario.label, series: series, data: series.map(pick), borderColor: scenarioColor(scenarios, s), backgroundColor: 'transparent', tension: 0.3, pointRadius: 0 };
+                    return { label: s.scenario.label, series: series, data: series.map(pick), borderColor: scenarioColor(s), backgroundColor: 'transparent', tension: 0.3, pointRadius: 0 };
                 });
                 if (todaySeries) {
-                    lines.push({ label: TODAY_LINE, series: todaySeries, data: todaySeries.map(pick), borderColor: TODAY_COLOR, backgroundColor: 'transparent', tension: 0.3, pointRadius: 0 });
+                    lines.push({ label: TODAY_LINE, series: todaySeries, data: todaySeries.map(pick), borderColor: themed('--scenario-today'), backgroundColor: 'transparent', tension: 0.3, pointRadius: 0 });
                 }
                 return lines;
             };
@@ -3804,11 +4774,15 @@
                 '-year forecast">Not within ' + horizon + ' yrs</span>';
         }
 
-        // inYearsText is a forecast year as a count from the city's start
-        // ("In 14 yrs").
+        // inYearsText is a forecast year as a count of years from the city's
+        // snapshot ("In 13 yrs" for forecast year 14). Year 1 is the
+        // snapshot's own year, which the Financials headline dates as
+        // forecastYearOne(), so forecast year N falls N - 1 years on and the
+        // two pages name the same year.
         /** @param {number} year */
         function inYearsText(year) {
-            return 'In ' + year + (year === 1 ? ' yr' : ' yrs');
+            const n = year - 1;
+            return n <= 0 ? 'This year' : 'In ' + n + (n === 1 ? ' yr' : ' yrs');
         }
 
         // fundedShareText is the share of the hold-steady budget a city's
@@ -3832,10 +4806,13 @@
         function renderSolvencyHeadline() {
             var el = document.getElementById('solvency-headline');
             if (!el) return;
-            // Live (WASM) figures at the current settings once they exist, else
-            // forecast.json's, which is what the live ones reproduce at the
-            // seeded settings.
-            var roads = liveSolvency || (forecastData ? forecastData.find(function(f) { return f.resource_type === 'roads'; }) : null);
+            // The headline states the city as its data has it: at the seeded
+            // Initial PCI, multiplier and tiers (headlineSolvency, the WASM
+            // figures, else forecast.json's, which they reproduce). Moving
+            // those controls adds a line (liveSolvency) but never rewrites the
+            // claim about the city.
+            var fe = forecastData ? forecastData.find(function(f) { return f.resource_type === 'roads'; }) : null;
+            var roads = headlineSolvency || fe;
             if (!roads || !(roads.break_even_budget > 0)) {
                 el.style.display = 'none';
                 return;
@@ -3862,15 +4839,39 @@
                 lead = 'Holding ' + name + '’s streets steady would take <span class="num">' + fmtMoney(breakEven) + '/yr</span>.';
                 detail = 'No cited street budget for ' + name + ' is on file, so the share it funds isn’t shown.';
             }
-            var fe = forecastData ? forecastData.find(function(f) { return f.resource_type === 'roads'; }) : null;
+            // The headline prices city-maintained streets whatever the scope
+            // (headlineRoadCohorts); under every owner's scope the tiles
+            // below do not, so say which is which.
+            if (activeScopeName() === 'all' && FORECAST_SEED && (FORECAST_SEED.city_cohorts || []).length > 0) {
+                detail += ' <span id="headline-scope-note">These figures are for the streets ' + name +
+                    ' maintains, which its budget pays for; the charts and tiles below cover every owner’s roads.</span>';
+            }
             var seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
-            var pciNow = parseFloat(inputById('pci-slider').value);
-            var defaultPCI = !!fe && fe.initial_pci_source === 'default' && (!liveSolvency || pciNow === seededPCI);
+            var defaultPCI = !!fe && fe.initial_pci_source === 'default';
             el.innerHTML = '<div class="lead">' + lead + '</div><div class="detail">' + detail
-                + '</div>' + (defaultPCI ? '<div class="detail default-pci-detail">† ' + DEFAULT_PCI_NOTE
+                + '</div>' + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">† ' + DEFAULT_PCI_NOTE
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
-                + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText() + '</div>';
+                + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
             el.style.display = 'block';
+        }
+
+        // yourSettingsHTML is the headline's line for controls moved off the
+        // city's data: what holding its streets steady would take, and the
+        // share its budget would fund, at the Initial PCI, multiplier and
+        // tiers on the controls (liveSolvency, which runCustomScenario sets
+        // only when they are off the seed). '' otherwise.
+        /** @param {any} roads */
+        function yourSettingsHTML(roads) {
+            if (!liveSolvency || !(liveSolvency.break_even_budget > 0)) return '';
+            var be = liveSolvency.break_even_budget;
+            var text = 'With your settings, holding the streets steady would take ' + fmtMoney(be) + ' a year';
+            if (roads.current_budget > 0) {
+                text += roads.current_budget >= be ? ', which today\u2019s budget covers.'
+                    : ', of which today\u2019s budget covers ' + fundedShareText(roads.current_budget, be) + '.';
+            } else {
+                text += '.';
+            }
+            return '<div class="detail your-settings" id="headline-your-settings">' + text + '</div>';
         }
 
         // Name the cost basis. At the default 1x this is not a hedge: the model's
@@ -3880,21 +4881,19 @@
         // "comparable to a published pavement budget" is the accurate claim, and
         // it is the claim a reader needs in order to use the number.
         //
-        // Names the multiplier the headline was priced at: the slider's once the
-        // headline is live (liveSolvency), else the seed's, which is what
-        // forecast.json was priced at.
-        function costRegimeText() {
-            const seeded = FORECAST_SEED && Number(FORECAST_SEED.cost_multiplier);
-            const mult = liveSolvency ? currentMultiplier() : seeded;
+        // Names the multiplier the headline was priced at, the seed's (what
+        // forecast.json was priced at). The calibration claim is made only for
+        // a city with a cited budget; without one the page says the costs are
+        // the model's.
+        /** @param {boolean} hasBudget */
+        function costRegimeText(hasBudget) {
+            const how = '<a href="#how-the-forecast-works" data-about-link>How the forecast works</a>.';
+            const mult = FORECAST_SEED && Number(FORECAST_SEED.cost_multiplier);
             if (!Number.isFinite(mult) || mult <= 1) {
-                return 'Calibrated against real city pavement budgets. '
-                    + '<a href="#how-the-forecast-works" data-about-link>How the forecast works</a>.';
+                return (hasBudget ? 'Calibrated against real city pavement budgets. ' : 'Costs are the model\u2019s defaults, calibrated against other cities\u2019 budgets. ') + how;
             }
-            const where = (Number.isFinite(seeded) && Math.abs(mult - seeded) < 1e-9)
-                ? 'set for this city in <code>forecast.cost_multiplier</code>'
-                : 'set on the Cost multiplier slider';
             return 'Figures carry a <strong>' + mult.toFixed(2).replace(/0$/, '')
-                + '\u00d7 cost multiplier</strong> over the calibrated default \u2014 ' + where + '.';
+                + '\u00d7 cost multiplier</strong> over the calibrated default \u2014 set for this city in <code>forecast.cost_multiplier</code>.';
         }
 
         // The slider moves the interactive line's basis and the live headline, so
@@ -3935,7 +4934,11 @@
             currentScope = scope;
             syncScopeToggle();
 
-            updateHexGrid();
+            // updateHexGrid refreshes the panel and the Data tab after the
+            // blend; with no grid to redraw it returns first, so the Map
+            // panel's and Data tab's pavement figures follow the scope here.
+            if (map.getSource('hexgrid')) updateHexGrid();
+            else refreshCityStats();
 
             if (scenarioData) {
                 const scenarios = financialScenarios(scope);
@@ -3956,6 +4959,8 @@
                 } else {
                     renderCohortFromForecast(scope);
                 }
+                // Its scope note follows the toggle with or without WASM.
+                renderSolvencyHeadline();
             }
 
             // Compare and Aggregate read currentScope through extractMetrics,
@@ -4057,7 +5062,7 @@
         }
 
         // The markup carries aria-valuenow alongside the native value, and AT
-        // honours the ARIA value over the native one. Nothing kept it in step,
+        // honors the ARIA value over the native one. Nothing kept it in step,
         // so a screen reader read the shipped default (85 / 1x) for the life of
         // the page no matter where the slider actually sat. Call this wherever
         // a slider's value changes: at seed time and on every drag.
@@ -4254,7 +5259,7 @@
         // forecast draws. While the tier inputs are invalid it is not run, so
         // they still show the last valid run: dim them, and say why. The list
         // is inline, not a const: loadFinancials calls this during boot,
-        // before a const declared here would be initialised.
+        // before a const declared here would be initialized.
         function markForecastStale(stale) {
             ['solvency-headline', 'headlines', 'cohort-section', 'charts'].forEach(id => {
                 const el = document.getElementById(id);
@@ -4307,7 +5312,7 @@
                     });
                 }
                 inp.addEventListener('input', () => {
-                    runCustomScenario();
+                    refreshFinancials();
                     Router.replaceSoon();
                 });
                 // A typed value is committed on blur or Enter.
@@ -4402,29 +5407,60 @@
         // financialScenarios) by their inputs.
         const referenceCache = { key: '', value: null };
 
+        // referenceSettings is the Initial PCI, cost multiplier and cost tiers
+        // the reference lines are simulated at: the controls', so Full
+        // Funding and Do Nothing start where Today's budget does, once the
+        // controls describe this city (forecastSeedReady) and the tiers are
+        // valid; else the seed's.
+        function referenceSettings() {
+            const seeded = {
+                initial_pci: FORECAST_SEED.initial_pci,
+                cost_tiers: FORECAST_SEED.cost_tiers || [],
+                cost_multiplier: Number(FORECAST_SEED.cost_multiplier) > 0 ? Number(FORECAST_SEED.cost_multiplier) : 1,
+            };
+            if (!forecastSeedReady || !validateTierInputs()) return { settings: seeded, seededSettings: seeded, seeded: true };
+            const pci = parseFloat(inputById('pci-slider').value);
+            const settings = {
+                initial_pci: Number.isFinite(pci) ? pci : seeded.initial_pci,
+                cost_tiers: readTierInputs(),
+                cost_multiplier: currentMultiplier(),
+            };
+            // Compared value by value: a seed tier may carry fields the
+            // inputs do not, and a value read back may differ by float noise.
+            const same = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(Number(a) - Number(b)) < 1e-9;
+            const tiersSame = settings.cost_tiers.length === seeded.cost_tiers.length && settings.cost_tiers.every((t, i) => {
+                const o = seeded.cost_tiers[i];
+                return same(t.min_pci, o.min_pci) && same(t.max_pci, o.max_pci) && same(t.cost_per_sqm, o.cost_per_sqm);
+            });
+            return { settings: settings, seededSettings: seeded,
+                seeded: same(settings.initial_pci, seeded.initial_pci) && same(settings.cost_multiplier, seeded.cost_multiplier) && tiersSame };
+        }
+
         // financialScenarios is the reference set (baseline and funding levels)
         // the Financials charts draw for `scope`. scenarios.json covers every
-        // resource, so when the city has parking or sidewalks the set is
-        // re-simulated over its streets, at the seeded settings the
-        // export used. The reference lines stay fixed while the sliders move;
-        // only the interactive lines follow them. Without the simulator or
-        // this city's seed, the exported set stands in.
+        // resource at the seeded settings. The set is re-simulated over the
+        // streets alone when the city has parking or sidewalks, and at the
+        // controls' Initial PCI, multiplier and tiers when they are off the
+        // seed (referenceSettings), so the reference lines answer the same
+        // question as the interactive ones. Without the simulator or this
+        // city's seed, the exported set stands in.
         /** @param {string} scope */
         function financialScenarios(scope) {
             const exported = scenariosForScope(scenarioData, scope);
             if (!exported || !wasmReady || !forecastSeedReady) return exported;
-            if (!seedHasOtherTypes()) return exported;
+            const ref = referenceSettings();
+            if (ref.seeded && !seedHasOtherTypes()) return exported;
             const cohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(cohortType(c)));
             if (cohorts.length === 0) return exported;
             const input = {
                 area: cohorts.reduce((sum, c) => sum + (c.area || 0), 0),
-                initial_pci: FORECAST_SEED.initial_pci,
+                initial_pci: ref.settings.initial_pci,
                 decay_rate: FORECAST_SEED.decay_rate,
                 growth_rate: FORECAST_SEED.growth_rate,
                 horizon_years: FORECAST_SEED.horizon_years,
                 treatment_cycle_years: FORECAST_SEED.treatment_cycle_years,
-                cost_tiers: FORECAST_SEED.cost_tiers || [],
-                cost_multiplier: Number(FORECAST_SEED.cost_multiplier) > 0 ? Number(FORECAST_SEED.cost_multiplier) : 1,
+                cost_tiers: ref.settings.cost_tiers,
+                cost_multiplier: ref.settings.cost_multiplier,
                 annual_budget: 0,
                 strategy: 'worst_first',
                 cohorts: cohorts,
@@ -4719,14 +5755,14 @@
             for (let i = 0; i <= count; i++) {
                 const f = i * notchPct;
                 const n = document.createElement('span');
-                // Labelled: the ends, 100%, and every `every`-th notch that
+                // Labeled: the ends, 100%, and every `every`-th notch that
                 // isn't crowding the end label or 100%'s.
                 const hold100 = i === holdIdx && Math.abs(f - 1) < 1e-9;
                 const quiet = !(i === 0 || i === count || hold100) &&
                     (i % every !== 0 || count - i < every || Math.abs(i - holdIdx) < every);
                 n.className = 'budget-notch' + (i === 0 ? ' first' : '') + (i === count ? ' last' : '') + (hold100 ? ' hold' : '') + (quiet ? ' quiet' : '');
                 n.style.left = i === 0 ? '0' : (i === count ? '100%' : at(f));
-                // 100% is labelled by the hold-steady button (its dollars).
+                // 100% is labeled by the hold-steady button (its dollars).
                 n.textContent = hold100 ? '' : Math.round(f * 100) + '%';
                 n.title = fmtMoney(f * base) + '/yr';
                 n.setAttribute('aria-hidden', 'true');
@@ -4744,13 +5780,34 @@
             queryEl('.num', todayBtn).textContent = fmtMoney(today);
         }
 
+        // drawnReference is the reference set the Financials charts were last
+        // drawn with (financialScenarios' result), so refreshFinancials can
+        // tell when a control change moved the reference lines.
+        let drawnReference = /** @type {any} */ (null);
+
+        // refreshFinancials follows a change to the Initial PCI, multiplier or
+        // tiers: the charts are redrawn when the reference lines moved with
+        // it, else only the interactive lines and tiles are.
+        function refreshFinancials() {
+            if (scenarioData && wasmReady && forecastSeedReady && financialScenarios(currentScope) !== drawnReference) {
+                renderFinancialsFromCache();
+                return;
+            }
+            runCustomScenario();
+        }
+
         function runCustomScenario() {
             if (!wasmReady) return;
             if (!validateTierInputs()) return;
             const input = getControlValues();
             if (!input) return;
             input.annual_budget = applyBudget(input);
-            liveSolvency = computeLiveSolvency(input);
+            // The headline is priced at the city's own settings, whatever the
+            // controls say; the "with your settings" line at the controls',
+            // only once they are off the city's data.
+            const ref = referenceSettings();
+            headlineSolvency = computeLiveSolvency(Object.assign({}, input, ref.seededSettings));
+            liveSolvency = ref.seeded ? null : computeLiveSolvency(input);
             renderSolvencyHeadline();
 
             // The status quo runs at the city's cited budget, worst-first, at
@@ -4850,7 +5907,7 @@
         // sub-line names the budget too.
         /** @param {string} pre @param {any} result @param {number} budget @param {number} startPCI the Initial PCI the run started at */
         function fillTiles(pre, result, budget, startPCI) {
-            // Read at the horizon the tiles are labelled with (applyHorizonLabels).
+            // Read at the horizon the tiles are labeled with (applyHorizonLabels).
             const horizon = financialsHorizon();
             const years = (result.years || []).slice(0, horizon);
             const at = yearAtHorizon(years, horizon);
@@ -4859,7 +5916,11 @@
             const set = (id, text) => { document.getElementById(pre + id).textContent = text; };
             // The condition tile runs from the PCI the run started at to the
             // horizon's.
-            set('-start-pci', String(shownPCI(startPCI)));
+            // A starting PCI that is the default, not a survey, carries the
+            // dagger of the headline's note (renderSolvencyHeadline).
+            const fe = forecastData ? forecastData.find(f => f.resource_type === 'roads') : null;
+            const assumed = !!fe && fe.initial_pci_source === 'default' && FORECAST_SEED && startPCI === Number(FORECAST_SEED.initial_pci);
+            set('-start-pci', String(shownPCI(startPCI)) + (assumed ? '†' : ''));
             set('-end-pci', String(shownPCI(at ? at.pci : 0)));
             set('-pci-sub', 'Out of 100, today to ' + (forecastYearOne() + horizon - 1));
             set('-total-spend', fmtMoney(totalSpend));
@@ -4877,8 +5938,6 @@
         // what-if.
         const TODAY_LINE = 'Today’s budget';
         const WHATIF_LINE = 'What-if';
-        const TODAY_COLOR = '#10b981';
-        const WHATIF_COLOR = '#8b5cf6';
 
         // updateCustomScenario draws the interactive lines: today's budget
         // whenever there is one, and the what-if while the controls describe
@@ -4889,8 +5948,8 @@
             const showWhatIf = whatIf || !todayResult;
             /** @param {(ys: any[]) => number[]} pick */
             const lines = (pick) => [
-                { label: TODAY_LINE, run: todayResult, color: TODAY_COLOR, dash: [], show: !!todayResult },
-                { label: WHATIF_LINE, run: result, color: WHATIF_COLOR, dash: [6, 3], show: showWhatIf },
+                { label: TODAY_LINE, run: todayResult, color: themed('--scenario-today'), dash: [], show: !!todayResult },
+                { label: WHATIF_LINE, run: result, color: themed('--scenario-whatif'), dash: [6, 3], show: showWhatIf },
             ].map(l => ({ label: l.label, color: l.color, dash: l.dash, data: l.show ? pick(l.run.years || []) : null }));
             /** @param {any[]} ys */
             const cumulative = (ys) => { let cum = 0; return ys.map(y => { cum += y.annual_spend; return cum; }); };
@@ -4912,7 +5971,7 @@
 
         // setInteractiveLines replaces a chart's interactive lines, after its
         // reference lines: each with data is drawn, each without removed.
-        /** @param {any} chart @param {Array<{label: string, color: string, dash: number[], data: number[] | null}>} lines */
+        /** @param {any} chart @param {Array<{label: string, color: () => string, dash: number[], data: number[] | null}>} lines */
         function setInteractiveLines(chart, lines) {
             if (!chart) return;
             const labels = lines.map(l => l.label);
@@ -4938,6 +5997,7 @@
         const _origRenderFinancials = renderFinancials;
         renderFinancials = function(scenarios, scope) {
             chartRefs = { pci: null, backlog: null, spending: null, tier: null };
+            drawnReference = scenarios;
             _origRenderFinancials(scenarios, scope);
 
             // Capture chart refs from currentCharts (order: pci, backlog, spending, tier)
@@ -4978,7 +6038,7 @@
             snapToShippedStep(pciSlider);
             document.getElementById('pci-value').textContent = pciSlider.value;
             syncAriaValueNow(pciSlider);
-            runCustomScenario();
+            refreshFinancials();
             Router.replaceSoon();
         });
         flushOnRelease(pciSlider);
@@ -4987,7 +6047,7 @@
             renderMultiplierValue();
             renderMultiplierRegimeLabel();
             syncAriaValueNow(multiplierSlider);
-            runCustomScenario();
+            refreshFinancials();
             Router.replaceSoon();
         });
         flushOnRelease(multiplierSlider);
@@ -5298,10 +6358,8 @@
         // them (the cohort basis), so dollars and area share one basis. It is
         // the denominator of every per-area figure and the weight of the
         // area-weighted PCI on Compare and Aggregate. m.totalAreaLarge (the
-        // meta.stats sum) is the same basis but always all owners, so under a
-        // city-scope numerator it would understate the ratio for a city with a
-        // lot of state- or county-owned network. It stands in only for a city
-        // whose seed carries no area.
+        // stats sum in the scope in view) is the same basis; it stands in
+        // only for a city whose seed carries no area.
         function scopeAreaLarge(city, m) {
             var sqm = 0;
             if (city.seed) {
@@ -5335,19 +6393,64 @@
                 : '';
         }
 
+        // widthsAssumedMark flags a city none of whose streets has been
+        // measured (meta.json widths.measured false): its road area rests on
+        // other cities' average widths, or on map tags.
+        const WIDTHS_ASSUMED_NOTE = 'Road widths assumed: no street has been measured here, so the road area is an estimate from other cities\' averages and map tags';
+        /** @param {{width?: {measured: boolean} | null}} m */
+        function widthsAssumedMark(m) {
+            return m && m.width && !m.width.measured
+                ? ' <span class="default-pci widths-assumed" role="img" title="' + WIDTHS_ASSUMED_NOTE + '" aria-label="' + WIDTHS_ASSUMED_NOTE + '">‡</span>'
+                : '';
+        }
+
+        // cityWidth is what the Compare tab reads of a city's road widths
+        // (meta.json widths, the same object in compare.json): the average
+        // width its roads are drawn to, the width map tags alone would give,
+        // both in meters, whether any street was measured, and how far the
+        // road area may be off as a fraction. null for a city with no stored
+        // summary.
+        /** @param {any} meta */
+        function cityWidth(meta) {
+            const w = meta && meta.widths;
+            if (!w || !w.total || !(w.total.length_m > 0) || !(w.total.mean_width_m > 0)) return null;
+            const u = w.uncertainty || null;
+            const used = w.total.mean_width_m;
+            // The range the true average probably lies in. Road area is
+            // length times width, so an error in area is the same share of
+            // the width. A sample's two errors are independent and add in
+            // quadrature. Other cities' averages run high, so an unmeasured
+            // city's range is centered below the width used.
+            const error = u ? Math.sqrt(u.area_error * u.area_error + (u.sampling_error || 0) * (u.sampling_error || 0)) : 0;
+            const center = used / (1 + ((u && u.area_bias) || 0));
+            return {
+                used: used,
+                tags: w.total.tag_width_m,
+                measured: !!w.measured,
+                basis: u ? u.basis : '',
+                error: error,
+                range: error > 0 ? [center * (1 - error), center * (1 + error)] : null,
+            };
+        }
+
         function extractMetrics(city) {
             var m = { name: city.name, slug: city.slug };
+            m.width = cityWidth(city.meta);
             m.missing = missingLayers(city.meta);
             m.partial = partialLayers(city.meta);
             // unranked: the layers a ranking that reads them cannot trust.
             m.unranked = m.missing.concat(m.partial);
 
-            // Per-type area from meta
+            // Per-type area from meta, in the scope in view: the city's own
+            // (city_stats) under the city scope when it has any, else every
+            // owner's (dataScope, the Map panel's and Data tab's rule).
+            var sc = city.meta ? dataScope(city.meta) : null;
+            m.ownersScope = sc && sc.city ? 'city' : 'all';
             var statByType = {};
-            if (city.meta && city.meta.stats) {
-                city.meta.stats.forEach(function(st) { statByType[st.resource_type] = st; });
-                m.totalAreaLarge = city.meta.stats.reduce(function(s, st) { return s + toAreaLarge(st.area || 0); }, 0);
-                m.totalSqM = city.meta.stats.reduce(function(s, st) { return s + (st.area || 0); }, 0);
+            if (sc && sc.stats.length > 0) {
+                sc.stats.forEach(function(st) { statByType[st.resource_type] = st; });
+                m.totalAreaLarge = sc.stats.reduce(function(s, st) { return s + toAreaLarge(st.area || 0); }, 0);
+                m.totalSqM = sc.stats.reduce(function(s, st) { return s + (st.area || 0); }, 0);
             } else {
                 m.totalAreaLarge = 0; m.totalSqM = 0;
             }
@@ -5364,12 +6467,13 @@
 
             // City area and pct paved from meta
             m.cityAreaLarge = toAreaLarge(city.meta && city.meta.city_area ? city.meta.city_area : 0);
-            m.pctPaved = city.meta && city.meta.paved_share ? city.meta.paved_share * 100 : 0;
-            // Union-based total paved (sq m). meta.total_paved is the cross-resource
-            // union the Go side maintains precisely so it does NOT double-count
-            // road/sidewalk/parking buffer overlap; the Map and Compare Paved Share use
-            // it. Fall back to the per-resource stats sum only when absent.
-            m.totalPavedSqM = (city.meta && city.meta.total_paved) ? city.meta.total_paved : m.totalSqM;
+            m.pctPaved = sc && sc.share ? sc.share * 100 : 0;
+            // Union-based total paved (sq m), in the same scope. The paved
+            // footprint is the cross-resource union the Go side keeps precisely
+            // so it does NOT double-count road/sidewalk/parking buffer overlap;
+            // the Map and Compare Paved Share use it. Fall back to the
+            // per-resource stats sum only when absent.
+            m.totalPavedSqM = sc && sc.paved ? sc.paved : m.totalSqM;
 
             // Ratios
             m.sidewalkToRoadPct = m.roadsSqM > 0 ? (m.sidewalksSqM / m.roadsSqM * 100) : 0;
@@ -5454,7 +6558,16 @@
                     if (roadsFe.break_even_budget > 0) m.breakEvenBudget = roadsFe.break_even_budget;
                     m.currentBudget = roadsFe.current_budget || 0;
                     m.defaultPCI = roadsFe.initial_pci_source === 'default';
-                    if (roadsFe.roads_area > 0) m.solvencyRoadsAreaLarge = toAreaLarge(roadsFe.roads_area);
+                    // Today's area of the roads the solvency figures price:
+                    // the city's own (meta city_stats) when it has any, as
+                    // forecast.json prices them, else every owner's. Not
+                    // forecast roads_area, which is year 1's, grown a year.
+                    var ownRoads = city.meta && (city.meta.city_stats || []).find(function(st) { return st.resource_type === 'roads'; });
+                    var anyRoads = city.meta && (city.meta.stats || []).find(function(st) { return st.resource_type === 'roads'; });
+                    var pricedRoads = ownRoads || anyRoads;
+                    m.solvencyRoadsOwn = !!ownRoads;
+                    if (pricedRoads && pricedRoads.area > 0) m.solvencyRoadsAreaLarge = toAreaLarge(pricedRoads.area);
+                    else if (roadsFe.roads_area > 0) m.solvencyRoadsAreaLarge = toAreaLarge(roadsFe.roads_area);
                     if (roadsFe.current_budget > 0) {
                         // tipping_point_year is null when solvent through horizon.
                         if (roadsFe.tipping_point_year) m.tippingPointYear = roadsFe.tipping_point_year;
@@ -5482,11 +6595,22 @@
             return m.fundingGap != null && m.fundingGap <= (100 / SOLVENCY_MEDAL_MIN - 1) * 100;
         }
 
+        // currentCitySlug is the slug of the city in view.
+        function currentCitySlug() {
+            return DATA_PREFIX.replace(/^cities\//, '').replace(/\/$/, '');
+        }
+
+        // INFRA_MIN_CITIES is the fewest complete cities in view the
+        // Infrastructure Index is scored over (renderCompare).
+        const INFRA_MIN_CITIES = 3;
+
         // markCurrentCity highlights the city in view on the Compare cards and
         // leaderboard rows: a class for the eye, aria-current and hidden text
         // for a screen reader. Run after each render and on a city switch.
         function markCurrentCity() {
-            const slug = DATA_PREFIX.replace(/^cities\//, '').replace(/\/$/, '');
+            markWidthChartCity();
+            markCostChartCity();
+            const slug = currentCitySlug();
             queryAll('#compare-tab .current-city-cue').forEach(el => el.remove());
             queryAll('#compare-tab .score-card[data-slug], #compare-tab .lb-row[data-slug]').forEach(el => {
                 const on = el.getAttribute('data-slug') === slug;
@@ -5539,14 +6663,27 @@
                 const of = document.getElementById('compare-top-of');
                 if (of) of.textContent = 'of ' + total + ' cities';
             }
-            solvEl.innerHTML = compareTiles.solvency.slice(0, n).join('');
-            infraEl.innerHTML = compareTiles.infra.slice(0, n).join('');
+            // The city in view stays findable when the top N cuts it: its
+            // card or row follows the cut, under its rank.
+            const slugAttr = 'data-slug="' + esc(currentCitySlug() || '') + '"';
+            /** @param {string[]} list @param {string} cls */
+            // A section's unranked cards (muted, appended after the ranked)
+            // carry no rank: the city in view among them is "not ranked".
+            const pinned = (list, cls) => {
+                const i = list.findIndex(h => h.includes(slugAttr));
+                if (i < n) return '';
+                const ranked = list.filter(h => !h.includes('score-card-muted')).length;
+                const where = i < ranked ? 'rank ' + (i + 1) + ' of ' + ranked : 'not ranked';
+                return '<div class="' + cls + ' pinned-city-note">' + esc(currentCityName()) + ': ' + where + '</div>' + list[i];
+            };
+            solvEl.innerHTML = compareTiles.solvency.slice(0, n).join('') + pinned(compareTiles.solvency, 'cards-pinned');
+            infraEl.innerHTML = compareTiles.infra.slice(0, n).join('') + pinned(compareTiles.infra, 'cards-pinned');
             const lbEl = document.getElementById('leaderboard-list');
             if (lbEl) lbEl.innerHTML = compareTiles.boards.map(function(b) {
                 const cut = b.ranked.length > n;
                 const more = cut ? b.ranked.length - n : 0;
                 return '<div class="lb-category">' + b.head + b.ranked.slice(0, n).join('') +
-                    (cut ? '<div class="lb-more">' + more + ' more ' + (more === 1 ? 'city' : 'cities') + ' not shown</div>' : b.na.join('')) +
+                    (cut ? '<div class="lb-more">' + more + ' more ' + (more === 1 ? 'city' : 'cities') + ' not shown</div>' + pinned(b.ranked, 'lb-more') : b.na.join('')) +
                     '</div>';
             }).join('');
             markCurrentCity();
@@ -5588,7 +6725,8 @@
             var forecastYears = applyRegionHorizon(allMetrics);
             var compareHorizon = forecastYears || DEFAULT_HORIZON_YEARS;
             var costTitleEl = document.getElementById('compare-cost-title');
-            if (costTitleEl) costTitleEl.textContent = compareHorizon + '-Year Cost Trajectory';
+            // The chart plots each city's deferred backlog: the title says so.
+            if (costTitleEl) costTitleEl.textContent = compareHorizon + '-Year Deferred Backlog Trajectory';
             var needTitleEl = document.getElementById('compare-need-title');
             if (needTitleEl) needTitleEl.textContent = 'Year 1 vs Year ' + compareHorizon + ' Maintenance Need';
 
@@ -5614,7 +6752,10 @@
                 m.solvCoverage = (m.currentBudget > 0 && m.breakEvenBudget > 0)
                     ? m.currentBudget / m.breakEvenBudget
                     : null;
-                m.solvScore = m.solvCoverage === null ? null : Math.round(Math.min(100, m.solvCoverage * 100));
+                // Rounded down like the Financials headline's share
+                // (fundedShareText), so the two agree and a city short of need
+                // never scores 100.
+                m.solvScore = m.solvCoverage === null ? null : Math.floor(Math.min(100, m.solvCoverage * 100));
             });
 
             // Infrastructure Index: descriptive asset/scale/ownership/condition composite,
@@ -5628,7 +6769,10 @@
             var costN = normalize(complete, 'year1PerAreaUnit', false);
             var decayN = normalize(complete, 'blendedDecay', false);
             allMetrics.forEach(function(m) { m.infraScore = null; });
-            complete.forEach(function(m, i) {
+            // The index places a city among the others in view: with fewer
+            // than three there is no spread to place it in (one city alone
+            // would score 100), so none is scored.
+            if (complete.length >= INFRA_MIN_CITIES) complete.forEach(function(m, i) {
                 m.infraScore = Math.round((walkN[i] * 0.2 + sizeN[i] * 0.15 + cityN[i] * 0.2 + costN[i] * 0.2 + decayN[i] * 0.25) * 100);
             });
 
@@ -5666,17 +6810,17 @@
                     '<div class="sb-row"><span>Funding Gap</span><span>' + gap + '</span></div>' +
                     // The budgets above price city-maintained roads only, so
                     // show that network, not the all-resource total.
-                    (m.solvencyRoadsAreaLarge > 0 ? '<div class="sb-row"><span>City-Maintained Roads</span><span>' + fmtNum(m.solvencyRoadsAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' : '') +
+                    (m.solvencyRoadsAreaLarge > 0 ? '<div class="sb-row"><span>' + (m.solvencyRoadsOwn ? 'City-Maintained Roads' : 'Roads (every owner)') + '</span><span>' + fmtNum(m.solvencyRoadsAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' : '') +
                     '<div class="sb-row"><span>Tipping point</span><span>' + insolv + '</span></div>';
             }
 
             function infraBreakdown(m) {
                 return (m.cityAreaLarge > 0 ? '<div class="sb-row"><span>City Area</span><span>' + fmtNum(m.cityAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' : '') +
                     (m.pctPaved > 0 ? '<div class="sb-row"><span title="Paved Share divides the paved footprint by the land area inside the city boundary. Boundary scope varies across cities, so cross-city comparison is approximate.">Paved Share <span class="sb-note">ⓘ</span></span><span>' + m.pctPaved.toFixed(1) + '%</span></div>' : '') +
-                    '<div class="sb-row"><span title="' + MAINTAINED_AREA_TIP + '">Maintained Area</span><span>' + fmtNum(m.totalAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
+                    '<div class="sb-row"><span title="' + MAINTAINED_AREA_TIP + '">Maintained Area (' + scopeName() + ')</span><span>' + fmtNum(m.totalAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
                     '<div class="sb-row"><span>Roads</span><span>' + fmtNum(m.roadsAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
                     '<div class="sb-row"><span>Parking</span><span>' + fmtNum(m.parkingAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
-                    '<div class="sb-row"><span>Sidewalks</span><span>' + m.sidewalksAreaLarge.toFixed(1) + ' ' + areaLargeUnit() + '</span></div>' +
+                    '<div class="sb-row"><span>Sidewalks</span><span>' + fmtNum(m.sidewalksAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
                     '<div class="sb-row"><span>Sidewalk/Road</span><span>' + m.sidewalkToRoadPct.toFixed(1) + '%</span></div>' +
                     (m.parkingSpaces > 0 ? '<div class="sb-row"><span>Parking Spaces</span><span>' + m.parkingSpaces.toLocaleString('en-US') + '</span></div>' : '') +
                     '<div class="sb-row"><span>City-Owned</span><span>' + m.cityPct.toFixed(0) + '%</span></div>' +
@@ -5702,38 +6846,43 @@
             compareTiles.solvency = solvCards;
             var defaultNote = document.getElementById('default-pci-note');
             if (defaultNote) defaultNote.hidden = !allMetrics.some(function(m) { return m.defaultPCI; });
+            var widthsNote = document.getElementById('widths-assumed-note');
+            if (widthsNote) widthsNote.hidden = !allMetrics.some(function(m) { return m.width && !m.width.measured; });
 
             // Infrastructure Index cards: every city with every layer places;
             // one missing a layer is shown unranked.
+            var infraScored = complete.length >= INFRA_MIN_CITIES;
             var infraRanked = assignRanks(complete.slice().sort(function(a, b) { return b.infraScore - a.infraScore; }));
             compareTiles.infra = infraRanked.map(function(m) {
-                return scoreCard(m, { ranked: infraRanked.length >= 2, value: m.infraScore, label: 'Infrastructure Index', breakdown: infraBreakdown(m) });
+                return infraScored
+                    ? scoreCard(m, { ranked: infraRanked.length >= 2, value: m.infraScore, label: 'Infrastructure Index', breakdown: infraBreakdown(m) })
+                    : scoreCard(m, { ranked: false, muted: true, value: '—', label: 'Not scored: the index compares ' + INFRA_MIN_CITIES + ' or more cities in view', breakdown: infraBreakdown(m) });
             }).concat(allMetrics.filter(function(m) { return m.unranked.length > 0; }).map(function(m) {
                 return scoreCard(m, { ranked: false, muted: true, value: 'N/A', label: unrankedLabel(m) + ' — unranked', breakdown: infraBreakdown(m) });
             }));
 
             // Leaderboards — data-driven categories
             var categories = [
-                { key: 'cityAreaLarge', label: 'City Area', award: 'Largest City', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, color: '#059669', note: 'City Area is the OpenStreetMap city boundary with open water removed. Boundary scope varies (e.g. Nashville is consolidated with Davidson County), so cross-city comparison is approximate.' },
-                { key: 'pctPaved', needs: ['roads', 'parking', 'sidewalks'],  label: 'Paved Share', award: 'Most Paved', higher: true, fmt: function(v) { return v.toFixed(1) + '%'; }, color: '#dc2626', note: 'Paved Share divides the paved footprint by each city\'s boundary with open water removed. Boundary scope varies across cities (e.g. Nashville is consolidated with Davidson County), so cross-city comparison is approximate.' },
-                { key: 'totalAreaLarge', needs: ['roads', 'parking', 'sidewalks'],  label: 'Maintained Area (all owners)', award: 'Biggest Network', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, color: '#6366f1', note: MAINTAINED_AREA_TIP },
-                { key: 'sidewalkToRoadPct', needs: ['roads', 'sidewalks'],  label: 'Walkability (Sidewalk-to-Road Ratio)', award: 'Most Walkable', higher: true, fmt: function(v) { return v.toFixed(1) + '%'; }, color: '#10b981' },
-                { key: 'parkingAreaLarge', needs: ['parking'],  label: 'Parking Infrastructure', award: 'Most Parking', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, color: '#3b82f6' },
+                { key: 'cityAreaLarge', label: 'City Area', award: 'Largest City', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, note: 'City Area is the OpenStreetMap city boundary with open water removed. Boundary scope varies (e.g. Nashville is consolidated with Davidson County), so cross-city comparison is approximate.' },
+                { key: 'pctPaved', needs: ['roads', 'parking', 'sidewalks'],  label: 'Paved Share (' + scopeName() + ')', award: 'Most Paved', higher: true, fmt: function(v) { return v.toFixed(1) + '%'; }, note: 'Paved Share divides the paved footprint by each city\'s boundary with open water removed. Boundary scope varies across cities (e.g. Nashville is consolidated with Davidson County), so cross-city comparison is approximate.' },
+                { key: 'totalAreaLarge', needs: ['roads', 'parking', 'sidewalks'],  label: 'Maintained Area (' + scopeName() + ')', award: 'Biggest Network', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, note: MAINTAINED_AREA_TIP },
+                { key: 'sidewalkToRoadPct', needs: ['roads', 'sidewalks'],  label: 'Walkability (Sidewalk-to-Road Ratio)', award: 'Most Walkable', higher: true, fmt: function(v) { return v.toFixed(1) + '%'; } },
+                { key: 'parkingAreaLarge', needs: ['parking'],  label: 'Parking Infrastructure', award: 'Most Parking', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); } },
                 // No award of its own: "Most Parking" above already crowns parking, and two parking medals would be noise.
-                { key: 'parkingSpaces', needs: ['parking'],  label: 'Parking Spaces', higher: true, filter: function(m) { return m.parkingSpaces > 0; }, fmt: function(v) { return v.toLocaleString('en-US'); }, color: '#60a5fa', note: 'Estimated vehicle capacity of mapped lots and garages: the OSM capacity tag where present, otherwise lot footprint ÷ 35 m² per space (× levels for structured parking). On-street parking is not counted. Cities computed before the estimate existed are omitted.' },
-                { key: 'cityPct', needs: ['roads', 'parking', 'sidewalks'],  label: 'City Ownership Share', award: 'Most City-Owned', higher: true, fmt: function(v) { return v.toFixed(0) + '%'; }, color: '#8b5cf6' },
-                { key: 'blendedDecay', needs: ['roads', 'parking', 'sidewalks'],  label: 'Blended Decay Rate (lower is better)', award: 'Slowest Decay', higher: false, fmt: function(v) { return (v * 100).toFixed(2) + '%/yr'; }, color: '#ef4444' },
-                { key: 'year1PerAreaUnit', needs: ['roads', 'parking', 'sidewalks'],  rowNote: function(m) { return perAreaNote(m, m.year1AreaLarge); }, note: PER_AREA_TIP, label: 'Year-1 Need per ' + areaLargeUnitSingular(), award: 'Lowest Need per ' + areaLargeUnitSingular(), higher: false, fmt: function(v) { return fmtMoney(v); }, color: '#ec4899' },
+                { key: 'parkingSpaces', needs: ['parking'],  label: 'Parking Spaces (' + scopeName() + ')', higher: true, filter: function(m) { return m.parkingSpaces > 0; }, fmt: function(v) { return v.toLocaleString('en-US'); }, note: 'Estimated vehicle capacity of mapped lots and garages: the OSM capacity tag where present, otherwise lot footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + ' per space (× levels for structured parking). On-street parking is not counted. Cities computed before the estimate existed are omitted.' },
+                { key: 'cityPct', needs: ['roads', 'parking', 'sidewalks'],  label: 'City Ownership Share', award: 'Most City-Owned', higher: true, fmt: function(v) { return v.toFixed(0) + '%'; } },
+                { key: 'blendedDecay', needs: ['roads', 'parking', 'sidewalks'],  label: 'Blended Decay Rate (lower is better)', award: 'Slowest Decay', higher: false, fmt: function(v) { return (v * 100).toFixed(2) + '%/yr'; } },
+                { key: 'year1PerAreaUnit', needs: ['roads', 'parking', 'sidewalks'],  rowNote: function(m) { return perAreaNote(m, m.year1AreaLarge, 'year 1'); }, note: PER_AREA_TIP, label: 'Year-1 Need per ' + areaLargeUnitSingular(), award: 'Lowest Need per ' + areaLargeUnitSingular(), higher: false, fmt: function(v) { return fmtMoney(v); } },
                 // The backlog at the horizon per unit of network (same scope as
                 // the need): per area, so size alone does not win (raw dollars
                 // made the smallest city "Least Deferred"). A city whose
                 // forecast stops short of the horizon is flagged on its row.
-                { key: 'horizonBacklogPerAreaUnit', needs: ['roads', 'parking', 'sidewalks'],  rowNote: function(m) { return perAreaNote(m, m.horizonAreaLarge) + shortSeriesNote(m); }, note: PER_AREA_TIP, label: compareHorizon + '-Year Deferred Backlog per ' + areaLargeUnitSingular(), award: 'Least Deferred per ' + areaLargeUnitSingular(), higher: false, fmt: function(v) { return fmtMoney(v); }, color: '#d946ef' },
+                { key: 'horizonBacklogPerAreaUnit', needs: ['roads', 'parking', 'sidewalks'],  rowNote: function(m) { return perAreaNote(m, m.horizonAreaLarge, 'year ' + (m.shortSeriesYears || compareHorizon)) + shortSeriesNote(m); }, note: PER_AREA_TIP, label: compareHorizon + '-Year Deferred Backlog per ' + areaLargeUnitSingular(), award: 'Least Deferred per ' + areaLargeUnitSingular(), higher: false, fmt: function(v) { return fmtMoney(v); } },
                 // Roads-only solvency metrics. filter excludes cities that lack
                 // the metric (no cited budget / no roads) so a null value never
                 // produces a NaN sort key or a corrupt bar width.
-                { key: 'fundingGap', needs: ['roads'],  label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, color: '#0ea5e9', note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
-                { key: 'tippingPointYear', needs: ['roads'],  label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, color: '#14b8a6', note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
+                { key: 'fundingGap', needs: ['roads'],  label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
+                { key: 'tippingPointYear', needs: ['roads'],  label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
             ];
 
             var boards = categories.map(function(cat) {
@@ -5779,15 +6928,15 @@
                     var medalIcon = (sorted.length >= 2 && i < 3 && i < medals.length && i < medalRows) ? medals[i] : (i + 1) + '.';
                     return '<div class="lb-row" data-slug="' + esc(m.slug || '') + '">' +
                         '<span class="lb-medal">' + medalIcon + '</span>' +
-                        '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + (cat.rowNote ? cat.rowNote(m) : '') + '</span>' +
-                        '<div class="lb-bar-wrap"><div class="lb-bar" style="width:' + pct + '%;background:' + cat.color + ';"></div></div>' +
+                        '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + widthsAssumedMark(m) + (cat.rowNote ? cat.rowNote(m) : '') + '</span>' +
+                        '<div class="lb-bar-wrap"><div class="lb-bar" style="width:' + pct + '%"></div></div>' +
                         '<span class="lb-val">' + cat.fmt(m[cat.key]) + '</span>' +
                     '</div>';
                 });
                 var na = unavailable.map(function(m) {
                     return '<div class="lb-row lb-na" data-slug="' + esc(m.slug || '') + '">' +
                         '<span class="lb-medal">–</span>' +
-                        '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + '</span>' +
+                        '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + widthsAssumedMark(m) + '</span>' +
                         '<div class="lb-bar-wrap"></div>' +
                         '<span class="lb-val" title="No complete ' + esc(lacks(m).join(', ')) + ' data for this city">n/a</span>' +
                     '</div>';
@@ -5813,7 +6962,7 @@
                 var solvCities = compareTiles.chartCities.solvency.slice(0, n);
                 compareCharts.forEach(function(c) { c.destroy(); });
                 compareCharts = [];
-                var cityColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+                drawWidthChart(allMetrics);
 
                 // 1. Stacked area breakdown
                 compareCharts.push(new Chart(canvasById('compare-area-chart').getContext('2d'), {
@@ -5836,8 +6985,10 @@
                 // 2. Road classification mix (100% stacked)
                 var classNames = {};
                 infraCities.forEach(function(m) { Object.keys(m.cohorts).forEach(function(k) { classNames[k] = true; }); });
-                var classes = Object.keys(classNames).sort();
-                var classColors = { residential: '#60a5fa', service: '#a78bfa', tertiary: '#34d399', secondary: '#fbbf24', primary: '#f87171', motorway: '#1e3a5f', trunk: '#fb923c' };
+                // Road classes are a hierarchy, so they stack and shade in its
+                // order, minor to major; a class outside it comes last, muted.
+                var classRank = function(/** @type {string} */ cls) { var i = ROAD_CLASS_ORDER.indexOf(cls); return i < 0 ? ROAD_CLASS_ORDER.length : i; };
+                var classes = Object.keys(classNames).sort(function(a, b) { return classRank(a) - classRank(b) || a.localeCompare(b); });
 
                 compareCharts.push(new Chart(canvasById('compare-mix-chart').getContext('2d'), {
                     type: 'bar',
@@ -5850,7 +7001,7 @@
                                     var total = Object.values(m.cohorts).reduce(function(s, v) { return s + v; }, 0);
                                     return total > 0 ? ((m.cohorts[cls] || 0) / total * 100) : 0;
                                 }),
-                                backgroundColor: classColors[cls] || '#94a3b8'
+                                backgroundColor: themed(ROAD_CLASS_ORDER.includes(cls) ? '--ord-' + (classRank(cls) + 1) : '--series-muted')
                             };
                         })
                     },
@@ -5874,19 +7025,26 @@
                 var yearLabels = [];
                 for (var i = 1; i <= forecastYears; i++) yearLabels.push('Year ' + i);
 
-                compareCharts.push(new Chart(canvasById('compare-cost-chart').getContext('2d'), {
+                var costCanvas = new Chart(canvasById('compare-cost-chart').getContext('2d'), {
                     type: 'line',
                     data: {
                         labels: yearLabels,
-                        datasets: solvCities.map(function(m, idx) {
+                        // Ten cities cannot be told apart by color, so only the
+                        // city in view is picked out (markCostChartCity) and
+                        // the tooltip names the line under the pointer.
+                        datasets: solvCities.map(function(m) {
+                            var inView = function() { return m.slug === currentCitySlug(); };
+                            var color = function() { return cssVar(inView() ? '--series' : '--series-muted'); };
                             return {
                                 label: m.name,
                                 data: m.baselineYears.slice(0, forecastYears).map(function(y) { return y.deferred_backlog; }),
-                                borderColor: cityColors[idx % cityColors.length],
-                                backgroundColor: cityColors[idx % cityColors.length] + '22',
+                                borderColor: color,
+                                backgroundColor: color,
                                 fill: false,
                                 tension: 0.3,
-                                borderWidth: 2.5
+                                pointRadius: 0,
+                                pointHoverRadius: 4,
+                                borderWidth: function() { return inView() ? 3 : 1.5; }
                             };
                         })
                     },
@@ -5899,10 +7057,13 @@
                                 ticks: { callback: function(v) { return fmtMoney(v); } }
                             }
                         },
-                        plugins: { legend: { display: solvCities.length <= COMPARE_LEGEND_MAX, position: 'top' } },
-                        interaction: solvCities.length <= COMPARE_LEGEND_MAX ? { mode: 'index', intersect: false } : { mode: 'nearest', intersect: false }
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(/** @type {any} */ c) { return c.dataset.label + ': ' + fmtMoney(c.parsed.y); } } } },
+                        interaction: { mode: 'nearest', intersect: false }
                     }
-                }));
+                });
+                compareCharts.push(costCanvas);
+                costChart = { chart: costCanvas, slugs: solvCities.map(function(m) { return m.slug; }) };
+                markCostChartCity();
 
                 // 4. Year 1 vs the horizon year's need
                 compareCharts.push(new Chart(canvasById('compare-need-chart').getContext('2d'), {
@@ -5913,16 +7074,12 @@
                             {
                                 label: 'Year 1 Need',
                                 data: solvCities.map(function(m) { return m.year1Need; }),
-                                backgroundColor: solvCities.map(function(_, i) { return cityColors[i % cityColors.length] + 'cc'; }),
-                                borderColor: solvCities.map(function(_, i) { return cityColors[i % cityColors.length]; }),
-                                borderWidth: 1
+                                backgroundColor: themed('--series')
                             },
                             {
                                 label: 'Year ' + compareHorizon + ' Need',
                                 data: solvCities.map(function(m) { return m.horizonNeed; }),
-                                backgroundColor: solvCities.map(function(_, i) { return cityColors[i % cityColors.length] + '55'; }),
-                                borderColor: solvCities.map(function(_, i) { return cityColors[i % cityColors.length]; }),
-                                borderWidth: 1
+                                backgroundColor: themed('--ord-2')
                             }
                         ]
                     },
@@ -5947,6 +7104,144 @@
 
             document.getElementById('compare-loading').style.display = 'none';
             document.getElementById('compare-content').style.display = 'block';
+        }
+
+        // drawWidthChart draws the Compare tab's road width chart: every city
+        // in scope that has a width summary, narrowest to widest, each with
+        // the average width its roads are drawn to, the range that width
+        // probably lies in, and the width map tags alone would give. It plots
+        // all of them whatever "Show top" says: a top ten by solvency says
+        // nothing about widths, and a mark per city stays readable at
+        // hundreds. City names sit on the axis up to COMPARE_CHART_MAX
+        // cities; past that the tooltip names the city under the pointer. The
+        // card hides when no city has a summary.
+        /** @param {any[]} metrics */
+        function drawWidthChart(metrics) {
+            const card = document.getElementById('compare-width-card');
+            const canvas = document.getElementById('compare-width-chart');
+            if (!card || !(canvas instanceof HTMLCanvasElement)) return;
+            const cities = metrics.filter(function(m) { return m.width; }).sort(function(a, b) { return a.width.used - b.width.used; });
+            card.hidden = cities.length === 0;
+            if (cities.length === 0) return;
+            const metric = UNIT_SYSTEM === 'metric';
+            const conv = function(/** @type {number} */ v) { return Math.round((metric ? v : v * FT_PER_M) * 10) / 10; };
+            const unit = metric ? 'm' : 'ft';
+            const measured = cities.filter(function(m) { return m.width.measured; }).length;
+            const scope = document.getElementById('compare-width-scope');
+            if (scope) {
+                scope.textContent = (cities.length === 1 ? '1 city' : 'All ' + cities.length + ' cities with width data') + ', narrowest to widest. ' +
+                    measured + ' measured' + (cities.length > measured ? ', ' + (cities.length - measured) + ' not yet measured' : '') + '.';
+            }
+            const MEASURED = '--series', ESTIMATED = '--series-muted';
+            // ringed is a mark's border: the city in view is ringed in the
+            // text color, any other takes its fill.
+            const ringed = function(/** @type {string} */ token) {
+                return function(/** @type {any} */ ctx) { return cssVar(cities[ctx.dataIndex].slug === currentCitySlug() ? '--text-strong' : token); };
+            };
+            const chart = new Chart(canvas.getContext('2d'), {
+                data: {
+                    labels: cities.map(function(m) { return m.name; }),
+                    datasets: [
+                        {
+                            type: 'line', label: 'Average road width (measured city)', showLine: false, order: 1,
+                            data: cities.map(function(m) { return m.width.measured ? conv(m.width.used) : null; }),
+                            pointStyle: 'circle', pointBackgroundColor: themed(MEASURED), pointBorderColor: ringed(MEASURED), pointHoverRadius: 7,
+                        },
+                        {
+                            type: 'line', label: 'Average road width (not yet measured: an estimate)', showLine: false, order: 1,
+                            data: cities.map(function(m) { return m.width.measured ? null : conv(m.width.used); }),
+                            pointStyle: 'rectRot', pointBackgroundColor: themed(ESTIMATED), pointBorderColor: ringed(ESTIMATED), pointHoverRadius: 8,
+                        },
+                        {
+                            type: 'line', label: 'What map tags alone would give', showLine: false, order: 2,
+                            data: cities.map(function(m) { return conv(m.width.tags); }),
+                            pointStyle: 'circle', pointBackgroundColor: 'rgba(0,0,0,0)', pointBorderColor: themed(ESTIMATED), pointBorderWidth: 2, pointRadius: 3, pointHoverRadius: 5,
+                        },
+                        {
+                            type: 'bar', label: 'Uncertainty: the range the average probably lies in', order: 3,
+                            data: cities.map(function(m) { return m.width.range ? [conv(m.width.range[0]), conv(m.width.range[1])] : null; }),
+                            backgroundColor: function(/** @type {any} */ ctx) { return cssVar(cities[ctx.dataIndex].width.measured ? MEASURED : ESTIMATED) + '40'; },
+                            borderWidth: 0, borderRadius: 3, borderSkipped: false, maxBarThickness: 14, categoryPercentage: 0.9, barPercentage: 0.9,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    // The plot fills .compare-width-plot, whose height is fixed.
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { ticks: { display: cities.length <= COMPARE_CHART_MAX, autoSkip: false, maxRotation: 60 }, grid: { display: false } },
+                        // The marks are positions, not bars from zero: the
+                        // axis fits the widths so cities can be told apart.
+                        y: { beginAtZero: false, title: { display: true, text: 'Average road width (' + unit + ')' } },
+                    },
+                    plugins: {
+                        verticalCrosshair: false,
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
+                        tooltip: {
+                            filter: function(/** @type {any} */ item) { return item.raw != null; },
+                            callbacks: {
+                                label: function(/** @type {any} */ ctx) {
+                                    const m = cities[ctx.dataIndex];
+                                    if (ctx.dataset.type === 'bar') {
+                                        return 'Probably between ' + ctx.raw[0].toFixed(1) + ' and ' + ctx.raw[1].toFixed(1) + ' ' + unit +
+                                            (m.width.measured ? '' : ' (other cities\' averages tend to run high)');
+                                    }
+                                    if (ctx.datasetIndex === 2) return 'Map tags alone: ' + ctx.raw.toFixed(1) + ' ' + unit;
+                                    return 'Average road width: ' + ctx.raw.toFixed(1) + ' ' + unit + (m.width.measured ? ' (measured)' : ' (not measured: an estimate)');
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+            compareCharts.push(chart);
+            widthChart = { chart: chart, slugs: cities.map(function(m) { return m.slug; }) };
+            markWidthChartCity();
+        }
+
+        // widthChart is the road width chart as last drawn and the slugs of
+        // its cities in axis order, so the city in view can be picked out
+        // again when it changes without redrawing the chart.
+        /** @type {{chart: any, slugs: string[]} | null} */
+        var widthChart = null;
+
+        // markWidthChartCity rings the city in view on the road width chart
+        // and makes its mark larger.
+        function markWidthChartCity() {
+            if (!widthChart || !compareCharts.includes(widthChart.chart)) return;
+            const slug = currentCitySlug();
+            const slugs = widthChart.slugs;
+            widthChart.chart.data.datasets.slice(0, 2).forEach(function(/** @type {any} */ ds, /** @type {number} */ i) {
+                const base = i === 0 ? 4 : 5;
+                ds.pointRadius = slugs.map(function(s) { return s === slug ? base + 3 : base; });
+                ds.pointBorderWidth = slugs.map(function(s) { return s === slug ? 3 : 1; });
+            });
+            widthChart.chart.update('none');
+            const ringed = document.getElementById('compare-width-ringed');
+            if (ringed) ringed.textContent = slugs.includes(slug) ? ' The ringed mark is ' + currentCityName() + '.' : '';
+        }
+
+        // costChart is the cost trajectory as last drawn and the slugs of its
+        // lines in dataset order.
+        /** @type {{chart: any, slugs: string[]} | null} */
+        var costChart = null;
+
+        // markCostChartCity draws the city in view's line over the others
+        // (its color and weight follow the view on their own) and says which
+        // line it is, or that the city is not one of them.
+        function markCostChartCity() {
+            if (!costChart || !compareCharts.includes(costChart.chart)) return;
+            const slug = currentCitySlug();
+            const slugs = costChart.slugs;
+            costChart.chart.data.datasets.forEach(function(/** @type {any} */ ds, /** @type {number} */ i) { ds.order = slugs[i] === slug ? 0 : 1; });
+            costChart.chart.update('none');
+            const marked = document.getElementById('compare-cost-marked');
+            if (marked) {
+                marked.textContent = (slugs.includes(slug) ? 'The heavy line is ' + currentCityName() + '.' : currentCityName() + ' is not one of these lines.') +
+                    ' Point at a line for its city.';
+            }
         }
 
         // Whole-config region rollup: treat every city as one fiscal entity
@@ -6019,15 +7314,15 @@
                        '<div class="value">' + value + '</div><div class="sub">' + sub + '</div></div>';
             }
             document.getElementById('aggregate-headlines').innerHTML = [
-                aggCard('Maintained Area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, all owners, across ' + allMetrics.length + ' cities'),
-                aggCard('Paved Share', totalCityArea > 0 ? (totalPaved / totalCityArea * 100).toFixed(1) + '%' : '—', 'Paved (union) area vs. municipal area'),
+                aggCard('Maintained Area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
+                aggCard('Paved Share', totalCityArea > 0 ? (totalPaved / totalCityArea * 100).toFixed(1) + '%' : '—', 'Paved (union) area, ' + scopeName() + ', vs. municipal area'),
                 // baselineYears[0] is year 1, after one year's decay from the
                 // configured starting PCI, so say so.
                 aggCard('Area-Weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
                 aggCard('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Financials'),
                 aggCard(horizon + 'Deferred Backlog', hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
-                aggCard('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), 'Year-1 need ÷ ' + fmtNum(fcYear1Area) + ' ' + unit + ' of maintained area (' + scopeName() + ')'),
-                aggCard('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages: OSM capacity, else footprint ÷ 35 m²/space')
+                aggCard('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), 'Year-1 need ÷ ' + fmtNum(fcYear1Area) + ' ' + unit + ' of maintained area in year 1 (' + scopeName() + ')'),
+                aggCard('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
 
             // Forecast divergence note: per-city [forecast] can override
@@ -6054,7 +7349,7 @@
             }
 
             // Dynamic, horizon-derived chart + column titles (never hardcode the number).
-            document.getElementById('agg-cost-title').textContent = 'Region ' + horizon + 'Cost Trajectory';
+            document.getElementById('agg-cost-title').textContent = 'Region ' + horizon + 'Annual Need';
             document.getElementById('agg-backlog-title').textContent = 'Region ' + horizon + 'Deferred Backlog';
             document.getElementById('agg-contrib-backlog-th').textContent = hasFc ? horizonYears + '-Yr Backlog' : 'Backlog';
 
@@ -6080,7 +7375,7 @@
 
             aggregateCharts.push(new Chart(canvasById('aggregate-cost-chart').getContext('2d'), {
                 type: 'line',
-                data: { labels: yearLabels, datasets: [{ label: 'Region Annual Need', data: costSeries, borderColor: '#3b82f6', backgroundColor: '#3b82f622', fill: true, tension: 0.3, borderWidth: 2.5 }] },
+                data: { labels: yearLabels, datasets: [{ label: 'Region Annual Need', data: costSeries, borderColor: themed('--series'), backgroundColor: themed('--series', '22'), fill: true, tension: 0.3, borderWidth: 2.5 }] },
                 options: {
                     responsive: true,
                     scales: { y: { beginAtZero: true, title: { display: true, text: 'Annual Need ($)' }, ticks: { callback: dollarTicks } } },
@@ -6091,7 +7386,7 @@
 
             aggregateCharts.push(new Chart(canvasById('aggregate-backlog-chart').getContext('2d'), {
                 type: 'line',
-                data: { labels: yearLabels, datasets: [{ label: 'Region Deferred Backlog', data: backlogSeries, borderColor: '#d946ef', backgroundColor: '#d946ef22', fill: true, tension: 0.3, borderWidth: 2.5 }] },
+                data: { labels: yearLabels, datasets: [{ label: 'Region Deferred Backlog', data: backlogSeries, borderColor: themed('--series'), backgroundColor: themed('--series', '22'), fill: true, tension: 0.3, borderWidth: 2.5 }] },
                 options: {
                     responsive: true,
                     scales: { y: { beginAtZero: true, title: { display: true, text: 'Deferred Backlog ($)' }, ticks: { callback: dollarTicks } } },

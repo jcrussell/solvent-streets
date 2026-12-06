@@ -1,6 +1,6 @@
 // The Materials tab under the unit toggle: every
 // figure, header and rate follows the toggle, whether the tab is open when it
-// flips or is opened afterwards, and a round trip lands back where it began.
+// flips or is opened afterward, and a round trip lands back where it began.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
@@ -13,7 +13,7 @@ const firstRow = ($$) => [...$$('#materials-tier-table tbody tr')[0].querySelect
 // per, the tier table's intensity, and the area its oil column is per.
 const UNITS = {
   imperial: { mass: 'tons', per: 'ton', intensity: 'lb/sq ft', oilPer: '10,000 sq ft' },
-  metric: { mass: 't', per: 'tonne', intensity: 'kg/m²', oilPer: '1000 m²' },
+  metric: { mass: 't', per: 'metric ton', intensity: 'kg/m²', oilPer: '1000 m²' },
 };
 const word = (/** @type {string} */ unit) => new RegExp('(^|[\\s(/])' + unit.replace(/[/]/g, '\\/') + '($|[\\s)/])');
 

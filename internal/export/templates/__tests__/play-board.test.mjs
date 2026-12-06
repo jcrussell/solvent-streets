@@ -134,6 +134,7 @@ test('play: the start budget is the cited street budget', async () => {
   const { get, $ } = await bootBoard(boardData(seedJSON));
   assert.equal(get('gameConfig').annual_budget, roadsForecast.current_budget);
   assert.equal($('#start-budget-slider').value, String(roadsForecast.current_budget));
+  assert.equal($('#start-budget-note').hidden, true, 'a cited budget needs no note');
 });
 
 test('play: with no cited budget the start budget is the hold-steady budget', async () => {
@@ -147,6 +148,9 @@ test('play: with no cited budget the start budget is the hold-steady budget', as
   const { get, $ } = await bootBoard({ ...boardData(seedJSON), 'forecast.json': forecast });
   assert.equal(get('gameConfig').annual_budget, roadsForecast.break_even_budget);
   assert.equal($('#start-budget-value').textContent, get('PvmtCommon.fmtMoney')(roadsForecast.break_even_budget));
+  // It does not read as the city's own budget.
+  assert.equal($('#start-budget-note').hidden, false);
+  assert.match($('#start-budget-note').textContent, /^No cited street budget is on file/);
 });
 
 // The board is read from hexgrid.geojson alone: each board hex's road area is

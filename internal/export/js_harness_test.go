@@ -80,10 +80,10 @@ const jsFixtureBoundary = `{"type":"Polygon","coordinates":[[[-122.3,37.7],[-122
 // jsFixtureForecastConfig is exporttest.ForecastConfig with two deliberate changes:
 // a 20-year horizon (not the 30-year default, so a label that hardcodes the
 // default instead of reading horizon_years fails) and the canonical worst-tier label
-// "reconstruction", which the tier-colour specs pin to the default palette.
+// "reconstruction", which the tier-color specs pin to the default palette.
 // Materials do not depend on it: material tiers follow PCI, not labels.
 //
-// The tier PRICES are deliberately not restated here: relabelling a clone keeps
+// The tier PRICES are deliberately not restated here: relabeling a clone keeps
 // this config following the fixture's, where copying the literal would let the
 // two drift apart with nothing to notice — the failure this whole fixture
 // arrangement exists to rule out.
@@ -118,6 +118,39 @@ func jsFixtureEntry(t *testing.T) CityEntry {
 	store.ListSnapshotsFunc = func(context.Context) ([]db.SnapshotCity, error) {
 		return []db.SnapshotCity{{ID: jsFixtureSnapshotID, CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}}, nil
 	}
+	// Where the snapshot's results come from, for the Data tab's Sources
+	// specs: its parts with the digests they read, the upstream fetches, and
+	// parking stored anew since (its digest has moved on).
+	at := func(day int) time.Time { return time.Date(2025, 12, day, 12, 0, 0, 0, time.UTC) }
+	store.ViewSnapshotFunc = func(context.Context) (*db.SnapshotCity, error) {
+		return &db.SnapshotCity{ID: jsFixtureSnapshotID, CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), Parts: []db.SnapshotPart{
+			{Part: "roads", ComputedAt: at(20), Inputs: map[string]string{db.InputBoundary: "b1", "roads": "r1"}},
+			{Part: "parking", ComputedAt: at(20), Inputs: map[string]string{db.InputBoundary: "b1", "parking": "p1"}},
+			{Part: "sidewalks", ComputedAt: at(20), Inputs: map[string]string{db.InputBoundary: "b1", "sidewalks": "s1"}},
+			{Part: "combined", ComputedAt: at(21), Inputs: map[string]string{"roads": "r1", "parking": "p1", "sidewalks": "s1"}},
+			{Part: db.ServiceProducer("fire"), ComputedAt: at(21), Inputs: map[string]string{"roads": "r1", "facility-fire": "f1"}},
+		}}, nil
+	}
+	store.InputStatesFunc = func(context.Context) ([]db.InputState, error) {
+		return []db.InputState{
+			{Input: db.InputBoundary, Digest: "b1"}, {Input: "roads", Digest: "r1"}, {Input: "parking", Digest: "p2"},
+			{Input: "sidewalks", Digest: "s1"}, {Input: "facility-fire", Digest: "f1"},
+		}, nil
+	}
+	// The city takes its pavement from OpenStreetMap. Its ArcGIS fetch below
+	// is history from before that source was turned off, which the sources
+	// must leave out.
+	entry.City.Overpass = true
+	store.IngestHistoryFunc = func(context.Context) ([]db.IngestHistory, error) {
+		fetch := func(input, source string, day, n int) db.IngestHistory {
+			a := db.IngestAttempt{Input: input, Source: source, FinishedAt: at(day), Outcome: db.IngestOK, FeatureCount: n}
+			return db.IngestHistory{Input: input, Source: source, Latest: a, LastSuccess: &a}
+		}
+		return []db.IngestHistory{
+			fetch(db.InputBoundary, "nominatim", 18, 1), fetch("roads", "arcgis", 19, 300), fetch("roads", "overpass", 18, 800),
+			fetch("parking", "overpass", 28, 125), fetch("sidewalks", "overpass", 18, 250), fetch("facility-fire", "overpass", 19, 1),
+		}, nil
+	}
 	// The parking compute result carries an estimated space count so the
 	// fixture meta.json has the real parking_spaces key the stats panel and
 	// Compare specs read; the shared fixture itself stays untouched.
@@ -125,6 +158,29 @@ func jsFixtureEntry(t *testing.T) CityEntry {
 		if m.Metric == metric.ParkingSpaces && m.Subject == string(resource.TypeParking) && m.Class == "" {
 			store.CityMetrics[i].Value = jsFixtureParkingSpaces
 		}
+		if m.Metric == metric.ParkingSpaces && m.Subject == string(resource.TypeParking.With(resource.ScopeCity)) && m.Class == "" {
+			store.CityMetrics[i].Value = jsFixtureParkingSpaces
+		}
+	}
+	// What the parking and sidewalks computes store beyond their totals, in
+	// both scopes, so the fixture meta.json has the keys the Data tab's
+	// Pavement specs read.
+	for i, m := range store.CityMetrics {
+		if m.Metric == metric.SidewalkLength {
+			store.CityMetrics[i].Value = map[string]float64{"sidewalks": 60_000, "sidewalks:city": 48_000}[m.Subject]
+		}
+	}
+	for _, scope := range []resource.Scope{resource.ScopeAll, resource.ScopeCity} {
+		store.CityMetrics = append(store.CityMetrics, results.ParkingRows(resource.TypeParking.With(scope), results.Parking{
+			Lots: 110, TaggedSpaces: 432,
+			Kinds: []results.ParkingKind{
+				{Kind: resource.ParkingMultiStory, Lots: 4, Area: 12_000, Spaces: 1300},
+				{Kind: resource.ParkingSurface, Lots: 60, Area: 110_000, Spaces: 2000},
+				{Kind: resource.ParkingUnderground, Lots: 2, Area: 0, Spaces: 321},
+				{Kind: resource.ParkingUnspecified, Lots: 44, Area: 40_000, Spaces: 700},
+			},
+			SurfaceSizes: results.Quantiles{200, 500, 1400, 3500, 9000}, HasSizes: true,
+		})...)
 	}
 	// Per-hex metrics: two fire-response rows referencing one OSM station, on
 	// hexes that also carry roads coverage rows (so meta.metrics counts them
@@ -205,6 +261,13 @@ func writeJSFixtureTree(t *testing.T, dir string) {
 		return s.ResourceType == "parking" && s.ParkingSpaces == jsFixtureParkingSpaces
 	}) {
 		t.Fatalf("fixture meta.json parking stat lacks parking_spaces=%d; the parking specs would test nothing: %+v", jsFixtureParkingSpaces, meta.Stats)
+	}
+	if !slices.ContainsFunc(meta.Stats, func(s StatJSON) bool { return s.Parking != nil && len(s.Parking.Kinds) == 4 }) ||
+		!slices.ContainsFunc(meta.CityStats, func(s StatJSON) bool { return s.ResourceType == "sidewalks" && s.LengthM == 48_000 }) {
+		t.Fatalf("fixture meta.json lacks the parking kinds or the city's sidewalk length; the Pavement specs would test nothing: %+v / %+v", meta.Stats, meta.CityStats)
+	}
+	if meta.Sources == nil || len(meta.Sources.Parts) != 5 || len(meta.Sources.Layers) != 5 {
+		t.Fatalf("fixture meta.json lacks its sources; the Sources specs would test nothing: %+v", meta.Sources)
 	}
 	if s, ok := meta.Metrics[metric.FireResponseS]; !ok || s.HexCount != 2 {
 		t.Fatalf("fixture meta.json lacks the %s summary over 2 painted hexes; the metrics specs would test nothing: %+v", metric.FireResponseS, meta.Metrics)

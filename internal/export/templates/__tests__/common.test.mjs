@@ -31,6 +31,9 @@ test('fmtMoney: one rounding rule per magnitude, on both pages', () => {
     [12_345_678, '$12.3M'],
     [999_960_000, '$1.00B'],
     [1_254_000_000, '$1.25B'],
+    // Past a thousand billion is trillions, never "$1236.15B".
+    [999_996_000_000, '$1.00T'],
+    [1_236_150_000_000, '$1.24T'],
     [-1_234_567, '-$1.2M'],
     [-0.2, '$0'],
     [null, '$0'],
