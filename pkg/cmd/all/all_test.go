@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -485,6 +486,16 @@ func TestAllCompute_CombinedFailureIsFatal(t *testing.T) {
 		combinedWrites++
 		return wantErr
 	})
+	// Record what is read after the combined pass has failed: the steps
+	// that follow it read the fire stations and the census blocks.
+	var readAfterFailure []resource.Type
+	listFeatures := store.ListFeaturesFunc
+	store.ListFeaturesFunc = func(ctx context.Context, rt resource.Type) ([]db.Feature, error) {
+		if combinedWrites > 0 {
+			readAfterFailure = append(readAfterFailure, rt)
+		}
+		return listFeatures(ctx, rt)
+	}
 
 	cmd := NewCmdAll(computeFactory(ios, store))
 	cmd.SetArgs([]string{"compute"})
@@ -494,6 +505,13 @@ func TestAllCompute_CombinedFailureIsFatal(t *testing.T) {
 	err := cmd.ExecuteContext(context.Background())
 	if err == nil {
 		t.Fatalf("all compute = nil; want the combined-pass failure to be fatal (exit non-zero)")
+	}
+	// The failure does not cost the city its service coverage or population:
+	// neither reads the combined total, so both steps still run.
+	for _, rt := range []resource.Type{resource.FacilityType("fire"), resource.TypeCensusBlocks} {
+		if !slices.Contains(readAfterFailure, rt) {
+			t.Errorf("after the combined pass failed, %s was never read (read: %v): its step did not run", rt, readAfterFailure)
+		}
 	}
 	if !errors.Is(err, wantErr) {
 		t.Errorf("all compute = %v; want it to wrap %v", err, wantErr)
@@ -584,23 +602,22 @@ func TestAllCompute_CombinedFailureNotMaskedByEmptyResources(t *testing.T) {
 	wantErr := errors.New("database is locked")
 
 	// No features anywhere, so every per-resource pass reports ErrNoResults.
-	// The combined pass is then failed at its boundary read — RunCombined
+	// The combined pass is then failed at its first feature read — RunCombined
 	// returns nil once it finds nothing to union, so a later failure point
-	// would never be reached. The fan-out lists features once per resource, so
-	// once listCalls has reached len(resource.All) the next boundary read is
-	// RunCombined's; failedCombined pins that this actually happened, so the
-	// test cannot silently degrade into asserting nothing.
+	// would never be reached, and it reads no boundary of its own (all compute
+	// hands it the city's). The fan-out lists features once per resource, so
+	// once listCalls has passed len(resource.All) the read is RunCombined's;
+	// failedCombined pins that this actually happened, so the test cannot
+	// silently degrade into asserting nothing.
 	listCalls, failedCombined := 0, false
 	store := &dbtest.MockStore{
-		GetBoundaryFunc: func(_ context.Context) (string, error) {
-			if listCalls >= len(resource.All) {
-				failedCombined = true
-				return "", wantErr
-			}
-			return combinedTestBoundary, nil
-		},
+		GetBoundaryFunc: func(_ context.Context) (string, error) { return combinedTestBoundary, nil },
 		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) {
 			listCalls++
+			if listCalls > len(resource.All) {
+				failedCombined = true
+				return nil, wantErr
+			}
 			return nil, nil
 		},
 		SaveCityMetricsFunc: func(context.Context, int64, []db.CityMetric) error {
@@ -624,7 +641,7 @@ func TestAllCompute_CombinedFailureNotMaskedByEmptyResources(t *testing.T) {
 			"failure is masked", err)
 	}
 	if !failedCombined {
-		t.Errorf("the combined pass never reached its boundary read; the fixture is not " +
+		t.Errorf("the combined pass never reached its feature read; the fixture is not " +
 			"exercising the masking case")
 	}
 }

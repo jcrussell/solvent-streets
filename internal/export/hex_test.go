@@ -661,7 +661,7 @@ func projectedLonLatSquare(t *testing.T, proj *geo.UTMProjector, id string, lon0
 }
 
 // TestSharedClip_MatchesUnconditionalOverlay pins the clip compute and export
-// share (geo.ClipHexesToBoundaryGeoJSON) against the plain definition of a
+// share (geo.Boundary.ClipHexes) against the plain definition of a
 // clipped grid: it must keep exactly the hexes, with the same clipped areas,
 // that calling geom.Intersection on every hex against the boundary keeps.
 //
@@ -700,10 +700,11 @@ func TestSharedClip_MatchesUnconditionalOverlay(t *testing.T) {
 		}
 	}
 
-	got, err := geo.ClipHexesToBoundaryGeoJSON(t.Context(), hexes, boundaryWithHole, proj, nil)
+	prepared, err := geo.PrepareBoundaryIn(boundaryWithHole, proj)
 	if err != nil {
-		t.Fatalf("clip: %v", err)
+		t.Fatalf("prepare boundary: %v", err)
 	}
+	got := prepared.ClipHexes(t.Context(), hexes, nil)
 	gotAreas := map[string]float64{}
 	for _, h := range got {
 		gotAreas[h.ID] = h.Geom.Area()

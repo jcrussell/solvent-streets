@@ -111,9 +111,10 @@ is cheap.
 Every city must be coherent, and create is all or nothing: if any city is
 refused, no snapshot is created and every refusal is listed. A city is
 refused when any part was computed from features or a boundary that have
-been ingested again since, when it has no pavement compute, when pavement
-has no combined pass, or when a pavement resource was ingested but never
-computed. The refusal names what changed and the command that fixes it. A
+been ingested again since, or from measured widths ('pvmt attributes') that
+were imported, changed or deleted since, when it has no pavement compute,
+when pavement has no combined pass, or when a pavement resource was ingested
+but never computed. The refusal names what changed and the command that fixes it. A
 missing optional part (service coverage, census population) whose inputs
 are stored is a warning, not a refusal. --city is not supported: a snapshot
 covers every configured city.`,

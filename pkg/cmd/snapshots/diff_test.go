@@ -52,7 +52,7 @@ func newDiffFixture(t *testing.T) *diffFixture {
 	// compute commits roads (area, with a hex of coverage so the city has a
 	// grid), census (pop people on one hex) and fire (one hex per response),
 	// on hexes the map draws at the snapshot's hex edge: the diff, like the
-	// stats panel, summarises only those.
+	// stats panel, summarizes only those.
 	compute := func(slug string, edge, area, pop float64, fire ...float64) {
 		t.Helper()
 		hexes := interiorHexIDs(t, diffBoundary, edge, len(fire)+1)
@@ -118,10 +118,11 @@ func interiorHexIDs(t *testing.T, boundary string, edge float64, n int) []string
 		t.Fatal(err)
 	}
 	proj := geo.NewUTMProjector(geo.CenterFromBBox(bbox))
-	hexes, err := geo.ClipHexesToBoundaryGeoJSON(context.Background(), geo.CityLattice(proj, bbox, edge), boundary, proj, nil)
+	prepared, err := geo.PrepareBoundaryIn(boundary, proj)
 	if err != nil {
 		t.Fatal(err)
 	}
+	hexes := prepared.ClipHexes(context.Background(), geo.CityLattice(proj, bbox, edge), nil)
 	full := 3 * math.Sqrt(3) / 2 * edge * edge
 	var ids []string
 	for _, h := range hexes {

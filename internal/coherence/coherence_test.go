@@ -235,3 +235,46 @@ func TestPartStates(t *testing.T) {
 		t.Errorf("roads = %+v, want stale on the roads input", got[0])
 	}
 }
+
+// TestMeasuredWidths_AreAnInput: a compute made before any width was stored
+// stays current; importing widths makes the roads compute and the combined
+// pass stale, in the words of an import, and one command clears both;
+// recomputing on them is current again; removing them is stale once more.
+func TestMeasuredWidths_AreAnInput(t *testing.T) {
+	city := &config.CityConfig{Name: "Test City"}
+	const widths = "attr:roads:width"
+	if r := Check(city, allParts(full), states(full)); r.Refused() {
+		t.Fatalf("no widths stored: refused %v", r.Refusals)
+	}
+
+	imported := with(full, widths, "w1")
+	r := Check(city, allParts(full), states(imported))
+	want := []string{"roads width imported 2026-11-14 10:02 UTC after the combined and roads computes"}
+	if !slices.Equal(r.Refusals, want) {
+		t.Errorf("after an import: refusals %q, want %q", r.Refusals, want)
+	}
+	if want := "pvmt --city test-city all compute"; r.Hint != want {
+		t.Errorf("after an import: hint %q, want %q", r.Hint, want)
+	}
+	for _, st := range PartStates([]string{"roads", "combined", "parking", "service:fire", "census"}, allParts(full), states(imported)) {
+		stale := st.Part == "roads" || st.Part == "combined"
+		if (st.State == StateStale) != stale {
+			t.Errorf("%s is %s after a width import", st.Part, st.State)
+		}
+		if stale && (len(st.StaleInputs) != 1 || st.StaleInputs[0] != widths || InputName(st.StaleInputs[0]) != "roads_width") {
+			t.Errorf("%s stale inputs = %v, want the width input", st.Part, st.StaleInputs)
+		}
+	}
+
+	if r := Check(city, allParts(imported), states(imported)); r.Refused() {
+		t.Errorf("recomputed on the widths: refused %v", r.Refusals)
+	}
+	again := Check(city, allParts(imported), states(with(imported, widths, "w2")))
+	if len(again.Refusals) != 1 || again.Refusals[0] != "roads width re-imported 2026-11-14 10:02 UTC after the combined and roads computes" {
+		t.Errorf("after a second import: refusals %q", again.Refusals)
+	}
+	removed := Check(city, allParts(imported), states(with(imported, widths, "")))
+	if len(removed.Refusals) != 1 || removed.Refusals[0] != "roads width removed 2026-11-14 10:02 UTC after the combined and roads computes" {
+		t.Errorf("after the widths were removed: refusals %q", removed.Refusals)
+	}
+}

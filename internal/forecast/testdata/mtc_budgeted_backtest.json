@@ -10,23 +10,23 @@
    "cohorts": [
     {
      "classification": "primary",
-     "area": 628343
+     "area": 652165
     },
     {
      "classification": "residential",
-     "area": 5582640
+     "area": 8799276
     },
     {
      "classification": "secondary",
-     "area": 2097003
+     "area": 2690539
     },
     {
      "classification": "service",
-     "area": 2966779
+     "area": 37129
     },
     {
      "classification": "tertiary",
-     "area": 1351488
+     "area": 1895199
     }
    ]
   },
@@ -39,23 +39,23 @@
    "cohorts": [
     {
      "classification": "primary",
-     "area": 482
+     "area": 349
     },
     {
      "classification": "residential",
-     "area": 1468572
+     "area": 2315454
     },
     {
      "classification": "secondary",
-     "area": 248935
+     "area": 297806
     },
     {
      "classification": "service",
-     "area": 488147
+     "area": 15061
     },
     {
      "classification": "tertiary",
-     "area": 554973
+     "area": 733453
     }
    ]
   },
@@ -68,23 +68,23 @@
    "cohorts": [
     {
      "classification": "primary",
-     "area": 386557
+     "area": 392748
     },
     {
      "classification": "residential",
-     "area": 2505168
+     "area": 4045442
     },
     {
      "classification": "secondary",
-     "area": 722567
+     "area": 821288
     },
     {
      "classification": "service",
-     "area": 2046905
+     "area": 15871
     },
     {
      "classification": "tertiary",
-     "area": 603177
+     "area": 823616
     }
    ]
   },
@@ -97,23 +97,23 @@
    "cohorts": [
     {
      "classification": "primary",
-     "area": 132782
+     "area": 153026
     },
     {
      "classification": "residential",
-     "area": 2267733
+     "area": 3929189
     },
     {
      "classification": "secondary",
-     "area": 840649
+     "area": 1031428
     },
     {
      "classification": "service",
-     "area": 1558462
+     "area": 4628
     },
     {
      "classification": "tertiary",
-     "area": 729681
+     "area": 1131402
     }
    ]
   },
@@ -126,23 +126,23 @@
    "cohorts": [
     {
      "classification": "primary",
-     "area": 116231
+     "area": 108251
     },
     {
      "classification": "residential",
-     "area": 1992314
+     "area": 3185218
     },
     {
      "classification": "secondary",
-     "area": 714582
+     "area": 807770
     },
     {
      "classification": "service",
-     "area": 1386977
+     "area": 12931
     },
     {
      "classification": "tertiary",
-     "area": 339301
+     "area": 478330
     }
    ]
   },
@@ -155,23 +155,23 @@
    "cohorts": [
     {
      "classification": "primary",
-     "area": 159277
+     "area": 170009
     },
     {
      "classification": "residential",
-     "area": 1485281
+     "area": 2262654
     },
     {
      "classification": "secondary",
-     "area": 376662
+     "area": 416267
     },
     {
      "classification": "service",
-     "area": 812476
+     "area": 29491
     },
     {
      "classification": "tertiary",
-     "area": 281253
+     "area": 339063
     }
    ]
   }

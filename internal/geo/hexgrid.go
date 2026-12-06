@@ -1,6 +1,7 @@
 package geo
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,13 +24,13 @@ type Hex struct {
 	Geom    geom.Geometry
 }
 
-// InteriorXY returns a projected point inside the hex as stored: its centre
+// InteriorXY returns a projected point inside the hex as stored: its center
 // when that lies within Geom (every unclipped hex, and most clipped ones),
 // else a point on the surface of its clipped geometry. A hex clipped to the
-// boundary keeps the lattice centre in CenterX/CenterY, which for an edge
-// sliver can lie across a river or in the neighbouring city; anything that
+// boundary keeps the lattice center in CenterX/CenterY, which for an edge
+// sliver can lie across a river or in the neighboring city; anything that
 // measures from "the hex" (services routing) should start here instead. A
-// hex with no geometry returns its centre.
+// hex with no geometry returns its center.
 func (h Hex) InteriorXY() (float64, float64) {
 	if h.Geom.IsEmpty() {
 		return h.CenterX, h.CenterY
@@ -134,7 +135,7 @@ type HexStat struct {
 	Area         float64
 	PctCovered   float64
 	// ParkingSpaces is the parking spaces apportioned to this hex
-	// (ComputeHexWeightedShares, folded in by the compute pass); 0 for every
+	// (ComputeHexWeightedSharesN, folded in by the compute pass); 0 for every
 	// other resource. In-memory only: compute persists it to hex_metrics
 	// under metric.ParkingSpaces, beside the coverage rows.
 	ParkingSpaces float64
@@ -178,71 +179,66 @@ func ComputeHexStats(ctx context.Context, hexes []Hex, idx *GeomIndex, resourceT
 	}, counter)
 }
 
-// HexGroupArea is one hex's coverage by one group, produced by
-// ComputeHexCoverageByGroupPerHex: the union of that group's geoms clipped to
-// the hex, in m².
+// HexGroupArea is the part of one hex's coverage that belongs to one group,
+// produced by ComputeHexPartition, in m².
 type HexGroupArea struct {
 	HexID string
 	Label string
 	Area  float64
 }
 
-// ComputeHexCoverageByGroup computes per-group coverage area in a SINGLE pass
-// over the hex grid. geoms and labels are parallel slices: geoms[i] belongs to
-// group labels[i] (len(geoms) must equal len(labels)). It builds one combined
-// R-tree over all geoms, and for each hex searches that index once, groups the
-// hex's candidates by label, and computes hexCoverageArea per label for that
-// hex. Per-label areas are summed across all hexes into the returned map.
+// ComputeHexPartition splits each hex's coverage among groups so that every
+// square meter has one owner. geoms and labels are parallel slices: geoms[i]
+// belongs to group labels[i]. precedence lists the group labels from the
+// strongest claim to the weakest: where groups overlap inside a hex, the
+// overlap belongs to the one listed first. A label missing from precedence
+// ranks after every listed one, by name.
 //
-// The returned map has exactly ONE KEY PER DISTINCT INPUT LABEL: every label
-// appearing in labels is present, and a label whose geoms cover no clipped hex
-// (e.g. features that fall in the bbox margin but outside the boundary) maps to
-// 0.0 rather than being dropped. Callers persist one row and a feature count
-// per distinct class, so a zero-coverage class must still produce that row.
+// It returns each group's total, and the per-hex breakdown the totals are
+// summed from: one entry per (hex, group) with area above minShareArea, in hex order
+// and, within a hex, in precedence order, so a caller folding them gets the
+// same float sums every run. Two properties hold by construction:
 //
-// This is exactly equivalent to running ComputeHexStats once per group against
-// a per-group index (same hexCoverageArea clip-first dedup), but pays the
-// per-hex envelope + R-tree search ONCE instead of once per group. Each geom
-// belongs to exactly one group, so the heavy per-hex union work is partitioned
-// by label and not duplicated. Per-label areas therefore equal running
-// ComputeHexStats once per label.
+//   - within a hex, the groups' areas sum to the union of all the geoms
+//     clipped to that hex, which is the hex's ComputeHexStats area;
+//   - a group's area is the union of its own geoms less whatever stronger
+//     groups cover, so the strongest group present gets its whole union.
 //
-// Per-group areas are clipped to the same hex grid as a whole-grid "all" total
-// would be, so groups sum consistently with that total. Intra-group overlaps
-// are dedup'd per-hex (two same-label features overlapping in a hex count once);
-// different-label overlaps are counted separately per label.
+// The totals have exactly one key per distinct input label: a label whose
+// geoms cover no hex, or lie wholly under stronger groups, maps to 0.
 //
-// If counter is non-nil it is incremented after each hex is processed. ctx
-// cancellation stops dispatching further hexes; in-flight hexes complete.
-func ComputeHexCoverageByGroup(ctx context.Context, hexes []Hex, geoms []geom.Geometry, labels []string, counter *atomic.Int64) map[string]float64 {
-	areas, _ := ComputeHexCoverageByGroupPerHex(ctx, hexes, geoms, labels, counter)
-	return areas
-}
-
-// ComputeHexCoverageByGroupPerHex is ComputeHexCoverageByGroup that also
-// returns the per-hex breakdown the totals are summed from: one entry per
-// (hex, label) with positive in-hex area, in hex order and, within a hex, in
-// label order, so a caller folding them gets the same float sums every run.
-// It is the same single pass, so a caller that needs both pays for one.
-func ComputeHexCoverageByGroupPerHex(ctx context.Context, hexes []Hex, geoms []geom.Geometry, labels []string, counter *atomic.Int64) (map[string]float64, []HexGroupArea) {
-	// geoms and labels are parallel slices: the record IDs returned by the index
-	// built from geoms are used to index labels[id]. A length mismatch would
-	// therefore panic on labels[id] out of range. Refuse the malformed call and
-	// return an empty map rather than risk an index-out-of-range in a worker.
+// It is one pass: one R-tree search per hex, then one running union per group
+// present in that hex. If counter is non-nil it is incremented after each hex
+// is processed. ctx cancellation stops dispatching further hexes; in-flight
+// hexes complete. A length mismatch between geoms and labels returns empty
+// results rather than indexing out of range.
+func ComputeHexPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry, labels, precedence []string, counter *atomic.Int64) (map[string]float64, []HexGroupArea) {
 	if len(geoms) != len(labels) {
 		return map[string]float64{}, nil
+	}
+	rank := make(map[string]int, len(precedence))
+	for i, label := range precedence {
+		rank[label] = i
+	}
+	stronger := func(a, b string) int {
+		ra, aok := rank[a]
+		rb, bok := rank[b]
+		switch {
+		case aok && bok:
+			return cmp.Compare(ra, rb)
+		case aok:
+			return -1
+		case bok:
+			return 1
+		}
+		return cmp.Compare(a, b)
 	}
 	idx := NewGeomIndexFromGeoms(geoms)
 
 	perHex := ParallelMap(ctx, hexes, func(_ int, h Hex) []HexGroupArea {
-		return hexGroupAreas(h, idx, labels)
+		return hexPartition(h, idx, labels, stronger)
 	}, counter)
 
-	// Pre-seed every distinct input label at 0.0 so the key set equals "one key
-	// per distinct label", independent of coverage. A label whose geoms never
-	// cover a clipped hex (e.g. features in the bbox margin but outside the
-	// boundary) thus survives as a 0.0 entry instead of being dropped. Seed
-	// from labels directly so even empty or invalid geoms still produce a key.
 	areas := make(map[string]float64)
 	for _, label := range labels {
 		areas[label] = 0
@@ -253,36 +249,51 @@ func ComputeHexCoverageByGroupPerHex(ctx context.Context, hexes []Hex, geoms []g
 	return areas, perHex
 }
 
-// hexGroupAreas is the per-hex body of ComputeHexCoverageByGroupPerHex: one
-// R-tree search for h's candidates, grouped by labels[id], each group clipped
-// to h and unioned via hexCoverageArea. Returns one entry per label with
-// positive in-hex area, sorted by label; nil when nothing overlaps.
-func hexGroupAreas(h Hex, idx *GeomIndex, labels []string) []HexGroupArea {
+// minShareArea is the smallest area, in m², a group can hold in a hex. A
+// group lying wholly under stronger ones adds nothing to the union, but the
+// two areas subtracted differ by the overlay's float noise, which must not
+// become a share. That noise grows with the size of the coordinates: about
+// 1e-11 m² near the origin and 1e-3 m² at UTM northings in the millions of
+// meters. A square centimeter clears it and is no pavement.
+const minShareArea = 1e-2
+
+// hexPartition is the per-hex body of ComputeHexPartition. It walks the groups
+// present in h from strongest to weakest, growing one union: a group's area is
+// what its fragments add to the union of every stronger group's.
+func hexPartition(h Hex, idx *GeomIndex, labels []string, stronger func(a, b string) int) []HexGroupArea {
 	ids := idx.SearchIDs(h.Geom.Envelope())
 	if len(ids) == 0 {
 		return nil
 	}
 	byLabel := make(map[string][]geom.Geometry)
 	for _, id := range ids {
-		label := labels[id]
-		byLabel[label] = append(byLabel[label], idx.parts[id])
+		byLabel[labels[id]] = append(byLabel[labels[id]], idx.parts[id])
 	}
-	out := make([]HexGroupArea, 0, len(byLabel))
-	for _, label := range slices.Sorted(maps.Keys(byLabel)) {
-		area, ok := hexCoverageArea(h.Geom, byLabel[label])
-		if !ok || area <= 0 {
+	present := slices.SortedFunc(maps.Keys(byLabel), stronger)
+
+	var claimed []geom.Geometry // the union so far, as one geometry
+	var claimedArea float64
+	out := make([]HexGroupArea, 0, len(present))
+	for _, label := range present {
+		fragments := clipToHex(h.Geom, byLabel[label])
+		if len(fragments) == 0 {
 			continue
 		}
-		out = append(out, HexGroupArea{HexID: h.ID, Label: label, Area: area})
+		union, err := unionAll(append(fragments, claimed...))
+		if err != nil {
+			// A rare topology error. The group claims nothing in this hex,
+			// so say so: its area is missing from the hex and its totals.
+			slog.Default().Warn("hex partition: union failed; the group's area in this hex is dropped",
+				"hex", h.ID, "group", label, "error", err)
+			continue
+		}
+		area := union.Area() - claimedArea
+		claimed, claimedArea = []geom.Geometry{union}, union.Area()
+		if area > minShareArea {
+			out = append(out, HexGroupArea{HexID: h.ID, Label: label, Area: area})
+		}
 	}
 	return out
-}
-
-// HexShare is one hex's apportioned share of per-feature weights, produced by
-// ComputeHexWeightedShares.
-type HexShare struct {
-	HexID string
-	Value float64
 }
 
 // HexShares is one hex's apportioned shares of several per-feature weight
@@ -293,40 +304,23 @@ type HexShares struct {
 	Values []float64
 }
 
-// ComputeHexWeightedShares apportions each geom's weight onto the hexes it
-// overlaps by area fraction: a hex receives Σᵢ weightsᵢ × Area(h ∩ geomᵢ) /
-// Area(geomᵢ) over the candidates touching it, so a feature's weight is split
-// across the hexes it straddles and sums back to the weight when the feature
-// lies within the grid. geoms and weights are parallel slices. It is the
-// single-column form of ComputeHexWeightedSharesN.
+// ComputeHexWeightedSharesN apportions each geom's weights onto the hexes it
+// overlaps by area fraction: in column c a hex receives
+// Σᵢ weights[c][i] × Area(h ∩ geomᵢ) / Area(geomᵢ) over the candidates
+// touching it, so a feature's weight is split across the hexes it straddles
+// and sums back to the weight when the feature lies within the grid. Several
+// columns (e.g. population and housing units of the same census blocks) share
+// one R-tree search and one hex ∩ geom clip, the expensive part, per (hex,
+// geom) pair.
 //
 // Unlike ComputeHexStats this does NOT union overlapping candidates — the
 // weight belongs to the feature, not to the paved surface — so two overlapping
 // lots, or a multipolygon relation and a separately tagged member way, both
-// contribute their full weight. Zero-area geoms contribute nothing. Hexes with
-// no overlapping candidate are omitted; hexes with a zero share are omitted
-// too. ctx cancellation stops dispatching further hexes and yields a partial
-// result, exactly like ComputeHexStats; callers guard with ctx.Err() before
-// persisting. A length mismatch between geoms and weights returns nil.
-func ComputeHexWeightedShares(ctx context.Context, hexes []Hex, geoms []geom.Geometry, weights []float64, counter *atomic.Int64) []HexShare {
-	multi := ComputeHexWeightedSharesN(ctx, hexes, geoms, [][]float64{weights}, counter)
-	if multi == nil {
-		return nil
-	}
-	out := make([]HexShare, 0, len(multi))
-	for _, m := range multi {
-		out = append(out, HexShare{HexID: m.HexID, Value: m.Values[0]})
-	}
-	return out
-}
-
-// ComputeHexWeightedSharesN is ComputeHexWeightedShares over several weight
-// columns at once (e.g. population and housing units of the same census
-// blocks): weights[c][i] is column c's weight for geoms[i]. The R-tree search
-// and the hex ∩ geom clip — the expensive part — run once per (hex, geom)
-// pair regardless of the column count. A hex is omitted when no column
-// receives a positive share. Any column whose length differs from geoms, or
-// an empty column list, returns nil.
+// contribute their full weight. Zero-area geoms contribute nothing. A hex is
+// omitted when no column receives a positive share. ctx cancellation stops
+// dispatching further hexes and yields a partial result, exactly like
+// ComputeHexStats; callers guard with ctx.Err() before persisting. Any column
+// whose length differs from geoms, or an empty column list, returns nil.
 func ComputeHexWeightedSharesN(ctx context.Context, hexes []Hex, geoms []geom.Geometry, weights [][]float64, counter *atomic.Int64) []HexShares {
 	if len(weights) == 0 {
 		return nil
@@ -396,8 +390,29 @@ func hexWeightedSums(h Hex, idx *GeomIndex, totals []float64, weights [][]float6
 // returns; it is kept for parity with clipHexToCandidates, where it IS
 // required because the result geometry is retained.
 func hexCoverageArea(h geom.Geometry, candidates []geom.Geometry) (float64, bool) {
+	clipped := clipToHex(h, candidates)
+	if len(clipped) == 0 {
+		return 0, false
+	}
+	unioned, err := unionAll(clipped)
+	if err != nil {
+		return 0, false
+	}
+	return unioned.Area(), true
+}
+
+// clipToHex returns the polygonal part of each candidate's intersection with
+// hex h, leaving out candidates that do not reach it.
+func clipToHex(h geom.Geometry, candidates []geom.Geometry) []geom.Geometry {
 	var clipped []geom.Geometry
+	ring := convexRing(h)
 	for _, cand := range candidates {
+		// A polygon wholly inside the hex is its own clip: skip the overlay,
+		// which would convert, node and rebuild it only to return it.
+		if ring != nil && (cand.IsPolygon() || cand.IsMultiPolygon()) && insideConvex(cand, ring) {
+			clipped = append(clipped, cand)
+			continue
+		}
 		inter, err := geom.Intersection(h, cand)
 		if err != nil || inter.IsEmpty() {
 			continue
@@ -408,17 +423,100 @@ func hexCoverageArea(h geom.Geometry, candidates []geom.Geometry) (float64, bool
 		}
 		clipped = append(clipped, poly)
 	}
-	if len(clipped) == 0 {
-		return 0, false
+	return clipped
+}
+
+// convexRing is the exterior ring of h, a polygon without holes, as
+// counter-clockwise vertices with the closing vertex dropped, when it is
+// strictly convex; nil otherwise. A hex is, and most clipped hexes too.
+func convexRing(h geom.Geometry) []geom.XY {
+	poly, ok := h.AsPolygon()
+	if !ok || poly.IsEmpty() || poly.NumInteriorRings() > 0 {
+		return nil
 	}
-	if len(clipped) == 1 {
-		return clipped[0].Area(), true
+	seq := poly.ExteriorRing().Coordinates()
+	n := seq.Length() - 1
+	if n < 3 {
+		return nil
 	}
-	unioned, err := geom.UnionMany(clipped)
-	if err != nil {
-		return 0, false
+	ring := make([]geom.XY, n)
+	for i := range n {
+		ring[i] = seq.GetXY(i)
 	}
-	return unioned.Area(), true
+	var sign float64
+	for i := range n {
+		a, b, c := ring[i], ring[(i+1)%n], ring[(i+2)%n]
+		cr := b.Sub(a).Cross(c.Sub(b))
+		switch {
+		case cr == 0:
+			return nil
+		case sign == 0:
+			sign = cr
+		case (cr > 0) != (sign > 0):
+			return nil
+		}
+	}
+	if sign < 0 {
+		slices.Reverse(ring)
+	}
+	return ring
+}
+
+// insideConvex reports whether every vertex of g lies strictly inside ring,
+// a convex counter-clockwise ring (convexRing). A polygon whose vertices all
+// do lies wholly inside it.
+func insideConvex(g geom.Geometry, ring []geom.XY) bool {
+	lo, hi, ok := g.Envelope().MinMaxXYs()
+	if !ok {
+		return false
+	}
+	for _, c := range [4]geom.XY{lo, hi, {X: lo.X, Y: hi.Y}, {X: hi.X, Y: lo.Y}} {
+		if insideConvexXY(c, ring) {
+			continue
+		}
+		// The envelope is not inside: test the vertices themselves.
+		return allVertices(g, func(v geom.XY) bool { return insideConvexXY(v, ring) })
+	}
+	return true
+}
+
+// insideConvexXY reports whether p lies strictly inside ring.
+func insideConvexXY(p geom.XY, ring []geom.XY) bool {
+	n := len(ring)
+	for i := range n {
+		a, b := ring[i], ring[(i+1)%n]
+		if b.Sub(a).Cross(p.Sub(a)) <= 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// allVertices reports whether f holds for every vertex of polygonal g.
+func allVertices(g geom.Geometry, f func(geom.XY) bool) bool {
+	for _, part := range g.Dump() {
+		poly, ok := part.AsPolygon()
+		if !ok {
+			return false
+		}
+		for _, r := range poly.DumpRings() {
+			seq := r.Coordinates()
+			for i := range seq.Length() {
+				if !f(seq.GetXY(i)) {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// unionAll unions one or more geometries; a single one is returned as is.
+func unionAll(geoms []geom.Geometry) (geom.Geometry, error) {
+	if len(geoms) == 1 {
+		return geoms[0], nil
+	}
+	return geom.UnionMany(geoms)
 }
 
 // clipHexToCandidates intersects a hex with candidate boundary fragments and
@@ -510,63 +608,6 @@ func boundarySegments(g geom.Geometry) []geom.Geometry {
 	return segs
 }
 
-// ClipHexesToBoundary clips each hex against the boundary geometry in parallel.
-// Hexes wholly outside the boundary are dropped, hexes straddling it are
-// clipped, and hexes wholly inside are kept unchanged. If counter is non-nil
-// it is incremented after each hex is processed. ctx cancellation stops
-// dispatching further hexes; in-flight hexes complete.
-//
-// The grid is generated over the boundary's own bbox, so the vast majority of
-// hexes are fully interior and intersecting them returns the hex unchanged.
-// To avoid paying a full overlay against the multi-thousand-vertex boundary
-// for every such hex, we index the boundary's individual EDGE SEGMENTS (not
-// whole rings). A hex whose envelope touches no boundary edge cannot transition
-// in/out of the boundary anywhere inside it — every point of the hex is on the
-// same side — so a single point-in-polygon test of the hex center classifies
-// it: inside keeps it unclipped, outside drops it. Only hexes whose envelope
-// actually contains a boundary edge run the full intersection clip.
-//
-// CORRECTNESS INVARIANT: the center-classification fast path runs ONLY when no
-// boundary edge lies in the hex envelope. A concave notch puts boundary edges
-// into the envelope of any hex near it, so such a hex always falls through to
-// the full-intersection path. The classic "hex center is inside but the
-// envelope straddles a concavity" failure mode therefore CANNOT occur here.
-// Segment-bbox overlap is a conservative superset (a segment whose bbox touches
-// hexEnv may not actually enter the hex) — those hexes merely get the correct
-// but slightly more expensive full intersection; never the reverse.
-func ClipHexesToBoundary(ctx context.Context, hexes []Hex, boundary geom.Geometry, counter *atomic.Int64) []Hex {
-	// Edge index: 2-point segments of every ring, for proximity pruning.
-	edgeIdx := NewGeomIndexFromGeoms(boundarySegments(boundary))
-	// Polygon-part index: whole boundary parts, for clipping straddling hexes.
-	polyIdx := NewGeomIndex(boundary)
-
-	return ParallelMap(ctx, hexes, func(_ int, h Hex) []Hex {
-		hexEnv := h.Geom.Envelope()
-
-		if len(edgeIdx.Search(hexEnv)) == 0 {
-			// No boundary edge in the hex envelope: the whole hex is on one
-			// side of the boundary. Classify by the hex center.
-			center := h.Geom.Centroid().AsGeometry()
-			if geom.Intersects(center, boundary) {
-				return []Hex{h} // fully interior, keep unclipped
-			}
-			return nil // fully exterior, drop
-		}
-
-		// Boundary edges straddle the hex envelope: clip against the
-		// overlapping boundary polygon part(s).
-		candidates := polyIdx.Search(hexEnv)
-		if len(candidates) == 0 {
-			return nil
-		}
-		clipped, ok := clipHexToCandidates(h, candidates)
-		if !ok {
-			return nil
-		}
-		return []Hex{clipped}
-	}, counter)
-}
-
 // CityLattice generates the unclipped hex lattice covering bbox
 // ([south, west, north, east]) in proj's coordinates. Hex ids depend only on
 // the projection, the bbox and the edge, so every producer and reader of a
@@ -576,47 +617,8 @@ func CityLattice(proj *UTMProjector, bbox [4]float64, hexEdge float64) []Hex {
 	return HexGrid(minX, minY, maxX, maxY, hexEdge)
 }
 
-// ErrNoClipBoundary reports that ClipHexesToBoundaryGeoJSON had no usable
-// boundary to clip against and returned the lattice unclipped.
+// ErrNoClipBoundary reports that a city has no usable boundary to clip its
+// hex grid against (PrepareBoundary): none is stored, it does not parse, or it
+// is empty after cleaning. Compute fails on it; export tolerates it, drawing
+// the unclipped lattice, to redraw a run an older compute stored over it.
 var ErrNoClipBoundary = errors.New("no usable boundary to clip the hex grid against")
-
-// ClipHexesToBoundaryGeoJSON clips a city's lattice to its stored boundary
-// (ClipHexesToBoundary). It is the one clip compute stores per-hex results on
-// and export draws them on, so the two agree on which hexes exist and what
-// shape each has. When the boundary is absent, does not parse or is empty
-// after cleaning, the lattice comes back unclipped with an error wrapping
-// ErrNoClipBoundary, for the caller to warn about or tolerate.
-func ClipHexesToBoundaryGeoJSON(ctx context.Context, hexes []Hex, boundaryGJSON string, proj Projector, counter *atomic.Int64) ([]Hex, error) {
-	boundary, err := clipBoundary(boundaryGJSON, proj)
-	if err != nil {
-		return hexes, err
-	}
-	return ClipHexesToBoundary(ctx, hexes, boundary, counter), nil
-}
-
-// ClipHexesToBoundaryGeoJSONLocal is ClipHexesToBoundaryGeoJSON with the
-// localized clip (ClipHexesToBoundaryLocal), for redrawing the grid compute
-// stored its results on: the same boundary handling, the same hexes.
-func ClipHexesToBoundaryGeoJSONLocal(ctx context.Context, hexes []Hex, boundaryGJSON string, proj Projector) ([]Hex, error) {
-	boundary, err := clipBoundary(boundaryGJSON, proj)
-	if err != nil {
-		return hexes, err
-	}
-	return ClipHexesToBoundaryLocal(ctx, hexes, boundary), nil
-}
-
-// clipBoundary is the projected boundary the GeoJSON clips cut to, or an
-// error wrapping ErrNoClipBoundary when there is none usable.
-func clipBoundary(boundaryGJSON string, proj Projector) (geom.Geometry, error) {
-	if boundaryGJSON == "" {
-		return geom.Geometry{}, fmt.Errorf("%w: none stored", ErrNoClipBoundary)
-	}
-	boundary, _, err := GeoJSONToProjectedGeometry(boundaryGJSON, proj)
-	switch {
-	case err != nil:
-		return geom.Geometry{}, fmt.Errorf("%w: boundary parse failed: %w", ErrNoClipBoundary, err)
-	case boundary.IsEmpty():
-		return geom.Geometry{}, fmt.Errorf("%w: boundary empty after cleaning", ErrNoClipBoundary)
-	}
-	return boundary, nil
-}

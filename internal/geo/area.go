@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/jcrussell/solvent-streets/internal/logs"
 
@@ -34,28 +35,36 @@ func BoundaryArea(ctx context.Context, boundaryGJSON string) (float64, error) {
 	return g.Area(), nil
 }
 
-// PointsInBoundary reports, for each lon/lat point, whether it lies inside
-// the boundary polygon or multipolygon (a point on its edge counts as in).
-// The boundary is projected and cleaned as the hex clip reads it
-// (GeoJSONToProjectedGeometry), so "inside" agrees with which hexes the city
-// has. An empty or unparsable boundary is an error.
-func PointsInBoundary(boundaryGJSON string, pts [][2]float64) ([]bool, error) {
-	_, proj, err := ProjectorForBoundary(boundaryGJSON)
-	if err != nil {
-		return nil, err
+// onBoundaryTol is how close to a boundary segment, in meters, a point is
+// taken to be on the boundary by Boundary.Contains, and so decided by the
+// exact test. Rounding in a ray cast at projected coordinates is nanometers.
+const onBoundaryTol = 1e-3
+
+// nearSegment reports whether p is within tol of one of segs, the two-point
+// lines idx indexes.
+func nearSegment(p geom.Point, segs []geom.Geometry, idx *GeomIndex, tol float64) bool {
+	c, ok := p.XY()
+	if !ok {
+		return true
 	}
-	boundary, _, err := GeoJSONToProjectedGeometry(boundaryGJSON, proj)
-	if err != nil {
-		return nil, err
+	env := geom.NewEnvelope(geom.XY{X: c.X - tol, Y: c.Y - tol}, geom.XY{X: c.X + tol, Y: c.Y + tol})
+	for _, id := range idx.SearchIDs(env) {
+		ls, ok := segs[id].AsLineString()
+		if !ok {
+			return true
+		}
+		seq := ls.Coordinates()
+		a, b := seq.GetXY(0), seq.GetXY(1)
+		dx, dy := b.X-a.X, b.Y-a.Y
+		t := 0.0
+		if l2 := dx*dx + dy*dy; l2 > 0 {
+			t = math.Max(0, math.Min(1, ((c.X-a.X)*dx+(c.Y-a.Y)*dy)/l2))
+		}
+		if math.Hypot(c.X-(a.X+t*dx), c.Y-(a.Y+t*dy)) <= tol {
+			return true
+		}
 	}
-	if boundary.IsEmpty() {
-		return nil, errors.New("empty boundary")
-	}
-	in := make([]bool, len(pts))
-	for i, p := range pts {
-		in[i] = geom.Intersects(projectedPoint(p, proj).AsGeometry(), boundary)
-	}
-	return in, nil
+	return false
 }
 
 // InteriorPoints returns one lon/lat point per sub-polygon of the

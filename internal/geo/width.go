@@ -5,16 +5,16 @@ import (
 	"strings"
 )
 
-// metresPerFoot / metresPerInch convert imperial OSM width notations to metres.
+// metersPerFoot / metersPerInch convert imperial OSM width notations to meters.
 const (
-	metresPerFoot = 0.3048
-	metresPerInch = 0.0254
+	metersPerFoot = 0.3048
+	metersPerInch = 0.0254
 )
 
-// parseOSMWidth parses an OSM width tag value into metres. OSM width values
-// are commonly bare metres ("5", "5.5"), explicitly metres ("5 m", "5m"), or
+// parseOSMWidth parses an OSM width tag value into meters. OSM width values
+// are commonly bare meters ("5", "5.5"), explicitly meters ("5 m", "5m"), or
 // imperial: feet/inches via the apostrophe/quote notation ("12'", "3'6\"") or
-// a unit suffix ("12 ft", "12ft"). It returns (metres, true) on a successful
+// a unit suffix ("12 ft", "12ft"). It returns (meters, true) on a successful
 // parse of a positive width, or (0, false) when the value is empty, malformed,
 // or non-positive so callers fall through to lower-priority estimates.
 func parseOSMWidth(raw string) (float64, bool) {
@@ -34,17 +34,17 @@ func parseOSMWidth(raw string) (float64, bool) {
 	lower := strings.ToLower(s)
 	switch {
 	case strings.HasSuffix(lower, "ft"):
-		return parseScaled(s[:len(s)-len("ft")], metresPerFoot)
+		return parseScaled(s[:len(s)-len("ft")], metersPerFoot)
 	case strings.HasSuffix(lower, "feet"):
-		return parseScaled(s[:len(s)-len("feet")], metresPerFoot)
+		return parseScaled(s[:len(s)-len("feet")], metersPerFoot)
 	case strings.HasSuffix(lower, "\""): // inches: 16"
-		return parseScaled(s[:len(s)-1], metresPerInch)
+		return parseScaled(s[:len(s)-1], metersPerInch)
 	case strings.HasSuffix(lower, "in"):
-		return parseScaled(s[:len(s)-len("in")], metresPerInch)
+		return parseScaled(s[:len(s)-len("in")], metersPerInch)
 	case strings.HasSuffix(lower, "m"):
 		return parseScaled(s[:len(s)-1], 1.0)
 	default:
-		return parseScaled(s, 1.0) // bare value is metres
+		return parseScaled(s, 1.0) // bare value is meters
 	}
 }
 
@@ -66,7 +66,7 @@ func parseFeetInches(s string, apostropheIdx int) (float64, bool) {
 	if err != nil || feet < 0 {
 		return 0, false
 	}
-	metres := feet * metresPerFoot
+	meters := feet * metersPerFoot
 
 	rest := strings.TrimSpace(s[apostropheIdx+1:])
 	rest = strings.TrimSuffix(rest, "\"")
@@ -76,12 +76,12 @@ func parseFeetInches(s string, apostropheIdx int) (float64, bool) {
 		if err != nil || inches < 0 {
 			return 0, false
 		}
-		metres += inches * metresPerInch
+		meters += inches * metersPerInch
 	}
-	if metres <= 0 {
+	if meters <= 0 {
 		return 0, false
 	}
-	return metres, true
+	return meters, true
 }
 
 // Default road widths by highway classification (meters)
@@ -110,6 +110,15 @@ const laneWidth = 3.7 // meters per lane
 
 // InferWidth returns the estimated road width in meters based on OSM tags.
 // Priority: explicit width tag > lanes-based > highway classification fallback.
+//
+// oneway is not read. A one-way street and one half of a divided road both
+// take the whole class default, which looks like it should double a divided
+// road's width but does not on the evidence: across the corpus the one-way
+// ways that do carry a lanes tag (87-93% of one-way primaries, secondaries
+// and trunks) average 11.0 m on primary, 10.0 m on secondary, 7.6 m on
+// tertiary and 11.3 m on trunk, at or above the defaults of 10, 8, 7 and
+// 12 m. Halving the default for a one-way way would move the untagged ones
+// away from their tagged neighbors.
 func InferWidth(tags map[string]string) float64 {
 	// 1. Explicit width tag — use as-is (surveyed width includes or
 	// intentionally excludes parking; adding parkingAddon would double-count).
@@ -133,7 +142,8 @@ func InferWidth(tags map[string]string) float64 {
 		}
 	}
 
-	return 5.5 // ultimate fallback: residential width
+	// A class with no default of its own is taken as a residential street.
+	return 5.5 + parkingAddon(tags)
 }
 
 // Default sidewalk widths by highway classification (meters)
@@ -159,16 +169,53 @@ func InferSidewalkWidth(tags map[string]string) float64 {
 	return 1.5 // fallback: standard sidewalk width
 }
 
-// parkingAddon adds width for on-street parallel parking lanes.
-// 2.4 m per side is the standard parallel parking lane width from
-// AASHTO Green Book Table 4-20 (2.4 m = 8 ft minimum stall width).
+// parkingLaneWidth is the width of one on-street parallel parking lane:
+// 2.4 m, the 8 ft minimum stall width of AASHTO Green Book Table 4-20.
+const parkingLaneWidth = 2.4
+
+// parkingAddon returns the width on-street parallel parking adds to a
+// carriageway: one parkingLaneWidth for each side that has a parking lane.
 func parkingAddon(tags map[string]string) float64 {
 	addon := 0.0
-	if tags["parking:left"] == "lane" || tags["parking:left"] == "parallel" {
-		addon += 2.4
-	}
-	if tags["parking:right"] == "lane" || tags["parking:right"] == "parallel" {
-		addon += 2.4
+	for _, side := range []string{"left", "right"} {
+		if hasParkingLane(tags, side) {
+			addon += parkingLaneWidth
+		}
 	}
 	return addon
+}
+
+// hasParkingLane reports whether tags put a parking lane on the carriageway
+// at side ("left" or "right"). OSM has two schemes for street parking and
+// mappers use both:
+//
+//   - parking:<side>=lane says where the cars stand, with the angle in
+//     parking:<side>:orientation;
+//   - the older parking:lane:<side>=parallel|diagonal|perpendicular says the
+//     angle, with where in parking:lane:<side>:<angle>.
+//
+// Either may be given for one side or for "both", so one street has four
+// spellings, and all four count the same. A side-specific key outranks
+// "both", and the current scheme outranks the older one when a way carries
+// both. Parking beside the carriageway (street_side, on_kerb, separate,
+// shoulder) does not widen it. Angled parking on the carriageway counts as
+// one parking lane, which understates it: it is wider than a parallel lane.
+func hasParkingLane(tags map[string]string, side string) bool {
+	sided := func(prefix, suffix string) string {
+		if v := tags[prefix+side+suffix]; v != "" {
+			return v
+		}
+		return tags[prefix+"both"+suffix]
+	}
+	if position := sided("parking:", ""); position != "" {
+		return position == "lane" || position == "parallel"
+	}
+	angle := sided("parking:lane:", "")
+	switch angle {
+	case "parallel", "diagonal", "perpendicular":
+	default:
+		return false
+	}
+	position := sided("parking:lane:", ":"+angle)
+	return position == "" || position == "on_street" || position == "painted_area_only"
 }

@@ -16,6 +16,69 @@ const (
 	// DefaultDecayRate is a hex's road decay rate at no decay_rate override.
 	DefaultDecayRate = "default_decay_rate"
 
+	// RoadLength is the centerline length of the carriageways a roads total
+	// or highway class covers.
+	RoadLength = "road_length"
+	// MeanWidth is the width those carriageways are buffered to, averaged by
+	// length; MeanTagWidth is the same average of the widths their tags
+	// alone imply, so the two differ only where the city has measured widths.
+	MeanWidth    = "mean_width"
+	MeanTagWidth = "mean_tag_width"
+	// The Width...Length keys split RoadLength by where each road's width
+	// comes from (resource.WidthSource); what they leave is left to tags.
+	WidthReadLength  = "width_read_length"
+	WidthNameLength  = "width_name_length"
+	WidthNearLength  = "width_near_length"
+	WidthClassLength = "width_class_length"
+	WidthPriorLength = "width_prior_length"
+	// WidthLocalShare is the part of a hex's carriageway length whose width
+	// rests on a measurement of the street or of streets near it.
+	WidthLocalShare = "width_local_share"
+	// WidthReadCount is how many carriageways have their own measured width,
+	// and WidthSampleCount how many of those were drawn as a sample of the
+	// city (their reading stands for street beyond itself).
+	WidthReadCount   = "width_read_count"
+	WidthSampleCount = "width_sample_count"
+	// WidthHarvestCount is how many of the measured carriageways are beside
+	// a sample: no sampled street themselves, of a highway value and
+	// direction that has sampled streets.
+	WidthHarvestCount = "width_harvest_count"
+	// The WidthRead... quantiles describe the measured widths class means
+	// are taken from: every reading but the harvested ones. The
+	// WidthHarvest... quantiles describe the harvested ones: streets a
+	// sample's imagery happened to show.
+	WidthReadP10       = "width_read_p10"
+	WidthReadP25       = "width_read_p25"
+	WidthReadMedian    = "width_read_median"
+	WidthReadP75       = "width_read_p75"
+	WidthReadP90       = "width_read_p90"
+	WidthHarvestP10    = "width_harvest_p10"
+	WidthHarvestP25    = "width_harvest_p25"
+	WidthHarvestMedian = "width_harvest_median"
+	WidthHarvestP75    = "width_harvest_p75"
+	WidthHarvestP90    = "width_harvest_p90"
+
+	// ParkingSpacesTagged is the part of a parking total's ParkingSpaces
+	// that mappers counted (a capacity tag), the rest being estimated from
+	// lot area.
+	ParkingSpacesTagged = "parking_spaces_tagged"
+	// ParkingLotCount counts the parking features inside the boundary: a
+	// parking total's (class "") or one kind's (resource.ParkingKind).
+	// ParkingLotArea is one kind's pavement at ground level.
+	ParkingLotCount = "parking_lot_count"
+	ParkingLotArea  = "parking_lot_area"
+	// The ParkingLotArea... quantiles describe how large a parking total's
+	// surface lots are, lot by lot.
+	ParkingLotAreaP10    = "parking_lot_area_p10"
+	ParkingLotAreaP25    = "parking_lot_area_p25"
+	ParkingLotAreaMedian = "parking_lot_area_median"
+	ParkingLotAreaP75    = "parking_lot_area_p75"
+	ParkingLotAreaP90    = "parking_lot_area_p90"
+
+	// SidewalkLength is the centerline length of the sidewalks a sidewalks
+	// total covers.
+	SidewalkLength = "sidewalk_length"
+
 	// TurnoutS is the turnout a service run's stored times include.
 	TurnoutS = "turnout_s"
 	// FireResponseS is a hex's fire response time.
@@ -46,9 +109,59 @@ func init() {
 		{FeatureCount, UnitCount, City,
 			"Features a resource's city total or highway class covers"},
 		{ParkingSpaces, UnitCount, Both,
-			"Estimated parking capacity (OSM capacity tags, else lot area over a per-space constant); parking subjects only"},
+			"Estimated parking capacity (OSM capacity tags, else lot area over a per-space constant): a parking total's (class ''), one kind of parking's part of it, or the spaces in one hex; parking subjects only"},
+		{ParkingSpacesTagged, UnitCount, City,
+			"The part of a parking total's parking_spaces that comes from capacity tags rather than lot area"},
+		{ParkingLotCount, UnitCount, City,
+			"Parking features whose center lies inside the city boundary: a parking total's (class '') or one kind's"},
+		{ParkingLotArea, UnitSquareMeters, City,
+			"One kind of parking's pavement at ground level inside the boundary: each feature's own footprint, so kinds drawn over one another count that ground once each"},
+		{ParkingLotAreaP10, UnitSquareMeters, City,
+			"10th percentile of the ground area of the surface lots (parking=surface or no parking value) whose center lies inside the boundary, lot by lot"},
+		{ParkingLotAreaP25, UnitSquareMeters, City, "25th percentile of the same areas"},
+		{ParkingLotAreaMedian, UnitSquareMeters, City, "Median of the same areas"},
+		{ParkingLotAreaP75, UnitSquareMeters, City, "75th percentile of the same areas"},
+		{ParkingLotAreaP90, UnitSquareMeters, City, "90th percentile of the same areas"},
 		{DefaultDecayRate, UnitPerYear, Hex,
 			"The hex's road decay rate per year at no decay_rate override: its road classes' default rates blended by area; roads:city only"},
+		{RoadLength, UnitMeters, City,
+			"Centerline length of the carriageways a roads city total (class '') or highway class covers; roads subjects only"},
+		{MeanWidth, UnitMeters, Both,
+			"Length-weighted mean of the width those carriageways are buffered to; per hex, of the carriageway in the hex"},
+		{MeanTagWidth, UnitMeters, City,
+			"Length-weighted mean of the width their tags alone imply; equals mean_width for a class left to its tags"},
+		{WidthReadLength, UnitMeters, City,
+			"Length of carriageway whose width is its own measured width"},
+		{WidthNameLength, UnitMeters, City,
+			"Length whose width is the mean of measured roads of the same name, class and direction"},
+		{WidthNearLength, UnitMeters, City,
+			"Length whose width is the mean of the nearest measured roads of its class and direction"},
+		{WidthClassLength, UnitMeters, City,
+			"Length whose width is the city's measured mean for its class and direction, shrunk toward the cross-city mean"},
+		{WidthPriorLength, UnitMeters, City,
+			"Length whose width is the cross-city mean alone: the city measured no road of its class and direction"},
+		{WidthLocalShare, UnitShare, Hex,
+			"Part of the hex's carriageway length whose width is its own measured width, or the mean of measured roads of the same name or of the nearest measured roads, 0..1; stored only where some road of the city is measured so"},
+		{WidthReadCount, UnitCount, City,
+			"Carriageways with their own measured width"},
+		{WidthSampleCount, UnitCount, City,
+			"Those of them drawn as a sample of the city: the reading stands for street beyond itself"},
+		{WidthHarvestCount, UnitCount, City,
+			"Those of them beside a sample: not sampled, of a highway value and direction that has sampled streets, so no part of its class mean"},
+		{WidthReadP10, UnitMeters, City,
+			"10th percentile of the measured widths class means are taken from (every reading but the harvested ones), each weighted by the street it stands for, its own length when it stands for no more: the width a tenth of that weight is at or under"},
+		{WidthReadP25, UnitMeters, City, "25th percentile of the same widths"},
+		{WidthReadMedian, UnitMeters, City, "Median of the same widths"},
+		{WidthReadP75, UnitMeters, City, "75th percentile of the same widths"},
+		{WidthReadP90, UnitMeters, City, "90th percentile of the same widths"},
+		{WidthHarvestP10, UnitMeters, City,
+			"10th percentile, by length, of the harvested measured widths: streets a sample's imagery happened to show"},
+		{WidthHarvestP25, UnitMeters, City, "25th percentile of the same widths"},
+		{WidthHarvestMedian, UnitMeters, City, "Median of the same widths"},
+		{WidthHarvestP75, UnitMeters, City, "75th percentile of the same widths"},
+		{WidthHarvestP90, UnitMeters, City, "90th percentile of the same widths"},
+		{SidewalkLength, UnitMeters, City,
+			"Centerline length of the sidewalks inside the city boundary; sidewalks subjects only"},
 		{TurnoutS, UnitSeconds, City,
 			"The turnout time a service run's stored response times include; subject is the service producer"},
 		{FireResponseS, UnitSeconds, Hex,

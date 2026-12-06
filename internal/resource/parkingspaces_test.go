@@ -1,6 +1,12 @@
 package resource
 
-import "testing"
+import (
+	"fmt"
+	"math"
+	"testing"
+
+	"github.com/peterstace/simplefeatures/geom"
+)
 
 func TestEstimateParkingSpaces(t *testing.T) {
 	// Areas are written in spaces' worth of ParkingSpaceAreaM2, so the cases
@@ -23,7 +29,10 @@ func TestEstimateParkingSpaces(t *testing.T) {
 		{"zero capacity falls back", map[string]string{"capacity": "0"}, 10 * s, 10, SpaceSourceArea},
 		{"multi-storey × parking:levels", map[string]string{"parking": "multi-storey", "parking:levels": "3"}, 100 * s, 300, SpaceSourceArea},
 		{"underground × levels fallback key", map[string]string{"parking": "underground", "levels": "2"}, 100 * s, 200, SpaceSourceArea},
-		{"rooftop × building:levels", map[string]string{"parking": "rooftop", "building:levels": "4"}, 10 * s, 40, SpaceSourceArea},
+		{"rooftop is one deck whatever stands under it", map[string]string{"parking": "rooftop", "building:levels": "4"}, 10 * s, 10, SpaceSourceArea},
+		{"rooftop ignores parking:levels too", map[string]string{"parking": "rooftop", "parking:levels": "3"}, 10 * s, 10, SpaceSourceArea},
+		{"underground ignores the stories of the building above", map[string]string{"parking": "underground", "building:levels": "30"}, 100 * s, 100, SpaceSourceArea},
+		{"multi-storey × building:levels", map[string]string{"parking": "multi-storey", "building:levels": "5"}, 100 * s, 500, SpaceSourceArea},
 		{"levels 1 is no multiplier", map[string]string{"parking": "multi-storey", "parking:levels": "1"}, 100 * s, 100, SpaceSourceArea},
 		{"levels garbage is no multiplier", map[string]string{"parking": "multi-storey", "parking:levels": "abc"}, 100 * s, 100, SpaceSourceArea},
 		{"surface lot ignores levels", map[string]string{"parking": "surface", "levels": "3"}, 100 * s, 100, SpaceSourceArea},
@@ -37,5 +46,166 @@ func TestEstimateParkingSpaces(t *testing.T) {
 		if got != tc.want || src != tc.source {
 			t.Errorf("%s: EstimateParkingSpaces(%v, %v) = (%v, %q), want (%v, %q)", tc.name, tc.tags, tc.area, got, src, tc.want, tc.source)
 		}
+	}
+}
+
+// strip is a parking feature whose footprint holds `spaces` spaces by the
+// area rule, laid along the x axis from space `from`: two strips overlap by
+// as many spaces as their ranges share.
+func strip(t *testing.T, from, spaces float64, tags map[string]string) BufferedFeature {
+	t.Helper()
+	const depth = ParkingSpaceAreaM2 // meters, so one meter of length is one space
+	g, err := geom.UnmarshalWKT(fmt.Sprintf("POLYGON((%f 0,%f 0,%f %f,%f %f,%f 0))",
+		from, from+spaces, from+spaces, depth, from, depth, from))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return BufferedFeature{Feature: Feature{Tags: tags}, Geom: g}
+}
+
+// TestParkingLots_StructureInsideALot: a garage or rooftop deck
+// mapped inside a surface lot estimates its own spaces, so the lot's estimate
+// covers only the ground around it. Structures elsewhere change nothing.
+func TestParkingLots_StructureInsideALot(t *testing.T) {
+	lot := map[string]string{"amenity": "parking"}
+	garage := map[string]string{"amenity": "parking", "parking": "multi-storey", "parking:levels": "4"}
+	tests := []struct {
+		name     string
+		features []BufferedFeature
+		want     []float64
+	}{
+		{
+			"lot alone",
+			[]BufferedFeature{strip(t, 0, 100, lot)},
+			[]float64{100},
+		},
+		{
+			"garage inside the lot is counted once, by the garage",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 10, 20, garage)},
+			[]float64{80, 20 * 4},
+		},
+		{
+			"garage half inside the lot takes only the half",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 90, 20, garage)},
+			[]float64{90, 20 * 4},
+		},
+		{
+			"rooftop deck inside the lot",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 10, 20, map[string]string{"parking": "rooftop"})},
+			[]float64{80, 20},
+		},
+		{
+			"underground garage takes nothing from the lot above it",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 0, 100, map[string]string{"parking": "underground", "levels": "2"})},
+			[]float64{100, 200},
+		},
+		{
+			"garage and rooftop deck on one outline cover the ground once",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 10, 40, garage), strip(t, 10, 40, map[string]string{"parking": "rooftop"})},
+			[]float64{60, 40 * 4, 40},
+		},
+		{
+			"garage beside the lot",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 500, 20, garage)},
+			[]float64{100, 20 * 4},
+		},
+		{
+			"two overlapping surface lots are each counted whole",
+			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 50, 100, lot)},
+			[]float64{100, 100},
+		},
+		{
+			"a mapper's capacity is not reduced",
+			[]BufferedFeature{
+				strip(t, 0, 100, map[string]string{"amenity": "parking", "capacity": "70"}),
+				strip(t, 10, 20, garage),
+			},
+			[]float64{70, 20 * 4},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ParkingLots(tt.features)
+			for i := range tt.want {
+				if got[i].Spaces != tt.want[i] {
+					t.Errorf("feature %d: %v spaces, want %v (all: %+v)", i, got[i].Spaces, tt.want[i], got)
+				}
+			}
+		})
+	}
+}
+
+// TestParkingLots_KindGroundAndSource: beside its spaces a feature carries
+// its kind, how the spaces were reached, and the ground it paves: its
+// footprint less a structure standing in it, and none for an underground
+// garage.
+func TestParkingLots_KindGroundAndSource(t *testing.T) {
+	got := ParkingLots([]BufferedFeature{
+		strip(t, 0, 100, map[string]string{"amenity": "parking", "capacity": "70"}),
+		strip(t, 10, 20, map[string]string{"parking": "multi-storey", "parking:levels": "4"}),
+		strip(t, 0, 100, map[string]string{"parking": "underground", "levels": "2"}),
+		strip(t, 500, 10, map[string]string{"parking": "surface"}),
+	})
+	want := []ParkingLot{
+		{Kind: ParkingUnspecified, Spaces: 70, Source: SpaceSourceCapacity, Ground: 80 * ParkingSpaceAreaM2},
+		{Kind: ParkingMultiStory, Spaces: 80, Source: SpaceSourceArea, Ground: 20 * ParkingSpaceAreaM2},
+		{Kind: ParkingUnderground, Spaces: 200, Source: SpaceSourceArea, Ground: 0},
+		{Kind: ParkingSurface, Spaces: 10, Source: SpaceSourceArea, Ground: 10 * ParkingSpaceAreaM2},
+	}
+	for i := range want {
+		if got[i].Kind != want[i].Kind || got[i].Spaces != want[i].Spaces || got[i].Source != want[i].Source ||
+			math.Abs(got[i].Ground-want[i].Ground) > 1e-6 {
+			t.Errorf("feature %d: %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// TestParkingKind names every parking value's kind, and holds the kinds to
+// the rules the space estimate and the coverage pass already apply: a garage
+// is multi-story or underground, and only underground is off the surface.
+func TestParkingKind(t *testing.T) {
+	kinds := map[string]string{
+		"": ParkingUnspecified, "surface": ParkingSurface,
+		"street_side": ParkingStreetSide, "lane": ParkingStreetSide, "on_kerb": ParkingStreetSide,
+		"half_on_kerb": ParkingStreetSide, "shoulder": ParkingStreetSide,
+		"multi-storey": ParkingMultiStory, "rooftop": ParkingRooftop, "underground": ParkingUnderground,
+		"carports": ParkingOther, "yes": ParkingOther,
+	}
+	for value, want := range kinds {
+		tags := map[string]string{"amenity": "parking"}
+		if value != "" {
+			tags["parking"] = value
+		}
+		got := ParkingKind(tags)
+		if got != want {
+			t.Errorf("parking=%q is %q, want %q", value, got, want)
+		}
+		if garage := got == ParkingMultiStory || got == ParkingUnderground; garage != isGarage(value) {
+			t.Errorf("parking=%q: kind %q, but isGarage is %v", value, got, isGarage(value))
+		}
+		if onGround := got == ParkingMultiStory || got == ParkingRooftop; onGround != standsOnGround(value) {
+			t.Errorf("parking=%q: kind %q, but standsOnGround is %v", value, got, standsOnGround(value))
+		}
+		surface := len(AtSurface([]BufferedFeature{{Feature: Feature{Tags: tags}}})) == 1
+		if surface == (got == ParkingUnderground) {
+			t.Errorf("parking=%q: kind %q, but AtSurface keeps it: %v", value, got, surface)
+		}
+	}
+}
+
+// TestAtSurface: only an underground garage is not pavement at ground level.
+func TestAtSurface(t *testing.T) {
+	var features []BufferedFeature
+	for _, kind := range []string{"", "surface", "underground", "multi-storey", "rooftop"} {
+		features = append(features, BufferedFeature{Feature: Feature{ID: kind, Tags: map[string]string{"parking": kind}}})
+	}
+	features = append(features, BufferedFeature{Feature: Feature{ID: "road"}})
+	var got []string
+	for _, b := range AtSurface(features) {
+		got = append(got, b.Feature.ID)
+	}
+	want := []string{"", "surface", "multi-storey", "rooftop", "road"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("AtSurface kept %q, want %q", got, want)
 	}
 }

@@ -89,7 +89,7 @@ import (
 // order and floats in their shortest round-trip form, so the encoding is
 // canonical; -0 is folded to 0 first. Bump the scheme when the encoding itself
 // changes. Adding a field to computeInputs changes every hash unless the field
-// is omitempty and its zero value is today's behaviour — prefer that, so a new
+// is omitempty and its zero value is today's behavior — prefer that, so a new
 // setting does not force a recompute on configs that don't use it.
 //
 // The 16-character truncation matches snapshots.config_hash, which the schema
@@ -120,7 +120,18 @@ import (
 // History: 1 — v0.5.0, the first release with a semantic hash. (The
 // pre-release bumps were folded into it: no released database holds an
 // older epoch, and schema generation 1 refuses every database that could.)
-const ComputeEpoch = 1
+// 2 — the accuracy batch after v0.5.0: private and foreign jurisdiction
+// buckets, per-element refs and a non-alley service road as private; road
+// area split by class and owner, each square meter once; one road network
+// per city; parking-lane, rooftop, underground and nested-garage rules;
+// non-carriageways left out; a combined pass or a boundary clip that fails
+// stores nothing; roads buffered to measured widths, filled from the
+// sampled readings and the cross-city means, with where each class's widths
+// come from stored beside the areas; a width tag of the 2007 MassGIS import
+// (a right-of-way width) not buffered; the city's paved footprint measured
+// on the road split; road length and mean width counted inside the
+// boundary; the hex grid clipped against a local piece of the boundary.
+const ComputeEpoch = 2
 
 // computeInputsScheme names the encoding of hashEnvelope; part of the hashed
 // bytes so a future encoding can never collide with this one.

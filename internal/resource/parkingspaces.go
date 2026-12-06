@@ -1,9 +1,13 @@
 package resource
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/peterstace/simplefeatures/geom"
 )
 
 // ParkingSpaceAreaM2 is the gross area one surface parking space consumes,
@@ -27,7 +31,7 @@ const (
 	// SpaceSourceCapacity means the OSM capacity tag was used verbatim.
 	SpaceSourceCapacity SpaceSource = "capacity"
 	// SpaceSourceArea means the estimate is footprint area / ParkingSpaceAreaM2
-	// (times the level count for structured parking).
+	// (times the level count for a garage).
 	SpaceSourceArea SpaceSource = "area"
 	// SpaceSourceNone means no estimate could be made (no capacity, no area).
 	SpaceSourceNone SpaceSource = ""
@@ -36,10 +40,11 @@ const (
 // EstimateParkingSpaces estimates how many vehicles a parking feature holds.
 // A parseable positive-integer `capacity` tag wins outright (that is the
 // mapper's count). Otherwise the footprint area in m² is divided by
-// ParkingSpaceAreaM2, and for structured parking (parking=multi-storey,
-// underground or rooftop) multiplied by the level count from the first of
-// parking:levels, levels, building:levels that parses to an integer above 1 —
-// a garage footprint is one deck, not the whole structure. A capacity like
+// ParkingSpaceAreaM2, and for a garage (parking=multi-storey or underground)
+// multiplied by the level count from the first of parking:levels, levels and,
+// for multi-story, building:levels that parses to an integer above 1 — a
+// garage footprint is one deck, not the whole structure. Rooftop parking is one deck however many
+// stories stand under it, so its levels are not read. A capacity like
 // "yes", "~50" or "50;60" is not a count and falls through to the area rule.
 // Returns 0 and SpaceSourceNone when there is nothing to go on.
 func EstimateParkingSpaces(tags map[string]string, areaM2 float64) (float64, SpaceSource) {
@@ -50,7 +55,7 @@ func EstimateParkingSpaces(tags map[string]string, areaM2 float64) (float64, Spa
 		return 0, SpaceSourceNone
 	}
 	spaces := math.Floor(areaM2 / ParkingSpaceAreaM2)
-	if isStructuredParking(tags["parking"]) {
+	if isGarage(tags["parking"]) {
 		if levels, ok := parkingLevels(tags); ok && levels > 1 {
 			spaces *= float64(levels)
 		}
@@ -61,28 +66,188 @@ func EstimateParkingSpaces(tags map[string]string, areaM2 float64) (float64, Spa
 	return spaces, SpaceSourceArea
 }
 
-// ParkingSpaceWeights returns the estimated spaces of each buffered parking
-// feature, index-aligned with buffered, for apportioning onto the hex grid
-// (geo.ComputeHexWeightedShares). The area used is the cleaned projected
-// footprint, the same geometry the coverage pass measures.
-func ParkingSpaceWeights(buffered []BufferedFeature) []float64 {
-	weights := make([]float64, len(buffered))
+// The kinds of parking a parking feature is one of (ParkingKind).
+const (
+	ParkingSurface     = "surface"
+	ParkingUnspecified = "unspecified"
+	ParkingStreetSide  = "street_side"
+	ParkingMultiStory  = "multi_story"
+	ParkingRooftop     = "rooftop"
+	ParkingUnderground = "underground"
+	ParkingOther       = "other"
+)
+
+// ParkingKind names the kind of parking a feature's tags describe, from its
+// parking value: a surface lot, curbside bays mapped as an area
+// (street_side, lane, on_kerb, half_on_kerb, shoulder), a multi-story
+// garage, a rooftop deck or an underground garage. A feature with no parking
+// value is ParkingUnspecified, which mappers mostly leave on surface lots,
+// and any other value is ParkingOther.
+func ParkingKind(tags map[string]string) string {
+	switch v := tags["parking"]; v {
+	case "":
+		return ParkingUnspecified
+	case "surface":
+		return ParkingSurface
+	case "street_side", "lane", "on_kerb", "half_on_kerb", "shoulder":
+		return ParkingStreetSide
+	case parkingMultiStorey:
+		return ParkingMultiStory
+	case ParkingRooftop, ParkingUnderground:
+		// The tag's value is the kind's name.
+		return v
+	default:
+		return ParkingOther
+	}
+}
+
+// ParkingLot is what the parking compute takes from one parking feature.
+type ParkingLot struct {
+	// Kind is the feature's ParkingKind.
+	Kind string
+	// Spaces is the estimated vehicle capacity (EstimateParkingSpaces) and
+	// Source how it was reached.
+	Spaces float64
+	Source SpaceSource
+	// Ground is the pavement at ground level the feature is, in m²: its
+	// cleaned footprint, less the structures mapped inside it for a feature
+	// that is not one itself, and nothing for an underground garage
+	// (AtSurface).
+	Ground float64
+}
+
+// ParkingLots describes each buffered parking feature, index-aligned with
+// buffered. The area a feature's spaces are estimated from is its cleaned
+// projected footprint, the same geometry the coverage pass measures, less
+// any multi-story garage or rooftop deck mapped inside a surface lot: that
+// structure stands on the lot's ground and estimates its own spaces, so
+// counting its footprint in the lot as well would count it twice. An
+// underground garage takes nothing from the lot above it. Pass every parking
+// feature, whichever scope the result is for, so a lot's estimate does not
+// depend on who owns the garage inside it.
+func ParkingLots(buffered []BufferedFeature) []ParkingLot {
+	var structures []structure
+	for _, b := range buffered {
+		if standsOnGround(b.Feature.Tags["parking"]) {
+			structures = append(structures, structure{geom: b.Geom, env: b.Geom.Envelope()})
+		}
+	}
+	lots := make([]ParkingLot, len(buffered))
 	for i, b := range buffered {
-		weights[i], _ = EstimateParkingSpaces(b.Feature.Tags, b.Geom.Area())
+		area := b.Geom.Area()
+		if !isStructure(b.Feature.Tags["parking"]) {
+			area -= overlapArea(b.Geom, structures)
+		}
+		lot := ParkingLot{Kind: ParkingKind(b.Feature.Tags)}
+		lot.Spaces, lot.Source = EstimateParkingSpaces(b.Feature.Tags, area)
+		if lot.Kind != ParkingUnderground && area > 0 && !math.IsNaN(area) && !math.IsInf(area, 0) {
+			lot.Ground = area
+		}
+		lots[i] = lot
 	}
-	return weights
+	return lots
 }
 
-func isStructuredParking(v string) bool {
-	switch v {
-	case "multi-storey", "underground", "rooftop":
-		return true
+// LotKinds returns the kinds among lots, sorted.
+func LotKinds(lots []ParkingLot) []string {
+	seen := map[string]bool{}
+	for _, lot := range lots {
+		seen[lot.Kind] = true
 	}
-	return false
+	return slices.Sorted(maps.Keys(seen))
 }
 
+// structure is a parking structure's footprint with its envelope, computed
+// once: every lot is tested against every structure's.
+type structure struct {
+	geom geom.Geometry
+	env  geom.Envelope
+}
+
+// overlapArea returns the area of lot covered by structures. Structures that
+// overlap each other (a garage and a deck mapped on one outline) cover their
+// shared ground once.
+func overlapArea(lot geom.Geometry, structures []structure) float64 {
+	if len(structures) == 0 {
+		return 0
+	}
+	lotEnv := lot.Envelope()
+	var covered []geom.Geometry
+	for _, st := range structures {
+		if !lotEnv.Intersects(st.env) {
+			continue
+		}
+		inter, err := geom.Intersection(lot, st.geom)
+		if err != nil || inter.IsEmpty() {
+			continue // an overlap that cannot be computed is not subtracted
+		}
+		covered = append(covered, inter)
+	}
+	switch len(covered) {
+	case 0:
+		return 0
+	case 1:
+		return covered[0].Area()
+	}
+	union, err := geom.UnionMany(covered)
+	if err != nil {
+		// A rare topology error. Take the largest single overlap: it is
+		// ground the lot certainly lacks, and never more than it lacks.
+		var largest float64
+		for _, g := range covered {
+			largest = max(largest, g.Area())
+		}
+		return largest
+	}
+	return union.Area()
+}
+
+// AtSurface returns the buffered features whose footprint is pavement at
+// ground level, in order. An underground garage is not: its outline is
+// whatever stands above it, so it holds spaces but adds no paved area.
+func AtSurface(buffered []BufferedFeature) []BufferedFeature {
+	out := make([]BufferedFeature, 0, len(buffered))
+	for _, b := range buffered {
+		if b.Feature.Tags["parking"] != "underground" {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// parkingMultiStorey is the parking value of a garage that is its own
+// building.
+const parkingMultiStorey = "multi-storey"
+
+// isGarage reports whether a parking value names a structure with a deck per
+// level.
+func isGarage(v string) bool {
+	return v == parkingMultiStorey || v == "underground"
+}
+
+// isStructure reports whether a parking value names a structure rather than
+// a surface lot.
+func isStructure(v string) bool {
+	return isGarage(v) || v == "rooftop"
+}
+
+// standsOnGround reports whether a parking value names a structure that
+// occupies the ground it is drawn on, so a surface lot around it has no
+// spaces there.
+func standsOnGround(v string) bool {
+	return v == parkingMultiStorey || v == "rooftop"
+}
+
+// parkingLevels returns the number of parking decks tags give a garage. A
+// multi-story garage is its building, so its building:levels count; an
+// underground one sits beneath whatever its outline shows, and that
+// building's stories are not its decks.
 func parkingLevels(tags map[string]string) (int, bool) {
-	for _, key := range []string{"parking:levels", "levels", "building:levels"} {
+	keys := []string{"parking:levels", "levels"}
+	if tags["parking"] == parkingMultiStorey {
+		keys = append(keys, "building:levels")
+	}
+	for _, key := range keys {
 		if n, ok := parsePositiveInt(tags[key]); ok {
 			return n, true
 		}

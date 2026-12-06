@@ -5,76 +5,76 @@ import (
 	"math"
 	"runtime"
 	"sync"
+	"sync/atomic"
 
 	"github.com/peterstace/simplefeatures/geom"
 )
 
 // localClipLeafHexes is how many straddling hexes a quadtree cell may hold
-// before ClipHexesToBoundaryLocal splits it. Small leaves keep each hex's
+// before ClipHexes splits it. Small leaves keep each hex's
 // boundary piece small; the split itself costs one overlay per child against
 // its parent's (already cut down) piece.
 const localClipLeafHexes = 8
 
-// localClipMaxDepth caps the quadtree: hex centres are a lattice, so cells
+// localClipMaxDepth caps the quadtree: hex centers are a lattice, so cells
 // stop splitting long before this, but a cap keeps a degenerate input (every
-// centre on one point) from recursing without end.
+// center on one point) from recursing without end.
 const localClipMaxDepth = 24
 
-// ClipHexesToBoundaryLocal clips hexes to boundary with the result of
-// ClipHexesToBoundary, but much faster for a long boundary: the hexes the
-// boundary passes through are clipped against a local piece of it rather
-// than the whole of it.
+// ClipHexes clips each hex to the boundary. Hexes wholly outside the boundary
+// are dropped, hexes straddling it are clipped, and hexes wholly inside are
+// kept unchanged, in input order. If counter is non-nil it is incremented
+// once for each hex as it is decided. ctx cancellation returns nil.
 //
-// ClipHexesToBoundary intersects every straddling hex with a whole boundary
-// part. The overlay converts and indexes all of that part's vertices on every
-// call, so for a 57,000-vertex boundary (Charlotte) the clip costs
-// O(straddling hexes × boundary vertices) and runs for tens of seconds. Here
-// the straddling hexes are grouped in a quadtree over their centres, and each
+// A hex whose envelope touches no boundary edge cannot cross the boundary
+// anywhere inside it, so its center decides it (Contains): inside keeps it
+// whole, outside drops it. A concave notch puts boundary edges into the
+// envelope of any hex near it, so such a hex is always clipped instead; a
+// segment whose bbox touches the envelope but does not enter the hex only
+// costs a clip that changes nothing.
+//
+// The rest straddle the boundary and are clipped against a local piece of
+// it rather than the whole of it. Intersecting each with a whole boundary
+// part (clipHexesWhole) converts and indexes all of that part's vertices on
+// every call, so for a 211,000-vertex boundary (Jacksonville) that clip
+// costs O(straddling hexes × boundary vertices), hundreds of CPU-seconds. Here
+// the straddling hexes are grouped in a quadtree over their centers, and each
 // cell's piece of the boundary is its parent's piece cut to the cell, grown
-// by the largest hex's reach beyond its centre. Every hex lies inside its
+// by the largest hex's reach beyond its center. Every hex lies inside its
 // cell's grown rectangle, so hex ∩ boundary = hex ∩ (boundary ∩ rectangle):
 // the result is the same set of hexes with the same shapes, to floating-point
 // rounding (an original boundary segment that crosses a rectangle edge is
 // carried as the part of it inside, whose endpoint on the rectangle edge is
-// rounded). Interior and exterior hexes take ClipHexesToBoundary's own fast
-// path unchanged, and the output is in input order, as there.
+// rounded). A piece that fails to cut falls back to its parent's piece,
+// which is slower but the same clip. Compute stores its per-hex results on
+// this clip and export redraws them on it, so the two agree exactly.
 //
-// Compute keeps ClipHexesToBoundary, whose output its stored results are
-// defined on; this is for redrawing that grid (the exporter's hexgrid.geojson
-// and the hex ids it draws), where rounding-level differences in a clipped
-// edge are invisible. A piece that fails to cut falls back to its parent's
-// piece, which is slower but the same clip.
-//
-// The interior test is a ray-cast parity count, which equals
-// ClipHexesToBoundary's geom.Intersects only for a valid boundary: with
-// overlapping holes or parts it flips whole hexes. A single-Polygon boundary
-// reaches here unvalidated (16 of the 407 release boundaries fail Validate),
-// so an invalid boundary takes ClipHexesToBoundary itself: slower, but the
-// grid compute stored its results on.
-func ClipHexesToBoundaryLocal(ctx context.Context, hexes []Hex, boundary geom.Geometry) []Hex {
-	if boundary.Validate() != nil {
-		return ClipHexesToBoundary(ctx, hexes, boundary, nil)
-	}
-	segs := boundarySegments(boundary)
-	edgeIdx := NewGeomIndexFromGeoms(segs)
-	maxX := math.Inf(1)
-	if _, hi, ok := boundary.Envelope().MinMaxXYs(); ok {
-		maxX = hi.X
+// The quadtree's pieces are cut with a ray-cast parity count in mind, which
+// equals geom.Intersects only for a valid boundary: with overlapping holes or
+// parts it flips whole hexes. A single-Polygon boundary reaches here
+// unvalidated (16 of the 407 release boundaries fail Validate), so an invalid
+// boundary takes clipHexesWhole: slower, but the same hexes.
+func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.Int64) []Hex {
+	if !b.valid {
+		return b.clipHexesWhole(ctx, hexes, counter)
 	}
 
-	// Classify every hex as ClipHexesToBoundary does: no boundary edge in its
-	// envelope means it is wholly inside (kept as is) or wholly outside
-	// (dropped), decided by its centre; the rest straddle the boundary.
+	// Classify every hex: no boundary edge in its envelope means it is wholly
+	// inside (kept as is) or wholly outside (dropped), decided by its center;
+	// the rest straddle the boundary.
 	const (
 		drop int8 = iota
 		keep
 		straddle
 	)
 	classes := ParallelMap(ctx, hexes, func(_ int, h Hex) []int8 {
-		if len(edgeIdx.SearchIDs(h.Geom.Envelope())) > 0 {
+		if len(b.idx.SearchIDs(h.Geom.Envelope())) > 0 {
 			return []int8{straddle}
 		}
-		if centreInside(h.Geom.Centroid(), segs, edgeIdx, maxX) {
+		if counter != nil {
+			counter.Add(1)
+		}
+		if b.Contains(h.Geom.Centroid()) {
 			return []int8{keep}
 		}
 		return []int8{drop}
@@ -92,9 +92,12 @@ func ClipHexesToBoundaryLocal(ctx context.Context, hexes []Hex, boundary geom.Ge
 	}
 	clipped := make([]*Hex, len(hexes))
 	if len(straddling) > 0 {
-		lc := newLocalClipper(hexes, straddling)
-		lc.clip(ctx, lc.root, boundary, straddling, 0, clipped)
+		lc := newLocalClipper(hexes, straddling, counter)
+		lc.clip(ctx, lc.root, b.Geom, straddling, 0, clipped)
 		lc.wg.Wait()
+		if ctx.Err() != nil {
+			return nil // canceled part-way: some straddling hexes are unclipped
+		}
 	}
 
 	out := make([]Hex, 0, len(hexes))
@@ -111,14 +114,14 @@ func ClipHexesToBoundaryLocal(ctx context.Context, hexes []Hex, boundary geom.Ge
 	return out
 }
 
-// centreInside reports whether c lies inside the boundary whose ring
-// segments are segs (indexed by idx), for a centre no segment comes near: a
+// centerInside reports whether c lies inside the boundary whose ring
+// segments are segs (indexed by idx), for a center no segment comes near: a
 // ray cast to the right, through the segments the index finds on it. It is
-// the answer ClipHexesToBoundary's geom.Intersects gives for such a point
+// the answer geom.Intersects gives for such a point
 // (every ring of a valid polygon counts by parity, holes included), without
 // walking every boundary vertex per hex: for a 33,000-vertex boundary and
 // 90,000 hexes that walk alone takes seconds.
-func centreInside(c geom.Point, segs []geom.Geometry, idx *GeomIndex, maxX float64) bool {
+func centerInside(c geom.Point, segs []geom.Geometry, idx *GeomIndex, maxX float64) bool {
 	p, ok := c.XY()
 	if !ok || p.X > maxX {
 		return false
@@ -142,21 +145,23 @@ func centreInside(c geom.Point, segs []geom.Geometry, idx *GeomIndex, maxX float
 	return inside
 }
 
-// localClipper carries one ClipHexesToBoundaryLocal quadtree walk.
+// localClipper carries one ClipHexes quadtree walk.
 type localClipper struct {
 	hexes []Hex
-	// reach is how far any straddling hex extends beyond its centre, on
+	// reach is how far any straddling hex extends beyond its center, on
 	// either axis, plus a margin: a cell grown by it contains the whole
-	// envelope of every hex whose centre lies in the cell.
+	// envelope of every hex whose center lies in the cell.
 	reach float64
 	root  geom.Envelope
 	// sem bounds the goroutines the walk runs its subtrees on; a subtree
 	// that finds no slot runs on the caller's goroutine.
 	sem chan struct{}
 	wg  sync.WaitGroup
+	// counter, when non-nil, counts the straddling hexes decided.
+	counter *atomic.Int64
 }
 
-func newLocalClipper(hexes []Hex, straddling []int) *localClipper {
+func newLocalClipper(hexes []Hex, straddling []int, counter *atomic.Int64) *localClipper {
 	var reach float64
 	xys := make([]geom.XY, 0, len(straddling))
 	for _, i := range straddling {
@@ -171,10 +176,11 @@ func newLocalClipper(hexes []Hex, straddling []int) *localClipper {
 	// so the rounding where a cut meets the boundary is never on a hex.
 	reach = reach*1.01 + 1
 	return &localClipper{
-		hexes: hexes,
-		reach: reach,
-		root:  geom.NewEnvelope(xys...),
-		sem:   make(chan struct{}, runtime.NumCPU()),
+		hexes:   hexes,
+		reach:   reach,
+		root:    geom.NewEnvelope(xys...),
+		sem:     make(chan struct{}, runtime.NumCPU()),
+		counter: counter,
 	}
 }
 
@@ -187,7 +193,7 @@ func (lc *localClipper) grown(cell geom.Envelope) geom.Envelope {
 	)
 }
 
-// clip clips members (indices of straddling hexes whose centres lie in cell)
+// clip clips members (indices of straddling hexes whose centers lie in cell)
 // against piece, the boundary already cut to cell's grown rectangle or a
 // superset of it, writing each kept hex into out at its index.
 func (lc *localClipper) clip(ctx context.Context, cell geom.Envelope, piece geom.Geometry, members []int, depth int, out []*Hex) {
@@ -195,6 +201,7 @@ func (lc *localClipper) clip(ctx context.Context, cell geom.Envelope, piece geom
 		return
 	}
 	if piece.IsEmpty() {
+		lc.done(len(members))
 		return // no boundary near any member: every one is outside
 	}
 	if len(members) <= localClipLeafHexes || depth >= localClipMaxDepth {
@@ -257,8 +264,9 @@ func (lc *localClipper) cut(piece geom.Geometry, cell geom.Envelope) geom.Geomet
 }
 
 // clipLeaf clips each member against the parts of piece its envelope meets,
-// as ClipHexesToBoundary clips against the boundary parts it meets.
+// as clipHexesWhole clips against the boundary parts it meets.
 func (lc *localClipper) clipLeaf(piece geom.Geometry, members []int, out []*Hex) {
+	defer lc.done(len(members))
 	parts := piece.Dump()
 	for _, i := range members {
 		h := lc.hexes[i]
@@ -275,5 +283,12 @@ func (lc *localClipper) clipLeaf(piece geom.Geometry, members []int, out []*Hex)
 		if c, ok := clipHexToCandidates(h, candidates); ok {
 			out[i] = &c
 		}
+	}
+}
+
+// done counts n straddling hexes decided.
+func (lc *localClipper) done(n int) {
+	if lc.counter != nil {
+		lc.counter.Add(int64(n))
 	}
 }

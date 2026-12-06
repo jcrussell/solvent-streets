@@ -1,7 +1,7 @@
 // Package coherence judges whether a city's latest compute may be frozen as
 // a snapshot. A snapshot must be coherent: every part computed from the
 // inputs (features and boundary) the city has stored now, pavement present,
-// and nothing ingested that its producer has not read. The judgement is
+// and nothing ingested that its producer has not read. The judgment is
 // digests, not clocks: each run records the digest of every input its
 // producer reads (db.ProducerInputs), and Check compares them with the
 // current ones.
@@ -134,14 +134,19 @@ func Check(city *config.CityConfig, parts []db.LatestPart, inputs []db.InputStat
 
 // changed says how input's current state differs from what the first stale
 // part recorded: "re-ingested <when>", "ingested <when>" (absent then) or
-// "removed <when>" (absent now).
+// "removed <when>" (absent now). A feature attribute is imported, not
+// ingested: "re-imported", "imported", "removed".
 func changed(st db.InputState, have map[string]db.LatestPart, part string) string {
-	verb := "re-ingested"
+	again, first := "re-ingested", "ingested"
+	if _, _, ok := db.ParseAttributeInput(st.Input); ok {
+		again, first = "re-imported", "imported"
+	}
+	verb := again
 	switch {
 	case st.Digest == "":
 		verb = "removed"
 	case have[part].Inputs[st.Input] == "":
-		verb = "ingested"
+		verb = first
 	}
 	if st.IngestedAt.IsZero() {
 		return verb
@@ -214,9 +219,20 @@ func optionalWarnings(city *config.CityConfig, have map[string]db.LatestPart, cu
 }
 
 // inputLabel names an input for a person: by its public name
-// (resource.Type.PublicName), as status --json's stale_inputs does.
+// (resource.Type.PublicName), as status --json's stale_inputs does, and a
+// feature attribute as its resource and key ("roads width").
 func inputLabel(in string) string {
+	if rt, attribute, ok := db.ParseAttributeInput(in); ok {
+		return rt.PublicName() + " " + attribute
+	}
 	return resource.Type(in).PublicName()
+}
+
+// InputName is an input as an enumerated JSON value (status --json's
+// stale_inputs): a resource type's public name, and a feature attribute as
+// its resource and key joined ("roads_width").
+func InputName(in string) string {
+	return strings.ReplaceAll(inputLabel(in), " ", "_")
 }
 
 // partLabel names a part for a person.

@@ -15,7 +15,50 @@ const (
 	JurisdictionCounty
 	JurisdictionState
 	JurisdictionFederal
+	// JurisdictionForeign is a road carrying another country's route
+	// designation: a border city's bbox reaches across the line.
+	JurisdictionForeign
+	// JurisdictionPrivate is pavement its tags mark as not open to the
+	// public (a driveway, a parking aisle, a gated street, a customer lot),
+	// which no government maintains.
+	JurisdictionPrivate
 )
+
+// Jurisdictions lists every bucket in display order, for callers that print or
+// tabulate one column per bucket.
+var Jurisdictions = []Jurisdiction{
+	JurisdictionCity,
+	JurisdictionCounty,
+	JurisdictionState,
+	JurisdictionFederal,
+	JurisdictionForeign,
+	JurisdictionPrivate,
+}
+
+// roadOwnerPrecedence orders the jurisdictions for pavement that two roads of
+// the same class share: a government above the city before the city, and the
+// city before a private owner. Between classes the higher class wins first
+// (resource.RoadClassPrecedence).
+var roadOwnerPrecedence = []Jurisdiction{
+	JurisdictionFederal,
+	JurisdictionState,
+	JurisdictionCounty,
+	JurisdictionForeign,
+	JurisdictionCity,
+	JurisdictionPrivate,
+}
+
+// RoadOwnerPrecedence returns the jurisdictions by their claim on pavement two
+// roads of one class share, strongest first, by name (Jurisdiction.String),
+// as resource.PartitionRoadAreas takes them. The roads compute and the
+// combined pass split road area by it.
+func RoadOwnerPrecedence() []string {
+	out := make([]string, len(roadOwnerPrecedence))
+	for i, j := range roadOwnerPrecedence {
+		out[i] = j.String()
+	}
+	return out
+}
 
 func (j Jurisdiction) String() string {
 	switch j {
@@ -27,6 +70,10 @@ func (j Jurisdiction) String() string {
 		return "state"
 	case JurisdictionFederal:
 		return "federal"
+	case JurisdictionForeign:
+		return "foreign"
+	case JurisdictionPrivate:
+		return "private"
 	default:
 		return "unknown"
 	}
@@ -35,7 +82,7 @@ func (j Jurisdiction) String() string {
 // stateNameAlt is the regex alternation of every US state name (plus DC and
 // the territories), shared by every rule that has to tell a state agency from
 // a municipal one. It is a single source of truth so the two spellings of a
-// transportation department cannot drift apart in which names they recognise:
+// transportation department cannot drift apart in which names they recognize:
 // "<State> Transportation Department" and "<City> Department of
 // Transportation" are both anchored on this list, not on a bare substring test.
 const stateNameAlt = `alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|` +
@@ -93,13 +140,9 @@ var (
 	// keeps a way whose ref is the bare word "Interstate" or "US Highway"
 	// out of the Federal bucket.
 	//
-	// Deliberately does NOT match "US HISTORIC 66" (1469 features): HISTORIC
-	// diverges from HIGHWAY at the third character. Whether a decommissioned
-	// US route is federal at all is a separate and much larger question --
-	// the corpus also holds 15331 features whose "US <n> HIST" refs match
-	// federalRefRe on the leading "US <n>" and are all Federal today, and
-	// Historic 66 is in fact a patchwork of local, state and federal
-	// maintenance. Tracked separately; do not widen this to reach it.
+	// It does not match "US HISTORIC 66": HISTORIC diverges from HIGHWAY at
+	// the third character. Historic designations make no claim at all; see
+	// refClaim.
 	federalWordRefRe = regexp.MustCompile(
 		`^(U\.?S\.?[ -](HIGHWAY|HWY|ROUTE|RTE)[ -]?|U\.S\.[ -]?|INTERSTATE([ -]HIGHWAY)?[ -])[A-Z]?\d`)
 
@@ -123,8 +166,11 @@ var (
 	// only features this whole change moves out of City. The bare ROUTE arm
 	// beside them is itself inert (^ROUTE is 0), so a rule carrying its
 	// domain knowledge ahead of the corpus is the norm here, not an exception.
+	//
+	// "S.R." is the dotted spelling of SR, the state-side twin of the dotted
+	// "U.S." in federalWordRefRe (2 features in Charlotte, "S.R. 1176").
 	stateExplicitRefRe = regexp.MustCompile(
-		`^(SR|SH|STATE[ -](ROUTE|HIGHWAY|HWY|ROAD|RD|RTE)|ROUTE)[ -]?[A-Z]?\d`)
+		`^(SR|S\.R\.|SH|STATE[ -](ROUTE|HIGHWAY|HWY|ROAD|RD|RTE)|ROUTE)[ -]?[A-Z]?\d`)
 
 	// statePostalRefRe matches a generic two-letter postal-code state route
 	// ("CA 84", "CO 2", "MA 9", "OR 99E", "OR-99E"). It is deliberately
@@ -229,26 +275,22 @@ var (
 	//        this type offers — NOT a claim that townships are county
 	//        maintained. Unlike the other three this has ZERO occurrences in
 	//        the ingested corpus (~400 cities); it is recorded here on domain
-	//        knowledge alone. Harmless if wrong: see the note below on why
-	//        County and State are indistinguishable to every published number.
-	// Anything carrying one of these prefixes and a separator is a county
-	// route; no designator shape is required after it. The bare-\d anchor
-	// this replaces missed California's letter designators entirely --
-	// San Diego County's S-routes (CR S21, 1064 features; CR S17, 670;
-	// CR S11, 604), Los Angeles County's N-routes (CR N8, 624), the G/J/E
-	// series (CR G8, 600) -- 9025 features, overwhelmingly highway=primary,
-	// every one landing in City and billing a county arterial to the city's
-	// area, AnnualNeed and FundingGap.
-	//
-	// Matching on the prefix alone rather than enumerating designator shapes
-	// is deliberate, and mirrors spelledCountyRefRe's `CTH[ -]`. A first
-	// attempt requiring [A-Z]?\d still missed 75 further features in three
-	// more shapes -- hyphenated "CR S-40" (16), and letter-only "CR G" (15),
-	// "CR LL" (6), "CR H" -- which is the same trap a fourth shape would
-	// spring later. None of CR/CH/CC/TR is a USPS state code (see
-	// statePostalDeny), so widening cannot shadow a real state route, and
-	// federalRefRe runs earlier in the ladder regardless.
-	countyRefRe = regexp.MustCompile(`^(CR|CH|CC|TR)[ -]`)
+	//        knowledge alone. Close to harmless if wrong: see the note below
+	//        on how little separates County from State.
+	// Anything carrying one of these prefixes, a separator and a designator
+	// is a county route; no designator SHAPE is required, only its first
+	// character. A bare-\d anchor missed California's letter designators
+	// entirely -- San Diego County's S-routes (CR S21, 1064 features; CR
+	// S17, 670; CR S11, 604), Los Angeles County's N-routes (CR N8, 624),
+	// the G/J/E series (CR G8, 600) -- 9025 features, overwhelmingly
+	// highway=primary, every one landing in City and billing a county
+	// arterial to the city's area, AnnualNeed and FundingGap. Requiring
+	// [A-Z]?\d still missed 75 further features in three more shapes --
+	// hyphenated "CR S-40" (16), and letter-only "CR G" (15), "CR LL" (6),
+	// "CR H". None of CR/CH/CC/TR is a USPS state code (see
+	// statePostalDeny), so the open designator cannot shadow a real state
+	// route.
+	countyRefRe = regexp.MustCompile(`^(CR|CH|CC|TR)[ -]+[^ -]`)
 
 	// spelledCountyRefRe matches the county-route forms written out in words,
 	// which no numeric pattern can reach. Wisconsin spells County Trunk
@@ -263,7 +305,7 @@ var (
 	// designator "RD" is followed by a non-letter), while "CO HWY 12" and
 	// "CO RTE 9" match nothing at all -- their three-letter designators fail
 	// that arm -- and fall through the whole ladder into City. One county road
-	// billed to the state, its neighbour billed to the city, for the same
+	// billed to the state, its neighbor billed to the city, for the same
 	// road type.
 	//
 	// Like TR above, this is recorded on domain knowledge and has ZERO
@@ -281,7 +323,7 @@ var (
 	// spelled-out ROAD|HIGHWAY|ROUTE|TRUNK on the COUNTY arm, "CO RD 45" is
 	// County but "County Rd 12" is City, and "CO HWY 12" is County but
 	// "COUNTY HWY 5" is City -- the same "one county road billed to the
-	// state, its neighbour billed to the city" split the CO arm exists to
+	// state, its neighbor billed to the city" split the CO arm exists to
 	// prevent, one level down.
 	//
 	// Measured: every spelling only the shared alternation reaches is ZERO
@@ -325,19 +367,41 @@ var (
 	// designator alternation (all measured ~0 and
 	// carried on domain knowledge).
 	//
-	// What remains open is NOT a spelling gap but a shape gap, and it is
-	// bigger than the LOOP/SPUR one. Every ref rule in this file is
-	// ^-anchored against a prefix, so the classes below reach no rule at all:
-	// foreign national routes ("MEX 45", "CHL 784", ~600 features in the
-	// border bboxes, billed to a US city today), California county
-	// designators written WITHOUT the CR prefix ("S14", "S13", "N5", 65
-	// features at highway=primary, whose CR-prefixed twins are County), bare
-	// NCDOT 1000-series secondary numbers (~94 in Charlotte), and
-	// parenthesized county routes ("(610)", "(709)", 28 features -- the ref
-	// "(623);CR 623" carries both spellings of one road and gets two
-	// different jurisdictions). Do not read this rule, or the ones it names,
-	// as covering any of that.
 	stateWordRefRe = regexp.MustCompile(`^(LOOP|SPUR)[ -]\d`)
+
+	// The shapes below defeat a prefix anchor altogether: a bare designator
+	// with no route-system prefix, or another country's prefix. Each is an
+	// allow list of what the ingested corpus (9,042,805 road features, 407
+	// cities) holds. A bare designator is a local convention, and off a
+	// through road the same shape is a bus stop's or a rest area's label, so
+	// each is read only on through roads (claimsBareRef). It is read in every
+	// state: in the corpus no city outside the cities it was measured in
+	// carries the shape on a through road, and a city added later that does
+	// would see its streets leave city scope.
+
+	// foreignRefRe matches Mexican federal ("MEX 45", "MEX 1D") and
+	// Chihuahua state ("CHIH 174") routes: 152 features in the El Paso and
+	// San Diego bboxes that classified City, billing a Mexican highway to a
+	// US city.
+	foreignRefRe = regexp.MustCompile(`^(MEX|CHIH)[ -]\d`)
+
+	// bureauRefRe matches Bureau of Indian Affairs routes ("BIA 741", Mesa
+	// AZ), which are federal.
+	bureauRefRe = regexp.MustCompile(`^BIA[ -]\d`)
+
+	// bareSecondaryRefRe matches a bare North Carolina secondary-road number
+	// ("1139", "1362"): the NCDOT system of "S.R. 1176", which is State.
+	// Measured: 127 features in Charlotte on secondary, tertiary and
+	// residential roads, 0.5% of its city road area; on through roads no
+	// other corpus city carries the shape.
+	bareSecondaryRefRe = regexp.MustCompile(`^[12]\d{3}$`)
+
+	// parenCountyRefRe matches a designator written in parentheses, the New
+	// Jersey convention for a 600-series county route with no shield:
+	// "(608)", "(S-25)", "(C-2)". Measured: 79 features in New York and five
+	// New Jersey and Pennsylvania cities, 1.0% of New Brunswick's city road
+	// area.
+	parenCountyRefRe = regexp.MustCompile(`^\([A-Z]?-?\d+\)$`)
 
 	// federalOperatorRe matches the federal DOT and the federal highway
 	// agencies. It exists because these strings also satisfy the generic
@@ -360,7 +424,7 @@ var (
 	// Without this they reach isStateOperator's bare-"dot" fallback, because
 	// spacedDOTRe needs a word boundary before "dot" and "fdot" has none, and
 	// classify State -- the exact opposite of what the tag says. The guard
-	// only makes isStateOperator decline them; where they land afterwards is
+	// only makes isStateOperator decline them; where they land afterward is
 	// the ordinary ladder's call: City, except four Jacksonville ways that
 	// carry ref="CR 228" and are County via countyRefRe, which runs ahead of
 	// every operator rule.
@@ -442,12 +506,9 @@ var (
 // check whether the ref convention you are reasoning about also has a spelled
 // or lettered form that no pattern in this file can reach.
 //
-// That class is closed for the ABBREVIATED, LETTERED and fully SPELLED-OUT
-// shapes -- "State Highway 26", "US Highway 12", "Interstate 90" and
-// "County Rd 12" are handled. What is still open is a
-// different axis: refs whose shape defeats the ^-anchor entirely (a leading
-// paren, a foreign country prefix, a bare number with no prefix at all). See the
-// closing paragraphs on stateWordRefRe above before adding a prefix here.
+// Refs whose shape defeats a prefix anchor entirely (a leading paren, a
+// foreign country prefix, a bare number) have their own patterns, above
+// federalOperatorRe.
 // Single letters and lettered supplementals are covered too.
 // A rule requiring TWO letters would send the
 // single-letter conventions to City -- Michigan's "M 5"/"M 1", Nebraska's
@@ -471,10 +532,9 @@ var (
 //	PR (17 features, Houston + San Antonio) — this settles the long-standing
 //	   ambiguity between Texas rural "Private Road" addressing and PRDOT
 //	   Puerto Rico highways: every occurrence is Texas, so these are private
-//	   roads, and no Puerto Rico city is in the set. None of the four buckets
-//	   means "private". State is the least-wrong: it keeps a road the city
-//	   does not maintain out of the city's cohort area and funding gap, which
-//	   City would not.
+//	   roads, and no Puerto Rico city is in the set. The ref reads as a
+//	   state route here, which keeps a road the city does not maintain out
+//	   of the city's cohort area and funding gap, which City would not.
 //	OS (19 features, Jacksonville) — unidentified. Possibly Osceola National
 //	   Forest, which is ~50 mi west of the bbox, but not confidently enough to
 //	   route it federal on 19 features. Left as State until there is evidence.
@@ -487,10 +547,13 @@ var (
 // Worth knowing before agonizing over County vs State vs Federal for a new
 // prefix: ClassifyJurisdiction is consumed as a binary City / not-City gate
 // everywhere it feeds an output (compute.go's filterBufferedByJurisdiction,
-// combined.go). The three non-City buckets are told apart
-// only in compute's progress line. So a choice among them is a labeling
-// choice with no effect on any published number — and a choice to route
-// something to City is the one that moves area, AnnualNeed and FundingGap.
+// combined.go), so a choice to route something to City is the one that moves
+// area, AnnualNeed and FundingGap. The choice among the government buckets
+// is close to a label: beyond compute's progress line it decides only which
+// of two same-class roads keeps the pavement they share (compute's
+// roadOwnerPrecedence). Private is not a label in that sense: it ranks below
+// City there, so between two roads of the same class a private road never
+// takes shared pavement from a city street, and a government road does.
 var statePostalDeny = map[string]bool{
 	"CR": true, // county route
 	"US": true, // federal (handled by federalRefRe; defensive)
@@ -567,9 +630,9 @@ var stateAbbrev = map[string]bool{
 	// reaches the bare-"dot" fallback instead)
 }
 
-// isStateRef reports whether an OSM ref denotes a state route. It assumes
+// isStateRef reports whether one ref element denotes a state route. It assumes
 // federal and county refs have already been ruled out by the caller, and is
-// correct only inside ClassifyJurisdiction's ladder, which does that first.
+// correct only inside refElementClaim, which does that first.
 // Called on its own it misreads county refs: statePostalRefRe's [A-Z]{1,2}
 // arm reads "CO RD 45" as a Colorado state route ("CO" plus the designator
 // "RD"), which the ladder's earlier spelledCountyRefRe check routes to
@@ -745,84 +808,387 @@ func isLocalTransportationAgency(operator string) bool {
 	return !isFederalOperator(operator) && !strings.Contains(operator, "county")
 }
 
-// ClassifyJurisdiction determines road jurisdiction from OSM tags.
-func ClassifyJurisdiction(tags map[string]string) Jurisdiction {
-	// Uppercase the ref so case-insensitive route conventions ("State Route
-	// 26", "Route 9") match the uppercase ref regexes; OSM refs are usually
-	// uppercase already, but mixed case appears in the wild.
-	ref := strings.ToUpper(tags["ref"])
-	highway := tags["highway"]
-	operator := strings.ToLower(tags["operator"])
-	network := strings.ToLower(tags["network"])
-
-	// Federal: interstates and US highways. Checked first so "US"/"I" refs
-	// never fall through to the generic two-letter state-postal match.
-	if federalRefRe.MatchString(ref) || federalWordRefRe.MatchString(ref) {
-		return JurisdictionFederal
-	}
-	if highway == "motorway" || highway == "motorway_link" {
-		return JurisdictionFederal
-	}
-
-	// County refs ("CR 12", "CR S21", "CTH PP") are checked before the generic
-	// state-postal match, which would otherwise misclassify them as a state
-	// route.
-	if countyRefRe.MatchString(ref) || spelledCountyRefRe.MatchString(ref) ||
-		singleLetterCountyRefRe.MatchString(ref) {
-		return JurisdictionCounty
-	}
-
-	// Federal operator ("US Department of Transportation", FHWA). This must
-	// run ahead of the state check: those strings also satisfy the generic
-	// DOT matching in isStateOperator. Merely excluding them there is not
-	// enough — with no rule of their own they would fall all the way through
-	// to JurisdictionCity at the bottom, which is worse than State.
-	if isFederalOperator(operator) || isFederalOperator(network) {
-		return JurisdictionFederal
-	}
-
-	// State: state DOT operator (Caltrans + generic DOTs) or state-route ref.
-	if isStateOperator(operator) || isStateOperator(network) {
-		return JurisdictionState
-	}
-	if isStateRef(ref) {
-		return JurisdictionState
-	}
-	if highway == "trunk" || highway == "trunk_link" {
-		return JurisdictionState
-	}
-
-	// County. highway=secondary is road importance, not ownership: untagged
-	// secondaries are overwhelmingly city arterials, and real county roads
-	// carry a county ref (countyRefRe, above) or a county operator/network.
-	if strings.Contains(operator, "county") || strings.Contains(network, "county") {
-		return JurisdictionCounty
-	}
-
-	return JurisdictionCity
+// classifyInput is the normalized view of a feature's tags that the ladder
+// rules read.
+type classifyInput struct {
+	// refClaim is the jurisdiction the ref tag names, when hasRefClaim.
+	refClaim    Jurisdiction
+	hasRefClaim bool
+	highway     string
+	// operator and network are lower-cased.
+	operator string
+	network  string
+	tags     map[string]string
 }
 
-// isCityOperator reports whether operator names a municipal agency.
+func newClassifyInput(tags map[string]string) classifyInput {
+	in := classifyInput{
+		highway:  tags["highway"],
+		operator: strings.ToLower(tags["operator"]),
+		network:  strings.ToLower(tags["network"]),
+		tags:     tags,
+	}
+	if carriesRouteRef(tags) {
+		in.refClaim, in.hasRefClaim = refClaim(tags["ref"], in.highway)
+	}
+	return in
+}
+
+// claimsRef reports whether the ref names jurisdiction j.
+func (in classifyInput) claimsRef(j Jurisdiction) bool {
+	return in.hasRefClaim && in.refClaim == j
+}
+
+// refClaimStrength orders the jurisdictions a ref can name, strongest first.
+// A road signed for several systems ("US 6;CO 2;CR 14") belongs to the
+// strongest one that signs it.
+var refClaimStrength = []Jurisdiction{
+	JurisdictionForeign,
+	JurisdictionFederal,
+	JurisdictionState,
+	JurisdictionCounty,
+}
+
+// refClaim returns the jurisdiction a ref tag names, if any. OSM joins the
+// designations of a road signed for several routes with ";", so each element
+// is read on its own and the strongest claim wins; the order they are written
+// in carries no meaning. highway is the road class, which gates the bare
+// shapes (claimsBareRef).
+func refClaim(ref, highway string) (Jurisdiction, bool) {
+	claimed := map[Jurisdiction]bool{}
+	for element := range strings.SplitSeq(ref, ";") {
+		if j, ok := refElementClaim(strings.ToUpper(strings.TrimSpace(element)), highway); ok {
+			claimed[j] = true
+		}
+	}
+	for _, j := range refClaimStrength {
+		if claimed[j] {
+			return j, true
+		}
+	}
+	return 0, false
+}
+
+// historicRe matches the historic marker in an upper-cased ref element, as a
+// word of its own: "HIST", "HISTORIC", "HISTORICAL". The letters inside
+// another word ("WHISTLER") are not a marker.
+var historicRe = regexp.MustCompile(`\bHIST(ORIC(AL)?)?\b`)
+
+// refElementClaim returns the jurisdiction one upper-cased ref element names,
+// if any. The order of the checks is part of the rules: federal refs are read
+// first so "US"/"I" never reach the generic two-letter state-postal match, and
+// county refs ("CR 12", "CR S21", "CTH PP") before the state refs, whose
+// postal match would otherwise claim them.
 //
-// Beyond the "city"/"municipal" tokens, it recognises a transportation
-// department whose qualifier is not a state name -- "Columbus Department of
-// Transportation", DC's "District Department of Transportation". Those carry
-// neither token, so without this they would fail isStateOperator's City
-// exclusion and land in the State bucket.
-func isCityOperator(operator string) bool {
-	return strings.Contains(operator, "city") ||
-		strings.Contains(operator, "municipal") ||
-		isLocalTransportationAgency(operator)
+// A historic designation makes no claim. "US 66 HIST", "US 101 HISTORIC" and
+// "US HISTORIC 66" name a decommissioned route, now maintained by a patchwork
+// of local, state and federal owners, so the marker says nothing about who
+// maintains the road and the road is classified on its other elements and
+// tags. Measured: 14,485 features carried a "US <n> ...HIST..." ref and were
+// Federal on its leading "US <n>", 13,303 of them on primary and secondary
+// roads, while the 1,490 spelled "US HISTORIC <n>" never were.
+func refElementClaim(element, highway string) (Jurisdiction, bool) {
+	switch {
+	case element == "", historicRe.MatchString(element):
+		return 0, false
+	case foreignRefRe.MatchString(element):
+		return JurisdictionForeign, true
+	case federalRefRe.MatchString(element), federalWordRefRe.MatchString(element),
+		bureauRefRe.MatchString(element):
+		return JurisdictionFederal, true
+	case countyRefRe.MatchString(element), spelledCountyRefRe.MatchString(element),
+		singleLetterCountyRefRe.MatchString(element):
+		return JurisdictionCounty, true
+	case isStateRef(element):
+		return JurisdictionState, true
+	case !claimsBareRef(highway):
+		return 0, false
+	case bareSecondaryRefRe.MatchString(element):
+		return JurisdictionState, true
+	case parenCountyRefRe.MatchString(element):
+		return JurisdictionCounty, true
+	}
+	return 0, false
 }
 
-// Partition classifies features into jurisdiction buckets.
-func Partition(features []resource.Feature) map[Jurisdiction][]resource.Feature {
-	result := make(map[Jurisdiction][]resource.Feature)
-	for _, f := range features {
-		j := ClassifyJurisdiction(f.Tags)
-		result[j] = append(result[j], f)
+// claimsBareRef reports whether a road of class highway can carry a route
+// designator written with no route-system prefix (bareSecondaryRefRe,
+// parenCountyRefRe). Those shapes were measured on through roads; on anything
+// else a short number is a label for the thing itself, such as a rest area,
+// a bus stop or a service bay.
+func claimsBareRef(highway string) bool {
+	switch strings.TrimSuffix(highway, "_link") {
+	case "primary", "secondary", "tertiary", "residential", "unclassified":
+		return true
 	}
-	return result
+	return false
+}
+
+// notRouteWays lists the highway values of ways for walking and cycling, the
+// sidewalks resource's features.
+var notRouteWays = map[string]bool{
+	"footway": true, "pedestrian": true, "path": true, "steps": true,
+	"corridor": true, "cycleway": true,
+}
+
+// carriesRouteRef reports whether a feature can carry a road route
+// designation. A parking lot or a footway cannot: its ref is a label for the
+// lot or the path ("C-1", "P2", "(12)"), which the route patterns would read
+// as a county or state road. Measured: 96 parking lots left city scope on
+// such a ref.
+func carriesRouteRef(tags map[string]string) bool {
+	return tags["amenity"] != "parking" && !notRouteWays[tags["highway"]]
+}
+
+// accessKind is what one access value says about who may use a way.
+type accessKind int
+
+const (
+	// accessOpen is the public, or no statement at all: yes, designated,
+	// permissive, destination, an empty or an unknown value.
+	accessOpen accessKind = iota
+	// accessClosed is "no": nobody, which says who may not pass and
+	// nothing about who owns the way.
+	accessClosed
+	// accessGroup names the people a way is kept for: it is theirs, not
+	// the public's.
+	accessGroup
+)
+
+// groupAccess lists the access values that keep a way for a named group.
+var groupAccess = map[string]bool{
+	"private": true, "customers": true, "permit": true,
+	"residents": true, "employees": true, "military": true,
+}
+
+// kindOf reads one access value: lower-cased, and a ";" list by its
+// elements. A list is for a group when it names one and nothing open
+// ("private;customers", "no;permit"), closed when it says only "no", and
+// open otherwise.
+func kindOf(value string) accessKind {
+	kind := accessOpen
+	for v := range strings.SplitSeq(value, ";") {
+		switch v = strings.ToLower(strings.TrimSpace(v)); {
+		case v == "":
+		case groupAccess[v]:
+			kind = accessGroup
+		case v == "no":
+			if kind == accessOpen {
+				kind = accessClosed
+			}
+		default:
+			return accessOpen
+		}
+	}
+	return kind
+}
+
+// modeAccess returns the access value that governs a mode of travel: OSM
+// access is a hierarchy, and the most specific tag that is set decides. keys
+// lists the mode's tags from the most specific to the general "access".
+func modeAccess(tags map[string]string, keys ...string) string {
+	for _, key := range keys {
+		if v := strings.TrimSpace(tags[key]); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// opens reports whether any of the mode tags named by keys admits the public
+// by name.
+func opens(tags map[string]string, keys ...string) bool {
+	for _, key := range keys {
+		switch strings.ToLower(strings.TrimSpace(tags[key])) {
+		case "yes", "designated", "permissive", "destination":
+			return true
+		}
+	}
+	return false
+}
+
+// isPrivate reports whether a feature's tags mark it as pavement no
+// government maintains. It reads explicit tags only:
+//
+//   - access. A feature is judged on the mode it is built for: a road or a
+//     parking lot on motor traffic (motorcar, motor_vehicle, vehicle, then
+//     access), a way for walking or cycling on foot traffic (foot, then
+//     access), the most specific tag that is set deciding (modeAccess). It
+//     is private when that access is kept for a group (groupAccess). When
+//     the mode is closed outright ("no"), the general access tag decides: a
+//     group there makes it private, and so does "no" unless a mode tag opens
+//     the way to someone. A busway, a transit mall, a pedestrianized or
+//     bollarded street are closed to cars and public;
+//   - a service road that is not an alley. A driveway, a parking aisle and a
+//     drive-through serve one property, and so, measured, does the service
+//     road with no service tag: in eight Alameda County cities the streets
+//     alone carry 0.93 to 1.21 times the lane-miles each city reports, and
+//     1.03 to 1.81 times with the untagged service roads added. An alley is
+//     the one kind a city commonly maintains.
+//
+// A municipal owner overrides both: a city's permit lot or the drive of its
+// own depot is city pavement (isMunicipalOwner).
+//
+// Measured over the corpus: 5,380,000 of 9,037,726 road features, 45% of
+// road length (nearly all of it highway=service; 112,000 features are
+// residential streets with restricted access), and 119,100 of 490,990
+// parking lots.
+func isPrivate(in classifyInput) bool {
+	if isMunicipalOwner(in) {
+		return false
+	}
+	mode := []string{"motorcar", "motor_vehicle", "vehicle", "access"}
+	if notRouteWays[in.highway] {
+		mode = []string{"foot", "access"}
+	}
+	switch kindOf(modeAccess(in.tags, mode...)) {
+	case accessGroup:
+		return true
+	case accessClosed:
+		// The mode is closed; what the general access tag says about the
+		// way decides. Kept for a group, it is theirs. Closed too, it is
+		// private unless a tag opens it to someone.
+		switch kindOf(in.tags["access"]) {
+		case accessGroup:
+			return true
+		case accessClosed:
+			if !opens(in.tags, "bus", "psv", "foot", "bicycle") {
+				return true
+			}
+		case accessOpen:
+		}
+	case accessOpen:
+	}
+	return in.highway == "service" && strings.ToLower(strings.TrimSpace(in.tags["service"])) != "alley"
+}
+
+// cityCountyRe matches a consolidated city-county ("City and County of San
+// Francisco", "City & County of Honolulu"), which is the municipality.
+var cityCountyRe = regexp.MustCompile(`\bcity (and|&) county of\b`)
+
+// isCountyOperator reports whether a lower-cased operator or network names a
+// county government. A consolidated city-county is the city.
+func isCountyOperator(operator string) bool {
+	return strings.Contains(operator, "county") && !cityCountyRe.MatchString(operator)
+}
+
+// municipalOwnerRe matches an operator that names a municipality as such:
+// "City of Athens", "Town of Colma", "Municipal Services". It is stricter
+// than isCityOperator, whose bare "city" substring is safe where it is used,
+// to keep a city DOT out of the State bucket, but here would keep the
+// customer lot of "Park City Mall" or "Electricity Board" in the city's
+// scope.
+var municipalOwnerRe = regexp.MustCompile(`\b((city|town|village|borough|township) (of|(and|&) county of)|municipal(ity)?)\b`)
+
+// isMunicipalOwner reports whether the tags name a municipality as the
+// feature's operator or owner (operator, owner, ownership=municipal).
+func isMunicipalOwner(in classifyInput) bool {
+	// A local DOT counts only when spelled out: the abbreviated form also
+	// matches any name with the word "dot" in it ("Red Dot Storage").
+	if municipalOwnerRe.MatchString(in.operator) ||
+		(strings.Contains(in.operator, "department of transportation") && isLocalTransportationAgency(in.operator)) {
+		return true
+	}
+	if municipalOwnerRe.MatchString(strings.ToLower(in.tags["owner"])) {
+		return true
+	}
+	// ownership=public and operator:type=government do not say which
+	// government: a state university's or an army base's lot carries them too.
+	return strings.ToLower(strings.TrimSpace(in.tags["ownership"])) == "municipal"
+}
+
+// Rule names one rung of the classification ladder. Tests and the corpus dump
+// read it to tell which rung decided a feature, so that a feature reaching the
+// right bucket through the wrong rung is visible.
+type Rule string
+
+// The ladder's rungs, in the order ClassifyJurisdiction tries them.
+const (
+	RuleForeignRef      Rule = "foreign-ref"
+	RuleFederalRef      Rule = "federal-ref"
+	RuleMotorway        Rule = "motorway"
+	RuleCountyRef       Rule = "county-ref"
+	RuleFederalOperator Rule = "federal-operator"
+	RuleStateOperator   Rule = "state-operator"
+	RuleStateRef        Rule = "state-ref"
+	RuleTrunk           Rule = "trunk"
+	RuleCountyOperator  Rule = "county-operator"
+	RulePrivate         Rule = "private"
+	// RuleDefault is the fallthrough: no rung claimed the feature.
+	RuleDefault Rule = "default"
+)
+
+// ladderRule is one rung: the first whose match reports true decides the
+// feature's jurisdiction.
+type ladderRule struct {
+	name   Rule
+	result Jurisdiction
+	match  func(in classifyInput) bool
+}
+
+// ladder is the ordered rule table. The order is part of the rules:
+//
+//   - a federal ref outranks the motorway class, and both outrank a county
+//     ref, as they did when only a ref's first element was read;
+//   - the federal operator comes before the state operator, because "US
+//     Department of Transportation" also satisfies the generic DOT matching in
+//     isStateOperator, and with no rung of its own it would fall through to
+//     City;
+//   - the county operator comes after the state rungs. highway=secondary is
+//     road importance, not ownership: untagged secondaries are overwhelmingly
+//     city arterials, and real county roads carry a county ref or a county
+//     operator/network;
+//   - private comes last, so it takes only what would otherwise be billed to
+//     the city: an express lane closed to general traffic stays with its
+//     motorway.
+var ladder = []ladderRule{
+	{RuleForeignRef, JurisdictionForeign, func(in classifyInput) bool {
+		return in.claimsRef(JurisdictionForeign)
+	}},
+	{RuleFederalRef, JurisdictionFederal, func(in classifyInput) bool {
+		return in.claimsRef(JurisdictionFederal)
+	}},
+	{RuleMotorway, JurisdictionFederal, func(in classifyInput) bool {
+		return in.highway == "motorway" || in.highway == "motorway_link"
+	}},
+	{RuleCountyRef, JurisdictionCounty, func(in classifyInput) bool {
+		return in.claimsRef(JurisdictionCounty)
+	}},
+	{RuleFederalOperator, JurisdictionFederal, func(in classifyInput) bool {
+		return isFederalOperator(in.operator) || isFederalOperator(in.network)
+	}},
+	{RuleStateOperator, JurisdictionState, func(in classifyInput) bool {
+		return isStateOperator(in.operator) || isStateOperator(in.network)
+	}},
+	{RuleStateRef, JurisdictionState, func(in classifyInput) bool {
+		return in.claimsRef(JurisdictionState)
+	}},
+	{RuleTrunk, JurisdictionState, func(in classifyInput) bool {
+		return in.highway == "trunk" || in.highway == "trunk_link"
+	}},
+	{RuleCountyOperator, JurisdictionCounty, func(in classifyInput) bool {
+		return isCountyOperator(in.operator) || isCountyOperator(in.network)
+	}},
+	{RulePrivate, JurisdictionPrivate, isPrivate},
+}
+
+// ClassifyJurisdiction determines who maintains a feature from its OSM tags.
+func ClassifyJurisdiction(tags map[string]string) Jurisdiction {
+	j, _ := Classify(tags)
+	return j
+}
+
+// Classify is ClassifyJurisdiction that also names the rung that decided: the
+// first ladder rule that matches, or RuleDefault with JurisdictionCity when
+// none does.
+func Classify(tags map[string]string) (Jurisdiction, Rule) {
+	in := newClassifyInput(tags)
+	for _, r := range ladder {
+		if r.match(in) {
+			return r.result, r.name
+		}
+	}
+	return JurisdictionCity, RuleDefault
 }
 
 // Summary returns feature counts per jurisdiction.
@@ -832,4 +1198,17 @@ func Summary(features []resource.Feature) map[Jurisdiction]int {
 		counts[ClassifyJurisdiction(f.Tags)]++
 	}
 	return counts
+}
+
+// isCityOperator reports whether operator names a municipal agency.
+//
+// Beyond the "city"/"municipal" tokens, it recognizes a transportation
+// department whose qualifier is not a state name -- "Columbus Department of
+// Transportation", DC's "District Department of Transportation". Those carry
+// neither token, so without this they would fail isStateOperator's City
+// exclusion and land in the State bucket.
+func isCityOperator(operator string) bool {
+	return strings.Contains(operator, "city") ||
+		strings.Contains(operator, "municipal") ||
+		isLocalTransportationAgency(operator)
 }

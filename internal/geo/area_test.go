@@ -2,26 +2,83 @@ package geo
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
+
+	"github.com/peterstace/simplefeatures/geom"
 )
 
-// TestPointsInBoundary: a point inside a polygon, one outside it, and one in
+// TestBoundaryPointsInside: a point inside a polygon, one outside it, and one in
 // a multipolygon's hole-free second part; a boundary that does not parse is
 // an error, not "all outside".
-func TestPointsInBoundary(t *testing.T) {
+func TestBoundaryPointsInside(t *testing.T) {
 	mp := `{"type":"MultiPolygon","coordinates":[
 		[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]],
 		[[[-122.3,37.5],[-122.2,37.5],[-122.2,37.6],[-122.3,37.6],[-122.3,37.5]]]]}`
-	got, err := PointsInBoundary(mp, [][2]float64{{-122.45, 37.55}, {-122.35, 37.55}, {-122.25, 37.55}})
+	b, err := PrepareBoundary(mp)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := b.PointsInside([][2]float64{{-122.45, 37.55}, {-122.35, 37.55}, {-122.25, 37.55}})
 	if want := []bool{true, false, true}; len(got) != 3 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
-		t.Errorf("PointsInBoundary = %v, want %v", got, want)
+		t.Errorf("PointsInside = %v, want %v", got, want)
 	}
-	if _, err := PointsInBoundary(`{"type":"Polygon"`, [][2]float64{{0, 0}}); err == nil {
-		t.Error("an unparsable boundary must be an error")
+	for name, gj := range map[string]string{"unparsable": `{"type":"Polygon"`, "absent": ""} {
+		if _, err := PrepareBoundary(gj); !errors.Is(err, ErrNoClipBoundary) {
+			t.Errorf("%s boundary: err = %v, want ErrNoClipBoundary", name, err)
+		}
+	}
+}
+
+// TestBoundaryPointsInside_MatchesExactTest: on a boundary with a hole, a notch
+// and a second part, every point gets the answer geom.Intersects gives it,
+// whether it is clear of the boundary (the ray cast), on an edge or a vertex,
+// or level with a vertex so that its ray passes through one. An invalid
+// boundary (a bow tie) gets the same answers, from the exact test alone.
+func TestBoundaryPointsInside_MatchesExactTest(t *testing.T) {
+	boundaries := map[string]string{
+		"valid": `{"type":"MultiPolygon","coordinates":[
+			[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.45,37.55],[-122.5,37.6],[-122.5,37.5]],
+			 [[-122.48,37.51],[-122.46,37.51],[-122.46,37.53],[-122.48,37.53],[-122.48,37.51]]],
+			[[[-122.3,37.5],[-122.2,37.5],[-122.25,37.6],[-122.3,37.5]]]]}`,
+		"invalid": `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.6],[-122.4,37.5],[-122.5,37.6],[-122.5,37.5]]]}`,
+	}
+	for name, gj := range boundaries {
+		t.Run(name, func(t *testing.T) {
+			var pts [][2]float64
+			// A lattice over the boundary and beyond it, whose rows include
+			// the latitudes of its vertices and whose points include some of
+			// its vertices and points of its edges.
+			for i := range 71 {
+				for j := range 31 {
+					pts = append(pts, [2]float64{-122.55 + 0.005*float64(i), 37.48 + 0.005*float64(j)})
+				}
+			}
+			pts = append(pts, [2]float64{-122.45, 37.55}, [2]float64{-122.47, 37.51}, [2]float64{-122.425, 37.575})
+			prepared, err := PrepareBoundary(gj)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := prepared.PointsInside(pts)
+			proj, boundary := prepared.Proj, prepared.Geom
+			if valid := boundary.Validate() == nil; valid != (name == "valid") {
+				t.Fatalf("boundary valid = %v", valid)
+			}
+			in := 0
+			for i, p := range pts {
+				want := geom.Intersects(projectedPoint(p, proj).AsGeometry(), boundary)
+				if got[i] != want {
+					t.Errorf("PointsInside(%v) = %v, want %v", p, got[i], want)
+				}
+				if want {
+					in++
+				}
+			}
+			if in == 0 || in == len(pts) {
+				t.Fatalf("%d of %d points inside: the lattice does not test both answers", in, len(pts))
+			}
+		})
 	}
 }
 

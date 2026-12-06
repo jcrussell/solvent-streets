@@ -3,6 +3,7 @@ package geo
 import (
 	"context"
 	"math"
+	"sync/atomic"
 	"testing"
 
 	"github.com/peterstace/simplefeatures/geom"
@@ -10,7 +11,7 @@ import (
 
 // wigglyBoundary is a many-vertex MultiPolygon shaped like a real city
 // limit: a ring whose radius wanders (so its edge passes through hundreds of
-// hexes, enough for ClipHexesToBoundaryLocal's quadtree to split many
+// hexes, enough for ClipHexes's quadtree to split many
 // times), with a hole (interior water) and a detached island.
 func wigglyBoundary() geom.Geometry {
 	ring := func(cx, cy, r, amp float64, n int, reverse bool) geom.LineString {
@@ -35,21 +36,25 @@ func wigglyBoundary() geom.Geometry {
 	return geom.NewMultiPolygon([]geom.Polygon{main, island}).AsGeometry()
 }
 
-// TestClipHexesToBoundaryLocal_MatchesClipHexesToBoundary pins the localized
-// clip to the one compute stores results on: the same hexes, in the same
+// TestClipHexes_MatchesWholeClip pins the localized clip to the clip
+// against the whole boundary (clipHexesWhole): the same hexes, in the same
 // order, with the same clipped areas (to rounding), over a boundary with
 // concave wiggles, a hole and an island, so every path runs: interior keep,
 // exterior drop (outside, in the hole, between the parts), and straddling
 // hexes clipped through several quadtree levels.
-func TestClipHexesToBoundaryLocal_MatchesClipHexesToBoundary(t *testing.T) {
+func TestClipHexes_MatchesWholeClip(t *testing.T) {
 	boundary := wigglyBoundary()
 	hexes := HexGrid(-2500, -2500, 3400, 2500, 60)
 	ctx := context.Background()
-	want := ClipHexesToBoundary(ctx, hexes, boundary, nil)
-	got := ClipHexesToBoundaryLocal(ctx, hexes, boundary)
+	want := NewBoundary(boundary).clipHexesWhole(ctx, hexes, nil)
+	var counter atomic.Int64
+	got := NewBoundary(boundary).ClipHexes(ctx, hexes, &counter)
+	if n := counter.Load(); n != int64(len(hexes)) {
+		t.Errorf("counter = %d, want one count for each of the %d hexes", n, len(hexes))
+	}
 
 	if len(got) != len(want) {
-		t.Fatalf("local clip kept %d hexes, ClipHexesToBoundary %d", len(got), len(want))
+		t.Fatalf("local clip kept %d hexes, the whole clip %d", len(got), len(want))
 	}
 	straddling := 0
 	for i := range want {
@@ -71,22 +76,22 @@ func TestClipHexesToBoundaryLocal_MatchesClipHexesToBoundary(t *testing.T) {
 	}
 }
 
-// TestClipHexesToBoundaryLocal_Canceled returns nothing rather than a
+// TestClipHexes_Canceled returns nothing rather than a
 // partial grid when the context is already canceled.
-func TestClipHexesToBoundaryLocal_Canceled(t *testing.T) {
+func TestClipHexes_Canceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got := ClipHexesToBoundaryLocal(ctx, HexGrid(-2500, -2500, 3400, 2500, 60), wigglyBoundary()); len(got) != 0 {
+	if got := NewBoundary(wigglyBoundary()).ClipHexes(ctx, HexGrid(-2500, -2500, 3400, 2500, 60), nil); len(got) != 0 {
 		t.Errorf("canceled clip returned %d hexes, want none", len(got))
 	}
 }
 
-// TestClipHexesToBoundaryLocal_InvalidBoundaryMatches: an invalid boundary
-// (here two overlapping holes) would flip whole interior hexes under the
-// local clip's ray-cast parity test, so it takes ClipHexesToBoundary and the
-// grid matches the one compute stored results on. Peer review found 16 of
+// TestClipHexes_InvalidBoundaryMatches: an invalid boundary (here two
+// overlapping holes) would flip whole interior hexes under the local clip's
+// ray-cast parity test, so it takes the whole clip (clipHexesWhole), which
+// decides each hex by geom.Intersects. Peer review found 16 of
 // the 407 release boundaries invalid.
-func TestClipHexesToBoundaryLocal_InvalidBoundaryMatches(t *testing.T) {
+func TestClipHexes_InvalidBoundaryMatches(t *testing.T) {
 	square := func(x0, y0, x1, y1 float64, cw bool) geom.LineString {
 		c := []float64{x0, y0, x1, y0, x1, y1, x0, y1, x0, y0}
 		if cw {
@@ -104,10 +109,10 @@ func TestClipHexesToBoundaryLocal_InvalidBoundaryMatches(t *testing.T) {
 	}
 	hexes := HexGrid(-2500, -2500, 2500, 2500, 60)
 	ctx := context.Background()
-	want := ClipHexesToBoundary(ctx, hexes, boundary, nil)
-	got := ClipHexesToBoundaryLocal(ctx, hexes, boundary)
+	want := NewBoundary(boundary).clipHexesWhole(ctx, hexes, nil)
+	got := NewBoundary(boundary).ClipHexes(ctx, hexes, nil)
 	if len(got) != len(want) {
-		t.Fatalf("local clip kept %d hexes, ClipHexesToBoundary %d", len(got), len(want))
+		t.Fatalf("ClipHexes kept %d hexes, the whole clip %d", len(got), len(want))
 	}
 	for i := range want {
 		if got[i].ID != want[i].ID {

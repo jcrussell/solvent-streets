@@ -39,7 +39,7 @@ func line(tags map[string]string, pts ...[2]float64) resource.Feature {
 
 func testProj() *geo.UTMProjector { return geo.NewUTMProjector(lonB, latB) }
 
-func metres(p *geo.UTMProjector, a, b [2]float64) float64 {
+func meters(p *geo.UTMProjector, a, b [2]float64) float64 {
 	ax, ay := p.ToProjected(a[0], a[1])
 	bx, by := p.ToProjected(b[0], b[1])
 	return math.Hypot(ax-bx, ay-by)
@@ -58,7 +58,7 @@ func TestBuildGraph_SharedVertexJoinsWays(t *testing.T) {
 	a, _ := nearestLonLat(g, lonA, latA)
 	c, _ := nearestLonLat(g, lonC, latC)
 	dist, src := shortestFrom(g, []int{a})
-	want := (metres(p, [2]float64{lonA, latA}, [2]float64{lonB, latB}) + metres(p, [2]float64{lonB, latB}, [2]float64{lonC, latC})) / (40 / 3.6)
+	want := (meters(p, [2]float64{lonA, latA}, [2]float64{lonB, latB}) + meters(p, [2]float64{lonB, latB}, [2]float64{lonC, latC})) / (40 / 3.6)
 	if math.Abs(dist[c]-want) > 1e-6 || src[c] != 0 {
 		t.Errorf("A→C = %v s via source %d, want %v s via 0", dist[c], src[c], want)
 	}
@@ -72,7 +72,7 @@ func TestBuildGraph_MaxspeedBeatsClass(t *testing.T) {
 	a, _ := nearestLonLat(g, lonA, latA)
 	b, _ := nearestLonLat(g, lonB, latB)
 	dist, _ := shortestFrom(g, []int{a})
-	want := metres(p, [2]float64{lonA, latA}, [2]float64{lonB, latB}) / (25 * mphToKmh / 3.6)
+	want := meters(p, [2]float64{lonA, latA}, [2]float64{lonB, latB}) / (25 * mphToKmh / 3.6)
 	if math.Abs(dist[b]-want) > 1e-6 {
 		t.Errorf("cost = %v, want %v (25 mph, not the 40 km/h class default)", dist[b], want)
 	}
@@ -126,17 +126,6 @@ func TestBuildGraph_IslandUnreachableAndSnapRadius(t *testing.T) {
 	}
 }
 
-func TestPreferredRoads(t *testing.T) {
-	osm := resource.Feature{ID: "o", SourceAPI: "overpass"}
-	gis := resource.Feature{ID: "g", SourceAPI: "arcgis"}
-	if got, label := PreferredRoads([]resource.Feature{gis, osm, gis}); len(got) != 1 || got[0].ID != "o" || label != "overpass" {
-		t.Errorf("mixed sources: got %v (%s), want only the overpass row", got, label)
-	}
-	if got, label := PreferredRoads([]resource.Feature{gis, gis}); len(got) != 2 || label != "all" {
-		t.Errorf("arcgis-only: got %v (%s), want both rows", got, label)
-	}
-}
-
 func TestComputeCoverage(t *testing.T) {
 	p := testProj()
 	g := BuildGraph(context.Background(), []resource.Feature{
@@ -177,7 +166,7 @@ func TestComputeCoverage(t *testing.T) {
 		t.Errorf("near-a = %+v, want ~%v s (turnout + 20 m) from facility 0", na, wantA)
 	}
 	// near-d snaps ~20 m short of D on B→D: travel stops at the snapped point.
-	wantD := spec.TurnoutS + (metres(p, [2]float64{lonA, latA}, [2]float64{lonB, latB})+metres(p, [2]float64{lonB, latB}, [2]float64{lonD, latD})-20)/v
+	wantD := spec.TurnoutS + (meters(p, [2]float64{lonA, latA}, [2]float64{lonB, latB})+meters(p, [2]float64{lonB, latB}, [2]float64{lonD, latD})-20)/v
 	if nd := byID["near-d"]; math.Abs(nd.Seconds-wantD) > 0.1 {
 		t.Errorf("near-d = %v s, want ~%v", nd.Seconds, wantD)
 	}
@@ -402,7 +391,7 @@ func freewayBesideStreet(t *testing.T) (g *Graph, p *geo.UTMProjector, wx, wy, e
 	return g, p, wx, wy, ex, ey, math.Hypot(ex-wx, ey-wy)
 }
 
-// TestComputeCoverage_HexBesideFreewayTimedViaStreet: a hex centre 5 m from a
+// TestComputeCoverage_HexBesideFreewayTimedViaStreet: a hex center 5 m from a
 // one-way motorway and 15 m from a residential street is timed along the
 // street. Snapped onto the carriageway it could only be reached in the
 // motorway's direction of travel, i.e. by looping round through both ramps.
@@ -509,8 +498,8 @@ func TestBuildGraph_ClosedWaysLeftOut(t *testing.T) {
 }
 
 // TestComputeCoverage_ClippedHexRoutesFromItsPart:
-// a hex clipped to the boundary whose lattice centre fell outside is routed
-// from a point on what remains of it, not from the centre. Here the centre
+// a hex clipped to the boundary whose lattice center fell outside is routed
+// from a point on what remains of it, not from the center. Here the center
 // sits beside the street 250 m along from the station, while the clipped
 // part sits beside the station itself.
 func TestComputeCoverage_ClippedHexRoutesFromItsPart(t *testing.T) {
@@ -530,7 +519,7 @@ func TestComputeCoverage_ClippedHexRoutesFromItsPart(t *testing.T) {
 		t.Fatalf("hexes = %+v, want the sliver", cov.Hexes)
 	}
 	if travel := cov.Hexes[0].Seconds - spec.TurnoutS; travel > 2 {
-		t.Errorf("sliver travel = %.1f s, want ~0 (routed from its part beside the station, not its centre 250 m along)", travel)
+		t.Errorf("sliver travel = %.1f s, want ~0 (routed from its part beside the station, not its center 250 m along)", travel)
 	}
 }
 
@@ -587,7 +576,7 @@ func nearestLonLat(g *Graph, lon, lat float64) (int, bool) {
 }
 
 // shortestFrom runs g.ShortestFromSeeds with every source vertex starting at
-// zero, source i labelled i.
+// zero, source i labeled i.
 func shortestFrom(g *Graph, sources []int) (dist []float64, src []int) {
 	seeds := make([]Seed, 0, len(sources))
 	for i, s := range sources {
@@ -643,7 +632,7 @@ func TestPartsInside(t *testing.T) {
 	}
 }
 
-// TestComputeCoverage_HexTimedByFirstRoadInside: a hex whose centre sits 3 m
+// TestComputeCoverage_HexTimedByFirstRoadInside: a hex whose center sits 3 m
 // from the dead end of a long driveway, joined to the street only at the far
 // end, is timed by the street running through the hex, not by the driveway's
 // end (reached only by driving to the far end and back along it).

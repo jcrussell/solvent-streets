@@ -13,13 +13,13 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
-// Snap radii. A hex centre or a facility more than this far from any road
+// Snap radii. A hex center or a facility more than this far from any road
 // segment is treated as off-network rather than snapped to something far
 // away. Distances are to the nearest point ALONG a segment, not to its
 // vertices, so a long straight road with sparse vertices still reaches the
 // hexes it passes through.
 const (
-	// HexSnapM bounds how far a hex centre may be from the nearest road; at
+	// HexSnapM bounds how far a hex center may be from the nearest road; at
 	// the default 100 m hex edge every hex that holds any road is within
 	// reach, and an empty hex (water, open space) is left unpainted.
 	HexSnapM = 300.0
@@ -80,14 +80,14 @@ type edge struct {
 // avoids (see SnapWhere).
 type segment struct {
 	a, c      int
-	length    float64 // metres
+	length    float64 // meters
 	mps       float64
 	fwd, back bool
 	motorway  bool
 }
 
 // Snap is a position on the network: the point at fraction T (0 at the
-// segment's a end, 1 at its c end) along segment Seg, Dist metres from the
+// segment's a end, 1 at its c end) along segment Seg, Dist meters from the
 // query point.
 type Snap struct {
 	Seg  int
@@ -103,26 +103,7 @@ type Seed struct {
 	Source int
 }
 
-// PreferredRoads picks the road rows the graph is built from: the Overpass
-// rows when any exist, else everything (an ArcGIS-only city). A city that
-// ingested both sources holds two complete networks of the same streets whose
-// vertices never coincide; mixing them would yield two disjoint graphs, with
-// a hex snapped to one and a station to the other unreachable. Returns the
-// chosen rows and the source label used.
-func PreferredRoads(roads []resource.Feature) ([]resource.Feature, string) {
-	var osm []resource.Feature
-	for _, r := range roads {
-		if r.SourceAPI == resource.SourceOverpass {
-			osm = append(osm, r)
-		}
-	}
-	if len(osm) > 0 {
-		return osm, resource.SourceOverpass
-	}
-	return roads, "all"
-}
-
-// WithRoutingRoads extends the city's chosen road rows (PreferredRoads) with
+// WithRoutingRoads extends the city's chosen road rows (resource.PreferredRoads) with
 // the routing roads around it (resource.RoutingRoads, fetched
 // resource.ServiceAreaPadM beyond the boundary bbox), so a station outside the
 // city is routed in over the roads between. A routing road the city's rows
@@ -204,7 +185,7 @@ func (b *graphBuilder) node(xy geom.XY) int {
 }
 
 // addLine adds one edge per consecutive vertex pair of seq, costed at mps
-// metres per second, in the allowed direction(s); motorway marks the
+// meters per second, in the allowed direction(s); motorway marks the
 // segments as carriageway for snapping.
 func (b *graphBuilder) addLine(seq geom.Sequence, mps float64, fwd, back, motorway bool) {
 	g := b.g
@@ -363,7 +344,7 @@ func isMotorway(tags map[string]string) bool {
 func (g *Graph) NodeCount() int { return len(g.xs) }
 
 // Nearest returns the vertex closest to the projected point (x, y) within
-// maxDist metres, or false when none is that close.
+// maxDist meters, or false when none is that close.
 func (g *Graph) Nearest(x, y, maxDist float64) (int, bool) {
 	g.indexOnce.Do(func() {
 		pts := make([]geom.Geometry, len(g.xs))
@@ -385,14 +366,14 @@ func (g *Graph) Nearest(x, y, maxDist float64) (int, bool) {
 	return best, best >= 0
 }
 
-// squareAround is the envelope of half-side d centred on (x, y): the R-tree
+// squareAround is the envelope of half-side d centered on (x, y): the R-tree
 // prefilter for a radius-d search.
 func squareAround(x, y, d float64) geom.Envelope {
 	return geom.NewEnvelope(geom.XY{X: x - d, Y: y - d}, geom.XY{X: x + d, Y: y + d})
 }
 
 // snapCandidates returns the nearest position on every segment within
-// maxDist metres (true distance, not the search square) of (x, y).
+// maxDist meters (true distance, not the search square) of (x, y).
 func (g *Graph) snapCandidates(x, y, maxDist float64) []Snap {
 	if g.segIndex == nil || g.segIndex.Len() == 0 {
 		return nil
@@ -585,7 +566,7 @@ func (g *Graph) SnapComponentSize(s Snap) int {
 	return g.ComponentSize(g.segs[s.Seg].a)
 }
 
-// snapEps is the along-segment distance (metres) under which a snapped
+// snapEps is the along-segment distance (meters) under which a snapped
 // position is treated as sitting on the segment's end vertex.
 const snapEps = 1e-6
 

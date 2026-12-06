@@ -14,13 +14,40 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
 // InputBoundary is the input key of the city's boundary. Every other input
 // key is a features resource_type, spelled exactly as resource.Type stores it
-// ("roads", "facility-fire", "layer-census-blocks").
+// ("roads", "facility-fire", "layer-census-blocks"), or the stored values of
+// one feature attribute (AttributeInput: "attr:roads:width").
 const InputBoundary = "boundary"
+
+// producerAttributes is the feature attributes a pavement resource's compute
+// reads, and so the attribute inputs of that producer and of the combined
+// pass. An attribute that is stored but that no producer reads is not here:
+// importing it must make nothing stale.
+var producerAttributes = map[resource.Type][]string{
+	resource.TypeRoads: {featattr.Width},
+}
+
+// ProducerAttributes returns the feature attributes rt's compute reads, the
+// ones its runs record the digest of. Compute reads an attribute only when
+// it is listed here, so it never reads one whose change would not make its
+// results stale.
+func ProducerAttributes(rt resource.Type) []string {
+	return slices.Clone(producerAttributes[rt.Bare()])
+}
+
+// attributeInputs returns the input keys of the attributes rt's compute reads.
+func attributeInputs(rt resource.Type) []string {
+	var out []string
+	for _, attribute := range producerAttributes[rt] {
+		out = append(out, AttributeInput(rt, attribute))
+	}
+	return out
+}
 
 // Producer names that are not a resource type. A pavement compute's producer
 // is its resource.Type ("roads", ...) and the combined pass's is
@@ -39,8 +66,11 @@ func ServiceProducer(service string) string { return producerServicePrefix + ser
 // producer depends on: producers record these digests with their run, and
 // the coherence check compares them with the current ones.
 //
-//   - roads / parking / sidewalks: the boundary and that resource's features;
-//   - combined: the boundary and every pavement resource (resource.All);
+//   - roads / parking / sidewalks: the boundary, that resource's features
+//     and the feature attributes its compute reads (producerAttributes: a
+//     road's measured width);
+//   - combined: the boundary and every pavement resource (resource.All),
+//     each with those attributes;
 //   - service:<name>: the boundary, the roads it routes over (the city's
 //     and the routing roads around it) and the service's facilities;
 //   - census: the boundary and the census blocks.
@@ -51,6 +81,9 @@ func ProducerInputs(producer string) []string {
 		for _, r := range resource.All {
 			out = append(out, string(r.Type()))
 		}
+		for _, r := range resource.All {
+			out = append(out, attributeInputs(r.Type())...)
+		}
 		return out
 	case producer == ProducerCensus:
 		return []string{InputBoundary, string(resource.TypeCensusBlocks)}
@@ -60,7 +93,7 @@ func ProducerInputs(producer string) []string {
 	}
 	for _, r := range resource.All {
 		if producer == string(r.Type()) {
-			return []string{InputBoundary, producer}
+			return append([]string{InputBoundary, producer}, attributeInputs(r.Type())...)
 		}
 	}
 	return nil

@@ -24,5 +24,5 @@ out geom;`, OverpassTimeoutS, bbox[0], bbox[1], bbox[2], bbox[3])
 }
 
 func (s *Sidewalk) BufferFeaturesPaired(ctx context.Context, features []Feature, proj geo.Projector) []BufferedFeature {
-	return bufferFeaturesPaired(ctx, features, proj, geo.InferSidewalkWidth)
+	return bufferFeaturesPaired(ctx, features, proj, func(f Feature) float64 { return geo.InferSidewalkWidth(f.Tags) })
 }

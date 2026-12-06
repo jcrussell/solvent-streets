@@ -213,10 +213,11 @@ func computeCity(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fact
 // computeSteps runs the per-resource passes, the combined pass and the
 // best-effort metric producers for one city, all into draft.
 func computeSteps(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Factory, draft *db.Draft) error {
-	// Build the clipped hex grid once per city and share it across the
-	// three per-resource passes and the combined pass — the grid
-	// depends only on (boundary, hex edge) and is identical for all
-	// four, so building it per pass would be wasted work. If it can't be
+	// Prepare the boundary and build the clipped hex grid once per city
+	// and share them across the three per-resource passes, the combined
+	// pass and the metric producers — both depend only on (boundary, hex
+	// edge) and are identical for every pass, so building them per pass
+	// would be wasted work. If it can't be
 	// built (missing boundary, DB error, ...) every pass would fail
 	// the same way, so surface it once and skip the city rather than
 	// re-running the identical failure three times.
@@ -242,45 +243,26 @@ func computeSteps(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fac
 		return resErr
 	}
 	// Any OTHER per-resource failure is reported but must not skip
-	// the combined pass. forEachResource returns those errors (so
-	// the run exits non-zero), and an early return here would
-	// silently drop the combined paved-area row for every city
-	// where one resource failed — leaving the export with no
-	// cross-resource total.
-	// A failed combined pass is fatal to the RUN, exactly like a
-	// failed per-resource pass. Warning and returning resErr would
-	// not do: resErr is nil whenever all three resources succeeded,
-	// so any other failure (a locked database, a boundary read
-	// error, a store write error) would exit 0. ForEachCity
-	// propagates that nil either way: it short-circuits single-city
-	// configs with a bare return, and a nil return marks the
-	// multi-city loop as having seen a result. `pvmt all compute &&
-	// pvmt export` would then publish a site whose cross-resource
-	// paved-area total was the previous run's, or absent — the
-	// "sail on and publish" failure 336c1cd set out to prevent.
+	// what follows. forEachResource returns those errors (so the run
+	// exits non-zero), and an early return here would drop the
+	// combined paved-area row, the service coverage and the
+	// population of every city where one resource failed.
 	//
-	// Joining also covers cancellation, including DeadlineExceeded,
-	// with no special case. No Warnf here: the returned error is
-	// printed by the top-level runner, so warning as well would
-	// print it twice.
-	if err := compute.RunCombined(ctx, cf, grid, draft); err != nil {
-		// Do NOT join when resErr is ErrNoResults. That sentinel is
-		// matched ahead of the generic arm by both ForEachCity
-		// (which files it under skippedEmpty, not errs, so a
-		// multi-city run still exits 0) and exitCode (which maps it
-		// to a silent 3). Joining would let "every resource was
-		// empty" swallow a real combined-pass failure — the exact
-		// masking the join exists to prevent. The combined error is
-		// the more serious signal, so it wins outright.
-		if errors.Is(resErr, cmdutil.ErrNoResults) {
-			return err
-		}
-		return errors.Join(resErr, err)
-	}
-	// Service coverage and population ride along best-effort after
-	// the pavement passes, on the same shared grid (see
-	// runOptionalStep).
+	// The combined pass is a required step: its failure is fatal to
+	// the RUN, like a failed per-resource pass, and is joined into
+	// the result (see runOptionalSteps, which also keeps "every
+	// resource was empty" from swallowing it). Otherwise `pvmt all
+	// compute && pvmt export` would publish a site whose
+	// cross-resource paved-area total was the previous run's, or
+	// absent. It does not stop the steps after it: service coverage
+	// and population do not read the combined total, and a city
+	// whose combined pass failed still gets them. Those two ride
+	// along best-effort. All three run on the shared grid. Like any
+	// required step, a failed combined pass is warned about where it
+	// happens, among the steps' output, and named again in the final
+	// error.
 	return runOptionalSteps(resErr, ios, []optionalStep{
+		{label: "combined compute", required: true, fn: func() error { return compute.RunCombined(ctx, cf, grid, draft) }},
 		{label: servicescmd.DefaultService + " compute", fn: func() error {
 			return servicescmd.RunComputeForCity(ctx, cf, servicescmd.DefaultService, grid, draft)
 		}},

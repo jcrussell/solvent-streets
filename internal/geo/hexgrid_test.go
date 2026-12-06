@@ -81,21 +81,6 @@ func TestHexGrid_DegenerateInputsReturnNil(t *testing.T) {
 	}
 }
 
-func TestComputeHexCoverageByGroup_LenMismatchReturnsEmpty(t *testing.T) {
-	// geoms and labels must be parallel; a mismatch would panic on labels[id].
-	// The guard must return an empty (non-nil) map instead.
-	hexes := HexGrid(0, 0, 100, 100, 50)
-	geoms := []geom.Geometry{makeRect(0, 0, 50, 50), makeRect(50, 50, 100, 100)}
-	labels := []string{"only-one"} // len 1 != len 2
-	got := ComputeHexCoverageByGroup(context.Background(), hexes, geoms, labels, nil)
-	if got == nil {
-		t.Fatal("expected non-nil empty map, got nil")
-	}
-	if len(got) != 0 {
-		t.Errorf("expected empty map for mismatched lengths, got %d entries", len(got))
-	}
-}
-
 func TestComputeHexStats_NoIntersection(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	// Index a geometry far away
@@ -167,11 +152,11 @@ func TestComputeHexStats_KeepsSubHundredSqMHexes(t *testing.T) {
 	}
 }
 
-func TestClipHexesToBoundary(t *testing.T) {
+func TestClipHexes(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	// Boundary covers only part of the hex grid
 	boundary := makeRect(50, 50, 250, 250)
-	clipped := ClipHexesToBoundary(context.Background(), hexes, boundary, nil)
+	clipped := NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil)
 	if len(clipped) == 0 {
 		t.Error("expected some hexes after clipping")
 	}
@@ -212,46 +197,43 @@ func TestComputeHexStats_SkipsZeroAreaHex(t *testing.T) {
 	}
 }
 
-// Without a usable boundary the lattice comes back whole, with an error the
-// caller can tell apart (ErrNoClipBoundary) and warn about.
-func TestClipHexesToBoundaryGeoJSON_NoUsableBoundary(t *testing.T) {
+// A boundary that is absent or does not parse is an error the caller can tell
+// apart (ErrNoClipBoundary) and warn about; a usable one clips the lattice.
+func TestPrepareBoundaryIn_NoUsableBoundary(t *testing.T) {
 	proj := NewUTMProjector(-122.45, 37.55)
 	lattice := CityLattice(proj, [4]float64{37.5, -122.5, 37.6, -122.4}, 500)
 	if len(lattice) == 0 {
 		t.Fatal("empty lattice")
 	}
 	for name, gjson := range map[string]string{"none stored": "", "unparseable": `{"type":"Polygon","coordinates":`} {
-		got, err := ClipHexesToBoundaryGeoJSON(context.Background(), lattice, gjson, proj, nil)
-		if !errors.Is(err, ErrNoClipBoundary) {
+		if _, err := PrepareBoundaryIn(gjson, proj); !errors.Is(err, ErrNoClipBoundary) {
 			t.Errorf("%s: err = %v, want ErrNoClipBoundary", name, err)
-		}
-		if len(got) != len(lattice) {
-			t.Errorf("%s: %d hexes returned, want the whole lattice of %d", name, len(got), len(lattice))
 		}
 	}
 
 	inner := `{"type":"Polygon","coordinates":[[[-122.47,37.53],[-122.43,37.53],[-122.43,37.57],[-122.47,37.57],[-122.47,37.53]]]}`
-	got, err := ClipHexesToBoundaryGeoJSON(context.Background(), lattice, inner, proj, nil)
+	b, err := PrepareBoundaryIn(inner, proj)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := b.ClipHexes(context.Background(), lattice, nil)
 	if len(got) == 0 || len(got) >= len(lattice) {
 		t.Errorf("clipped to an inner boundary: %d of %d hexes kept", len(got), len(lattice))
 	}
 }
 
-// A hex clipped so that its lattice centre falls outside what remains is
+// A hex clipped so that its lattice center falls outside what remains is
 // measured from a point on the remaining part; a hex that still holds its
-// centre (and an unclipped one) is measured from the centre.
+// center (and an unclipped one) is measured from the center.
 func TestHex_InteriorXY(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	h := hexes[len(hexes)/2]
 	if x, y := h.InteriorXY(); x != h.CenterX || y != h.CenterY {
-		t.Errorf("unclipped hex: InteriorXY = (%v, %v), want its centre (%v, %v)", x, y, h.CenterX, h.CenterY)
+		t.Errorf("unclipped hex: InteriorXY = (%v, %v), want its center (%v, %v)", x, y, h.CenterX, h.CenterY)
 	}
-	// Keep only a 40 m strip along the hex's north edge: the centre is gone.
+	// Keep only a 40 m strip along the hex's north edge: the center is gone.
 	strip := makeRect(h.CenterX-40, h.CenterY+45, h.CenterX+40, h.CenterY+85)
-	clipped := ClipHexesToBoundary(context.Background(), []Hex{h}, strip, nil)
+	clipped := NewBoundary(strip).ClipHexes(context.Background(), []Hex{h}, nil)
 	if len(clipped) != 1 {
 		t.Fatalf("clip = %d hexes, want 1", len(clipped))
 	}
@@ -261,10 +243,59 @@ func TestHex_InteriorXY(t *testing.T) {
 	if !geom.Intersects(pt, c.Geom) || y < h.CenterY+45 {
 		t.Errorf("clipped hex: InteriorXY = (%v, %v), want a point on the strip (y >= %v)", x, y, h.CenterY+45)
 	}
-	// A clip that keeps the centre leaves it in use.
+	// A clip that keeps the center leaves it in use.
 	half := makeRect(h.CenterX-200, h.CenterY-200, h.CenterX+200, h.CenterY+10)
-	kept := ClipHexesToBoundary(context.Background(), []Hex{h}, half, nil)
+	kept := NewBoundary(half).ClipHexes(context.Background(), []Hex{h}, nil)
 	if x, y := kept[0].InteriorXY(); x != h.CenterX || y != h.CenterY {
-		t.Errorf("clip keeping the centre: InteriorXY = (%v, %v), want the centre", x, y)
+		t.Errorf("clip keeping the center: InteriorXY = (%v, %v), want the center", x, y)
+	}
+}
+
+// TestClipToHex_InsideShortcutMatchesOverlay: a candidate wholly inside a
+// convex hex skips the overlay and is its own clip; one that is not takes
+// the overlay. Either way each fragment's area is the overlay's, for a whole
+// hex, a hex clipped convex, a clipped hex that is not convex, and
+// candidates inside, straddling, touching a vertex from inside, and outside.
+func TestClipToHex_InsideShortcutMatchesOverlay(t *testing.T) {
+	whole := HexGrid(0, 0, 400, 400, 100)
+	if len(whole) == 0 {
+		t.Fatal("empty grid")
+	}
+	h := whole[len(whole)/2]
+	c := h.Geom.Centroid()
+	cxy, _ := c.XY()
+	convexCut, err := geom.Intersection(h.Geom, makeRect(cxy.X-200, cxy.Y-200, cxy.X+30, cxy.Y+200))
+	if err != nil {
+		t.Fatal(err)
+	}
+	notch, err := geom.Difference(h.Geom, makeRect(cxy.X-10, cxy.Y-10, cxy.X+200, cxy.Y+10))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if convexRing(h.Geom) == nil || convexRing(convexCut) == nil || convexRing(notch) != nil {
+		t.Fatal("fixture: want the whole and the cut hex convex and the notched one not")
+	}
+	cands := []geom.Geometry{
+		makeRect(cxy.X-5, cxy.Y-5, cxy.X+5, cxy.Y+5),     // inside
+		makeRect(cxy.X-5, cxy.Y+20, cxy.X+5, cxy.Y+40),   // inside, above the notch
+		makeRect(cxy.X+20, cxy.Y-5, cxy.X+60, cxy.Y+5),   // straddles the cut
+		makeRect(cxy.X-500, cxy.Y-5, cxy.X+500, cxy.Y+5), // through the hex
+		makeRect(cxy.X+500, cxy.Y, cxy.X+510, cxy.Y+10),  // outside
+	}
+	for name, hg := range map[string]geom.Geometry{"whole": h.Geom, "convex cut": convexCut, "notched": notch} {
+		for i, cand := range cands {
+			got := clipToHex(hg, []geom.Geometry{cand})
+			var gotArea float64
+			for _, g := range got {
+				gotArea += g.Area()
+			}
+			inter, err := geom.Intersection(hg, cand)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if math.Abs(gotArea-inter.Area()) > 1e-6 {
+				t.Errorf("%s, candidate %d: clipped area %v, overlay %v", name, i, gotArea, inter.Area())
+			}
+		}
 	}
 }

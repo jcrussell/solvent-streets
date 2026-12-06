@@ -388,7 +388,7 @@ func buildRows(ctx context.Context, ios *iostreams.IOStreams, store db.Store, so
 		if st, ok := view.state(partOf(rtVal)); ok {
 			row.State, row.stateText = st.State, st.String()
 			for _, in := range st.StaleInputs {
-				row.StaleInputs = append(row.StaleInputs, resource.Type(in).PublicName())
+				row.StaleInputs = append(row.StaleInputs, coherence.InputName(in))
 			}
 		}
 		rows = append(rows, row)

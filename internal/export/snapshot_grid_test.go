@@ -45,10 +45,11 @@ func expectedGrid(t *testing.T, boundary string, edge, minArea float64) []string
 		t.Fatal(err)
 	}
 	proj := geo.NewUTMProjector(geo.CenterFromBBox(bbox))
-	hexes, err := geo.ClipHexesToBoundaryGeoJSON(context.Background(), geo.CityLattice(proj, bbox, edge), boundary, proj, nil)
+	prepared, err := geo.PrepareBoundaryIn(boundary, proj)
 	if err != nil {
 		t.Fatal(err)
 	}
+	hexes := prepared.ClipHexes(context.Background(), geo.CityLattice(proj, bbox, edge), nil)
 	var ids []string
 	for _, h := range filterHexSlivers(hexes, minArea) {
 		ids = append(ids, h.ID)

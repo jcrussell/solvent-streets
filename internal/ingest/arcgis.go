@@ -99,10 +99,9 @@ func roadFeaturesFromRows(rows []ArcGISRow, resourceType resource.Type) []db.Fea
 	features := make([]db.Feature, 0, len(rows))
 	now := time.Now()
 	for _, r := range rows {
-		tags := r.Props
+		tags := maps.Clone(r.Props)
 		if _, ok := tags["highway"]; !ok {
 			if hw := arcgisHighway(tags); hw != "" {
-				tags = maps.Clone(tags)
 				tags["highway"] = hw
 			}
 		}
@@ -677,7 +676,7 @@ type arcgisPage struct {
 // feature-id / dedupe key) keep full integer precision: plain json.Unmarshal
 // into `any` decodes every number to float64, which silently loses precision for
 // integers above 2^53 (e.g. an OBJECTID of 9007199254740993 would round to
-// 9007199254740992 and collide with a neighbour). json.Number preserves the
+// 9007199254740992 and collide with a neighbor). json.Number preserves the
 // exact source text; formatArcGISValue renders it verbatim.
 func parseArcGISPage(data []byte) (arcgisPage, error) {
 	var page arcgisPage

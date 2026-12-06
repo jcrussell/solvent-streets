@@ -248,7 +248,8 @@ func TestGCSweep_RefreshesDigest(t *testing.T) {
 }
 
 // TestReadProducerInputs: each producer records exactly its inputs, read from
-// the current digests.
+// the current digests. The roads compute and the combined pass read the
+// measured road widths; routing and census do not.
 func TestReadProducerInputs(t *testing.T) {
 	ctx := context.Background()
 	_, store, _ := openInputsStore(t)
@@ -260,10 +261,10 @@ func TestReadProducerInputs(t *testing.T) {
 	}
 	digests, _ := store.InputDigests(ctx, InputBoundary, "roads")
 	for producer, want := range map[string][]string{
-		"roads":        {"boundary", "roads"},
+		"roads":        {"attr:roads:width", "boundary", "roads"},
 		"parking":      {"boundary", "parking"},
 		"sidewalks":    {"boundary", "sidewalks"},
-		"combined":     {"boundary", "parking", "roads", "sidewalks"},
+		"combined":     {"attr:roads:width", "boundary", "parking", "roads", "sidewalks"},
 		"service:fire": {"boundary", "facility-fire", "roads", "routing-roads"},
 		"census":       {"boundary", "layer-census-blocks"},
 	} {
@@ -374,9 +375,9 @@ func TestCommitLatest_SetsWorkingParts(t *testing.T) {
 	}
 }
 
-// TestGC_HonoursWorkingState: a run only the working state references is
+// TestGC_HonorsWorkingState: a run only the working state references is
 // neither discarded nor swept as an orphan.
-func TestGC_HonoursWorkingState(t *testing.T) {
+func TestGC_HonorsWorkingState(t *testing.T) {
 	ctx := context.Background()
 	root, store, _ := openInputsStore(t)
 	run, snap := commitRun(t, store, "h", "roads", roadsRun(t, store, 100))

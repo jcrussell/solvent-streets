@@ -7,6 +7,8 @@ package results
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -22,7 +24,12 @@ type Totals struct {
 	// Spaces is the estimated parking capacity (resource.EstimateParkingSpaces
 	// summed over the hex-clipped lots); written for parking subjects only,
 	// so 0 for every other resource.
-	Spaces     int
+	Spaces int
+	// Length is the centerline length of the sidewalks inside the boundary,
+	// in meters; written for sidewalks subjects only. HasLength is false for
+	// a total stored without one, whose Length then says nothing.
+	Length     float64
+	HasLength  bool
 	RunID      int64
 	ComputedAt time.Time
 }
@@ -65,7 +72,8 @@ func subjects(types []resource.Type) []string {
 }
 
 // TotalRows returns t's city totals as metric rows. Every total is written,
-// even when 0 (a missing row means "never computed"); Spaces only for parking.
+// even when 0 (a missing row means "never computed"); Spaces only for parking
+// and Length only for sidewalks.
 func TotalRows(t resource.Type, tot Totals) []db.CityMetric {
 	s := subject(t)
 	rows := []db.CityMetric{
@@ -74,6 +82,9 @@ func TotalRows(t resource.Type, tot Totals) []db.CityMetric {
 	}
 	if t.Bare() == resource.TypeParking {
 		rows = append(rows, db.CityMetric{Metric: metric.ParkingSpaces, Subject: s, Value: float64(tot.Spaces)})
+	}
+	if t.Bare() == resource.TypeSidewalks {
+		rows = append(rows, db.CityMetric{Metric: metric.SidewalkLength, Subject: s, Value: tot.Length})
 	}
 	return rows
 }
@@ -141,6 +152,8 @@ func addTotal(totals map[resource.Type]Totals, t resource.Type, m db.CityMetric)
 		tot.Features = int(m.Value)
 	case metric.ParkingSpaces:
 		tot.Spaces = int(m.Value)
+	case metric.SidewalkLength:
+		tot.Length, tot.HasLength = m.Value, true
 	}
 	totals[t] = tot
 }
@@ -256,4 +269,312 @@ func HasHexCoverage(ctx context.Context, s HexMetricLister, types []resource.Typ
 func LoadCohortsByType(ctx context.Context, s CityMetricLister, types []resource.Type) (map[resource.Type][]Cohort, error) {
 	_, cohorts, err := Load(ctx, s, types)
 	return cohorts, err
+}
+
+// RoadWidth is where the widths of a roads total (Class "") or one highway
+// class come from: its carriageways' centerline length, the mean width they
+// are buffered to and the mean their tags alone imply (both by length), and
+// the length under each measured source. What the sources leave of Length
+// is left to tags.
+type RoadWidth struct {
+	Class        string
+	Length       float64 // m
+	MeanWidth    float64 // m
+	MeanTagWidth float64 // m
+	Read         float64 // m of carriageway with its own reading
+	Name         float64 // m filled from read roads of the same name
+	Near         float64 // m filled from the nearest read roads
+	ClassMean    float64 // m filled from the city's shrunk class mean
+	Prior        float64 // m filled from the cross-city mean alone
+
+	// ReadCount is the carriageways with their own reading; SampleCount
+	// those of them drawn as a sample of the city; HarvestCount those beside
+	// a sample (resource.WidthSampleGroups): streets a sample's imagery
+	// happened to show, which take no part in a class mean.
+	ReadCount, SampleCount, HarvestCount int
+	// ReadQuantiles describes the MainCount readings class means are taken
+	// from: every reading but the harvested ones. Zero when there are none.
+	ReadQuantiles Quantiles
+	// HarvestQuantiles describes the harvested readings. Zero when there are
+	// none.
+	HarvestQuantiles Quantiles
+}
+
+// Quantiles is the 10th, 25th, 50th, 75th and 90th percentile of a set of
+// values, in the values' unit.
+type Quantiles [5]float64
+
+// QuantilePoints are the proportions Quantiles holds, in order.
+var QuantilePoints = [5]float64{0.10, 0.25, 0.50, 0.75, 0.90}
+
+// MainCount is the readings ReadQuantiles describes: sampled streets, and
+// streets of a class and direction with no sample, whose every reading
+// counts toward its mean.
+func (w RoadWidth) MainCount() int { return max(w.ReadCount-w.HarvestCount, 0) }
+
+// Measured is the length whose width rests on the city's own readings.
+func (w RoadWidth) Measured() float64 { return w.Read + w.Name + w.Near + w.ClassMean }
+
+// Tags is the length no measurement reaches.
+func (w RoadWidth) Tags() float64 { return max(w.Length-w.Measured()-w.Prior, 0) }
+
+// roadWidthFields pairs each RoadWidth metric with its field.
+func roadWidthFields(w *RoadWidth) []struct {
+	metric string
+	value  *float64
+} {
+	return []struct {
+		metric string
+		value  *float64
+	}{
+		{metric.RoadLength, &w.Length},
+		{metric.MeanWidth, &w.MeanWidth},
+		{metric.MeanTagWidth, &w.MeanTagWidth},
+		{metric.WidthReadLength, &w.Read},
+		{metric.WidthNameLength, &w.Name},
+		{metric.WidthNearLength, &w.Near},
+		{metric.WidthClassLength, &w.ClassMean},
+		{metric.WidthPriorLength, &w.Prior},
+	}
+}
+
+// quantileMetrics are the keys of ReadQuantiles and HarvestQuantiles, in
+// QuantilePoints order.
+var (
+	readQuantileMetrics = [5]string{metric.WidthReadP10, metric.WidthReadP25, metric.WidthReadMedian,
+		metric.WidthReadP75, metric.WidthReadP90}
+	harvestQuantileMetrics = [5]string{metric.WidthHarvestP10, metric.WidthHarvestP25, metric.WidthHarvestMedian,
+		metric.WidthHarvestP75, metric.WidthHarvestP90}
+)
+
+// RoadWidthRows returns t's width summary as metric rows: every length, mean
+// and count of every entry, zeros included, so a missing row means "never
+// computed". Quantiles are written only for readings there are: a set of
+// none has no percentile.
+func RoadWidthRows(t resource.Type, widths []RoadWidth) []db.CityMetric {
+	s := subject(t)
+	var rows []db.CityMetric
+	for i := range widths {
+		w := &widths[i]
+		add := func(key string, v float64) {
+			rows = append(rows, db.CityMetric{Metric: key, Subject: s, Class: w.Class, Value: v})
+		}
+		for _, f := range roadWidthFields(w) {
+			add(f.metric, *f.value)
+		}
+		add(metric.WidthReadCount, float64(w.ReadCount))
+		add(metric.WidthSampleCount, float64(w.SampleCount))
+		add(metric.WidthHarvestCount, float64(w.HarvestCount))
+		for q := range QuantilePoints {
+			if w.MainCount() > 0 {
+				add(readQuantileMetrics[q], w.ReadQuantiles[q])
+			}
+			if w.HarvestCount > 0 {
+				add(harvestQuantileMetrics[q], w.HarvestQuantiles[q])
+			}
+		}
+	}
+	return rows
+}
+
+// setReadingStat stores a reading-statistics row in w and reports whether m
+// was one.
+func setReadingStat(w *RoadWidth, key string, v float64) bool {
+	switch key {
+	case metric.WidthReadCount:
+		w.ReadCount = int(v)
+		return true
+	case metric.WidthSampleCount:
+		w.SampleCount = int(v)
+		return true
+	case metric.WidthHarvestCount:
+		w.HarvestCount = int(v)
+		return true
+	}
+	for q := range QuantilePoints {
+		switch key {
+		case readQuantileMetrics[q]:
+			w.ReadQuantiles[q] = v
+			return true
+		case harvestQuantileMetrics[q]:
+			w.HarvestQuantiles[q] = v
+			return true
+		}
+	}
+	return false
+}
+
+// LoadRoadWidths reads t's width summary from the resolved snapshot: the
+// total (Class "") first, then the classes in order. It is empty for a city
+// computed before the summary was stored.
+func LoadRoadWidths(ctx context.Context, s CityMetricLister, t resource.Type) ([]RoadWidth, error) {
+	rows, err := s.ListCityMetrics(ctx, []string{subject(t)})
+	if err != nil {
+		return nil, err
+	}
+	var probe RoadWidth
+	known := map[string]bool{}
+	for _, f := range roadWidthFields(&probe) {
+		known[f.metric] = true
+	}
+	// A snapshot holds one run per part; should two runs both write the
+	// subject, the newer one's rows are the summary, as in Pivot.
+	var run int64
+	byClass := map[string]*RoadWidth{}
+	for _, m := range rows {
+		var scratch RoadWidth
+		if (!known[m.Metric] && !setReadingStat(&scratch, m.Metric, 0)) || m.RunID < run {
+			continue
+		}
+		if m.RunID > run {
+			run, byClass = m.RunID, map[string]*RoadWidth{}
+		}
+		w := byClass[m.Class]
+		if w == nil {
+			w = &RoadWidth{Class: m.Class}
+			byClass[m.Class] = w
+		}
+		if setReadingStat(w, m.Metric, m.Value) {
+			continue
+		}
+		for _, f := range roadWidthFields(w) {
+			if f.metric == m.Metric {
+				*f.value = m.Value
+			}
+		}
+	}
+	out := make([]RoadWidth, 0, len(byClass))
+	for _, class := range slices.Sorted(maps.Keys(byClass)) {
+		out = append(out, *byClass[class])
+	}
+	return out, nil
+}
+
+// ParkingKind is one kind of parking's part of a parking total
+// (resource.ParkingKind).
+type ParkingKind struct {
+	Kind string
+	// Lots is the features of the kind whose center lies inside the
+	// boundary.
+	Lots int
+	// Area is their pavement at ground level inside the boundary, in m², and
+	// Spaces their estimated capacity. Both are apportioned hex by hex as
+	// the total's spaces are, so the kinds' spaces sum to it; their areas
+	// are each feature's own, and count ground two features share twice.
+	Area   float64
+	Spaces int
+}
+
+// Parking is what a parking total is made of.
+type Parking struct {
+	// Lots is the parking features whose center lies inside the boundary.
+	Lots int
+	// TaggedSpaces is the part of the total's spaces mappers counted; the
+	// rest is estimated from lot area.
+	TaggedSpaces int
+	// Kinds is the total by kind, ordered by kind; a kind the city has none
+	// of is absent.
+	Kinds []ParkingKind
+	// SurfaceSizes describes the ground area of the surface lots, lot by
+	// lot. HasSizes is false when there is none to describe.
+	SurfaceSizes Quantiles
+	HasSizes     bool
+}
+
+// lotSizeMetrics are the keys of Parking.SurfaceSizes, in QuantilePoints
+// order.
+var lotSizeMetrics = [5]string{metric.ParkingLotAreaP10, metric.ParkingLotAreaP25, metric.ParkingLotAreaMedian,
+	metric.ParkingLotAreaP75, metric.ParkingLotAreaP90}
+
+// ParkingRows returns what t's total is made of as metric rows: every count,
+// zeros included, so a missing row means "never computed". The sizes are
+// written only when there are lots to describe. A kind's Kind must not be
+// "" (that class is the total).
+func ParkingRows(t resource.Type, p Parking) []db.CityMetric {
+	s := subject(t)
+	rows := []db.CityMetric{
+		{Metric: metric.ParkingLotCount, Subject: s, Value: float64(p.Lots)},
+		{Metric: metric.ParkingSpacesTagged, Subject: s, Value: float64(p.TaggedSpaces)},
+	}
+	if p.HasSizes {
+		for q, key := range lotSizeMetrics {
+			rows = append(rows, db.CityMetric{Metric: key, Subject: s, Value: p.SurfaceSizes[q]})
+		}
+	}
+	for _, k := range p.Kinds {
+		rows = append(rows,
+			db.CityMetric{Metric: metric.ParkingLotCount, Subject: s, Class: k.Kind, Value: float64(k.Lots)},
+			db.CityMetric{Metric: metric.ParkingLotArea, Subject: s, Class: k.Kind, Value: k.Area},
+			db.CityMetric{Metric: metric.ParkingSpaces, Subject: s, Class: k.Kind, Value: float64(k.Spaces)},
+		)
+	}
+	return rows
+}
+
+// LoadParking reads what t's parking total is made of from the resolved
+// snapshot. ok is false for a city whose parking was computed before this
+// was stored. Should two runs both hold it, the newer run's is read.
+func LoadParking(ctx context.Context, s CityMetricLister, t resource.Type) (p Parking, ok bool, err error) {
+	rows, err := s.ListCityMetrics(ctx, []string{subject(t)})
+	if err != nil {
+		return Parking{}, false, err
+	}
+	var run int64
+	for _, m := range rows {
+		if m.Metric == metric.ParkingLotCount && m.Class == "" {
+			run, ok = max(run, m.RunID), true
+		}
+	}
+	if !ok {
+		return Parking{}, false, nil
+	}
+	kinds := map[string]*ParkingKind{}
+	for _, m := range rows {
+		switch {
+		case m.RunID != run:
+		case m.Class == "":
+			setParkingTotal(&p, m)
+		default:
+			setParkingKind(kinds, m)
+		}
+	}
+	for _, class := range slices.Sorted(maps.Keys(kinds)) {
+		p.Kinds = append(p.Kinds, *kinds[class])
+	}
+	return p, true, nil
+}
+
+// setParkingTotal stores a class-"" row of a parking subject in p, when it
+// is one of the rows ParkingRows writes.
+func setParkingTotal(p *Parking, m db.CityMetric) {
+	switch m.Metric {
+	case metric.ParkingLotCount:
+		p.Lots = int(m.Value)
+	case metric.ParkingSpacesTagged:
+		p.TaggedSpaces = int(m.Value)
+	}
+	if q := slices.Index(lotSizeMetrics[:], m.Metric); q >= 0 {
+		p.SurfaceSizes[q], p.HasSizes = m.Value, true
+	}
+}
+
+// setParkingKind stores a classed row of a parking subject under its kind,
+// when it is one of the rows ParkingRows writes: the subject's cohort rows
+// (paved_area, feature_count) are not.
+func setParkingKind(kinds map[string]*ParkingKind, m db.CityMetric) {
+	var set func(k *ParkingKind)
+	switch m.Metric {
+	case metric.ParkingLotCount:
+		set = func(k *ParkingKind) { k.Lots = int(m.Value) }
+	case metric.ParkingLotArea:
+		set = func(k *ParkingKind) { k.Area = m.Value }
+	case metric.ParkingSpaces:
+		set = func(k *ParkingKind) { k.Spaces = int(m.Value) }
+	default:
+		return
+	}
+	if kinds[m.Class] == nil {
+		kinds[m.Class] = &ParkingKind{Kind: m.Class}
+	}
+	set(kinds[m.Class])
 }

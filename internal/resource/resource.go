@@ -195,6 +195,17 @@ type Feature struct {
 	Tags         map[string]string
 	GeometryJSON string // GeoJSON geometry string
 	SourceAPI    string
+	// WidthM is the road's carriageway width in meters when it is known
+	// from measurement, curb to curb: the feature is buffered to exactly
+	// this. 0, what every feature read from the store has, leaves the width
+	// to be inferred from Tags.
+	WidthM float64
+	// WidthFrom says where WidthM comes from; WidthFromTags when it is 0.
+	WidthFrom WidthSource
+	// WidthStandsForM is, for a road with its own reading (WidthFromRead),
+	// the meters of street the reading stands for (WidthReading.RepresentsM):
+	// above 0 for a street of a sample, 0 for any other.
+	WidthStandsForM float64
 }
 
 // cleanPolygonsPaired is BufferFeaturesPaired for a resource whose features
@@ -217,10 +228,11 @@ func cleanPolygonsPaired(ctx context.Context, features []Feature, proj geo.Proje
 	}, nil)
 }
 
-type widthFunc func(tags map[string]string) float64
+// widthFunc gives the width a line feature is buffered to, in meters.
+type widthFunc func(f Feature) float64
 
 // cleanFeatureGeometry converts a single feature to a cleaned projected geometry.
-// For LineStrings, it buffers by the inferred width. Returns (geometry, ok).
+// For LineStrings, it buffers by the width inferWidth gives. Returns (geometry, ok).
 func cleanFeatureGeometry(f Feature, proj geo.Projector, inferWidth widthFunc) (geom.Geometry, bool) {
 	g, gtype, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, proj)
 	if err != nil {
@@ -233,13 +245,13 @@ func cleanFeatureGeometry(f Feature, proj geo.Projector, inferWidth widthFunc) (
 		if len(coords) < 2 {
 			return geom.Geometry{}, false
 		}
-		buffered, err := geo.BufferLineString(coords, inferWidth(f.Tags))
+		buffered, err := geo.BufferLineString(coords, inferWidth(f))
 		if err != nil {
 			return geom.Geometry{}, false
 		}
 		return validatePolygonOK(buffered)
 	case GeomMultiLineString:
-		return bufferMultiLineCorridors(g, inferWidth(f.Tags))
+		return bufferMultiLineCorridors(g, inferWidth(f))
 	case GeomPolygon, GeomMultiPolygon:
 		// ValidatePolygon is a Buffer(0) clean that fixes both Polygon and
 		// MultiPolygon (e.g. parking relations); it rejects non-areal input,

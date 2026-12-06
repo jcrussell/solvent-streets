@@ -27,7 +27,7 @@ import (
 //
 //  1. Equivalence: the roads (and roads:city) hex stats it writes are identical
 //     to those written by the standalone `roads compute` path, which builds and
-//     clips its grid inline (PrebuiltGrid nil). Sharing the grid must not change
+//     clips its grid inline (Prebuilt nil). Sharing the grid must not change
 //     a single hex's area or coverage.
 //  2. The combined pass ran against the shared grid (a "combined" compute result
 //     is written).

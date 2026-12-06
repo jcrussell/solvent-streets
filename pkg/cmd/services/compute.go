@@ -35,9 +35,10 @@ type Options struct {
 	CurrentCity func() (*config.CityConfig, error)
 	Service     string
 	Exporter    cmdutil.Exporter
-	// PrebuiltGrid is the clipped hex grid when `all compute` already built
-	// one for the city; nil builds it here (compute.BuildCityGrid shape).
-	PrebuiltGrid []geo.Hex
+	// Prebuilt is the prepared boundary and clipped hex grid when `all
+	// compute` already built them for the city; nil builds them here
+	// (compute.BuildCityGrid).
+	Prebuilt *geo.CityGeometry
 	// Draft is the latest-compute update `all compute` is assembling; nil commits this
 	// run's own (see compute.WithDraft).
 	Draft *db.Draft
@@ -123,7 +124,7 @@ facilities; else the agency centerlines), route from every facility at once,
 and store each hex's response time — turnout plus travel to the first point
 reached on any road inside the hex (motorways passing through do not count),
 or, for a hex with no road inside, to the nearest reachable point along a road
-from its centre — as a per-hex metric.
+from its center — as a per-hex metric.
 The result updates the service's own part of the city's latest compute, so
 a later roads compute leaves it in place; run 'pvmt snapshots create <name>' to
 publish it, and rerun this after re-ingesting roads or facilities. Hexes off
@@ -155,21 +156,21 @@ warnings say why.`,
 }
 
 // RunComputeForCity computes coverage for one city against the city-scoped
-// factory cf, reusing grid (nil = build one). `pvmt all compute` calls it
-// in-process after the pavement passes, with the city's draft (nil commits
-// this run's own update).
-func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, service string, grid []geo.Hex, draft *db.Draft) error {
+// factory cf, reusing geometry, the city's boundary and hex grid (nil = build
+// them). `pvmt all compute` calls it in-process after the pavement passes,
+// with the city's draft (nil commits this run's own update).
+func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, service string, geometry *geo.CityGeometry, draft *db.Draft) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	opts := &Options{
-		IO:           cf.IOStreams,
-		CityDB:       cf.CityDB,
-		Config:       cf.Config,
-		CurrentCity:  cf.CurrentCity,
-		Service:      service,
-		PrebuiltGrid: grid,
-		Draft:        draft,
+		IO:          cf.IOStreams,
+		CityDB:      cf.CityDB,
+		Config:      cf.Config,
+		CurrentCity: cf.CurrentCity,
+		Service:     service,
+		Prebuilt:    geometry,
+		Draft:       draft,
 	}
 	return runCompute(ctx, opts)
 }
@@ -281,12 +282,20 @@ func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, 
 		return in, cmdutil.SkipNeedsFirst(errOut, fmt.Errorf("no %s facilities stored for %s (or add [[cities.facilities]])", in.spec.Name, city.Name),
 			"pvmt --city "+city.Slug()+" services ingest")
 	}
-	target, err := compute.LoadMetricTarget(ctx, store, cfg, city, opts.PrebuiltGrid, errOut)
+	target, err := compute.LoadMetricTarget(ctx, store, cfg, city, opts.Prebuilt, errOut)
 	if err != nil {
 		return nil, err
 	}
 	in.proj, in.grid = target.Proj, target.Grid
-	in.roads, in.source = services.PreferredRoads(db.ResourceFeatures(roadRows))
+	// The roads the pavement compute measures: no demolished, planned or
+	// otherwise undrivable ways, and one network.
+	in.roads, in.source, _ = resource.MeasuredFeatures(resource.TypeRoads, db.ResourceFeatures(roadRows))
+	if len(in.roads) == 0 {
+		// Rows are stored, but none is a road to drive on: the same as none,
+		// as the roads compute treats it.
+		warn.Fprintf(errOut, "none of the %d roads stored for %s is a road surface, so there is nothing to route over", len(roadRows), city.Name)
+		return in, cmdutil.ErrNoResults
+	}
 	routingRows, err := store.ListFeatures(ctx, resource.TypeRoutingRoads)
 	if err != nil {
 		return nil, fmt.Errorf("list routing roads: %w", err)

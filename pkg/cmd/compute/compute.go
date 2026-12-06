@@ -8,6 +8,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/filter"
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
@@ -26,7 +28,6 @@ import (
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 
-	"github.com/peterstace/simplefeatures/geom"
 	"github.com/spf13/cobra"
 )
 
@@ -40,14 +41,14 @@ type Options struct {
 	MaintainedOnly bool
 	Exporter       cmdutil.Exporter
 	rows           *[]computeRow // multi-city accumulator; nil for single-pass JSON
-	// PrebuiltGrid, when non-nil, is a clipped hex grid built once for the city
-	// and reused as-is (read-only) instead of regenerating + clipping here. Set
-	// by `all compute` via RunResourceForCity so the expensive HexGrid +
-	// ClipHexesToBoundary runs once per city rather than once per resource. nil
-	// means build the grid in this run (the standalone `roads/parking/... compute`
-	// path). The grid depends only on (boundary, hex edge), identical across
-	// resources for a city.
-	PrebuiltGrid []geo.Hex
+	// Prebuilt, when non-nil, is the city's prepared boundary and clipped hex
+	// grid, built once for the city and reused as-is (read-only) instead of
+	// parsing the boundary and clipping the lattice here. Set by `all compute`
+	// via RunResourceForCity so the expensive boundary preparation and clip run
+	// once per city rather than once per resource. nil means build both in
+	// this run (the standalone `roads/parking/... compute` path). Both depend
+	// only on (boundary, hex edge), identical across resources for a city.
+	Prebuilt *geo.CityGeometry
 	// Draft, when non-nil, is the latest-compute update the caller is
 	// assembling (`all compute` commits one per city once all its steps are
 	// done). nil means this run owns its draft and commits it (see WithDraft).
@@ -169,15 +170,16 @@ func NewCmdCompute(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 }
 
 // RunResourceForCity computes stats for a single resource type against the
-// already city-scoped factory f, reusing the caller-supplied clipped hex grid
-// (nil = build one for this run). `all compute` calls it in-process — instead
-// of executing a nested cobra command — so one clipped grid can be shared
-// across the per-resource passes. It mirrors the Options NewCmdCompute builds and
-// runs the same single-city path (TTY/JSON routing included).
+// already city-scoped factory f, reusing geometry, the caller-supplied
+// boundary and clipped hex grid (nil = build them for this run). `all
+// compute` calls it in-process — instead of executing a nested cobra command
+// — so one boundary and grid can be shared across the per-resource passes.
+// It mirrors the Options NewCmdCompute builds and runs the same single-city
+// path (TTY/JSON routing included).
 //
 // draft is the latest-compute update the caller is assembling; nil commits
 // this run's own.
-func RunResourceForCity(ctx context.Context, f *cmdutil.Factory, rt resource.Source, grid []geo.Hex, draft *db.Draft) error {
+func RunResourceForCity(ctx context.Context, f *cmdutil.Factory, rt resource.Source, geometry *geo.CityGeometry, draft *db.Draft) error {
 	// Pre-check cancellation before doing any work. The `all` fan-out calls
 	// this in-process, bypassing cmdutil.ForEachCity's pre-check, so without it
 	// a mid-fan-out cancellation aborts only because the store or HTTP layer happens to
@@ -193,7 +195,7 @@ func RunResourceForCity(ctx context.Context, f *cmdutil.Factory, rt resource.Sou
 		CurrentCity:  f.CurrentCity,
 		UnitSystem:   f.UnitSystem,
 		ResourceType: rt,
-		PrebuiltGrid: grid,
+		Prebuilt:     geometry,
 		Draft:        draft,
 	}
 	return runCompute(ctx, opts)
@@ -261,17 +263,17 @@ func runComputeTUI(ctx context.Context, opts *Options) error {
 }
 
 // computer bundles the per-run environment shared by the hex-pipeline methods
-// built once in doCompute, then runAllFeaturesPass / processCityResults /
-// computeHexPipeline are invoked as methods with only the varying payload
+// built once in doCompute, then computeHexPipeline / processCityResults
+// are invoked as methods with only the varying payload
 // (resFeatures, clippedHexes, buffered) as explicit args.
 type computer struct {
 	opts     *Options
 	cfg      *config.Config
 	city     *config.CityConfig
 	store    db.Store
-	proj     *geo.UTMProjector
-	bbox     [4]float64
-	runID    int64 // the run every row of this compute is tagged with
+	proj     *geo.UTMProjector // boundary.Proj
+	boundary *geo.Boundary     // the city boundary, prepared
+	runID    int64             // the run every row of this compute is tagged with
 	sys      units.System
 	notify   tui.PhaseNotifier
 	out      io.Writer // result DATA (printResults / printCohortBreakdown)
@@ -300,12 +302,10 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 	if err != nil {
 		return err
 	}
-	var warnOut io.Writer
-	if opts.PrebuiltGrid == nil {
-		warnOut = opts.IO.ErrOut
-	}
-	boundaryGJSON, bbox, proj, err := LoadBoundary(ctx, store, city, warnOut)
-	if err != nil {
+	var boundary *geo.Boundary
+	if opts.Prebuilt != nil {
+		boundary = opts.Prebuilt.Boundary
+	} else if boundary, err = LoadBoundary(ctx, store, city, opts.IO.ErrOut); err != nil {
 		return err
 	}
 
@@ -314,8 +314,8 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 		cfg:      cfg,
 		city:     city,
 		store:    store,
-		proj:     proj,
-		bbox:     bbox,
+		proj:     boundary.Proj,
+		boundary: boundary,
 		sys:      opts.UnitSystem(),
 		notify:   notify,
 		out:      out,
@@ -344,7 +344,7 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 			return err
 		}
 		c.runID = runID
-		if err := c.computeAndSave(ctx, resFeatures, boundaryGJSON); err != nil {
+		if err := c.computeAndSave(ctx, resFeatures); err != nil {
 			return err
 		}
 		draft.Put(producer, runID)
@@ -354,16 +354,10 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 
 // computeAndSave runs the coverage passes over resFeatures and saves every
 // result row under c.runID.
-func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Feature, boundaryGJSON string) error {
+func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Feature) error {
 	opts, notify, progress, proj := c.opts, c.notify, c.progress, c.proj
-	jurisdictionParts := filter.Partition(resFeatures)
-	fmt.Fprintf(progress, "  Total: %d features (%d city, %d county, %d state, %d federal)\n",
-		len(resFeatures),
-		len(jurisdictionParts[filter.JurisdictionCity]),
-		len(jurisdictionParts[filter.JurisdictionCounty]),
-		len(jurisdictionParts[filter.JurisdictionState]),
-		len(jurisdictionParts[filter.JurisdictionFederal]),
-	)
+	jurisdictionCounts := filter.Summary(resFeatures)
+	fmt.Fprintf(progress, "  Total: %d features (%s)\n", len(resFeatures), jurisdictionBreakdown(jurisdictionCounts))
 
 	// Buffer every feature exactly once. The "all" and "city" passes share
 	// this slice; the city pass filters on jurisdiction without invoking
@@ -384,12 +378,18 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 		return err
 	}
 	notify.PhaseDone(phaseProcess, nil)
-	cityBuffered := filterBufferedByJurisdiction(allBuffered, filter.JurisdictionCity)
+	// Parking only: each lot's kind and estimated spaces, taken over every
+	// feature so a lot's estimate is the same in both scopes (nil for other
+	// resources).
+	lots := c.parkingLots(allBuffered)
+	cityBuffered, cityLots := filterBufferedByJurisdiction(allBuffered, lots, filter.JurisdictionCity)
 
-	hexStats, clippedHexes := c.runAllFeaturesPass(ctx, allBuffered, boundaryGJSON)
-	// Parking only: apportion each lot's estimated spaces onto the same hexes
-	// (a no-op slice for other resources, see spaceWeights).
-	hexStats = c.mergeSpaces(ctx, hexStats, allBuffered, clippedHexes)
+	// Coverage is measured over the features that are pavement at ground
+	// level; spaces are estimated from all of them (see resource.AtSurface).
+	hexStats, shares, clippedHexes := c.computeHexPipeline(ctx, resource.AtSurface(allBuffered))
+	hexStats, sums := c.mergeSpaces(ctx, hexStats, opts.ResourceType.Type(), allBuffered, lots, clippedHexes)
+	// Roads only: each hex's mean width and how local the evidence for it is.
+	widthHexes := c.widthHexRows(ctx, allBuffered, clippedHexes)
 	// ParallelMap returns partial results (no error) on cancellation, so a
 	// SIGINT'd run would otherwise persist truncated hex stats. Guard between
 	// compute and persistence: bail on cancellation without saving anything
@@ -397,50 +397,62 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("compute canceled: %w", err)
 	}
-	if err := c.saveAllJurisdictionsResult(ctx, allBuffered, len(resFeatures), hexStats, clippedHexes); err != nil {
+	parkingRows := c.parkingRows(opts.ResourceType.Type(), allBuffered, lots, sums)
+	if err := c.saveAllJurisdictionsResult(ctx, resFeatures, shares, hexStats, parkingRows); err != nil {
 		return err
 	}
+	if err := c.store.SaveHexMetrics(ctx, c.runID, widthHexes); err != nil {
+		return fmt.Errorf("save hex widths: %w", err)
+	}
 
-	if err := c.processCityResults(ctx, cityBuffered, len(jurisdictionParts[filter.JurisdictionCity]), clippedHexes); err != nil {
+	var cityFeatures []resource.Feature
+	for _, f := range resFeatures {
+		if filter.ClassifyJurisdiction(f.Tags) == filter.JurisdictionCity {
+			cityFeatures = append(cityFeatures, f)
+		}
+	}
+	if err := c.processCityResults(ctx, cityFeatures, cityBuffered, cityLots, cityShares(shares), clippedHexes); err != nil {
 		return err
 	}
 
 	return c.saveHexStats(ctx, hexStats)
 }
 
-// spaceWeights returns the per-feature estimated parking spaces for the
-// parking resource, index-aligned with buffered, and nil for every other
-// resource — the estimate is a parking concept (lots and garages), so roads
-// and sidewalks carry no spaces.
-func (c *computer) spaceWeights(buffered []resource.BufferedFeature) []float64 {
-	if c.opts.ResourceType.Type() != resource.TypeParking {
-		return nil
+// partitionRoads splits the road area of each hex among road classes and
+// jurisdictions (resource.PartitionRoadAreas), each square meter counted
+// once. Both scopes read the one split: a class's all-owner area is its
+// shares summed over every jurisdiction, and its city-maintained area is the
+// city's shares alone, so a class can never hold more city-maintained area
+// than all-owner area and each scope's classes sum to its total.
+func partitionRoads(ctx context.Context, buffered []resource.BufferedFeature, hexes []geo.Hex, counter *atomic.Int64) []resource.RoadShare {
+	owners := make([]string, len(buffered))
+	for i, bf := range buffered {
+		owners[i] = filter.ClassifyJurisdiction(bf.Feature.Tags).String()
 	}
-	return resource.ParkingSpaceWeights(buffered)
+	return resource.PartitionRoadAreas(ctx, buffered, owners, filter.RoadOwnerPrecedence(), hexes, counter)
 }
 
-// mergeSpaces apportions the parking-space estimate onto the hex grid and
-// folds it into stats by hex id. A hex that holds spaces but no coverage row
-// cannot occur (a lot with area always has coverage), so only existing rows
-// are updated and a stray share is dropped. Returns stats unchanged for
-// resources without weights.
-func (c *computer) mergeSpaces(ctx context.Context, stats []geo.HexStat, buffered []resource.BufferedFeature, hexes []geo.Hex) []geo.HexStat {
-	weights := c.spaceWeights(buffered)
-	if weights == nil {
-		return stats
-	}
-	shares := geo.ComputeHexWeightedShares(ctx, hexes, resource.Geoms(buffered), weights, nil)
-	if len(shares) == 0 {
-		return stats
-	}
-	byHex := make(map[string]float64, len(shares))
+// cityShares returns the city-maintained shares, in order.
+func cityShares(shares []resource.RoadShare) []resource.RoadShare {
+	var out []resource.RoadShare
 	for _, sh := range shares {
-		byHex[sh.HexID] += sh.Value
+		if sh.Owner == filter.JurisdictionCity.String() {
+			out = append(out, sh)
+		}
 	}
-	for i := range stats {
-		stats[i].ParkingSpaces = byHex[stats[i].HexID]
+	return out
+}
+
+// jurisdictionBreakdown renders feature counts per bucket for the progress
+// line, "12 city, 3 state": the city count always, the others when present.
+func jurisdictionBreakdown(counts map[filter.Jurisdiction]int) string {
+	var parts []string
+	for _, j := range filter.Jurisdictions {
+		if n := counts[j]; n > 0 || j == filter.JurisdictionCity {
+			parts = append(parts, fmt.Sprintf("%d %s", n, j))
+		}
 	}
-	return stats
+	return strings.Join(parts, ", ")
 }
 
 // sumSpaces totals the apportioned spaces over a hex-stat slice, rounded to
@@ -455,53 +467,64 @@ func sumSpaces(stats []geo.HexStat) int {
 }
 
 // filterBufferedByJurisdiction returns the subset of buffered features whose
-// source feature tags classify as j. Avoids re-buffering by sharing the same
-// geom values.
-func filterBufferedByJurisdiction(bufs []resource.BufferedFeature, j filter.Jurisdiction) []resource.BufferedFeature {
+// source feature tags classify as j, sharing the same geom values rather than
+// re-buffering, and the matching subset of lots (nil when lots is nil).
+func filterBufferedByJurisdiction(bufs []resource.BufferedFeature, lots []resource.ParkingLot, j filter.Jurisdiction) ([]resource.BufferedFeature, []resource.ParkingLot) {
 	out := make([]resource.BufferedFeature, 0, len(bufs))
-	for _, b := range bufs {
-		if filter.ClassifyJurisdiction(b.Feature.Tags) == j {
-			out = append(out, b)
+	var outLots []resource.ParkingLot
+	for i, b := range bufs {
+		if filter.ClassifyJurisdiction(b.Feature.Tags) != j {
+			continue
+		}
+		out = append(out, b)
+		if lots != nil {
+			outLots = append(outLots, lots[i])
 		}
 	}
-	return out
+	return out, outLots
 }
 
-// LoadBoundary reads the city's stored boundary and derives its bbox and UTM
-// projector, warning on warnOut (nil: not at all, for a step after the one
-// that built the city's grid) about an oversized bbox or dropped
-// sub-polygons. It is
-// the single source of the projection every per-city pass (coverage, the
-// combined pass, service routing) must share so their hex ids and metres
-// agree.
-func LoadBoundary(ctx context.Context, store db.Store, city *config.CityConfig, warnOut io.Writer) (string, [4]float64, *geo.UTMProjector, error) {
+// LoadBoundary reads the city's stored boundary and prepares it
+// (geo.PrepareBoundary: its bbox, its UTM projection, the projected geometry
+// and its segment index), warning on warnOut (nil: not at all) about an
+// oversized bbox or dropped sub-polygons. It is the single source of the
+// projection every per-city pass (coverage, the combined pass, service
+// routing) must share so their hex ids and meters agree. A boundary the hex
+// grid cannot be clipped against fails the city (the error wraps
+// geo.ErrNoClipBoundary): results over the unclipped lattice would take paved
+// share and coverage over the whole bbox and read as the city's.
+func LoadBoundary(ctx context.Context, store db.Store, city *config.CityConfig, warnOut io.Writer) (*geo.Boundary, error) {
 	boundaryGJSON, err := store.GetBoundary(ctx)
 	if err != nil {
-		return "", [4]float64{}, nil, fmt.Errorf("get boundary: %w", err)
+		return nil, fmt.Errorf("get boundary: %w", err)
 	}
 	if boundaryGJSON == "" {
-		return "", [4]float64{}, nil, cmdutil.NeedsFirst(fmt.Errorf("no boundary stored for %s", city.Name),
+		return nil, cmdutil.NeedsFirst(fmt.Errorf("no boundary stored for %s", city.Name),
 			"pvmt --city "+city.Slug()+" all ingest")
 	}
-	bbox, proj, err := geo.ProjectorForBoundary(boundaryGJSON)
+	b, err := geo.PrepareBoundary(boundaryGJSON)
 	if err != nil {
-		return "", [4]float64{}, nil, fmt.Errorf("derive bbox: %w", err)
+		return nil, hint.Withf(fmt.Errorf("%s: %w", city.Name, err),
+			"re-resolve the stored boundary with 'pvmt --city %s roads ingest --rebuild-boundary'", city.Slug())
+	}
+	if warnOut == nil {
+		return b, nil
 	}
 	// A single UTM zone is picked from the bbox center; a bbox much wider than
 	// one 6° zone gets distorted metric areas/lengths near its edges. Warn so an
 	// oversized city isn't silently mis-measured (bbox is [south,west,north,east],
 	// so the lon span is east-west = bbox[3]-bbox[1]).
-	if geo.BBoxExceedsUTMZone(bbox) && warnOut != nil {
+	if geo.BBoxExceedsUTMZone(b.BBox) {
 		warn.Fprintf(warnOut, "%s: its boundary spans %.1f° of longitude, more than one UTM zone (%d); metric areas near the edges may be distorted",
-			city.Name, bbox[3]-bbox[1], proj.Zone)
+			city.Name, b.BBox[3]-b.BBox[1], b.Proj.Zone)
 	}
 	// Surface partial boundary loss: a degenerate sub-polygon that fails
 	// cleaning silently drops a whole landmass from the boundary, shrinking
 	// computed area and hex coverage. Warn so operators can fix the source.
-	if _, _, dropped, gErr := geo.GeoJSONToProjectedGeometryDropped(boundaryGJSON, proj); gErr == nil && dropped > 0 && warnOut != nil {
-		warn.Fprintf(warnOut, "%s: %d degenerate boundary sub-polygons dropped, so its area and hex coverage leave them out", city.Name, dropped)
+	if b.Dropped > 0 {
+		warn.Fprintf(warnOut, "%s: %d degenerate boundary sub-polygons dropped, so its area and hex coverage leave them out", city.Name, b.Dropped)
 	}
-	return boundaryGJSON, bbox, proj, nil
+	return b, nil
 }
 
 // loadResourceFeatures reads features for opts.ResourceType from store and
@@ -521,26 +544,44 @@ func (c *computer) loadResourceFeatures(ctx context.Context) ([]resource.Feature
 		return nil, cmdutil.SkipNeedsFirst(c.errOut, fmt.Errorf("no %s features stored for %s", t, c.city.Name),
 			fmt.Sprintf("pvmt --city %s %s ingest", c.city.Slug(), t))
 	}
-	fmt.Fprintf(c.progress, "Processing %d features (UTM zone %d)...\n", len(dbFeatures), c.proj.Zone)
-	return db.ResourceFeatures(dbFeatures), nil
-}
-
-// runAllFeaturesPass runs the hex pipeline against every-jurisdiction
-// buffered features and returns the per-hex coverage plus the clipped hex
-// grid for downstream passes to share.
-func (c *computer) runAllFeaturesPass(ctx context.Context, allBuffered []resource.BufferedFeature, boundaryGJSON string) ([]geo.HexStat, []geo.Hex) {
-	return c.computeHexPipeline(ctx, resource.Geoms(allBuffered), boundaryGJSON)
+	features, source, leftOut := resource.MeasuredFeatures(t, db.ResourceFeatures(dbFeatures))
+	if len(features) == 0 {
+		// Rows are stored, but none is pavement to measure: the same as none,
+		// except that another ingest would fetch the same rows.
+		c.notify.PhaseDone(phaseProcess, errors.New("no features"))
+		warn.Fprint(c.errOut, hint.With(
+			fmt.Errorf("none of the %d %s features stored for %s is a road surface", len(dbFeatures), t, c.city.Name),
+			"check the highway values its source gives; platforms, closed and planned ways are not measured"))
+		return nil, cmdutil.ErrNoResults
+	}
+	if leftOut > 0 {
+		warn.Fprint(c.errOut, fmt.Errorf("%s holds roads from two sources; measuring its %d %s roads and leaving out the %d others",
+			c.city.Name, len(features), source, leftOut))
+	}
+	features, basis, err := measuredWidths(ctx, c.store, t, features, c.proj)
+	if err != nil {
+		c.notify.PhaseDone(phaseProcess, err)
+		return nil, err
+	}
+	fmt.Fprintf(c.progress, "Processing %d features (UTM zone %d)...\n", len(features), c.proj.Zone)
+	if basis != (resource.WidthBasis{}) {
+		fmt.Fprintln(c.progress, widthBasisLine(basis))
+	}
+	if basis.Unmatched > 0 {
+		warn.Fprintf(c.errOut, "%s: %d stored width readings are of no road the city has now and were not used (ingested again since they were measured?)",
+			c.city.Name, basis.Unmatched)
+	}
+	return features, nil
 }
 
 // saveAllJurisdictionsResult persists the every-jurisdiction city totals,
-// cohort stats, and prose summary derived from the pre-buffered features.
-// Splits out from runAllFeaturesPass so the hex pipeline output is reusable
-// for the city-only pass before any per-jurisdiction persistence happens.
-// featureCount is the count of input features, including any dropped by the
-// buffer step.
-func (c *computer) saveAllJurisdictionsResult(ctx context.Context, allBuffered []resource.BufferedFeature, featureCount int, hexStats []geo.HexStat, clippedHexes []geo.Hex) error {
-	// Per-hex coverage is dedup'd by the local union inside ComputeHexStats,
-	// so summing does not double-count crossing-road overlaps.
+// cohort stats, and prose summary, with parkingRows (nil but for parking).
+// features is every input feature, including any dropped by the buffer step:
+// the total and the cohorts both count them.
+func (c *computer) saveAllJurisdictionsResult(ctx context.Context, features []resource.Feature, shares []resource.RoadShare, hexStats []geo.HexStat, parkingRows []db.CityMetric) error {
+	featureCount := len(features)
+	// Each hex counts overlapping features once (computeHexPipeline), so
+	// summing the hexes does not double-count a crossing.
 	var area float64
 	for _, s := range hexStats {
 		area += s.Area
@@ -548,9 +589,18 @@ func (c *computer) saveAllJurisdictionsResult(ctx context.Context, allBuffered [
 
 	rtAll := c.opts.ResourceType.Type()
 	spaces := sumSpaces(hexStats)
-	cohorts, _ := c.buildCohorts(ctx, allBuffered, area, clippedHexes)
-	rows := append(results.TotalRows(rtAll, results.Totals{Area: area, Features: featureCount, Spaces: spaces}),
+	cohorts := c.buildCohorts(features, shares, area)
+	length, err := c.lineLength(ctx, rtAll, features)
+	if err != nil {
+		return err
+	}
+	rows := append(results.TotalRows(rtAll, results.Totals{Area: area, Features: featureCount, Spaces: spaces, Length: length}),
 		results.CohortRows(rtAll, cohorts)...)
+	widthRows, err := c.widthRows(ctx, rtAll, features)
+	if err != nil {
+		return err
+	}
+	rows = append(append(rows, widthRows...), parkingRows...)
 	if err := c.store.SaveCityMetrics(ctx, c.runID, rows); err != nil {
 		return fmt.Errorf("save result: %w", err)
 	}
@@ -562,6 +612,20 @@ func (c *computer) saveAllJurisdictionsResult(ctx context.Context, allBuffered [
 		printResults(c.out, c.city.Slug(), fmt.Sprintf("%s Results (all)", rtAll.Bare()), featureCount, area, spaces, c.sys)
 	}
 	return nil
+}
+
+// widthRows returns the rows saying where the widths of rt's features come
+// from (results.SummarizeRoadWidths), for roads; no other resource is
+// buffered by a width.
+func (c *computer) widthRows(ctx context.Context, rt resource.Type, features []resource.Feature) ([]db.CityMetric, error) {
+	if rt.Bare() != resource.TypeRoads {
+		return nil, nil
+	}
+	widths, err := results.SummarizeRoadWidths(ctx, features, c.boundary)
+	if err != nil {
+		return nil, err
+	}
+	return results.RoadWidthRows(rt, widths), nil
 }
 
 func (c *computer) saveHexStats(ctx context.Context, hexStats []geo.HexStat) error {
@@ -595,19 +659,35 @@ func hexRows(rt resource.Type, stats []geo.HexStat) []db.HexMetric {
 	return rows
 }
 
-// processCityResults runs the city-jurisdiction hex pipeline over the
-// pre-buffered city subset and persists the :city totals, cohort
-// stats, and prose summary. featureCount is the input city-feature count
-// (including any later dropped by the buffer step).
-func (c *computer) processCityResults(ctx context.Context, cityBuffered []resource.BufferedFeature, featureCount int, clippedHexes []geo.Hex) error {
+// processCityResults persists the :city coverage, totals, cohort stats and
+// prose summary of the pre-buffered city subset. A resource with cohorts
+// (roads) takes its coverage from shares, the city's part of the road
+// partition, so pavement a city street shares with a higher-class road of
+// another owner is not the city's; every other resource takes the union of
+// its city features. cityFeatures is every city-classified input feature,
+// including any later dropped by the buffer step: the total and the cohorts
+// both count them.
+//
+// A resource none of whose features are the city's stores no :city rows.
+// Export reads that as a resource the city maintains none of, and a city
+// with no :city rows for any resource as one with no city-maintained view,
+// which it then shows on every owner's pavement.
+func (c *computer) processCityResults(ctx context.Context, cityFeatures []resource.Feature, cityBuffered []resource.BufferedFeature, cityLots []resource.ParkingLot, shares []resource.RoadShare, clippedHexes []geo.Hex) error {
+	featureCount := len(cityFeatures)
 	if len(cityBuffered) == 0 {
 		return nil
 	}
 
 	rtCity := c.opts.ResourceType.Type().With(resource.ScopeCity)
-	cityIdx := geo.NewGeomIndexFromGeoms(resource.Geoms(cityBuffered))
-	cityStats := geo.ComputeHexStats(ctx, clippedHexes, cityIdx, string(rtCity), nil)
-	cityStats = c.mergeSpaces(ctx, cityStats, cityBuffered, clippedHexes)
+	cityPaved := resource.AtSurface(cityBuffered)
+	var cityStats []geo.HexStat
+	if c.opts.ResourceType.HasCohorts() {
+		cityStats = resource.HexStatsFromShares(shares, clippedHexes, rtCity)
+	} else {
+		cityIdx := geo.NewGeomIndexFromGeoms(resource.Geoms(cityPaved))
+		cityStats = geo.ComputeHexStats(ctx, clippedHexes, cityIdx, string(rtCity), nil)
+	}
+	cityStats, sums := c.mergeSpaces(ctx, cityStats, rtCity, cityBuffered, cityLots, clippedHexes)
 	// ComputeHexStats (ParallelMap-backed) yields partial results on cancel;
 	// bail before persisting truncated city stats.
 	if err := ctx.Err(); err != nil {
@@ -619,19 +699,26 @@ func (c *computer) processCityResults(ctx context.Context, cityBuffered []resour
 		cityArea += s.Area
 	}
 	citySpaces := sumSpaces(cityStats)
-	cityCohorts, perHexClasses := c.buildCohorts(ctx, cityBuffered, cityArea, clippedHexes)
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("compute canceled: %w", err)
-	}
-	// The Play board's per-hex decay rate rides on the cohort pass's per-hex
-	// class areas, so it costs no second clip (decayRows).
-	hexMetrics := append(hexRows(rtCity, cityStats), decayRows(rtCity, perHexClasses)...)
+	cityCohorts := c.buildCohorts(cityFeatures, shares, cityArea)
+	// The Play board's per-hex decay rate rides on the same shares, so it
+	// costs no second clip (decayRows).
+	hexMetrics := append(hexRows(rtCity, cityStats), decayRows(rtCity, shares)...)
 	if err := c.store.SaveHexMetrics(ctx, c.runID, hexMetrics); err != nil {
 		return fmt.Errorf("save city hex stats: %w", err)
 	}
 
-	rows := append(results.TotalRows(rtCity, results.Totals{Area: cityArea, Features: featureCount, Spaces: citySpaces}),
+	length, err := c.lineLength(ctx, rtCity, cityFeatures)
+	if err != nil {
+		return err
+	}
+	rows := append(results.TotalRows(rtCity, results.Totals{Area: cityArea, Features: featureCount, Spaces: citySpaces, Length: length}),
 		results.CohortRows(rtCity, cityCohorts)...)
+	widthRows, err := c.widthRows(ctx, rtCity, cityFeatures)
+	if err != nil {
+		return err
+	}
+	parkingRows := c.parkingRows(rtCity, cityBuffered, cityLots, sums)
+	rows = append(append(rows, widthRows...), parkingRows...)
 	if err := c.store.SaveCityMetrics(ctx, c.runID, rows); err != nil {
 		return fmt.Errorf("save city result: %w", err)
 	}
@@ -696,43 +783,56 @@ func printCohortBreakdown(out io.Writer, slug, title string, stats []results.Coh
 	}
 }
 
-// computeHexPipeline runs the hex-grid stages (generate, clip, stats) and
-// returns the per-hex stats plus the clipped hex slice. The caller owns
-// persistence and can reuse clippedHexes for a second pass (e.g. city-only).
-func (c *computer) computeHexPipeline(ctx context.Context, buffered []geom.Geometry, boundaryGJSON string) ([]geo.HexStat, []geo.Hex) {
-	hexes := c.hexGrid(ctx, boundaryGJSON)
+// computeHexPipeline runs the hex-grid stages (generate, clip, stats) over
+// paved, every owner's features, and returns the per-hex coverage plus the
+// clipped hex slice, which the caller reuses for the city scope.
+//
+// A resource with cohorts (roads) is measured by one split of its area among
+// classes and owners (partitionRoads), returned as shares: the per-hex
+// coverage is the shares summed, so the hexes, the totals, the cohorts and
+// the city scope cannot disagree. Every other resource's coverage is the
+// union of its features in each hex, and it has no shares.
+func (c *computer) computeHexPipeline(ctx context.Context, paved []resource.BufferedFeature) ([]geo.HexStat, []resource.RoadShare, []geo.Hex) {
+	hexes := c.hexGrid(ctx)
 
 	// --- Phase 3: Compute hex stats ---
 	c.notify.PhaseStart(phaseStats)
-
-	idx := geo.NewGeomIndexFromGeoms(buffered)
+	rt := c.opts.ResourceType.Type()
 
 	var statsCounter atomic.Int64
 	stopStatsProgress := startProgressTicker(ctx, c.notify, phaseStats, len(hexes), &statsCounter)
-	geoStats := geo.ComputeHexStats(ctx, hexes, idx, string(c.opts.ResourceType.Type()), &statsCounter)
+	var geoStats []geo.HexStat
+	var shares []resource.RoadShare
+	if c.opts.ResourceType.HasCohorts() {
+		shares = partitionRoads(ctx, paved, hexes, &statsCounter)
+		geoStats = resource.HexStatsFromShares(shares, hexes, rt)
+	} else {
+		idx := geo.NewGeomIndexFromGeoms(resource.Geoms(paved))
+		geoStats = geo.ComputeHexStats(ctx, hexes, idx, string(rt), &statsCounter)
+	}
 	stopStatsProgress()
 	fmt.Fprintf(c.progress, "  %d hexes with coverage\n", len(geoStats))
 	c.notify.PhaseDone(phaseStats, nil)
 
-	return geoStats, hexes
+	return geoStats, shares, hexes
 }
 
 // hexGrid returns the clipped hex grid for this run. When the caller injected a
-// PrebuiltGrid (all compute sharing one grid across the per-resource passes),
+// Prebuilt grid (all compute sharing one grid across the per-resource passes),
 // it is reused as-is and the generate + clip phases are skipped — the grid is
 // treated read-only, matching how clippedHexes is already shared across the
 // all/city/cohort passes within one run. Otherwise the grid is generated and
 // clipped to the boundary here (the standalone `<resource> compute` path).
-func (c *computer) hexGrid(ctx context.Context, boundaryGJSON string) []geo.Hex {
-	if c.opts.PrebuiltGrid != nil {
+func (c *computer) hexGrid(ctx context.Context) []geo.Hex {
+	if c.opts.Prebuilt != nil {
 		// Fire the phase notifications so the TUI checklist still advances past
 		// the (skipped) grid + clip steps.
 		c.notify.PhaseStart(phaseHexGrid)
 		c.notify.PhaseDone(phaseHexGrid, nil)
 		c.notify.PhaseStart(phaseClip)
 		c.notify.PhaseDone(phaseClip, nil)
-		fmt.Fprintf(c.progress, "\nReusing shared clipped hex grid: %d hexes\n", len(c.opts.PrebuiltGrid))
-		return c.opts.PrebuiltGrid
+		fmt.Fprintf(c.progress, "\nReusing shared clipped hex grid: %d hexes\n", len(c.opts.Prebuilt.Grid))
+		return c.opts.Prebuilt.Grid
 	}
 
 	// --- Phase 1: Generate hex grid ---
@@ -741,7 +841,7 @@ func (c *computer) hexGrid(ctx context.Context, boundaryGJSON string) []geo.Hex 
 	hexEdge := c.cfg.ResolvedHexEdge(c.city)
 
 	fmt.Fprintf(c.progress, "\nComputing hex grid (edge=%.0fm)...\n", hexEdge)
-	hexes := geo.CityLattice(c.proj, c.bbox, hexEdge)
+	hexes := geo.CityLattice(c.proj, c.boundary.BBox, hexEdge)
 	fmt.Fprintf(c.progress, "  Generated %d hexes\n", len(hexes))
 	c.notify.PhaseDone(phaseHexGrid, nil)
 
@@ -750,15 +850,10 @@ func (c *computer) hexGrid(ctx context.Context, boundaryGJSON string) []geo.Hex 
 
 	var clipCounter atomic.Int64
 	stopClipProgress := startProgressTicker(ctx, c.notify, phaseClip, len(hexes), &clipCounter)
-	hexes, clipErr := geo.ClipHexesToBoundaryGeoJSON(ctx, hexes, boundaryGJSON, c.proj, &clipCounter)
+	hexes = c.boundary.ClipHexes(ctx, hexes, &clipCounter)
 	stopClipProgress()
-	if clipErr != nil {
-		warnUnclipped(c.errOut, c.city, clipErr)
-	} else {
-		fmt.Fprintf(c.progress, "  Clipped to boundary: %d hexes\n", len(hexes))
-	}
 	c.notify.PhaseDone(phaseClip, nil)
-
+	fmt.Fprintf(c.progress, "  Clipped to boundary: %d hexes\n", len(hexes))
 	return hexes
 }
 
@@ -795,19 +890,13 @@ func startProgressTicker(ctx context.Context, notify tui.PhaseNotifier, phase, t
 	}
 }
 
-// warnUnclipped says that the city is being computed over its full bbox
-// lattice. Skipping the clip inflates coverage, so it must not be silent.
-func warnUnclipped(errOut io.Writer, city *config.CityConfig, clipErr error) {
-	warn.Fprintf(errOut, "city %q is computed over its full bbox: %v", city.Name, clipErr)
-}
-
 // decayRows returns, for road resources, each hex's default-rate blend of its
-// road class decay rates (resource.DefaultDecayBlends over the cohort pass's
-// per-hex class areas) as metric.DefaultDecayRate rows under rt's
-// subject. Export scales it by the decay_rate override into the Play board's
-// k. Nil for resources without cohorts (perHex is nil there).
-func decayRows(rt resource.Type, perHex []geo.HexGroupArea) []db.HexMetric {
-	blends := resource.DefaultDecayBlends(perHex)
+// road class decay rates (resource.DefaultDecayBlends over shares) as
+// metric.DefaultDecayRate rows under rt's subject. Export scales it by the
+// decay_rate override into the Play board's k. Empty for resources without
+// cohorts (shares is nil there).
+func decayRows(rt resource.Type, shares []resource.RoadShare) []db.HexMetric {
+	blends := resource.DefaultDecayBlends(shares)
 	rows := make([]db.HexMetric, 0, len(blends))
 	for _, b := range blends {
 		rows = append(rows, db.HexMetric{HexID: b.HexID, Metric: metric.DefaultDecayRate, Subject: resource.Subject(rt), Value: b.K})
@@ -815,49 +904,36 @@ func decayRows(rt resource.Type, perHex []geo.HexGroupArea) []db.HexMetric {
 	return rows
 }
 
-// buildCohorts builds the cohort split of totalArea over buffered (all
-// features, or the city-only subset). When the resource has cohorts it
-// computes per-classification areas via the same hex-clipped pipeline used for
-// the resource total; otherwise it returns a single cohort named after the
-// resource. Cohorts come out sorted by class. buffered carries
-// each feature paired with its pre-buffered polygon so cohort computation
-// reuses those polygons rather than re-buffering. The second result is the
-// per-hex class areas the cohort split was summed from (nil without cohorts).
-func (c *computer) buildCohorts(ctx context.Context, buffered []resource.BufferedFeature, totalArea float64, hexes []geo.Hex) ([]results.Cohort, []geo.HexGroupArea) {
+// buildCohorts builds one scope's cohort rows. features is every input
+// feature of the scope, the ones its total counts, including any that failed
+// to buffer, so the cohorts' feature counts sum to the total's. A resource
+// without cohorts is a single cohort named after the resource, holding
+// totalArea. A resource with them (roads) gets one cohort per class among
+// features, sorted by class, whose area is that class's part of shares;
+// shares must be the scope's own (every owner's, or the city's). A class with
+// features and no share (its roads lie outside the boundary, or wholly under
+// a higher class) still gets a row, with no area.
+func (c *computer) buildCohorts(features []resource.Feature, shares []resource.RoadShare, totalArea float64) []results.Cohort {
 	if !c.opts.ResourceType.HasCohorts() {
 		return []results.Cohort{{
 			Class:    string(c.opts.ResourceType.Type()),
 			Area:     totalArea,
-			Features: len(buffered),
-		}}, nil
-	}
-
-	rawAreas, perHex := resource.ComputeRoadCohortAreasPerHex(ctx, buffered, hexes)
-	// Sum and emit classes in sorted order: ranging over the map would change
-	// the float summation order, and so the last digits of every share, from
-	// run to run.
-	classes := slices.Sorted(maps.Keys(rawAreas))
-	var rawTotal float64
-	for _, class := range classes {
-		rawTotal += rawAreas[class]
+			Features: len(features),
+		}}
 	}
 	counts := make(map[string]int)
-	for _, bf := range buffered {
-		class := forecast.NormalizeClass(bf.Feature.Tags["highway"])
-		counts[class]++
+	for _, f := range features {
+		counts[forecast.NormalizeClass(f.Tags["highway"])]++
 	}
-	stats := make([]results.Cohort, 0, len(classes))
-	for _, class := range classes {
-		rawArea := rawAreas[class]
-		proportion := 0.0
-		if rawTotal > 0 {
-			proportion = rawArea / rawTotal
-		}
-		stats = append(stats, results.Cohort{
-			Class:    class,
-			Area:     totalArea * proportion,
-			Features: counts[class],
-		})
+	// Shares arrive in a fixed order, so each class's sum is the same from
+	// run to run.
+	areas := make(map[string]float64, len(counts))
+	for _, sh := range shares {
+		areas[sh.Class] += sh.Area
 	}
-	return stats, perHex
+	cohorts := make([]results.Cohort, 0, len(counts))
+	for _, class := range slices.Sorted(maps.Keys(counts)) {
+		cohorts = append(cohorts, results.Cohort{Class: class, Area: areas[class], Features: counts[class]})
+	}
+	return cohorts
 }

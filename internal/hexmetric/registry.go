@@ -1,7 +1,7 @@
 // Package hexmetric is the presentation registry of per-hex metrics: how the
 // dashboard's "Color by" selector labels, formats and paints each metric of
 // the catalog (internal/metric) it offers. A Spec names a catalog key and
-// adds a label, a format, a colour scale and, for a metric the dashboard
+// adds a label, a format, a color scale and, for a metric the dashboard
 // computes itself, a derivation. Stored metrics (fire response, the census
 // figures) are written per hex by their producers and exported to
 // hex-metrics.json; derived metrics (the pavement colorings and the
@@ -20,7 +20,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/metric"
 )
 
-// Scale kinds the dashboard paints (Kind picks the colour ramp) and
+// Scale kinds the dashboard paints (Kind picks the color ramp) and
 // transforms. Transform is ADVISORY: the client paints the explicit Bands
 // edges as discrete steps and never rescales values, so a metric that wants
 // a logarithmic legend supplies log-spaced edges and labels itself "log" for
@@ -50,8 +50,9 @@ const (
 	FormatMinutes = "minutes" // seconds in, "m:ss" or "N min" out
 	FormatUSD     = "usd"     // dollars
 	FormatPercent = "percent" // a 0..1 share in, "N%" out
-	FormatArea    = "area"    // square metres in, the viewer's area unit out
+	FormatArea    = "area"    // square meters in, the viewer's area unit out
 	FormatDensity = "density" // per m² in, per the viewer's large area unit (km² or sq mi) out
+	FormatMeters  = "meters"  // meters in, meters or feet out by the viewer's units, one decimal
 )
 
 // Derivation ops. A derived metric is computed by the dashboard from data it
@@ -98,10 +99,10 @@ func (d Derivation) validate(key string) error {
 	return nil
 }
 
-// Scale describes how a metric's values map to colours: band edges in
-// ascending order (the client paints one colour per band, values at or below
+// Scale describes how a metric's values map to colors: band edges in
+// ascending order (the client paints one color per band, values at or below
 // an edge fall in that band, values above the last edge in the final band).
-// At least one edge is required — a bandless scale would be a single colour
+// At least one edge is required — a bandless scale would be a single color
 // and produces an invalid map paint expression.
 type Scale struct {
 	Kind      string    `json:"kind"`
@@ -128,9 +129,25 @@ type Spec struct {
 	// a total, which the stats card leads with; for a time, rate or density a
 	// sum means nothing. Not emitted: the page reads the total, not the flag.
 	Additive bool `json:"-"`
+	// Subjects are, for a stored metric, the subjects its rows may be under,
+	// in order of preference: the exporter publishes the rows of the first
+	// that has any. Empty means the one subject "", which every producer that
+	// is not about one resource writes under. The road width colorings name
+	// the city's own roads and then every owner's, so a city that maintains
+	// none still has them. Not emitted.
+	Subjects []string `json:"-"`
 	// Derive, when set, makes this a derived metric: the dashboard computes
 	// it (see Derivation) and nothing is stored or exported per hex.
 	Derive *Derivation `json:"derive,omitempty"`
+}
+
+// StoredSubjects is the subjects a stored metric's rows are looked for
+// under, in order of preference (Subjects, or "" alone).
+func (s Spec) StoredSubjects() []string {
+	if len(s.Subjects) == 0 {
+		return []string{""}
+	}
+	return s.Subjects
 }
 
 // Derived reports whether s is computed by the dashboard rather than stored.
@@ -159,7 +176,7 @@ func (s Spec) Validate() error {
 		return fmt.Errorf("hexmetric: %s has unknown group %q", s.Key, s.Group)
 	}
 	switch s.Format {
-	case FormatInt, FormatFloat1, FormatMinutes, FormatUSD, FormatPercent, FormatArea, FormatDensity:
+	case FormatInt, FormatFloat1, FormatMinutes, FormatUSD, FormatPercent, FormatArea, FormatDensity, FormatMeters:
 	default:
 		return fmt.Errorf("hexmetric: %s has unknown format %q", s.Key, s.Format)
 	}
@@ -180,6 +197,9 @@ func (s Spec) Validate() error {
 		return fmt.Errorf("hexmetric: %s band edges must be strictly ascending, got %v", s.Key, s.Scale.Bands)
 	}
 	if s.Derive != nil {
+		if len(s.Subjects) > 0 {
+			return fmt.Errorf("hexmetric: %s is derived and has no stored subjects", s.Key)
+		}
 		return s.Derive.validate(s.Key)
 	}
 	return nil

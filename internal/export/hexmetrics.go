@@ -164,7 +164,7 @@ func runTurnout(ctx context.Context, entry CityEntry, service string) (turnout f
 // the hexes hexgrid.geojson draws, and no others. Returns (nil, nil) when no
 // registered metric has rows there, or there is no grid (the file is
 // optional: see OptionalDataFileNames), and propagates real store errors so
-// the server's cache evicts rather than memoising a blank file.
+// the server's cache evicts rather than memoizing a blank file.
 func BuildHexMetrics(ctx context.Context, entry CityEntry) (*HexMetricsJSON, error) {
 	return BuildHexMetricsOn(ctx, entry, NewDrawnGrid(ctx, entry, nil))
 }
@@ -174,7 +174,7 @@ func BuildHexMetrics(ctx context.Context, entry CityEntry) (*HexMetricsJSON, err
 func BuildHexMetricsOn(ctx context.Context, entry CityEntry, grid *DrawnGrid) (*HexMetricsJSON, error) {
 	out := &HexMetricsJSON{V: HexMetricsFileVersion, Metrics: map[string]MetricJSON{}}
 	for _, spec := range hexmetric.StoredSpecs() {
-		rows, err := drawnMetricRows(ctx, entry, grid, spec.Key, "")
+		rows, err := drawnSpecRows(ctx, entry, grid, spec)
 		if err != nil {
 			return nil, err
 		}
@@ -216,6 +216,19 @@ func drawnMetricRows(ctx context.Context, entry CityEntry, grid *DrawnGrid, key,
 		return kept()
 	}
 	return read()
+}
+
+// drawnSpecRows is the drawn rows of a stored metric: those under the first
+// of its subjects that has any (hexmetric.Spec.StoredSubjects), nil when
+// none has.
+func drawnSpecRows(ctx context.Context, entry CityEntry, grid *DrawnGrid, spec hexmetric.Spec) ([]db.HexMetric, error) {
+	for _, subject := range spec.StoredSubjects() {
+		rows, err := drawnMetricRows(ctx, entry, grid, spec.Key, subject)
+		if err != nil || len(rows) > 0 {
+			return rows, err
+		}
+	}
+	return nil, nil
 }
 
 // readDrawnMetricRows is drawnMetricRows' read.
@@ -306,7 +319,7 @@ func metricPoints(ctx context.Context, entry CityEntry, metricKey string, refIDs
 func buildMetricSummaries(ctx context.Context, entry CityEntry, grid *DrawnGrid) (map[string]MetricSummaryJSON, error) {
 	var out map[string]MetricSummaryJSON
 	for _, spec := range hexmetric.StoredSpecs() {
-		rows, err := drawnMetricRows(ctx, entry, grid, spec.Key, "")
+		rows, err := drawnSpecRows(ctx, entry, grid, spec)
 		if err != nil {
 			return nil, err
 		}
@@ -334,7 +347,7 @@ func buildMetricSummaries(ctx context.Context, entry CityEntry, grid *DrawnGrid)
 // boundary serves it, or fewer inside than the service's floor per 100,000
 // residents, the population being the census summary's total over the same
 // drawn hexes. OpenStreetMap's station coverage is uneven, and a missing
-// station reads on the map as a slow or uncovered neighbourhood, so the
+// station reads on the map as a slow or uncovered neighborhood, so the
 // panel says so rather than show the gap as fact. A city without census
 // data gets only the none-inside test.
 func flagSparsePoints(sums map[string]MetricSummaryJSON) {
@@ -404,12 +417,12 @@ func servicePoints(ctx context.Context, entry CityEntry, spec hexmetric.Spec, ro
 	if err != nil {
 		return 0, 0, 0, true, false, fmt.Errorf("boundary for %s: %w", entry.City.Name, err)
 	}
-	in, err := geo.PointsInBoundary(boundary, pts)
+	prepared, err := geo.PrepareBoundary(boundary)
 	if err != nil {
 		return len(pts), 0, 0, true, false, nil //nolint:nilerr // no readable boundary: the split is unknown, not an export failure
 	}
-	for _, b := range in {
-		if b {
+	for _, in := range prepared.PointsInside(pts) {
+		if in {
 			inside++
 		} else {
 			outside++
@@ -418,7 +431,7 @@ func servicePoints(ctx context.Context, entry CityEntry, spec hexmetric.Spec, ro
 	return len(pts), inside, outside, true, true, nil
 }
 
-// metricSummary summarises one metric's rows against its resolved
+// metricSummary summarizes one metric's rows against its resolved
 // threshold, counting a service's unreachable hexes (rows under
 // services.SubjectUnreachable, of drawn hexes only) against the
 // within-threshold share.

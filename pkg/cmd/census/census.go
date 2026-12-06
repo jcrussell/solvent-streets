@@ -66,17 +66,18 @@ func RunIngestForCity(ctx context.Context, cf *cmdutil.Factory) error {
 	return ingest.RunResourceForCity(ctx, cf, blocks)
 }
 
-// RunComputeForCity apportions the city's blocks onto grid (nil builds it).
+// RunComputeForCity apportions the city's blocks onto geometry, the city's
+// boundary and hex grid (nil builds them).
 // `pvmt all compute` calls it in-process after the pavement passes, with the
 // city's draft (nil commits this run's own update).
-func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, grid []geo.Hex, draft *db.Draft) error {
+func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, geometry *geo.CityGeometry, draft *db.Draft) error {
 	// Fail fast on a canceled run, as the pavement and services computes do,
 	// rather than open the store and start a pass that cannot finish.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return runCompute(ctx, &Options{
-		IO: cf.IOStreams, CityDB: cf.CityDB, Config: cf.Config, CurrentCity: cf.CurrentCity, PrebuiltGrid: grid, Draft: draft,
+		IO: cf.IOStreams, CityDB: cf.CityDB, Config: cf.Config, CurrentCity: cf.CurrentCity, Prebuilt: geometry, Draft: draft,
 	})
 }
 
@@ -109,9 +110,9 @@ type Options struct {
 	Config      func() (*config.Config, error)
 	CurrentCity func() (*config.CityConfig, error)
 	Exporter    cmdutil.Exporter
-	// PrebuiltGrid is the clipped hex grid when `all compute` already built
-	// one for the city; nil builds it here.
-	PrebuiltGrid []geo.Hex
+	// Prebuilt is the prepared boundary and clipped hex grid when `all
+	// compute` already built them for the city; nil builds them here.
+	Prebuilt *geo.CityGeometry
 	// Draft is the latest-compute update `all compute` is assembling; nil commits this
 	// run's own (see compute.WithDraft).
 	Draft *db.Draft
@@ -232,7 +233,7 @@ func runCompute(ctx context.Context, opts *Options) error {
 			return cmdutil.SkipNeedsFirst(errOut, fmt.Errorf("no Census blocks stored for %s", city.Name),
 				"pvmt --city "+city.Slug()+" census ingest")
 		}
-		target, err := compute.LoadMetricTarget(ctx, store, cfg, city, opts.PrebuiltGrid, errOut)
+		target, err := compute.LoadMetricTarget(ctx, store, cfg, city, opts.Prebuilt, errOut)
 		if err != nil {
 			return err
 		}

@@ -20,21 +20,16 @@ type MetricTarget struct {
 }
 
 // LoadMetricTarget resolves a MetricTarget for one city. prebuilt is the
-// grid `pvmt all compute` already built for the city (nil builds it here).
+// boundary and grid `pvmt all compute` already built for the city (nil builds
+// them here).
 func LoadMetricTarget(ctx context.Context, store db.Store, cfg *config.Config, city *config.CityConfig,
-	prebuilt []geo.Hex, errOut io.Writer) (*MetricTarget, error) {
-	var warnOut io.Writer
+	prebuilt *geo.CityGeometry, errOut io.Writer) (*MetricTarget, error) {
 	if prebuilt == nil {
-		warnOut = errOut
-	}
-	boundaryGJSON, bbox, proj, err := LoadBoundary(ctx, store, city, warnOut)
-	if err != nil {
-		return nil, err
-	}
-	grid := prebuilt
-	if grid == nil {
 		// Same grid the pavement passes use, so hex ids line up.
-		grid = BuildClippedHexGrid(ctx, cfg, city, proj, bbox, boundaryGJSON, errOut)
+		var err error
+		if prebuilt, err = LoadCityGeometry(ctx, store, cfg, city, errOut); err != nil {
+			return nil, err
+		}
 	}
-	return &MetricTarget{Proj: proj, Grid: grid}, nil
+	return &MetricTarget{Proj: prebuilt.Boundary.Proj, Grid: prebuilt.Grid}, nil
 }

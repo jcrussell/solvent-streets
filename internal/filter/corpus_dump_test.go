@@ -1,96 +1,97 @@
 package filter
 
 import (
-	"database/sql"
-	"encoding/json"
 	"fmt"
-	"os"
+	"maps"
+	"slices"
 	"sort"
+	"strings"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	"github.com/jcrussell/solvent-streets/internal/corpustest"
 )
 
-// TestCorpusJurisdictionDump histograms ClassifyJurisdiction over a real
-// ingested database, so a rule change can be checked against measured movement
-// instead of reasoning. It is skipped unless PVMT_CORPUS_DB names a database:
-//
-//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test ./internal/filter -run Corpus -v
-//
-// Run it before and after a change and diff the output. This is the gate for
-// rule changes, and the reason it exists as a committed test rather than a throwaway script: every rule in jurisdiction.go
-// is seeded from counts like these, and the next one will need the same dump.
-//
-// Reads only; opens the database read-only so it cannot disturb a live one.
+// The corpus tests print what the rules in this package do to a real ingested
+// database; see corpustest for how to run them. Lines are tab-separated and
+// sorted so two runs diff cleanly.
+
+// TestCorpusJurisdictionDump prints, for roads and for parking lots, the
+// feature count per city and bucket, and the count each ladder rung decided.
 func TestCorpusJurisdictionDump(t *testing.T) {
-	path := os.Getenv("PVMT_CORPUS_DB")
-	if path == "" {
-		t.Skip("set PVMT_CORPUS_DB to a pvmt.db to histogram jurisdiction over a real corpus")
-	}
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
-	if err != nil {
-		t.Fatalf("open %s: %v", path, err)
-	}
-	defer func() { _ = db.Close() }()
+	for _, resourceType := range []string{"roads", "parking"} {
+		t.Run(resourceType, func(t *testing.T) {
+			type counts map[Jurisdiction]int
+			byCity := map[string]counts{}
+			total := counts{}
+			byRule := map[Rule]int{}
+			scanned := corpustest.Scan(t, resourceType, func(f corpustest.Feature) {
+				j, rule := Classify(f.Tags)
+				if byCity[f.City] == nil {
+					byCity[f.City] = counts{}
+				}
+				byCity[f.City][j] += f.N
+				total[j] += f.N
+				byRule[rule] += f.N
+			})
 
-	rows, err := db.Query(`
-		SELECT ci.name, f.tags, COUNT(*)
-		FROM features f JOIN cities ci ON ci.id = f.city_id
-		WHERE f.resource_type = 'roads'
-		GROUP BY ci.name, f.tags`)
-	if err != nil {
-		t.Fatalf("query: %v", err)
+			header := []string{"city"}
+			for _, j := range Jurisdictions {
+				header = append(header, j.String()+"_n")
+			}
+			t.Log(strings.Join(header, "\t"))
+			row := func(name string, c counts) string {
+				cols := []string{name}
+				for _, j := range Jurisdictions {
+					cols = append(cols, fmt.Sprint(c[j]))
+				}
+				return strings.Join(cols, "\t")
+			}
+			for _, city := range slices.Sorted(maps.Keys(byCity)) {
+				t.Log(row(city, byCity[city]))
+			}
+			t.Logf("%s  (%d %s features across %d cities)",
+				row("TOTAL", total), scanned, resourceType, len(byCity))
+			for _, rule := range slices.Sorted(maps.Keys(byRule)) {
+				t.Logf("RULE\t%s\t%d", rule, byRule[rule])
+			}
+		})
 	}
-	defer func() { _ = rows.Close() }()
+}
 
-	type cityCounts map[Jurisdiction]int
-	byCity := map[string]cityCounts{}
-	total := cityCounts{}
-	var scanned int
-
-	for rows.Next() {
-		var city, tagsJSON string
-		var n int
-		if err := rows.Scan(&city, &tagsJSON, &n); err != nil {
-			t.Fatalf("scan: %v", err)
+// TestCorpusRefShapeDump lists every road ref that no ladder rung claimed, with
+// its highway class and feature count, largest first. These are the refs
+// billed to the city: a route designator among them is a shape the ref rules
+// do not recognize yet.
+func TestCorpusRefShapeDump(t *testing.T) {
+	type key struct{ ref, highway string }
+	unclaimed := map[key]int{}
+	corpustest.Scan(t, "roads", func(f corpustest.Feature) {
+		if f.Tags["ref"] == "" {
+			return
 		}
-		var tags map[string]string
-		if err := json.Unmarshal([]byte(tagsJSON), &tags); err != nil {
-			continue // a feature with unparseable tags is not this test's problem
+		if _, rule := Classify(f.Tags); rule == RuleDefault {
+			unclaimed[key{f.Tags["ref"], f.Tags["highway"]}] += f.N
 		}
-		j := ClassifyJurisdiction(tags)
-		if byCity[city] == nil {
-			byCity[city] = cityCounts{}
+	})
+
+	keys := make([]key, 0, len(unclaimed))
+	var features int
+	for k, n := range unclaimed {
+		keys = append(keys, k)
+		features += n
+	}
+	sort.Slice(keys, func(a, b int) bool {
+		if unclaimed[keys[a]] != unclaimed[keys[b]] {
+			return unclaimed[keys[a]] > unclaimed[keys[b]]
 		}
-		byCity[city][j] += n
-		total[j] += n
-		scanned += n
+		if keys[a].ref != keys[b].ref {
+			return keys[a].ref < keys[b].ref
+		}
+		return keys[a].highway < keys[b].highway
+	})
+	t.Log("ref\thighway\tn")
+	for _, k := range keys {
+		t.Logf("%q\t%s\t%d", k.ref, k.highway, unclaimed[k])
 	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate: %v", err)
-	}
-
-	cities := make([]string, 0, len(byCity))
-	for c := range byCity {
-		cities = append(cities, c)
-	}
-	sort.Strings(cities)
-
-	// Tab-separated and sorted so two runs diff cleanly.
-	t.Logf("city\tcity_n\tcounty_n\tstate_n\tfederal_n")
-	for _, c := range cities {
-		cc := byCity[c]
-		t.Logf("%s\t%d\t%d\t%d\t%d", c,
-			cc[JurisdictionCity], cc[JurisdictionCounty],
-			cc[JurisdictionState], cc[JurisdictionFederal])
-	}
-	t.Logf("TOTAL\t%d\t%d\t%d\t%d  (%d road features across %d cities)",
-		total[JurisdictionCity], total[JurisdictionCounty],
-		total[JurisdictionState], total[JurisdictionFederal],
-		scanned, len(byCity))
-
-	if scanned == 0 {
-		t.Fatalf("no road features in %s -- wrong database?", path)
-	}
-	fmt.Fprintf(os.Stderr, "corpus dump: %d features, %d cities\n", scanned, len(byCity))
+	t.Logf("TOTAL\t%d features, %d distinct (ref, highway) pairs", features, len(keys))
 }

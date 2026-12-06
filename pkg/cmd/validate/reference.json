@@ -30,7 +30,7 @@
       "name": "Berkeley, CA",
       "pci": 56,
       "decay_rate": 0.045,
-      "paved_area_sqm": 2761108,
+      "paved_area_sqm": 3362122,
       "current_budget": 15000000,
       "published_break_even_budget": 18300000,
       "sources": [
@@ -43,7 +43,7 @@
       "name": "Dublin, CA",
       "pci": 78,
       "decay_rate": 0.035,
-      "paved_area_sqm": 3114948,
+      "paved_area_sqm": 3217484,
       "current_budget": 3700000,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 78",
@@ -55,7 +55,7 @@
       "name": "Hayward, CA",
       "pci": 73,
       "decay_rate": 0.04,
-      "paved_area_sqm": 6264373,
+      "paved_area_sqm": 6098965,
       "current_budget": 10063947,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 73",
@@ -67,7 +67,7 @@
       "name": "Pleasanton, CA",
       "pci": 76,
       "decay_rate": 0.035,
-      "paved_area_sqm": 4549405,
+      "paved_area_sqm": 4592501,
       "current_budget": 4800000,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 76",
@@ -79,7 +79,7 @@
       "name": "Livermore, CA",
       "pci": 75,
       "decay_rate": 0.035,
-      "paved_area_sqm": 5529307,
+      "paved_area_sqm": 6249673,
       "current_budget": 4850000,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 75",
@@ -91,7 +91,7 @@
       "name": "Oakland, CA",
       "pci": 58,
       "decay_rate": 0.045,
-      "paved_area_sqm": 12626253,
+      "paved_area_sqm": 14074308,
       "current_budget": 60000000,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 58",

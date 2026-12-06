@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/coherence"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -231,5 +232,34 @@ func TestBoard_EmptyUpstreamIsNotIncomplete(t *testing.T) {
 				t.Errorf("parking = %+v, want incomplete", r)
 			}
 		}
+	}
+}
+
+// TestBoard_CombinedPass: the board has a row for the combined pass, so a
+// city whose pavement parts are computed and whose combined pass is not
+// shows under --stale, as a snapshot would refuse it.
+func TestBoard_CombinedPass(t *testing.T) {
+	lakeside := albanyBoard(t)[1]
+	rows, err := cityBoard(context.Background(), lakeside, "some-hash")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var combined *boardRow
+	for i := range rows {
+		if rows[i].Layer == "combined" {
+			combined = &rows[i]
+		}
+	}
+	if combined == nil {
+		t.Fatalf("no combined row in %+v", rows)
+	}
+	if combined.Incomplete || combined.State != coherence.StateNotComputed || combined.Hint != "pvmt --city lakeside-ca all compute" {
+		t.Errorf("combined row = %+v, want not computed, not incomplete, hinting all compute", *combined)
+	}
+	if kept := filterBoard([]boardRow{*combined}, true); len(kept) != 1 {
+		t.Error("--stale drops a combined pass that is not computed")
+	}
+	if kept := filterBoard([]boardRow{*combined}, false); len(kept) != 0 {
+		t.Error("--incomplete alone lists the combined pass, which has nothing to ingest")
 	}
 }

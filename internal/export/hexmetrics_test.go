@@ -169,7 +169,7 @@ func TestBuildMeta_PointCountsAddUp(t *testing.T) {
 	}
 }
 
-// TestBuildMeta_MetricSummaries: meta.json summarises each metric over every
+// TestBuildMeta_MetricSummaries: meta.json summarizes each metric over every
 // stored row — hexgrid paints every grid hex, pavement or not — and omits
 // the key when no metric has rows.
 func TestBuildMeta_MetricSummaries(t *testing.T) {
@@ -269,7 +269,7 @@ func TestHexMetrics_IndependentOfRoadsCompute(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := meta.Metrics[metric.FireResponseS]; !ok {
-		t.Errorf("meta.json must summarise the snapshot's fire metric: %+v", meta.Metrics)
+		t.Errorf("meta.json must summarize the snapshot's fire metric: %+v", meta.Metrics)
 	}
 }
 
@@ -286,11 +286,68 @@ func TestDataFileNames_OptionalAreDistinct(t *testing.T) {
 	}
 }
 
+// TestBuildHexMetrics_RoadWidths: the road width colorings are stored
+// under the roads subjects, and the file carries the city's own roads'
+// values, or every owner's for a city that maintains none; the page gets the
+// width in meters to format for the viewer's units.
+func TestBuildHexMetrics_RoadWidths(t *testing.T) {
+	h := metricsHexIDs(t)
+	all := []db.HexMetric{
+		{HexID: h[0], Metric: metric.MeanWidth, Subject: "roads", Value: 12.345},
+		{HexID: h[1], Metric: metric.MeanWidth, Subject: "roads", Value: 10},
+		{HexID: h[0], Metric: metric.WidthLocalShare, Subject: "roads", Value: 0.25},
+		{HexID: h[1], Metric: metric.WidthLocalShare, Subject: "roads", Value: 0},
+	}
+	city := []db.HexMetric{
+		{HexID: h[0], Metric: metric.MeanWidth, Subject: "roads:city", Value: 9.128},
+		{HexID: h[0], Metric: metric.WidthLocalShare, Subject: "roads:city", Value: 1},
+	}
+	hm, err := BuildHexMetrics(context.Background(), metricsEntry(t, append(slices.Clone(all), city...), nil, nil))
+	if err != nil || hm == nil {
+		t.Fatalf("BuildHexMetrics = %+v, %v", hm, err)
+	}
+	width, share := hm.Metrics[metric.MeanWidth], hm.Metrics[metric.WidthLocalShare]
+	if width.Format != "meters" || width.Unit != "m" || width.Group != "pavement" || width.Label == "" || width.Source == "" {
+		t.Errorf("road width description = %+v", width)
+	}
+	if len(width.Values) != 1 || width.Values[h[0]] != 9.13 {
+		t.Errorf("road width values = %v, want the city's own roads' 9.13 on one hex", width.Values)
+	}
+	if share.Format != "percent" || len(share.Values) != 1 || share.Values[h[0]] != 1 {
+		t.Errorf("local share = %+v, want the city's own roads' 1 on one hex", share)
+	}
+
+	// A city that maintains no road has every owner's.
+	hm, err = BuildHexMetrics(context.Background(), metricsEntry(t, all, nil, nil))
+	if err != nil || hm == nil {
+		t.Fatalf("BuildHexMetrics = %+v, %v", hm, err)
+	}
+	if got := hm.Metrics[metric.MeanWidth].Values; len(got) != 2 || got[h[0]] != 12.35 || got[h[1]] != 10 {
+		t.Errorf("road width values = %v, want every owner's on two hexes", got)
+	}
+	if got := hm.Metrics[metric.WidthLocalShare].Values; len(got) != 2 || got[h[1]] != 0 {
+		t.Errorf("local share values = %v, want a hex with none measured nearby kept at 0", got)
+	}
+
+	// A city computed before the widths were stored per hex has neither.
+	hm, err = BuildHexMetrics(context.Background(), metricsEntry(t, nil, nil, nil))
+	if err != nil || hm != nil {
+		t.Errorf("no width rows: got (%+v, %v), want no file", hm, err)
+	}
+	sums, err := MetricSummaries(context.Background(), metricsEntry(t, append(slices.Clone(all), city...), nil, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, ok := sums[metric.MeanWidth]; !ok || s.Median != 9.13 || s.Total != nil {
+		t.Errorf("road width summary = %+v, want the city's own roads' and no total", s)
+	}
+}
+
 // TestRegistry_ProducersLinked: the exporter sees every metric producer's
 // specs — fire, population and the derived population ratios — so none can
 // silently fall out of hex-metrics.json or the page config.
 func TestRegistry_ProducersLinked(t *testing.T) {
-	for _, key := range []string{"fire_response_s", "population", "housing_units", "population_density"} {
+	for _, key := range []string{"fire_response_s", "population", "housing_units", "population_density", "mean_width", "width_local_share"} {
 		if _, ok := hexmetric.Lookup(key); !ok {
 			t.Errorf("metric %s is not registered as seen from the exporter", key)
 		}

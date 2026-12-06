@@ -385,9 +385,12 @@ func loadMeasures(ctx context.Context, entry export.CityEntry) (measures, error)
 		return m, err
 	}
 	for t, tot := range totals {
-		// The stored rows' own shape: area and feature count, and spaces for
-		// parking.
+		// The stored rows' own shape: area and feature count, spaces for
+		// parking, and length for sidewalks stored with one.
 		for _, row := range results.TotalRows(t, tot) {
+			if row.Metric == metric.SidewalkLength && !tot.HasLength {
+				continue
+			}
 			m.values[measureKey{row.Metric, row.Subject}] = row.Value
 		}
 	}
@@ -436,7 +439,8 @@ func measureKeys(a, b measures) []measureKey {
 		switch {
 		case k == pavedKey:
 			return 0
-		case k.metric == metric.PavedArea || k.metric == metric.FeatureCount || k.metric == metric.ParkingSpaces:
+		case k.metric == metric.PavedArea || k.metric == metric.FeatureCount || k.metric == metric.ParkingSpaces ||
+			k.metric == metric.SidewalkLength:
 			return 1
 		case k.subject == "":
 			return 2

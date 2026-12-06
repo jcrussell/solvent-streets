@@ -17,6 +17,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
@@ -337,7 +338,7 @@ func roadsFeaturesFunc(_ context.Context, _ resource.Type) ([]db.Feature, error)
 	}, nil
 }
 
-// TestRunCompute_PrebuiltGridMatchesInline pins grid sharing: computing a resource with an injected PrebuiltGrid must produce
+// TestRunCompute_PrebuiltGridMatchesInline pins grid sharing: computing a resource with an injected Prebuilt grid must produce
 // byte-identical saved hex stats to computing it with the grid built inline.
 // This is the equivalence guardrail for `all compute` reusing one clipped grid
 // across the per-resource passes instead of rebuilding it each time.
@@ -355,7 +356,7 @@ func TestRunCompute_PrebuiltGridMatchesInline(t *testing.T) {
 			GeometryJSON: `{"type":"LineString","coordinates":[[-121.7800,37.7000],[-121.7750,37.7010]]}`},
 	}
 
-	run := func(grid []geo.Hex) []db.HexMetric {
+	run := func(grid *geo.CityGeometry) []db.HexMetric {
 		t.Helper()
 		store := &dbtest.MockStore{
 			GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
@@ -369,7 +370,7 @@ func TestRunCompute_PrebuiltGridMatchesInline(t *testing.T) {
 			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
 			Config:       func() (*config.Config, error) { return testCfg, nil },
 			ResourceType: &resource.Pavement{},
-			PrebuiltGrid: grid,
+			Prebuilt:     grid,
 		}
 		if err := doCompute(ctx, io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
 			t.Fatalf("doCompute: %v", err)
@@ -379,12 +380,11 @@ func TestRunCompute_PrebuiltGridMatchesInline(t *testing.T) {
 
 	// Build the shared grid exactly as BuildCityGrid would for this city.
 	bstore := &dbtest.MockStore{GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil }}
-	boundaryGJSON, bbox, proj, err := LoadBoundary(ctx, bstore, testCity, io.Discard)
+	grid, err := LoadCityGeometry(ctx, bstore, testCfg, testCity, io.Discard)
 	if err != nil {
-		t.Fatalf("LoadBoundary: %v", err)
+		t.Fatalf("LoadCityGeometry: %v", err)
 	}
-	grid := BuildClippedHexGrid(ctx, testCfg, testCity, proj, bbox, boundaryGJSON, io.Discard)
-	if len(grid) == 0 {
+	if len(grid.Grid) == 0 {
 		t.Fatal("shared grid is empty; fixture would not exercise the comparison")
 	}
 
@@ -426,13 +426,12 @@ func TestRunCompute_PavedShareIsAProportion(t *testing.T) {
 			GeometryJSON: `{"type":"LineString","coordinates":[[-121.7700,37.6800],[-121.7600,37.6850]]}`},
 	}
 	bstore := &dbtest.MockStore{GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil }}
-	boundaryGJSON, bbox, proj, err := LoadBoundary(ctx, bstore, testCity, io.Discard)
+	grid, err := LoadCityGeometry(ctx, bstore, testCfg, testCity, io.Discard)
 	if err != nil {
-		t.Fatalf("LoadBoundary: %v", err)
+		t.Fatalf("LoadCityGeometry: %v", err)
 	}
-	grid := BuildClippedHexGrid(ctx, testCfg, testCity, proj, bbox, boundaryGJSON, io.Discard)
-	hexArea := make(map[string]float64, len(grid))
-	for _, h := range grid {
+	hexArea := make(map[string]float64, len(grid.Grid))
+	for _, h := range grid.Grid {
 		hexArea[h.ID] = h.Geom.Area()
 	}
 	store := &dbtest.MockStore{
@@ -447,7 +446,7 @@ func TestRunCompute_PavedShareIsAProportion(t *testing.T) {
 		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
 		Config:       func() (*config.Config, error) { return testCfg, nil },
 		ResourceType: &resource.Pavement{},
-		PrebuiltGrid: grid,
+		Prebuilt:     grid,
 	}
 	if err := doCompute(ctx, io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
 		t.Fatalf("doCompute: %v", err)
@@ -609,20 +608,78 @@ func TestRunCompute_NoFeaturesDropsThePart(t *testing.T) {
 	}
 }
 
-// TestRunCompute_InvalidBoundaryWarns: when the
-// stored boundary fails to parse into a projected geometry, compute must warn
-// (naming the city) instead of silently computing over the full bbox.
-func TestRunCompute_InvalidBoundaryWarns(t *testing.T) {
-	// A GeoJSON whose coordinates span a valid bbox (so BBoxFromGeoJSON
-	// succeeds and loadBoundary passes) but whose only polygon is a
-	// zero-area collinear ring, so GeoJSONToProjectedGeometry yields "no
-	// valid polygons" at the clip stage.
-	const badGeom = `{"type":"MultiPolygon","coordinates":[[[[-121.84,37.64],[-121.68,37.72],[-121.84,37.64]]]]}`
-	store := &dbtest.MockStore{
-		GetBoundaryFunc:  func(_ context.Context) (string, error) { return badGeom, nil },
-		ListFeaturesFunc: roadsFeaturesFunc,
+// TestRunCompute_DualSourceCityMeasuresOneNetwork: a city that holds the same
+// street from both OSM and an agency feed, drawn a few meters apart, stores
+// the road area of the OSM network alone. Buffering both would widen the
+// street by the offset between the two centerlines.
+func TestRunCompute_DualSourceCityMeasuresOneNetwork(t *testing.T) {
+	osm := db.Feature{ID: "way/1", ResourceType: resource.TypeRoads, SourceAPI: resource.SourceOverpass,
+		Tags:         map[string]string{"highway": "residential"},
+		GeometryJSON: `{"type":"LineString","coordinates":[[-121.7700,37.6800],[-121.7600,37.6800]]}`}
+	// The agency's centerline for the same street, about 3 m to the north.
+	agency := db.Feature{ID: "arcgis/1", ResourceType: resource.TypeRoads, SourceAPI: resource.SourceArcGIS,
+		Tags:         map[string]string{"highway": "residential"},
+		GeometryJSON: `{"type":"LineString","coordinates":[[-121.7700,37.68003],[-121.7600,37.68003]]}`}
+
+	roadArea := func(t *testing.T, city *config.CityConfig, rows ...db.Feature) (area float64, features int) {
+		t.Helper()
+		store := &dbtest.MockStore{
+			GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
+			ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return rows, nil },
+		}
+		ios, _, _, _ := iostreams.Test()
+		opts := &Options{
+			IO:           ios,
+			UnitSystem:   func() units.System { return units.Metric },
+			CityDB:       func() (db.Store, error) { return store, nil },
+			CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+			Config:       func() (*config.Config, error) { return testCfg, nil },
+			ResourceType: &resource.Pavement{},
+		}
+		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
+			t.Fatalf("doCompute: %v", err)
+		}
+		total, ok, err := results.LoadTotal(t.Context(), store, resource.TypeRoads)
+		if err != nil || !ok {
+			t.Fatalf("no roads total saved: %v", err)
+		}
+		return total.Area, total.Features
 	}
-	ios, _, _, errBuf := iostreams.Test()
+
+	osmArea, _ := roadArea(t, testCity, osm)
+	bothArea, bothFeatures := roadArea(t, testCity, osm, agency)
+	if bothArea != osmArea {
+		t.Errorf("road area with both sources = %.1f, want the OSM network's %.1f", bothArea, osmArea)
+	}
+	if bothFeatures != 1 {
+		t.Errorf("features measured = %d, want the 1 OSM road", bothFeatures)
+	}
+	agencyArea, _ := roadArea(t, testCity, agency)
+	if agencyArea <= 0 {
+		t.Errorf("an agency-only city stored road area %.1f, want its roads measured", agencyArea)
+	}
+}
+
+// unusableBoundary spans a valid bbox, so a projection can be derived from it, but its
+// only polygon is a zero-area collinear ring, so there is nothing to clip the
+// hex grid against.
+const unusableBoundary = `{"type":"MultiPolygon","coordinates":[[[[-121.84,37.64],[-121.68,37.72],[-121.84,37.64]]]]}`
+
+// TestRunCompute_UnusableBoundaryFailsAndSavesNothing: a stored boundary the
+// hex grid cannot be clipped against fails the compute. Nothing is saved or
+// committed, because results over the unclipped lattice would take paved
+// share over the whole bbox.
+func TestRunCompute_UnusableBoundaryFailsAndSavesNothing(t *testing.T) {
+	committed := false
+	store := &dbtest.MockStore{
+		GetBoundaryFunc:  func(_ context.Context) (string, error) { return unusableBoundary, nil },
+		ListFeaturesFunc: roadsFeaturesFunc,
+		CommitLatestFunc: func(context.Context, string, map[string]int64) error {
+			committed = true
+			return nil
+		},
+	}
+	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
 		UnitSystem:  func() units.System { return units.Metric },
@@ -635,13 +692,19 @@ func TestRunCompute_InvalidBoundaryWarns(t *testing.T) {
 	cmd.SilenceErrors = true
 	cmd.SilenceUsage = true
 	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("compute: %v", err)
+	err := cmd.Execute()
+	if !errors.Is(err, geo.ErrNoClipBoundary) {
+		t.Fatalf("compute error = %v, want one wrapping geo.ErrNoClipBoundary", err)
 	}
-	stderr := errBuf.String()
-	// "warning: " is the prefix every warning carries (internal/warn).
-	if !strings.Contains(stderr, "warning: ") || !strings.Contains(stderr, testCity.Name) {
-		t.Errorf("expected a boundary warning naming the city, got stderr:\n%s", stderr)
+	if len(store.CityMetrics) > 0 || len(store.HexMetrics) > 0 {
+		t.Errorf("rows were saved over an unclipped grid: %d city, %d hex", len(store.CityMetrics), len(store.HexMetrics))
+	}
+	if committed {
+		t.Error("the failed compute committed its draft")
+	}
+	// The hint's command re-resolves exactly this city's boundary.
+	if want := "--city " + testCity.Slug(); !strings.Contains(strings.Join(hint.Hints(err), "\n"), want) {
+		t.Errorf("hints = %q, want one naming %q", hint.Hints(err), want)
 	}
 }
 
@@ -878,6 +941,229 @@ func TestRunCompute_ParkingEstimatesSpaces(t *testing.T) {
 // with no space estimate: the feature count and the area in three units.
 const resultLinesWithoutSpaces = 4
 
+// TestRunCompute_UndergroundGarageHoldsSpacesButNoPavedArea: an underground
+// garage adds its spaces to the city and to its hex, and no paved area to
+// either, because its outline is whatever stands above it.
+func TestRunCompute_UndergroundGarageHoldsSpacesButNoPavedArea(t *testing.T) {
+	square := func(id string, lon, lat float64, tags map[string]string) db.Feature {
+		d := 0.0004
+		tags["amenity"] = "parking"
+		return db.Feature{ID: id, ResourceType: resource.TypeParking, Tags: tags,
+			GeometryJSON: fmt.Sprintf(`{"type":"Polygon","coordinates":[[[%f,%f],[%f,%f],[%f,%f],[%f,%f],[%f,%f]]]}`,
+				lon, lat, lon+d, lat, lon+d, lat+d, lon, lat+d, lon, lat)}
+	}
+	lot := square("lot", -121.7700, 37.6800, map[string]string{"capacity": "40"})
+	// Far from the lot, so it has hexes to itself.
+	garage := square("garage", -121.7200, 37.7000, map[string]string{"parking": "underground", "capacity": "100"})
+
+	run := func(t *testing.T, rows ...db.Feature) *dbtest.MockStore {
+		t.Helper()
+		store := &dbtest.MockStore{
+			GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
+			ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return rows, nil },
+		}
+		ios, _, _, _ := iostreams.Test()
+		opts := &Options{
+			IO:           ios,
+			UnitSystem:   func() units.System { return units.Metric },
+			CityDB:       func() (db.Store, error) { return store, nil },
+			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
+			Config:       func() (*config.Config, error) { return testCfg, nil },
+			ResourceType: &resource.Parking{},
+		}
+		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
+			t.Fatalf("doCompute: %v", err)
+		}
+		return store
+	}
+	totalsOf := func(t *testing.T, store *dbtest.MockStore) map[resource.Type]results.Totals {
+		t.Helper()
+		scopes := []resource.Type{resource.TypeParking, resource.TypeParking.With(resource.ScopeCity)}
+		totals, err := results.LoadTotals(t.Context(), store, scopes)
+		if err != nil || len(totals) != len(scopes) {
+			t.Fatalf("expected all + city totals, got %+v (%v)", totals, err)
+		}
+		return totals
+	}
+
+	lotOnly := totalsOf(t, run(t, lot))
+	store := run(t, lot, garage)
+	for rt, got := range totalsOf(t, store) {
+		if got.Spaces != 140 {
+			t.Errorf("%s spaces = %d, want 140 (the lot's 40 and the garage's 100)", rt, got.Spaces)
+		}
+		if got.Area != lotOnly[rt].Area {
+			t.Errorf("%s paved area = %.1f, want the lot's %.1f alone", rt, got.Area, lotOnly[rt].Area)
+		}
+	}
+
+	// The cohort counts the features its scope's total counts.
+	cohorts, err := results.LoadCohorts(t.Context(), store, resource.TypeParking)
+	if err != nil || len(cohorts) != 1 || cohorts[0].Features != 2 {
+		t.Errorf("parking cohort = %+v (%v), want one cohort of both features", cohorts, err)
+	}
+
+	// The garage's hexes carry its spaces and no paved area.
+	area := map[string]float64{}
+	var garageSpaces float64
+	for _, m := range store.HexMetrics {
+		if m.Subject == "parking" && m.Metric == metric.PavedArea {
+			area[m.HexID] = m.Value
+		}
+	}
+	for _, m := range store.HexMetrics {
+		if m.Subject == "parking" && m.Metric == metric.ParkingSpaces && area[m.HexID] == 0 {
+			garageSpaces += m.Value
+		}
+	}
+	if math.Abs(garageSpaces-100) > 1e-6 {
+		t.Errorf("spaces on hexes with no paved area = %v, want the garage's 100", garageSpaces)
+	}
+}
+
+// TestRunCompute_FeatureCountsLeaveOutNonCarriageways: a stored way that is
+// not a road surface adds no area, and is not counted as a road feature in
+// either scope. Every road is counted, and a scope's cohorts count the same
+// features its total does.
+func TestRunCompute_FeatureCountsLeaveOutNonCarriageways(t *testing.T) {
+	line := `{"type":"LineString","coordinates":[[-121.7700,37.6800],[-121.7600,37.6800]]}`
+	rows := []db.Feature{
+		{ID: "street", ResourceType: resource.TypeRoads, Tags: map[string]string{"highway": "residential"}, GeometryJSON: line},
+		{ID: "platform", ResourceType: resource.TypeRoads, Tags: map[string]string{"highway": "platform"}, GeometryJSON: line},
+		{ID: "stop", ResourceType: resource.TypeRoads, Tags: map[string]string{"highway": "bus_stop"}, GeometryJSON: line},
+		// A street whose geometry will not buffer is still a fetched road:
+		// the total and the cohorts both count it.
+		{ID: "broken", ResourceType: resource.TypeRoads, Tags: map[string]string{"highway": "tertiary"},
+			GeometryJSON: `{"type":"Point","coordinates":[-121.77,37.68]}`},
+	}
+	store := &dbtest.MockStore{
+		GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
+		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return rows, nil },
+	}
+	ios, _, _, _ := iostreams.Test()
+	opts := &Options{
+		IO:           ios,
+		UnitSystem:   func() units.System { return units.Metric },
+		CityDB:       func() (db.Store, error) { return store, nil },
+		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
+		Config:       func() (*config.Config, error) { return testCfg, nil },
+		ResourceType: &resource.Pavement{},
+	}
+	if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
+		t.Fatalf("doCompute: %v", err)
+	}
+	for _, rt := range []resource.Type{resource.TypeRoads, resource.TypeRoads.With(resource.ScopeCity)} {
+		total, ok, err := results.LoadTotal(t.Context(), store, rt)
+		if err != nil || !ok {
+			t.Fatalf("no %s total (%v)", rt, err)
+		}
+		cohorts, err := results.LoadCohorts(t.Context(), store, rt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var inCohorts int
+		for _, c := range cohorts {
+			inCohorts += c.Features
+		}
+		if total.Features != 2 || inCohorts != 2 {
+			t.Errorf("%s counts %d features in its total and %d in its cohorts, want the 2 streets in both", rt, total.Features, inCohorts)
+		}
+	}
+}
+
+// TestRunCompute_NothingToMeasureIsNoFeatures: a roads resource whose stored
+// rows are all ways with no pavement to measure is handled as one with no
+// rows: nothing is computed, and its part is dropped so an older result stops
+// being published.
+func TestRunCompute_NothingToMeasureIsNoFeatures(t *testing.T) {
+	var committed map[string]int64
+	store := &dbtest.MockStore{
+		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
+		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) {
+			return []db.Feature{{ID: "p", ResourceType: resource.TypeRoads, Tags: map[string]string{"highway": "platform"},
+				GeometryJSON: `{"type":"LineString","coordinates":[[-121.7700,37.6800],[-121.7600,37.6800]]}`}}, nil
+		},
+		CommitLatestFunc: func(_ context.Context, _ string, parts map[string]int64) error {
+			committed = parts
+			return nil
+		},
+	}
+	ios, _, _, _ := iostreams.Test()
+	opts := &Options{
+		IO:           ios,
+		UnitSystem:   func() units.System { return units.Metric },
+		CityDB:       func() (db.Store, error) { return store, nil },
+		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
+		Config:       func() (*config.Config, error) { return testCfg, nil },
+		ResourceType: &resource.Pavement{},
+	}
+	err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts)
+	if !errors.Is(err, cmdutil.ErrNoResults) {
+		t.Fatalf("doCompute error = %v, want ErrNoResults", err)
+	}
+	if len(store.CityMetrics) > 0 {
+		t.Errorf("rows were saved: %+v", store.CityMetrics)
+	}
+	if want := map[string]int64{"roads": 0}; !maps.Equal(committed, want) {
+		t.Errorf("committed %v, want only the drop %v", committed, want)
+	}
+}
+
+// TestRunCompute_LotSpacesAgreeAcrossScopes: a city lot's spaces are estimated
+// the same way in both scopes. A private garage mapped inside it stands on
+// the lot's ground whoever owns it, so the lot does not count that ground in
+// the city scope either.
+func TestRunCompute_LotSpacesAgreeAcrossScopes(t *testing.T) {
+	rect := func(id string, lon, lat, dLon, dLat float64, tags map[string]string) db.Feature {
+		tags["amenity"] = "parking"
+		return db.Feature{ID: id, ResourceType: resource.TypeParking, Tags: tags,
+			GeometryJSON: fmt.Sprintf(`{"type":"Polygon","coordinates":[[[%f,%f],[%f,%f],[%f,%f],[%f,%f],[%f,%f]]]}`,
+				lon, lat, lon+dLon, lat, lon+dLon, lat+dLat, lon, lat+dLat, lon, lat)}
+	}
+	lot := rect("lot", -121.7700, 37.6800, 0.0010, 0.0010, map[string]string{})
+	// A customers-only garage covering the western half of the lot, with a
+	// capacity so that its own spaces are known exactly.
+	garage := rect("garage", -121.7700, 37.6800, 0.0005, 0.0010,
+		map[string]string{"parking": "multi-storey", "access": "customers", "capacity": "500"})
+
+	spaces := func(t *testing.T, rows ...db.Feature) (all, city int) {
+		t.Helper()
+		store := &dbtest.MockStore{
+			GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
+			ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return rows, nil },
+		}
+		ios, _, _, _ := iostreams.Test()
+		opts := &Options{
+			IO:           ios,
+			UnitSystem:   func() units.System { return units.Metric },
+			CityDB:       func() (db.Store, error) { return store, nil },
+			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
+			Config:       func() (*config.Config, error) { return testCfg, nil },
+			ResourceType: &resource.Parking{},
+		}
+		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
+			t.Fatalf("doCompute: %v", err)
+		}
+		parkingCity := resource.TypeParking.With(resource.ScopeCity)
+		totals, err := results.LoadTotals(t.Context(), store, []resource.Type{resource.TypeParking, parkingCity})
+		if err != nil || len(totals) != 2 {
+			t.Fatalf("expected all + city totals, got %+v (%v)", totals, err)
+		}
+		return totals[resource.TypeParking].Spaces, totals[parkingCity].Spaces
+	}
+
+	lotAlone, _ := spaces(t, lot)
+	all, city := spaces(t, lot, garage)
+	lotBesideGarage := all - 500
+	if city != lotBesideGarage {
+		t.Errorf("the lot holds %d spaces in the city scope and %d in the all-owner scope", city, lotBesideGarage)
+	}
+	// Half the lot is under the garage; allow a space or two of rounding.
+	if math.Abs(float64(city)-float64(lotAlone)/2) > 2 {
+		t.Errorf("city spaces = %d, want about half the lone lot's %d", city, lotAlone)
+	}
+}
+
 // TestRunCompute_RoadsCarryNoSpaces: the estimate is a parking concept, so a
 // roads compute writes no spaces anywhere and prints no Spaces line.
 func TestRunCompute_RoadsCarryNoSpaces(t *testing.T) {
@@ -1016,14 +1302,14 @@ func TestRunCompute_CommitsOnlyItsOwnPart(t *testing.T) {
 }
 
 // TestRunCompute_RecordsInputs: the roads run records the digests of the
-// boundary and the roads it read, and is committed into the latest compute
-// under the city's hash.
+// boundary, the roads and the measured road widths it read, and is committed
+// into the latest compute under the city's hash.
 func TestRunCompute_RecordsInputs(t *testing.T) {
 	var hash string
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: roadsFeaturesFunc,
-		Digests:          map[string]string{"boundary": "b", "roads": "r", "parking": "p"},
+		Digests:          map[string]string{"boundary": "b", "roads": "r", "parking": "p", "attr:roads:width": "w"},
 		CommitLatestFunc: func(_ context.Context, h string, _ map[string]int64) error {
 			hash = h
 			return nil
@@ -1043,13 +1329,172 @@ func TestRunCompute_RecordsInputs(t *testing.T) {
 	if err := cmd.Execute(); err != nil {
 		t.Fatalf("compute: %v\nstderr:\n%s", err, stderr.String())
 	}
-	want := map[string]string{"boundary": "b", "roads": "r"}
+	want := map[string]string{"boundary": "b", "roads": "r", "attr:roads:width": "w"}
 	if len(store.RunInputs) != 1 || !maps.Equal(store.RunInputs[1], want) {
 		t.Errorf("run inputs = %v, want run 1 with %v", store.RunInputs, want)
 	}
 	if want := testCfg.CityHash(testCity); hash != want {
 		t.Errorf("committed under hash %q, want %q", hash, want)
 	}
+}
+
+// TestRunCompute_RoadScopesReadOnePartition pins what the two road scopes
+// promise each other on a network where roads of different classes and
+// owners cross: a city street crossing a state primary, a county secondary
+// and a private driveway.
+func TestRunCompute_RoadScopesReadOnePartition(t *testing.T) {
+	ew := func(id string, lat float64, tags map[string]string) db.Feature {
+		return db.Feature{ID: id, ResourceType: resource.TypeRoads, Tags: tags,
+			GeometryJSON: fmt.Sprintf(`{"type":"LineString","coordinates":[[-121.7800,%f],[-121.7600,%f]]}`, lat, lat)}
+	}
+	ns := func(id string, lon float64, tags map[string]string) db.Feature {
+		return db.Feature{ID: id, ResourceType: resource.TypeRoads, Tags: tags,
+			GeometryJSON: fmt.Sprintf(`{"type":"LineString","coordinates":[[%f,37.6700],[%f,37.6900]]}`, lon, lon)}
+	}
+	cityStreet := ns("city-street", -121.7700, map[string]string{"highway": "residential"})
+	cityCollector := ns("city-collector", -121.7650, map[string]string{"highway": "tertiary"})
+	statePrimary := ew("state-primary", 37.6800, map[string]string{"highway": "primary", "ref": "CA 84"})
+	countySecondary := ew("county-secondary", 37.6850, map[string]string{"highway": "secondary", "ref": "CR 12"})
+	driveway := ew("driveway", 37.6750, map[string]string{"highway": "service", "service": "driveway"})
+
+	type scope struct {
+		total   results.Totals
+		cohorts map[string]float64
+		hexArea map[string]float64
+		hexK    map[string]float64
+	}
+	// computed runs a roads compute over rows and returns one scope's results.
+	computed := func(t *testing.T, rt resource.Type, rows ...db.Feature) scope {
+		t.Helper()
+		store := &dbtest.MockStore{
+			GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
+			ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return rows, nil },
+		}
+		ios, _, _, _ := iostreams.Test()
+		opts := &Options{
+			IO:           ios,
+			UnitSystem:   func() units.System { return units.Metric },
+			CityDB:       func() (db.Store, error) { return store, nil },
+			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
+			Config:       func() (*config.Config, error) { return testCfg, nil },
+			ResourceType: &resource.Pavement{},
+		}
+		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
+			t.Fatalf("doCompute: %v", err)
+		}
+		{
+			sc := scope{cohorts: map[string]float64{}, hexArea: map[string]float64{}, hexK: map[string]float64{}}
+			var ok bool
+			var err error
+			if sc.total, ok, err = results.LoadTotal(t.Context(), store, rt); err != nil || !ok {
+				t.Fatalf("no %s total: %v", rt, err)
+			}
+			cohorts, err := results.LoadCohorts(t.Context(), store, rt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range cohorts {
+				sc.cohorts[c.Class] = c.Area
+			}
+			for _, m := range store.HexMetrics {
+				if m.Subject != resource.Subject(rt) {
+					continue
+				}
+				switch m.Metric {
+				case metric.PavedArea:
+					sc.hexArea[m.HexID] = m.Value
+				case metric.DefaultDecayRate:
+					sc.hexK[m.HexID] = m.Value
+				}
+			}
+			return sc
+		}
+	}
+	rtCity := resource.TypeRoads.With(resource.ScopeCity)
+	sum := func(m map[string]float64) (s float64) {
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			s += m[k]
+		}
+		return s
+	}
+	near := func(a, b float64) bool { return math.Abs(a-b) <= 1e-6*math.Max(1, math.Abs(b)) }
+
+	network := []db.Feature{cityStreet, cityCollector, statePrimary, countySecondary, driveway}
+	all, city := computed(t, resource.TypeRoads, network...), computed(t, rtCity, network...)
+
+	t.Run("each scope's classes sum to its total", func(t *testing.T) {
+		if got := sum(all.cohorts); !near(got, all.total.Area) {
+			t.Errorf("all-owner classes sum to %.3f, total is %.3f", got, all.total.Area)
+		}
+		if got := sum(city.cohorts); !near(got, city.total.Area) {
+			t.Errorf("city classes sum to %.3f, total is %.3f", got, city.total.Area)
+		}
+	})
+
+	t.Run("no class holds more city-maintained than all-owner area", func(t *testing.T) {
+		if len(city.cohorts) != 2 {
+			t.Fatalf("city classes = %v, want residential and tertiary", city.cohorts)
+		}
+		for class, area := range city.cohorts {
+			if area > all.cohorts[class]+1e-6 {
+				t.Errorf("%s: city-maintained %.3f exceeds all-owner %.3f", class, area, all.cohorts[class])
+			}
+		}
+	})
+
+	t.Run("no hex holds more city-maintained than all-owner area", func(t *testing.T) {
+		if len(city.hexArea) == 0 {
+			t.Fatal("no city hex coverage stored")
+		}
+		for hex, area := range city.hexArea {
+			if area > all.hexArea[hex]+1e-6 {
+				t.Errorf("hex %s: city-maintained %.3f exceeds all-owner %.3f", hex, area, all.hexArea[hex])
+			}
+		}
+		if got := sum(city.hexArea); !near(got, city.total.Area) {
+			t.Errorf("city hexes sum to %.3f, total is %.3f", got, city.total.Area)
+		}
+	})
+
+	t.Run("a crossing belongs to the higher class", func(t *testing.T) {
+		// Without the state and county roads the city keeps its whole
+		// streets. With them it gives up the four crossings, each the two
+		// roads' widths multiplied, and nothing to the driveway. No width
+		// is measured, so each road is as wide as the cross-city mean of
+		// its class.
+		alone := computed(t, rtCity, cityStreet, cityCollector, driveway)
+		w := func(f db.Feature) float64 {
+			filled, _ := resource.ResolveWidths([]resource.Feature{{ID: f.ID, Tags: f.Tags, GeometryJSON: f.GeometryJSON}}, nil, geo.NewUTMProjector(-121.77, 37.68))
+			if filled[0].WidthFrom != resource.WidthFromPrior {
+				t.Fatalf("%s takes its width from %q, want the cross-city mean", f.ID, filled[0].WidthFrom)
+			}
+			return filled[0].WidthM
+		}
+		crossings := (w(cityStreet) + w(cityCollector)) * (w(statePrimary) + w(countySecondary))
+		if got := alone.total.Area - city.total.Area; math.Abs(got-crossings) > 0.01*crossings {
+			t.Errorf("the city gave up %.2f m², want the four crossings' %.2f m²", got, crossings)
+		}
+		noDriveway := computed(t, rtCity, cityStreet, cityCollector)
+		if !near(alone.total.Area, noDriveway.total.Area) {
+			t.Errorf("a private driveway took %.3f m² from the city's streets", noDriveway.total.Area-alone.total.Area)
+		}
+	})
+
+	t.Run("the map's decay mix is the forecast's", func(t *testing.T) {
+		// The area-weighted mean of the per-hex decay blends equals the
+		// area-weighted mean of the class cohorts' rates: both are sums over
+		// the same shares.
+		var mapRate, forecastRate float64
+		for hex, k := range city.hexK {
+			mapRate += k * city.hexArea[hex]
+		}
+		for class, area := range city.cohorts {
+			forecastRate += area * forecast.ClassDecayRate(class, 0)
+		}
+		if !near(mapRate/city.total.Area, forecastRate/city.total.Area) {
+			t.Errorf("map decay rate %.9f, forecast's %.9f", mapRate/city.total.Area, forecastRate/city.total.Area)
+		}
+	})
 }
 
 // TestRunCompute_StoresRoadDecayBlend: a roads compute stores, per

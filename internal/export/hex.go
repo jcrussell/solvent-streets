@@ -336,15 +336,17 @@ func cityHexGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) (
 		return nil, err
 	}
 	// The lattice and the clip compute stored the per-hex results on
-	// (geo.CityLattice, geo.ClipHexesToBoundaryGeoJSON), so every stored hex
-	// id has the hex it was computed for. Both come from the snapshot the
-	// store reads: its hex edge (HexEdge) and the boundary it froze
-	// (GetBoundary on a pinned store, which BBoxAndCenter and the projector
-	// were derived from too), not the current config and boundary. Without a
-	// usable boundary compute ran over the unclipped lattice, and so does
-	// this. The clip is the localized one (ClipHexesToBoundaryLocal): the
-	// same hexes and shapes, to rounding, in a fraction of the time, which is
-	// what lets the live server build a large city's grid inside a request.
+	// (geo.CityLattice, geo.Boundary.ClipHexes), so every stored hex id has
+	// the hex it was computed for. Both come from the snapshot the store
+	// reads: its hex edge (HexEdge) and the boundary it froze (GetBoundary on
+	// a pinned store, which BBoxAndCenter and the projector were derived from
+	// too), not the current config and boundary. Without a usable boundary a
+	// compute at epoch 1 ran over the unclipped lattice, and so does this;
+	// later computes refuse such a boundary. The clip cuts each straddling
+	// hex against a local piece of the boundary, which is what lets the live
+	// server build a large city's grid inside a request. A snapshot computed
+	// by v0.5.0 (epoch 1) was clipped against the whole boundary: the same
+	// hexes, with shapes that differ at rounding.
 	edge, err := entry.HexEdge(ctx)
 	if err != nil {
 		return nil, err
@@ -354,9 +356,12 @@ func cityHexGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) (
 	if err != nil {
 		return nil, fmt.Errorf("boundary for %s: %w", entry.City.Name, err)
 	}
-	hexes, clipErr := geo.ClipHexesToBoundaryGeoJSONLocal(ctx, hexes, boundaryGJSON, proj)
-	if clipErr != nil && !errors.Is(clipErr, geo.ErrNoClipBoundary) {
-		return nil, clipErr
+	boundary, err := geo.PrepareBoundaryIn(boundaryGJSON, proj)
+	switch {
+	case err == nil:
+		hexes = boundary.ClipHexes(ctx, hexes, nil)
+	case !errors.Is(err, geo.ErrNoClipBoundary):
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err // canceled part-way: the clip is incomplete

@@ -1,6 +1,8 @@
 package filter
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -159,8 +161,8 @@ func TestClassifyJurisdiction(t *testing.T) {
 		{"CA county route S-series", map[string]string{"ref": "CR S21", "highway": "primary"}, JurisdictionCounty},
 		{"CA county route N-series", map[string]string{"ref": "CR N8", "highway": "primary"}, JurisdictionCounty},
 		{"CA county route G-series", map[string]string{"ref": "CR G8", "highway": "primary"}, JurisdictionCounty},
-		// Semicolon-joined refs are governed by the first component, because
-		// every ref pattern is ^-anchored. 225 features in Carlsbad alone.
+		// A historic element makes no claim, so the county element decides.
+		// 225 features in Carlsbad alone.
 		{"CA county route with joined historic US ref", map[string]string{"ref": "CR S21;US 101 Historic", "highway": "primary"}, JurisdictionCounty},
 		// Wisconsin spells County Trunk Highway out, 455 features. "CTH E"
 		// carries no digit at all, which is why spelledCountyRefRe cannot
@@ -439,7 +441,7 @@ func TestFederalOperatorWordBoundary(t *testing.T) {
 	}
 }
 
-// TestFederalAndStateOperator pins that the federal DOT is recognised as
+// TestFederalAndStateOperator pins that the federal DOT is recognized as
 // federal and simultaneously rejected by isStateOperator, while state DOTs in
 // either word order stay state and city/county DOTs stay excluded.
 func TestFederalAndStateOperator(t *testing.T) {
@@ -570,36 +572,14 @@ func TestJurisdictionString(t *testing.T) {
 		{JurisdictionCounty, "county"},
 		{JurisdictionState, "state"},
 		{JurisdictionFederal, "federal"},
+		{JurisdictionForeign, "foreign"},
+		{JurisdictionPrivate, "private"},
 		{Jurisdiction(99), "unknown"},
 	}
 	for _, tt := range tests {
 		if got := tt.j.String(); got != tt.want {
 			t.Errorf("%d.String() = %s, want %s", tt.j, got, tt.want)
 		}
-	}
-}
-
-func TestPartition(t *testing.T) {
-	features := []resource.Feature{
-		{ID: "1", Tags: map[string]string{"highway": "residential"}},
-		{ID: "2", Tags: map[string]string{"highway": "motorway"}},
-		{ID: "3", Tags: map[string]string{"highway": "trunk"}},
-		{ID: "4", Tags: map[string]string{"highway": "residential"}},
-		{ID: "5", Tags: map[string]string{"highway": "secondary"}},
-	}
-
-	parts := Partition(features)
-	if len(parts[JurisdictionCity]) != 3 {
-		t.Errorf("expected 3 city (the untagged secondary included), got %d", len(parts[JurisdictionCity]))
-	}
-	if len(parts[JurisdictionFederal]) != 1 {
-		t.Errorf("expected 1 federal, got %d", len(parts[JurisdictionFederal]))
-	}
-	if len(parts[JurisdictionState]) != 1 {
-		t.Errorf("expected 1 state, got %d", len(parts[JurisdictionState]))
-	}
-	if len(parts[JurisdictionCounty]) != 0 {
-		t.Errorf("expected no county, got %d", len(parts[JurisdictionCounty]))
 	}
 }
 
@@ -669,6 +649,9 @@ func TestRefPrefixesNeverFallToCity(t *testing.T) {
 		"State Highway 26", "State Hwy 391", "State Road 37",
 		"US Highway 12", "US HWY 12", "US Route 66", "U.S. Highway 12",
 		"Interstate 90", "Interstate Highway 35", "U.S. 40",
+		// Other countries' and agencies' prefixes. (The shapes with no
+		// prefix at all depend on the road class: TestBareRefShapes.)
+		"MEX 45", "CHIH 174", "BIA 741", "S.R. 1176",
 	}
 	for _, ref := range refs {
 		if got := ClassifyJurisdiction(map[string]string{"ref": ref}); got == JurisdictionCity {
@@ -826,7 +809,7 @@ func TestAbbreviatedStateTransportationAgencies(t *testing.T) {
 // says.
 //
 // The guard only makes isStateOperator decline it; the buckets below are the
-// ordinary ladder's call afterwards, which for an operator naming no county
+// ordinary ladder's call afterward, which for an operator naming no county
 // is City whatever the class.
 //
 // 4 of the Jacksonville secondaries carry ref="CR 228", so countyRefRe routes
@@ -852,41 +835,355 @@ func TestOperatorDisclaimingADOTIsNotState(t *testing.T) {
 	}
 }
 
-// TestHistoricRefsAreNotClaimedByFederalRules pins the boundary the spelled
-// federal arm must NOT cross.
-//
-// 1469 features in the ingested corpus carry a ref starting "US HISTORIC 66".
-// They match neither federal regex -- HISTORIC diverges from HIGHWAY at the
-// third character -- and today they scatter across City (849), County (453),
-// State (135) and Federal (32) on their highway tags alone.
-//
-// That looks like a gap federalWordRefRe should close, and closing it would be
-// wrong. A disjoint 15331 features carry "US <n> HIST..." refs which DO match
-// federalRefRe on the leading "US <n>" and are all Federal today, including
-// 12261 tagged highway=primary and 18 tagged residential. Historic Route 66 is
-// maintained by a patchwork of local, state and federal agencies, so the
-// historic marker carries no jurisdiction signal in either direction and the
-// real question is whether those 15331 should be Federal at all -- a ~15300
-// feature reclassification tracked separately.
-//
-// This test exists so that widening federalWordRefRe to swallow "US HISTORIC"
-// fails loudly here rather than silently pre-empting that decision.
-func TestHistoricRefsAreNotClaimedByFederalRules(t *testing.T) {
-	for _, ref := range []string{
-		"US HISTORIC 66",
-		"US HISTORIC 66 1926-1932",
-		"US HISTORIC 66;OK 66",
-	} {
-		if federalRefRe.MatchString(ref) {
-			t.Errorf("federalRefRe matched %q; the historic question is tracked separately", ref)
-		}
-		if federalWordRefRe.MatchString(ref) {
-			t.Errorf("federalWordRefRe matched %q; the historic question is tracked separately", ref)
+// TestHistoricDesignationsMakeNoClaim: a historic route marker says nothing
+// about who maintains the road, however it is spelled, so the road is
+// classified on its other ref elements and its class. Both spellings of one
+// designation therefore always agree.
+func TestHistoricDesignationsMakeNoClaim(t *testing.T) {
+	spellings := []string{"US 66 Hist", "US 66 HISTORIC", "US Historic 66", "US Historic 66 1926-1932"}
+	tests := []struct {
+		name     string
+		highway  string
+		alsoRef  string // a further ref element on the same way
+		want     Jurisdiction
+		wantRule Rule
+	}{
+		{"a primary is a city arterial", "primary", "", JurisdictionCity, RuleDefault},
+		{"a residential street is the city's", "residential", "", JurisdictionCity, RuleDefault},
+		{"a motorway is classified as a motorway", "motorway", "", JurisdictionFederal, RuleMotorway},
+		{"a trunk is classified as a trunk", "trunk", "", JurisdictionState, RuleTrunk},
+		{"a current state route on the same way decides", "primary", "OK 66", JurisdictionState, RuleStateRef},
+		{"a current US route on the same way decides", "primary", "US 77", JurisdictionFederal, RuleFederalRef},
+		{"a county route on the same way decides", "primary", "CR S21", JurisdictionCounty, RuleCountyRef},
+	}
+	// The marker is a word: a route whose ref merely contains the letters
+	// keeps its claim.
+	if got := ClassifyJurisdiction(map[string]string{"highway": "primary", "ref": "SR 9 WHISTLER"}); got != JurisdictionState {
+		t.Errorf("ref %q = %s, want state", "SR 9 WHISTLER", got)
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, historic := range spellings {
+				ref := historic
+				if tt.alsoRef != "" {
+					ref += ";" + tt.alsoRef
+				}
+				got, rule := Classify(map[string]string{"ref": ref, "highway": tt.highway})
+				if got != tt.want || rule != tt.wantRule {
+					t.Errorf("Classify(ref=%q, highway=%s) = %s by %s, want %s by %s",
+						ref, tt.highway, got, rule, tt.want, tt.wantRule)
+				}
+			}
+		})
+	}
+}
+
+// TestClassify_NamesTheRung pins one feature per ladder rung, and the order
+// between rungs where two could claim the same feature.
+func TestClassify_NamesTheRung(t *testing.T) {
+	tests := []struct {
+		name     string
+		tags     map[string]string
+		want     Jurisdiction
+		wantRule Rule
+	}{
+		{"foreign ref", map[string]string{"ref": "MEX 45", "highway": "primary"}, JurisdictionForeign, RuleForeignRef},
+		{"foreign ref outranks the motorway class", map[string]string{"ref": "MEX 1D", "highway": "motorway"}, JurisdictionForeign, RuleForeignRef},
+		{"federal ref", map[string]string{"ref": "US 101", "highway": "primary"}, JurisdictionFederal, RuleFederalRef},
+		{"motorway", map[string]string{"highway": "motorway_link"}, JurisdictionFederal, RuleMotorway},
+		{"motorway outranks a county ref", map[string]string{"ref": "CC 215", "highway": "motorway"}, JurisdictionFederal, RuleMotorway},
+		{"county ref", map[string]string{"ref": "CR 12", "highway": "secondary"}, JurisdictionCounty, RuleCountyRef},
+		{"county ref outranks a state operator", map[string]string{"ref": "CR 228", "operator": "FDOT"}, JurisdictionCounty, RuleCountyRef},
+		{"federal operator", map[string]string{"operator": "Federal Highway Administration"}, JurisdictionFederal, RuleFederalOperator},
+		{"state operator", map[string]string{"operator": "Caltrans", "highway": "primary"}, JurisdictionState, RuleStateOperator},
+		{"state ref", map[string]string{"ref": "CA 84", "highway": "primary"}, JurisdictionState, RuleStateRef},
+		{"trunk", map[string]string{"highway": "trunk"}, JurisdictionState, RuleTrunk},
+		{"county operator", map[string]string{"operator": "Clark County Public Works"}, JurisdictionCounty, RuleCountyOperator},
+		{"private", map[string]string{"highway": "service", "service": "driveway"}, JurisdictionPrivate, RulePrivate},
+		{"default", map[string]string{"highway": "residential"}, JurisdictionCity, RuleDefault},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, rule := Classify(tt.tags)
+			if got != tt.want || rule != tt.wantRule {
+				t.Errorf("Classify(%v) = %s by %s, want %s by %s", tt.tags, got, rule, tt.want, tt.wantRule)
+			}
+		})
+	}
+}
+
+// TestRefClaim_StrongestElementWinsInAnyOrder: a road signed for several
+// routes belongs to the strongest system that signs it, whichever order the
+// elements are written in and however they are spaced or cased.
+func TestRefClaim_StrongestElementWinsInAnyOrder(t *testing.T) {
+	tests := []struct {
+		elements []string
+		want     Jurisdiction
+	}{
+		{[]string{"US 6", "CO 2", "CR 14"}, JurisdictionFederal},
+		{[]string{"CO 88", "CR 42"}, JurisdictionState},
+		{[]string{"(623)", "CR 623"}, JurisdictionCounty},
+		{[]string{"E Hebron Pkwy", "FM 544"}, JurisdictionState},
+		{[]string{"62", "CR 646"}, JurisdictionCounty},
+		{[]string{"BUS US 127", "M 20"}, JurisdictionState},
+		{[]string{"MEX 2", "US 54"}, JurisdictionForeign},
+		{[]string{"US 6 Hist", "US 99 Hist"}, JurisdictionCity},
+		{[]string{"Downtown Loop", "Red Line"}, JurisdictionCity},
+	}
+	for _, tt := range tests {
+		for _, order := range permutations(tt.elements) {
+			for _, sep := range []string{";", "; ", " ;"} {
+				ref := strings.Join(order, sep)
+				for _, r := range []string{ref, strings.ToLower(ref)} {
+					if got := ClassifyJurisdiction(map[string]string{"ref": r, "highway": "primary"}); got != tt.want {
+						t.Errorf("ref %q = %s, want %s", r, got, tt.want)
+					}
+				}
+			}
 		}
 	}
-	// The other side of the same coin, pinned so the contrast stays visible:
-	// the HIST-suffixed spelling matches today, on its leading "US <n>".
-	if !federalRefRe.MatchString("US 66 HIST") {
-		t.Error("federalRefRe stopped matching \"US 66 HIST\"; that is the 15331-feature set")
+}
+
+// permutations returns every ordering of items.
+func permutations(items []string) [][]string {
+	if len(items) <= 1 {
+		return [][]string{slices.Clone(items)}
+	}
+	var out [][]string
+	for i := range items {
+		rest := slices.Delete(slices.Clone(items), i, i+1)
+		for _, p := range permutations(rest) {
+			out = append(out, append([]string{items[i]}, p...))
+		}
+	}
+	return out
+}
+
+// TestBareRefShapes: a designator written without its route-system prefix
+// reaches the same bucket as its prefixed twin on a through road, and is a
+// label for the thing itself anywhere else. The California shapes ("S14",
+// "2N40") are under the bar a rule is kept for and claim nothing.
+func TestBareRefShapes(t *testing.T) {
+	tests := []struct {
+		name    string
+		ref     string
+		highway string
+		want    Jurisdiction
+	}{
+		{"NC secondary number, as S.R. 1139", "1139", "tertiary", JurisdictionState},
+		{"on a link", "1362", "secondary_link", JurisdictionState},
+		{"parenthesized NJ county route", "(608)", "secondary", JurisdictionCounty},
+		{"parenthesized lettered county route", "(S-25)", "secondary", JurisdictionCounty},
+		{"the prefixed forms", "S.R. 1176", "residential", JurisdictionState},
+		{"Bureau of Indian Affairs route", "BIA 741", "residential", JurisdictionFederal},
+
+		{"a rest area numbered like a secondary road", "1025", "services", JurisdictionCity},
+		{"a bus stop numbered like a secondary road", "1328", "bus_stop", JurisdictionCity},
+		{"a service road numbered in parentheses", "(12)", "service", JurisdictionPrivate},
+		{"a three-digit bare number", "182", "secondary", JurisdictionCity},
+		{"a five-digit bare number", "11390", "tertiary", JurisdictionCity},
+		{"a parenthesized name", "(Old Mill Road)", "tertiary", JurisdictionCity},
+		{"a California county designator", "S14", "primary", JurisdictionCity},
+		{"a California forest road", "2N40", "residential", JurisdictionCity},
+		{"its prefixed twin", "CR S14", "primary", JurisdictionCounty},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ClassifyJurisdiction(map[string]string{"ref": tt.ref, "highway": tt.highway})
+			if got != tt.want {
+				t.Errorf("ref %q on highway=%s = %s, want %s", tt.ref, tt.highway, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestCountyRefNeedsADesignator: a county prefix with nothing after it names
+// no route, while every designator shape after it still does.
+func TestCountyRefNeedsADesignator(t *testing.T) {
+	for _, ref := range []string{"CR", "CR ", "CR-", "CH ", "TR -"} {
+		if got := ClassifyJurisdiction(map[string]string{"ref": ref, "highway": "secondary"}); got != JurisdictionCity {
+			t.Errorf("ref %q = %s, want city: it carries no designator", ref, got)
+		}
+	}
+	for _, ref := range []string{"CR 12", "CR S21", "CR S-40", "CR G", "CR LL", "CR-S6", "CH 93", "TR 40", "CR  12", "CR #12"} {
+		if got := ClassifyJurisdiction(map[string]string{"ref": ref, "highway": "secondary"}); got != JurisdictionCounty {
+			t.Errorf("ref %q = %s, want county", ref, got)
+		}
+	}
+}
+
+// TestPrivatePavement: explicit tags that mark pavement as not open to the
+// public keep it out of the city's scope, and nothing less explicit does.
+func TestPrivatePavement(t *testing.T) {
+	tests := []struct {
+		name string
+		tags map[string]string
+		want Jurisdiction
+	}{
+		{"driveway", map[string]string{"highway": "service", "service": "driveway"}, JurisdictionPrivate},
+		{"parking aisle", map[string]string{"highway": "service", "service": "parking_aisle"}, JurisdictionPrivate},
+		{"drive-through", map[string]string{"highway": "service", "service": "drive-through"}, JurisdictionPrivate},
+		{"gated residential street", map[string]string{"highway": "residential", "access": "private"}, JurisdictionPrivate},
+		{"closed road", map[string]string{"highway": "unclassified", "access": "no"}, JurisdictionPrivate},
+		{"customer-only service road", map[string]string{"highway": "service", "access": "customers"}, JurisdictionPrivate},
+		{"permit-only road", map[string]string{"highway": "residential", "access": "permit"}, JurisdictionPrivate},
+		{"customer parking lot", map[string]string{"amenity": "parking", "access": "customers"}, JurisdictionPrivate},
+		{"private parking lot", map[string]string{"amenity": "parking", "access": "private"}, JurisdictionPrivate},
+		{"residents' parking lot", map[string]string{"amenity": "parking", "access": "residents"}, JurisdictionPrivate},
+		{"transit agency's closed road", map[string]string{"highway": "service", "access": "no", "operator": "MBTA"}, JurisdictionPrivate},
+
+		// Not explicit enough to say who maintains it.
+		{"alley", map[string]string{"highway": "service", "service": "alley"}, JurisdictionCity},
+		{"service road with no service tag", map[string]string{"highway": "service"}, JurisdictionPrivate},
+		{"service road of another kind", map[string]string{"highway": "service", "service": "emergency_access"}, JurisdictionPrivate},
+		{"service road open to all", map[string]string{"highway": "service", "access": "yes"}, JurisdictionPrivate},
+		{"alley, capitalized", map[string]string{"highway": "service", "service": "Alley"}, JurisdictionCity},
+		{"parking lot with no access tag", map[string]string{"amenity": "parking"}, JurisdictionCity},
+		{"public parking lot", map[string]string{"amenity": "parking", "access": "yes"}, JurisdictionCity},
+		{"destination-only street", map[string]string{"highway": "residential", "access": "destination"}, JurisdictionCity},
+		{"permissive street", map[string]string{"highway": "residential", "access": "permissive"}, JurisdictionCity},
+
+		// Closed to general traffic, open to buses: public pavement.
+		{"busway", map[string]string{"highway": "busway", "access": "no", "bus": "yes"}, JurisdictionCity},
+		{"transit mall", map[string]string{"highway": "residential", "access": "no", "psv": "designated"}, JurisdictionCity},
+
+		// access=no closes a way to some traffic; a mode tag that reopens
+		// it shows it is still a public way.
+		{"street closed to through traffic", map[string]string{"highway": "residential", "access": "no", "motor_vehicle": "destination"}, JurisdictionCity},
+		{"pedestrianized street", map[string]string{"highway": "residential", "access": "no", "foot": "yes", "bicycle": "yes"}, JurisdictionCity},
+		{"private road that tolerates walkers", map[string]string{"highway": "residential", "access": "private", "foot": "permissive"}, JurisdictionPrivate},
+
+		// A retailer whose name contains "city" is not a municipality.
+		{"mall customer lot", map[string]string{"amenity": "parking", "access": "customers", "operator": "Park City Mall"}, JurisdictionPrivate},
+		{"utility yard", map[string]string{"highway": "service", "access": "private", "operator": "Electricity Board"}, JurisdictionPrivate},
+		{"publicly owned permit lot", map[string]string{"amenity": "parking", "access": "permit", "ownership": "municipal"}, JurisdictionCity},
+		{"ownership value capitalized", map[string]string{"highway": "service", "access": "private", "ownership": "Municipal"}, JurisdictionCity},
+		{"permit lot whose owner tag names the city", map[string]string{"amenity": "parking", "access": "permit", "owner": "City of Athens"}, JurisdictionCity},
+		{"army base road, a government's but not the city's", map[string]string{"highway": "service", "access": "private", "operator": "US Army", "operator:type": "government"}, JurisdictionPrivate},
+		{"state university permit lot", map[string]string{"amenity": "parking", "access": "permit", "operator:type": "public", "ownership": "public"}, JurisdictionPrivate},
+		{"gated street tagged by mode", map[string]string{"highway": "residential", "motor_vehicle": "private"}, JurisdictionPrivate},
+		{"gated street tagged by vehicle", map[string]string{"highway": "residential", "vehicle": "private", "foot": "yes"}, JurisdictionPrivate},
+		{"gated street open to walkers by its access tag", map[string]string{"highway": "residential", "access": "yes", "motor_vehicle": "private"}, JurisdictionPrivate},
+		{"public street whose mode tag is open", map[string]string{"highway": "residential", "access": "yes", "motor_vehicle": "yes"}, JurisdictionCity},
+		{"street closed to cars but not to the public", map[string]string{"highway": "residential", "motor_vehicle": "no", "foot": "yes"}, JurisdictionCity},
+		{"bollarded block", map[string]string{"highway": "residential", "motor_vehicle": "no"}, JurisdictionCity},
+		{"gated street that tolerates walkers", map[string]string{"highway": "residential", "access": "no", "motor_vehicle": "private", "foot": "yes"}, JurisdictionPrivate},
+		{"gated street tagged for cars only", map[string]string{"highway": "residential", "motorcar": "private"}, JurisdictionPrivate},
+		{"a list of restricted values", map[string]string{"highway": "service", "access": "private;customers"}, JurisdictionPrivate},
+		{"a list with a public value", map[string]string{"highway": "residential", "access": "yes;customers"}, JurisdictionCity},
+		{"capitalized value", map[string]string{"highway": "residential", "access": "Private"}, JurisdictionPrivate},
+		{"military base road", map[string]string{"highway": "residential", "access": "military"}, JurisdictionPrivate},
+		{"street closed to cars, said twice", map[string]string{"highway": "residential", "access": "no", "foot": "yes", "vehicle": "no"}, JurisdictionCity},
+
+		// The most specific mode tag that is set decides, in either direction.
+		{"private access reopened for motor vehicles", map[string]string{"highway": "residential", "access": "private", "motor_vehicle": "yes"}, JurisdictionCity},
+		{"motorcar outranks vehicle", map[string]string{"highway": "residential", "vehicle": "private", "motorcar": "yes"}, JurisdictionCity},
+		{"private road that admits buses", map[string]string{"highway": "service", "access": "private", "bus": "yes"}, JurisdictionPrivate},
+		{"gated road that admits buses", map[string]string{"highway": "residential", "access": "no", "motor_vehicle": "private", "bus": "yes"}, JurisdictionPrivate},
+
+		// Untidy values read the same as tidy ones.
+		{"trailing separator", map[string]string{"highway": "service", "access": "private;"}, JurisdictionPrivate},
+		{"padded mode value", map[string]string{"highway": "residential", "access": "no", "foot": " yes"}, JurisdictionCity},
+		{"closed and kept for a group", map[string]string{"highway": "service", "access": "no;permit"}, JurisdictionPrivate},
+		{"gated street closed to cars", map[string]string{"highway": "residential", "access": "private", "motor_vehicle": "no"}, JurisdictionPrivate},
+		{"private path closed to walkers", map[string]string{"highway": "footway", "access": "private", "foot": "no"}, JurisdictionPrivate},
+
+		// A way for walking is judged on who may walk it.
+		{"cycleway closed to walkers", map[string]string{"highway": "cycleway", "foot": "no"}, JurisdictionCity},
+		{"path closed except to cyclists", map[string]string{"highway": "path", "access": "no", "bicycle": "yes"}, JurisdictionCity},
+		{"closed path", map[string]string{"highway": "footway", "access": "no"}, JurisdictionPrivate},
+		{"sidewalk that keeps vehicles off", map[string]string{"highway": "footway", "footway": "sidewalk", "motor_vehicle": "private"}, JurisdictionCity},
+		{"cycleway closed to vehicles", map[string]string{"highway": "cycleway", "vehicle": "private", "foot": "yes"}, JurisdictionCity},
+		{"pedestrian street with permit deliveries", map[string]string{"highway": "pedestrian", "vehicle": "permit"}, JurisdictionCity},
+		{"private path", map[string]string{"highway": "footway", "access": "private"}, JurisdictionPrivate},
+		{"path private to walkers", map[string]string{"highway": "footway", "footway": "sidewalk", "foot": "private"}, JurisdictionPrivate},
+		{"private path open to walkers", map[string]string{"highway": "path", "access": "private", "foot": "permissive"}, JurisdictionCity},
+		{"lot whose owner is a company", map[string]string{"amenity": "parking", "access": "customers", "owner": "Park City Mall LLC"}, JurisdictionPrivate},
+		{"city DOT's closed yard road", map[string]string{"highway": "service", "access": "private", "operator": "Columbus Department of Transportation"}, JurisdictionCity},
+
+		{"a name with the word dot in it", map[string]string{"amenity": "parking", "access": "customers", "operator": "Red Dot Storage"}, JurisdictionPrivate},
+
+		// A municipal operator keeps restricted pavement the city's.
+		{"city permit lot", map[string]string{"amenity": "parking", "access": "permit", "operator": "City of Athens"}, JurisdictionCity},
+		{"city depot driveway", map[string]string{"highway": "service", "service": "driveway", "operator": "Municipal Services"}, JurisdictionCity},
+
+		// Private takes only what would otherwise be the city's.
+		{"express lane stays with its motorway", map[string]string{"highway": "motorway", "access": "no"}, JurisdictionFederal},
+		{"state route through a base stays the state's", map[string]string{"highway": "primary", "ref": "CA 1", "access": "private"}, JurisdictionState},
+		{"county permit lot stays the county's", map[string]string{"amenity": "parking", "access": "permit", "operator": "Clark County"}, JurisdictionCounty},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ClassifyJurisdiction(tt.tags); got != tt.want {
+				t.Errorf("ClassifyJurisdiction(%v) = %s, want %s", tt.tags, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestRouteRefsApplyToRoadsOnly: a ref on a parking lot or a footway labels
+// the lot or the path. It is not a route designation, however much it looks
+// like one, and the same ref on a road, a service road included, still is.
+func TestRouteRefsApplyToRoadsOnly(t *testing.T) {
+	for _, ref := range []string{"C-1", "S-2", "PG-1", "CR 5", "US 1", "MEX 2"} {
+		for name, tags := range map[string]map[string]string{
+			"parking lot": {"amenity": "parking"},
+			"footway":     {"highway": "footway"},
+			"pedestrian":  {"highway": "pedestrian"},
+		} {
+			tags["ref"] = ref
+			if got, rule := Classify(tags); got != JurisdictionCity || rule != RuleDefault {
+				t.Errorf("%s with ref %q = %s by %s, want city by default", name, ref, got, rule)
+			}
+		}
+		for _, tags := range []map[string]string{
+			{"highway": "secondary", "ref": ref},
+			{"highway": "service", "service": "alley", "ref": ref},
+		} {
+			if got := ClassifyJurisdiction(tags); got == JurisdictionCity || got == JurisdictionPrivate {
+				t.Errorf("%v = %s, want the ref to claim it", tags, got)
+			}
+		}
+	}
+}
+
+// TestConsolidatedCityCountyIsTheCity: "City and County of ..." names the
+// municipality, so its streets and lots are not filed under the county, and
+// its restricted lots are not private.
+func TestConsolidatedCityCountyIsTheCity(t *testing.T) {
+	for _, operator := range []string{"City and County of San Francisco", "City and County of Denver", "City & County of Honolulu"} {
+		for name, tags := range map[string]map[string]string{
+			"street":     {"highway": "residential"},
+			"lot":        {"amenity": "parking"},
+			"permit lot": {"amenity": "parking", "access": "permit"},
+			"by network": {"highway": "residential", "network": operator},
+		} {
+			tags["operator"] = operator
+			if got := ClassifyJurisdiction(tags); got != JurisdictionCity {
+				t.Errorf("%s operated by %q = %s, want city", name, operator, got)
+			}
+		}
+	}
+	if got := ClassifyJurisdiction(map[string]string{"highway": "secondary", "operator": "Clark County Public Works"}); got != JurisdictionCounty {
+		t.Errorf("a county's road = %s, want county", got)
+	}
+}
+
+// TestRoadOwnerPrecedence: every jurisdiction has a place in the order once,
+// so a road of any owner takes part in the area split, and a government
+// above the city claims shared pavement before it.
+func TestRoadOwnerPrecedence(t *testing.T) {
+	// The order decides which owner a shared square meter of road is
+	// stored under, so it is pinned whole.
+	want := []string{"federal", "state", "county", "foreign", "city", "private"}
+	if got := RoadOwnerPrecedence(); !slices.Equal(got, want) {
+		t.Errorf("precedence %v, want %v", got, want)
+	}
+	var all []string
+	for _, j := range Jurisdictions {
+		all = append(all, j.String())
+	}
+	if !slices.Equal(slices.Sorted(slices.Values(want)), slices.Sorted(slices.Values(all))) {
+		t.Errorf("precedence %v does not name each jurisdiction %v once", want, all)
 	}
 }

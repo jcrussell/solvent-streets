@@ -97,8 +97,9 @@ type boardLayer struct {
 }
 
 // boardLayers lists city's layers: its boundary, each pavement resource from
-// its configured sources, each service's facilities and routing roads, and
-// census blocks unless the city opts out.
+// its configured sources, the combined pass over them (a part with no input
+// of its own, so no rows and no sources), each service's facilities and
+// routing roads, and census blocks unless the city opts out.
 func boardLayers(city *config.CityConfig) []boardLayer {
 	pavement := city.PavementSources()
 	boundarySrc := "nominatim"
@@ -110,6 +111,8 @@ func boardLayers(city *config.CityConfig) []boardLayer {
 		t := string(rt.Type())
 		layers = append(layers, boardLayer{name: t, input: t, group: t, part: t, sources: pavement, needsRows: true})
 	}
+	combined := string(resource.CombinedAll)
+	layers = append(layers, boardLayer{name: combined, group: "all", part: combined})
 	for _, svc := range services.Names() {
 		ft := string(resource.FacilityType(svc))
 		// A service may have no OSM stations (all hand-placed), so an empty
@@ -193,6 +196,9 @@ func partStates(ctx context.Context, store db.Store, hash string, layers []board
 // layerRows is how many rows layer l has stored: its features, or 1 for a
 // stored boundary.
 func layerRows(ctx context.Context, store db.Store, l boardLayer) (int, error) {
+	if l.input == "" {
+		return 0, nil
+	}
 	if l.input == db.InputBoundary {
 		gj, err := store.GetBoundary(ctx)
 		if err != nil || gj == "" {
@@ -296,7 +302,8 @@ const boardHelp = `
 
 With --all, the cities are reported as one board instead: a row per city
 and layer (its boundary, roads, parking,
-sidewalks, each service's stations and routing roads, and census blocks),
+sidewalks, the combined pass over those three, each service's stations and
+routing roads, and census blocks),
 with the rows stored, the last successful fetch, the configured sources whose
 last ingest failed and hold none of its rows, the state of the part computed
 from it, and the command to run next. A layer is incomplete when a source is

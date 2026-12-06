@@ -13,7 +13,7 @@ import (
 // (clip-first union, hex pruning, buffer parallelism, cohort single-pass)
 // can be verified to not change area numbers. The existing forecast goldens
 // in internal/export pin downstream math through a MockStore; nothing pins
-// ClipHexesToBoundary / ComputeHexStats / hexCoverageArea. These do.
+// ClipHexes / ComputeHexStats / hexCoverageArea. These do.
 //
 // Epsilon choice: areas here are O(10^3) to O(10^4) sqm. The simplefeatures
 // overlay engine is exact-rational for these axis-aligned inputs, so the
@@ -80,7 +80,7 @@ func TestComputeHexStats_Golden(t *testing.T) {
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{horizontal, vertical})
 	boundary := makeRect(25, 25, 175, 175)
 
-	clipped := ClipHexesToBoundary(context.Background(), cells, boundary, nil)
+	clipped := NewBoundary(boundary).ClipHexes(context.Background(), cells, nil)
 	if len(clipped) != 4 {
 		t.Fatalf("expected all 4 cells to survive clipping, got %d", len(clipped))
 	}
@@ -204,7 +204,7 @@ func TestHexCoverageArea_ClipFirstIdentity(t *testing.T) {
 // clipExhaustiveReference clips every hex against the boundary the OLD,
 // unpruned way: for each hex, intersect with the whole boundary, retain the
 // polygonal parts, and keep the survivor. It is the from-scratch reference the
-// pruned ClipHexesToBoundary must match exactly. Returns survivors keyed by ID
+// pruned ClipHexes must match exactly. Returns survivors keyed by ID
 // and the total kept area.
 func clipExhaustiveReference(t *testing.T, hexes []Hex, boundary geom.Geometry) (map[string]float64, float64) {
 	t.Helper()
@@ -262,16 +262,16 @@ func notchedBoundary() geom.Geometry {
 	return geom.NewPolygon([]geom.LineString{ring}).AsGeometry()
 }
 
-// TestClipHexesToBoundary_ConcaveEqualsExhaustive is the key safety net for the
+// TestClipHexes_ConcaveEqualsExhaustive is the key safety net for the
 // interior-hex pruning optimization: over a concave (L-shaped/notched)
-// boundary, the pruned ClipHexesToBoundary must produce EXACTLY the same
+// boundary, the pruned ClipHexes must produce EXACTLY the same
 // survivors and per-hex areas as a from-scratch full-intersection reference.
 //
 // It specifically exercises:
 //   - hexes fully inside the L are kept (fast interior path, unclipped),
 //   - hexes inside the removed notch are dropped (fast exterior path),
 //   - hexes straddling the notch edges are clipped (full-intersection path).
-func TestClipHexesToBoundary_ConcaveEqualsExhaustive(t *testing.T) {
+func TestClipHexes_ConcaveEqualsExhaustive(t *testing.T) {
 	boundary := notchedBoundary()
 	// 50-unit grid of rectangles, a few past each edge so some hexes are fully
 	// exterior. The grid origin is at -75 (NOT -50) so that the cells are
@@ -314,7 +314,7 @@ func TestClipHexesToBoundary_ConcaveEqualsExhaustive(t *testing.T) {
 			"the clip branch is not exercised (survivors=%d)", len(wantAreas))
 	}
 
-	clipped := ClipHexesToBoundary(context.Background(), hexes, boundary, nil)
+	clipped := NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil)
 	gotAreas := make(map[string]float64, len(clipped))
 	var gotTotal float64
 	for _, h := range clipped {
@@ -363,19 +363,19 @@ func TestClipHexesToBoundary_ConcaveEqualsExhaustive(t *testing.T) {
 	}
 }
 
-// TestClipHexesToBoundary_CoincidentEdge guards a hex whose edge coincides with
+// TestClipHexes_CoincidentEdge guards a hex whose edge coincides with
 // a boundary edge along the full extent of their overlap. Here the shared edge
 // (x=100, y 0..100) is entirely the boundary of the 2-D overlap, so Intersection
 // returns a clean Polygon — the mixed-dimension case is exercised separately by
-// TestClipHexesToBoundary_MixedDimRetainsPolygonal.
-func TestClipHexesToBoundary_CoincidentEdge(t *testing.T) {
+// TestClipHexes_MixedDimRetainsPolygonal.
+func TestClipHexes_CoincidentEdge(t *testing.T) {
 	// Boundary right edge at x=100. The hex spans [50,150]x[0,100]; its left
 	// portion [50,100]x[0,100] is inside, and its right edge of the overlap
 	// (x=100) coincides with the boundary's right edge.
 	boundary := makeRect(0, 0, 100, 200)
 	hex := rectHex("straddle", 50, 0, 150, 100)
 
-	clipped := ClipHexesToBoundary(context.Background(), []Hex{hex}, boundary, nil)
+	clipped := NewBoundary(boundary).ClipHexes(context.Background(), []Hex{hex}, nil)
 	if len(clipped) != 1 {
 		t.Fatalf("expected 1 clipped hex, got %d", len(clipped))
 	}
@@ -388,7 +388,7 @@ func TestClipHexesToBoundary_CoincidentEdge(t *testing.T) {
 	}
 }
 
-// TestClipHexesToBoundary_MixedDimRetainsPolygonal exercises the case where a
+// TestClipHexes_MixedDimRetainsPolygonal exercises the case where a
 // hex shares a boundary edge segment OUTSIDE the 2-D overlap, so geom.Intersection
 // emits a mixed-dimension GeometryCollection (the 2-D overlap plus a 1-D shared
 // edge). geom.Union/UnionMany propagate that 1-D part into their output, so
@@ -397,7 +397,7 @@ func TestClipHexesToBoundary_CoincidentEdge(t *testing.T) {
 // Polygon with the correct area. (The overlay ops do not error on a
 // mixed-dimension operand; this guards the geometry stays polygonal, not against
 // a panic.)
-func TestClipHexesToBoundary_MixedDimRetainsPolygonal(t *testing.T) {
+func TestClipHexes_MixedDimRetainsPolygonal(t *testing.T) {
 	// Boundary is the lower rectangle [0,400]x[0,200]. The hex is the upper
 	// rectangle [0,400]x[200,400] with a tab dropping to y=100 over x[200,400].
 	// Overlap = [200,400]x[100,200] (area 20000); the hex's bottom edge over
@@ -417,7 +417,7 @@ func TestClipHexesToBoundary_MixedDimRetainsPolygonal(t *testing.T) {
 			inter.Type(), inter.AsText())
 	}
 
-	clipped := ClipHexesToBoundary(context.Background(), []Hex{hex}, boundary, nil)
+	clipped := NewBoundary(boundary).ClipHexes(context.Background(), []Hex{hex}, nil)
 	if len(clipped) != 1 {
 		t.Fatalf("expected 1 clipped hex, got %d", len(clipped))
 	}

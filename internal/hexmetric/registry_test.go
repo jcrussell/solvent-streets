@@ -47,7 +47,7 @@ func TestSpecValidate(t *testing.T) {
 			t.Errorf("%s: expected validation error", name)
 		}
 	}
-	// A bandless scale is a single colour and an invalid paint expression.
+	// A bandless scale is a single color and an invalid paint expression.
 	s := validSpec("one_band_s")
 	s.Scale.Bands = nil
 	if err := s.Validate(); err == nil {
@@ -118,6 +118,27 @@ func TestSpecValidate_Derived(t *testing.T) {
 	}
 	if !share.Derived() || validSpec("x_s").Derived() {
 		t.Error("Derived() must report exactly the specs with a Derivation")
+	}
+	share.Subjects = []string{"roads"}
+	if err := share.Validate(); err == nil {
+		t.Error("a derived spec with stored subjects must be rejected: nothing is stored for it")
+	}
+}
+
+// TestSpec_StoredSubjects: a stored metric's rows are looked for under ""
+// unless it names the subjects its producer writes under, in order.
+func TestSpec_StoredSubjects(t *testing.T) {
+	spec := validSpec("x_s")
+	if got := spec.StoredSubjects(); len(got) != 1 || got[0] != "" {
+		t.Errorf("default subjects = %q, want the one subject \"\"", got)
+	}
+	spec.Subjects = []string{"roads:city", "roads"}
+	if got := spec.StoredSubjects(); len(got) != 2 || got[0] != "roads:city" || got[1] != "roads" {
+		t.Errorf("subjects = %q, want roads:city then roads", got)
+	}
+	spec.Format = FormatMeters
+	if err := spec.Validate(); err != nil {
+		t.Errorf("the meters format was rejected: %v", err)
 	}
 }
 

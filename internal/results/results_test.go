@@ -90,6 +90,35 @@ func TestTotalRows_SpacesOnlyForParking(t *testing.T) {
 	}
 }
 
+// TestTotals_SidewalkLength: a sidewalks total writes its length, 0 included,
+// and reads it back; a total stored without the row reads as having none, so
+// a reader can tell "no sidewalk inside" from "stored before lengths were".
+func TestTotals_SidewalkLength(t *testing.T) {
+	ctx := context.Background()
+	sidewalks := resource.TypeSidewalks
+	for _, length := range []float64{0, 1234.5} {
+		store := &dbtest.MockStore{}
+		if err := store.SaveCityMetrics(ctx, 1, TotalRows(sidewalks, Totals{Area: 10, Features: 2, Length: length})); err != nil {
+			t.Fatal(err)
+		}
+		got, ok, err := LoadTotal(ctx, store, sidewalks)
+		if err != nil || !ok || !got.HasLength || got.Length != length {
+			t.Errorf("length %v read back as %+v (ok %v, err %v)", length, got, ok, err)
+		}
+	}
+	store := &dbtest.MockStore{}
+	rows := TotalRows(sidewalks, Totals{Area: 10, Features: 2, Length: 99})
+	if err := store.SaveCityMetrics(ctx, 1, rows[:2]); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, err := LoadTotal(ctx, store, sidewalks); err != nil || got.HasLength || got.Length != 0 || got.Area != 10 {
+		t.Errorf("a total without the length row read as %+v (err %v), want no length", got, err)
+	}
+	if rows := TotalRows(roads, Totals{Length: 5}); len(rows) != 2 {
+		t.Errorf("roads total wrote %d rows, want no length row: %+v", len(rows), rows)
+	}
+}
+
 // TestPivot_NewerRunWins: should two runs in one view both write a subject,
 // the newer run's totals and cohorts are read, never a mix.
 func TestPivot_NewerRunWins(t *testing.T) {
@@ -162,5 +191,67 @@ func TestPavedArea(t *testing.T) {
 	}}
 	if _, _, err := PavedArea(ctx, failing, resource.ScopeAll); err == nil {
 		t.Error("a read failure must be returned, not reported as zero area")
+	}
+}
+
+// TestParking_RoundTrip: what a parking total is made of reads back as
+// written, kinds in order, beside the total and cohort rows of the same
+// subject; and those still pivot to the one total and the one "parking"
+// cohort the forecast reads, whatever kinds are stored with them.
+func TestParking_RoundTrip(t *testing.T) {
+	ctx := context.Background()
+	store := &dbtest.MockStore{}
+	want := Parking{
+		Lots: 7, TaggedSpaces: 40,
+		Kinds: []ParkingKind{
+			{Kind: "multi_story", Lots: 1, Area: 700, Spaces: 80},
+			{Kind: "surface", Lots: 5, Area: 3500, Spaces: 100},
+			{Kind: "underground", Lots: 1, Area: 0, Spaces: 60},
+		},
+		SurfaceSizes: Quantiles{100, 300, 500, 900, 1700}, HasSizes: true,
+	}
+	rows := append(TotalRows(parking, Totals{Area: 4000, Features: 9, Spaces: 240}),
+		CohortRows(parking, []Cohort{{Class: "parking", Area: 4000, Features: 9}})...)
+	if err := store.SaveCityMetrics(ctx, 1, append(rows, ParkingRows(parking, want)...)); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := LoadParking(ctx, store, parking)
+	if err != nil || !ok {
+		t.Fatalf("LoadParking: ok %v, err %v", ok, err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("parking read back differently (-want +got):\n%s", diff)
+	}
+
+	totals, cohorts, err := Load(ctx, store, []resource.Type{parking})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tot := totals[parking]; tot.Area != 4000 || tot.Features != 9 || tot.Spaces != 240 {
+		t.Errorf("total beside the kinds = %+v, want area 4000, 9 features, 240 spaces", tot)
+	}
+	if diff := cmp.Diff([]Cohort{{Class: "parking", Area: 4000, Features: 9}}, cohorts[parking]); diff != "" {
+		t.Errorf("cohorts beside the kinds (-want +got):\n%s", diff)
+	}
+}
+
+// TestParking_ZerosAndAbsence: a city with no parking inside its boundary
+// stores that (a count of 0 and no sizes); a total stored before the kinds
+// were reads as not having them.
+func TestParking_ZerosAndAbsence(t *testing.T) {
+	ctx := context.Background()
+	store := &dbtest.MockStore{}
+	if err := store.SaveCityMetrics(ctx, 1, ParkingRows(parkingCity, Parking{})); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok, err := LoadParking(ctx, store, parkingCity); err != nil || !ok || got.Lots != 0 || got.HasSizes || len(got.Kinds) != 0 {
+		t.Errorf("empty parking read as %+v (ok %v, err %v)", got, ok, err)
+	}
+	old := &dbtest.MockStore{}
+	if err := old.SaveCityMetrics(ctx, 1, TotalRows(parking, Totals{Area: 10, Features: 1, Spaces: 3})); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := LoadParking(ctx, old, parking); err != nil || ok {
+		t.Errorf("a total stored without the kinds: ok %v, err %v, want not ok", ok, err)
 	}
 }

@@ -75,6 +75,6 @@ func TestBacktest_BudgetedFiveYears(t *testing.T) {
 	rmse := math.Sqrt(sse / n)
 	t.Logf("RMSE %.2f, mean residual %+.2f", rmse, bias/n)
 	if rmse > 4.5 {
-		t.Errorf("RMSE %.2f, want at most 4.5 (the shipped response gives about 4.2)", rmse)
+		t.Errorf("RMSE %.2f, want at most 4.5 (the shipped response gives about 4.1)", rmse)
 	}
 }
