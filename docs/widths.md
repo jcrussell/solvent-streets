@@ -11,8 +11,6 @@ The measuring is done by `pvmt widths` (`internal/streetwidth`). It is not
 part of ingest or compute: a run reads cities' streets off aerial imagery and
 writes a file of widths per city, and `pvmt widths import` stores them.
 
-Figures are as of 2026-12-05.
-
 ## Summary
 
 - A street's width is read curb to curb off public aerial imagery (NAIP) by
@@ -46,8 +44,8 @@ Figures are as of 2026-12-05.
 | Agent on NAIP | hand, Vallejo, 18 crops | lean +0.41 m, mean difference 0.97 m |
 | Reader on NAIP | agents on the same crops, each city held out, 2,721 crops | lean −0.16 m, mean difference 1.18 m, median 0.63 m |
 | Reader, city road area | agents, 30 cities each held out | ratio mean 1.00, sd 4.8% on the crops agents read, 6.1% on all sampled streets |
-| Reader, every street of a city | agents' readings and fill, Livermore | area ratio 0.99 (1.005 by the forest fitted on agents alone) |
-| Reader, every street of a city | Berkeley's published area | 1.9% over (0.3% under by the forest fitted on agents alone) |
+| Reader, every street of a city | agents' readings and fill, Livermore | area ratio 0.99 |
+| Reader, every street of a city | Berkeley's published area | 1.9% over |
 | Reader on NAIP | city pavement polygons, 12 cities, each held out, 20,280 crops | mean difference 1.28 m |
 | Reader, street width | the same, 1,233 streets of 3 or more points | mean difference 1.05 m; road area ratio 0.97 |
 | Reader, street width | polygons of 8 cities in no fit, 831 streets, each city's mean offset removed | 0.71 m; city street area within 2% in 5 of 8 |
@@ -151,9 +149,13 @@ The forest is fitted on the agents' crops of 30 cities and Livermore and on
 600 crops in each of eight cities whose curbs are where the city's own
 pavement polygons cross the crop's ruler, each polygon crop's rows weighted
 twice an agent's. The polygon cities are Atlanta, Nashville, New York,
-Philadelphia, Providence, Raleigh, San Rafael and Tuscaloosa. Crops whose
-polygon width is over 2.5 lanes of 3.5 m (14 m at least) where the street's
-lanes are tagged, or over 25 m where not, are left out as junctions. It is
+Philadelphia, Providence, Raleigh, San Rafael and Tuscaloosa. A polygon crop
+is kept only where both its curbs are on the ruler: not where the line is
+off the layer's pavement or the pavement runs past the ruler's end. Where a
+twin carriageway shares the surface, the crop is kept with its half. Its
+width must then be 2 m or more and at most 2.5 lanes of 3.5 m (14 m at least) where the
+street's lanes are tagged, or 25 m where not; a wider crop is a junction.
+It is
 built into pvmt (`internal/streetwidth/model/forest.json.gz`); a run names
 it by the first digits of its hash.
 
@@ -229,10 +231,8 @@ can read a crop it agrees with them in every polygon city (median ratio
 
 Both cities' stored widths are the forest in use's, each read by the fold
 forest that was fitted without it (`pvmt widths measure --full --model`).
-Until 2026-12-05 they kept the readings of the forest fitted on the agents
-alone, which is why the published comparison then stood at 0.3% under. The
-published figure is a round one ("about 3.3M"), and does not tell 0.3% under
-from 1.9% over.
+The published figure is a round one ("about 3.3M"), good to a percent or
+two.
 
 **Against cities' pavement polygons.** Twenty cities publish their road
 surface as polygons that stop at the curb, and `pvmt widths polygons`
@@ -304,7 +304,7 @@ consistent way, so the lean is not confirmed, and it is not corrected for.
 
 ## From readings to a city
 
-**Every street.** A city with fewer than 400 candidate streets is read in
+**Every street.** A city with fewer than 400 candidate ways is read in
 full: each street at a point every 30 m, taking the median of its readings
 over the confidence floor. Seventy-nine stored cities are, with a median
 91% of streets read; so are Livermore and Berkeley (`--full`), with 93% and
@@ -474,72 +474,87 @@ decisions are kept in the run (`review.csv`); a width file is what the
 reader read and is not edited.
 
 `pvmt widths import` holds a city, storing nothing of it, when a width
-outside 3.5 to 25 m has no decision, when its width file is not the one its
-row of the status table describes, or when the file names a street that is
-no longer a stored road: its roads were ingested again since its streets
-were drawn, and it is to be measured again in a new run. A width decided
+outside 3.5 to 25 m has no decision; when its width file is not the one its
+row of the status table describes, edited or only partly written; or when
+the file names a street that is no longer a stored road, because its roads
+were ingested again since its streets were drawn. A city held for either of
+the last two is measured again in a new run. A width decided
 against is not stored, and compute fills that street as it fills any street
 that was not read.
 
-### Fitting the reader again
-
-`pvmt widths fit` fits the forest, in Go, on crops whose curbs are marked,
-by agents or by `pvmt widths polygons`. It is a maintainer's command and is
-not listed in the help: a run reads with the forest built into pvmt. The
-marked curbs, the grids of their crops and the lists the commands below
-name are in the data directory's `refit/`:
-
-```
-cd ~/.local/share/pvmt/widths/refit
-pvmt widths fit --labels labels-v4.csv --out fit --folds folds.csv --streets crop-streets.csv \
-    $(cat prepare.args) $(cat weights.args)
-gzip -n -9 -c fit/forest.json > <repo>/internal/streetwidth/model/forest.json.gz
-```
-
-`prepare.args` names the sets and their caps (every set; at most 1,200
-crops of Livermore's full inventory and 600 of each polygon city) and
-`weights.args` gives a polygon city's rows twice an agent's. `folds.csv`
-puts each set in one of six folds, a polygon city with the agents' set of
-the same city. For each fold a forest is fitted without it and reads its
-marked crops, so every crop is read by a forest that never saw its city;
-`fit/report.txt` holds those readings against the marks by crop and, for the
-polygon cities, by street (`crop-streets.csv`), and the confidence floor is
-the confidence the least sure fifth of the agents' crops were read with. The
-forest of every set is `fit/forest.json`. The fit takes about eight minutes
-on eight cores and 3.3 GB of memory at its peak (measured 2026-12-06), and
-the same files give the same forest, byte for byte.
-
-The forest built in is that fit's (sha256 of its JSON `f3aec8b038ae...`).
-The grids in `refit/grids` are cut the fitting way described under
-[How good the reader is](#how-good-the-reader-is).
-
-A new polygon city: measure it in a run with `--keep-grids`; `pvmt widths
-polygons` on its `work/<slug>/along.csv` gives its curbs. Add them to the
-labels under a new set name and the set to `prepare.args` and `folds.csv`.
-
 ## Where the data is
 
-A run's files, the tile cache and what a refit needs are not in this
-repository. They are in the data directory beside the database
-(`~/.local/share/pvmt/widths` on Linux, or `--dir`), whose README lists
-them:
+A run's files and the tile cache are not in this repository. They are in the
+data directory beside the database (`~/.local/share/pvmt/widths` on Linux,
+or `--dir`):
 
 | Directory | Holds |
 |---|---|
 | `tiles/` | the imagery every run shares, about 29 GB for the stored cities |
-| `runs/<run>/` | a run's status table, each city's width file, and its sample, points and readings |
+| `runs/<run>/` | a run's status table, each city's width file, the review's decisions, and its sample, points and readings |
+
+Measured widths are stored for 382 cities, 262,517
+readings, from the run `2026-12-05`, all read by the built-in forest: 79 in
+full, 301 by a sample read all along with the streets its imagery shows, and
+Berkeley and Livermore in full for
+[validation](validation.md#1-pavement-area), each by the fold forest fitted
+without it. Of the corpus's other cities, 23 have no NAIP imagery on the
+service, two are covered only in part and were held back, and all 25 take
+the cross-city mean.
+
+## Refitting the built-in reader (maintainer)
+
+This section is for refitting the forest built into pvmt. The marked curbs,
+grids and study records it needs are not distributed; they are in the
+maintainer's data directory, beside `tiles/` and `runs/`:
+
+| Directory | Holds |
+|---|---|
 | `refit/` | marked curbs, grids, 20 cities' polygon curbs, and held-out readings to score a forest against |
 | `notebook/` | the decision logs, briefs, score tables and scripts of every study behind this document |
 | `archive/` | the rest of what the studies left: crops, agents' outputs, earlier runs |
 
-The figures above come from the studies in `notebook/`, each of which wrote
-its rule before its result. What was tried and not adopted is recorded there
-with its numbers.
+The figures in this document come from the studies in `notebook/`, each of
+which wrote its rule before its result. What was tried and not adopted is
+recorded there with its numbers.
 
-Measured widths are stored for 382 cities, 262,517 readings, from the run
-`2026-12-05`, all read by the built-in forest: 79 in full, 301 by a sample
-read all along with the streets its imagery shows, and Berkeley and
-Livermore in full for [validation](validation.md#1-pavement-area), each by
-the fold forest fitted without it. Of the corpus's other cities, 23 have no
-NAIP imagery on the service, two are covered only in part and were held
-back, and all 25 take the cross-city mean.
+`pvmt widths fit` fits the forest, in Go, on crops whose curbs are marked,
+by agents or by `pvmt widths polygons`. It and `polygons`, `--model` (of
+`measure` and `review`) and `measure --keep-grids` are hidden from the help: a run reads with the
+forest built into pvmt. From `refit/`:
+
+```
+cd ~/.local/share/pvmt/widths/refit
+pvmt widths fit --labels labels-agents.csv --out fit --folds folds.csv \
+    $(cat prepare.args) $(cat weights.args) $(cat polygons.args)
+gzip -n -9 -c fit/forest.json > <repo>/internal/streetwidth/model/forest.json.gz
+```
+
+`labels-agents.csv` holds the agents' marked curbs. `prepare.args` names the
+sets and their caps (every set; at most 1,200 crops of Livermore's full
+inventory and 600 of each polygon city), and `weights.args` gives a polygon
+city's rows twice an agent's. `polygons.args` gives each polygon city's set
+as `--polygons truth-<slug>=<curbs>,<points>`: the curbs `pvmt widths
+polygons` measured, and the run's `work/<slug>/along.csv` they were measured
+on. The fit keeps a polygon crop as the junction rule above says, and takes
+each crop's street from the points. `folds.csv` puts each set in one of six
+folds, a polygon city with the agents' set of the same city. For each fold a
+forest is fitted without it and reads its marked crops, so every crop is
+read by a forest that never saw its city; `fit/report.txt` holds those
+readings against the marks by crop and, for the polygon cities, by street,
+and the confidence floor is the confidence the least sure fifth of the
+agents' crops were read with. The forest of every set is `fit/forest.json`.
+The fit takes about eight minutes on eight cores and 3.3 GB of memory at its
+peak, and the same files give the same forest, byte for byte.
+
+The forest built in is that fit's (sha256 of its JSON `f3aec8b038ae...`).
+The grids in `refit/grids` are cut the fitting way described under
+[How good the reader is](#how-good-the-reader-is). The agents' curbs and the
+grids are files of the studies; which layer of each city's pavement polygons
+`pvmt widths polygons` read is recorded in `notebook/`.
+
+A new polygon city: measure it in a run with `--keep-grids`; `pvmt widths
+polygons` on its `work/<slug>/along.csv` gives its curbs. Add its grid with
+`--set truth-<slug>=<grid>` and `--cap truth-<slug>=600` to `prepare.args`,
+`--weight truth-<slug>=2` to `weights.args`, its curbs and points to
+`polygons.args`, and the set to `folds.csv`.

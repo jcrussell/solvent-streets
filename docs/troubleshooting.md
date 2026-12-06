@@ -206,7 +206,8 @@ refused "2026-11": 1 of 2 cities refused; nothing was created
 A snapshot must be coherent; `pvmt snapshots create --help` lists what refuses
 a city. Each reason names the input and when it changed. Identical data
 re-ingested does not count: the check compares content digests, not times. `pvmt status` shows the same verdict before you create, as each part's
-*State* (`stale: roads re-ingested …`). Run the hinted command, then create
+*State* (`stale: roads re-ingested …`, or `roads width imported …` after
+`pvmt widths import` or `pvmt attributes import`). Run the hinted command, then create
 again with the same name. The hint is one of the following.
 
 When every refused city simply has nothing computed under the current
@@ -238,6 +239,22 @@ computed.
 A **warning** such as `no fire coverage: fire_stations are ingested but never
 computed` does not refuse the city. The snapshot is created without that part,
 and the warning, prefixed with the city, names the command that adds it.
+
+## No usable boundary to clip the hex grid against
+
+```
+Error: Colma, CA: no usable boundary to clip the hex grid against: boundary empty after cleaning
+hint: re-resolve the stored boundary with 'pvmt --city colma-ca roads ingest --rebuild-boundary'
+```
+
+Compute found the city's stored boundary but could not cut the hex grid to
+it: the geometry does not parse, or nothing is left of it once degenerate
+rings are dropped. The city is skipped and nothing is stored for it, because
+results over the uncut grid would cover the whole bounding box. Run the
+hinted command, which resolves the boundary again through the HTTP cache,
+then compute the city again. If the boundary comes back the same, the
+source is at fault: set `boundary_relation_id` to the city's OpenStreetMap
+relation ([Cities](configuration.md#cities)).
 
 ## Water strip errors and warnings
 
@@ -322,6 +339,28 @@ community-funded endpoints, so prefer a size cap to a wipe. The cache can't be
 turned off; to see OpenStreetMap edits sooner, shorten `[cache] ttl` or pass
 `--force` to one ingest (see
 [configuration](configuration.md#http-cache-cache)).
+
+## `pvmt widths` does not measure a city, or will not store it
+
+`pvmt widths status` says what became of each city of a run. A city that is
+not `done` has no widths, and compute fills its roads from other cities'
+means as before; nothing is wrong with its other figures.
+
+| Status | What it means | What to do |
+|---|---|---|
+| `no-imagery` | The imagery service holds nothing of the city: it is outside the United States, or in one of the places [NAIP does not cover](widths.md#imagery). | Nothing: it is not a failure, and a later run asks again. |
+| `held-partly-covered` | Imagery covers under 90% of the city's points, so its widths would describe part of it. | Nothing, as above. |
+| `failed-draw` | The city's streets could not be drawn. The reason is in its row; the usual one is that it has no roads stored. | `pvmt --city <slug> all ingest`, then measure again. |
+| `failed-coverage`, `failed-fetch` | The imagery service did not answer, or refused an export. | Run `pvmt widths measure` again: done cities are skipped and fetched imagery is kept. |
+| `failed-read` | The fetched imagery could not be read. The reason is in the row. | Run it again; if it repeats, the row's reason is the thing to report. |
+
+`measure` exits with an error when a city failed, and stops by itself when
+three cities in a row fail on the imagery service (`--stop-after`), which is
+the service or the network and not the cities.
+
+`pvmt widths import` holds a city, storing nothing of it, for one of the
+reasons [running it](widths.md#running-it) lists. The message names the
+reason and its hint the fix.
 
 ## Hexes overhang the city outline at high zoom
 

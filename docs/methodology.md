@@ -15,9 +15,22 @@ summary that links here.
   service roads.
 - **Agency road centerlines.** Optional ArcGIS FeatureServer layers,
   configured per city in `pvmt.toml`. They are not merged with the OSM roads:
-  a city that sets both has both networks buffered, so a street that both
-  sources hold is partly counted twice and the city's paved area is
-  overstated. A city should use one road source.
+  a city that holds both is measured on its OSM roads alone
+  ([One road source per city](configuration.md#one-road-source-per-city)).
+- **Road widths.** A road is buffered to its curb-to-curb width where one
+  has been measured for the city from aerial imagery, and roads without a
+  measurement of their own take one from measured roads of the same name,
+  then from their measured neighbors, then from the city's mean for their
+  class, pulled toward a mean across cities where few were measured, or that
+  cross-city mean where none were
+  ([architecture](architecture.md#measured-widths)). A city with no
+  measurements takes the cross-city mean for its residential, tertiary,
+  secondary and primary roads; the width of any other road is inferred from
+  OSM tags. The Data tab, under Roads, says for
+  the city in view, how much of its road length takes its width from each
+  of these, what the measurements changed, how wide its measured streets
+  are, and how far its road area may be off
+  ([how sure the widths are](widths.md#summary)).
 - **City boundaries.** OpenStreetMap administrative boundaries, found by a
   Nominatim search for the city's name or fetched by OSM relation id, with
   OSM water subtracted so that cities with lakes or coastline compare fairly.
@@ -28,8 +41,9 @@ summary that links here.
   claim that the starting condition matches reality — changing this input
   is the right way to explore sensitivity to unknown starting condition.
 
-The exact sources and endpoints used for a given example are listed in
-that example's **Config** tab.
+The sources a city's figures come from, with when each was fetched, are
+listed on its **Data** tab under Sources; its **Config** tab shows the
+settings it is computed and forecast under.
 
 ### Decay model
 
@@ -384,18 +398,55 @@ The site reports two areas, and each keeps one name on every tab:
     per-resident figures sum the layers toggled on (see
     [Color by](#color-by)).
 
-**Road classes in the two scopes.** The road area of each scope
-(city-maintained, all owners) is split across road classes in proportion to
-each class's own buffered area. Where two classes cross, that crossing counts
-in both classes before the split, so it shifts each scope's class mix a
-little. The totals are exact, and city-maintained never exceeds all owners in
-total, but a single class can show slightly more city-maintained area than
-all-owner area: up to about 4% in dense grids such as Somerville, where the
-city-only split no longer shares crossings with state routes. Compare the two
-scopes by their totals, not class by class. `pvmt forecast`'s two cohort
-breakdowns and the Financials cohort table under each scope show these
-per-class figures. The effect on the forecast is the class mix alone, under
-0.25% of city-scope need.
+**The two scopes.** *All owners* is every road, lot and sidewalk inside the
+boundary. *City-maintained* leaves out what the tags say someone else keeps
+up:
+
+- motorways and trunk roads, and roads whose `ref`, `operator` or `network`
+  names a federal, state or county system. A road signed for several routes
+  (`US 6;CO 2`) goes with the highest of them. A historic designation
+  (`US 66 Hist`) names no current owner and is ignored;
+- roads carrying another country's route number, where a border city's
+  boundary box reaches across the line;
+- private pavement: a service road that is not an alley (a driveway, a
+  parking aisle, a drive-through, and a service road with no `service` tag),
+  and anything kept for a group: access of `private`, `customers`, `permit`, `residents`,
+  `employees` or `military`. A road or parking lot is judged on its access
+  for motor traffic, the most specific of `motorcar`, `motor_vehicle`,
+  `vehicle` and `access` that is tagged, so `access=yes` with
+  `motor_vehicle=private` is private and `access=private` with
+  `motor_vehicle=yes` is not. A footway, path or cycleway is judged the same
+  way on `foot`, then `access`. A way closed outright (`access=no`) is
+  private only when no tag opens it to buses, walkers or cyclists: a busway
+  or a pedestrianized street is public. A municipal operator or owner keeps
+  restricted pavement the city's.
+
+Everything else counts as the city's, including a parking lot with no
+`access` tag, because nothing on it says otherwise. A service road is the
+exception because it can be checked: in eight Alameda County cities the
+streets alone carry 0.93 to 1.21 times the lane-miles each city reports to
+MTC, and 1.03 to 1.81 times once service roads with no `service` tag are
+added. An alley (`service=alley`) stays the city's.
+
+**Road classes and owners.** Where two roads overlap, at an intersection or
+where one is drawn along another, the pavement they share is counted once and
+belongs to the higher class, in the order motorway, trunk, primary,
+secondary, tertiary, residential, service. Between two roads of one class it
+belongs to the higher level of government, and to the city before a private
+owner. So a city street gives up its crossing with a state arterial, and
+keeps the whole of its crossing with a driveway. Both scopes read this one
+split: a class's all-owner area is its roads under every owner, and its
+city-maintained area is the city's part of that, so each scope's classes sum
+to its total and no class or hex holds more city-maintained than all-owner
+area. The split is drawn in plan and does not read `bridge`, `tunnel` or
+`layer`: a street passing under a viaduct of a higher class loses the ground
+under it, just as the all-owner footprint counts stacked pavement once. The
+city-maintained paved footprint reads the same split: the city's parking and
+sidewalks, and its roads' part outside them, so it is never larger than the
+city's three areas summed. A road's length and mean width count the part of
+it inside the city boundary, as its area does, so a class's area is about
+its length times its mean width. That holds less well for a short link road
+beside a road of a higher class, which takes most of the link's pavement.
 
 ### Compare-tab scores
 
@@ -449,10 +500,17 @@ garages. Per lot, in order of precedence:
    (~375 sq ft). Planning references put a surface lot at 300–400 sq ft
    per space including drive aisles and circulation; 35 m² sits in the
    middle of that range, because a mapped lot polygon also takes in
-   landscaped islands, internal drives and walkways. For structured parking (`parking=multi-storey`,
-   `underground`, `rooftop`) the footprint estimate is multiplied by the
-   level count from `parking:levels`, `levels` or `building:levels` when
-   one is tagged above 1; an untagged garage counts as a single deck.
+   landscaped islands, internal drives and walkways. For a garage
+   (`parking=multi-storey` or `underground`) the footprint estimate is
+   multiplied by the level count from `parking:levels` or `levels` when one
+   is tagged above 1; a multi-story garage, which is its own building, also
+   reads `building:levels`. An untagged garage counts as a single deck. Rooftop parking (`parking=rooftop`) is one deck
+   whatever the height of the building under it. A garage or rooftop deck
+   mapped inside a surface lot is taken out of that lot's area first, so its
+   footprint is estimated once, by the structure.
+
+An underground garage holds spaces but adds no paved area, to its hex or to
+the city: its outline is whatever stands above it.
 
 Lot estimates are apportioned onto the hex grid by the fraction of each
 lot's area inside the hex, and the city total is the sum of those
@@ -461,12 +519,30 @@ are hex-clipped the same way). Limitations:
 
 - Only `amenity=parking` polygons count. On-street parking is not
   estimated, and lots mapped as a single node are not ingested.
-- Overlapping lots, or a multipolygon lot whose member ways are also
-  tagged, are each counted — unlike paved area, which unions overlaps. So
-  a garage mapped inside a lot polygon counts its footprint levels + 1
-  times: once in the lot's area, then once per level. Such nesting is
-  uncommon in OpenStreetMap.
+- Two overlapping surface lots, or a multipolygon lot whose member ways
+  are also tagged, are each counted whole, unlike paved area, which unions
+  overlaps.
 - OSM `capacity` tags are sparse and uneven; most lots use the area rule.
+
+#### Kinds of parking
+
+Each city's parking is also stored by kind, read from the feature's
+`parking` tag: **surface** lots, features with **no value** (mostly surface
+lots a mapper did not label), **street-side** bays mapped as an area
+(`street_side`, `lane`, `on_kerb`, `half_on_kerb`, `shoulder`),
+**multi-story** garages, **rooftop** decks, **underground** garages, and
+any **other** value. A kind has:
+
+- its **spaces** and its **ground area**, clipped to the boundary as the
+  totals are. The kinds' spaces sum to the city's. Their areas need not sum
+  to its paved area, which counts ground two features share once.
+- its **number of lots**. A count cannot be clipped, so a lot counts when
+  the center of its footprint is inside the boundary.
+
+The city also stores how many of its spaces come from `capacity` tags, and
+the spread of its surface lots' sizes (the 10th, 25th, 50th, 75th and 90th
+percentile, lot by lot). Garages and street-side bays are left out of the
+spread: a garage's footprint is one deck, and a row of bays is not a lot.
 
 ### Color by
 
@@ -483,6 +559,16 @@ the city. The map legend shows the chosen coloring's one-line definition.
   much of each lot they hold.
 - **Year-1 need**: the toggled resources' first-year repair need, backlog
   included, shared among hexes by area.
+- **Road width**: the average width of the roads in the hex, curb to curb,
+  each road counted by its length. A road that crosses a hex edge counts in
+  both hexes, by how much of it lies in each. It is the width the road area
+  is computed from: measured where the city has been measured, filled from
+  measured streets otherwise ([Data sources](#data-sources)).
+- **Width measured nearby**: the share of the hex's road length whose width
+  comes from a measurement of that street, of a street with the same name,
+  or of the nearest measured streets. The rest takes an average for its
+  class, or its tags. It shows where a sampled city's widths rest on local
+  evidence; a city with no measurements does not offer it.
 - **Population**, **Housing units** and **Population density**: see
   [Population and per-resident figures](#population-and-per-resident-figures).
 - **Fire response time**: see [Service coverage](#service-coverage-fire-response).
@@ -490,8 +576,11 @@ the city. The map legend shows the chosen coloring's one-line definition.
 The first four are computed in the browser from the hex grid over the
 resources currently toggled on, so they change as you toggle roads, parking
 or sidewalks; a coloring with nothing to show (no parking, no forecast) is
-not offered. Stored metrics such as fire response come from a compute pass
-and can also paint hexes that hold no pavement. Each coloring paints six
+not offered. The two width colorings are of the city's own roads (every
+owner's where it maintains none) whatever is toggled, and are offered once
+the city's roads have been computed with them. Stored metrics such as fire
+response come from a compute pass and can also paint hexes that hold no
+pavement. Each coloring paints six
 bands whose edges are fixed values, the same in every city, so colors
 compare across cities.
 
@@ -526,7 +615,7 @@ city-builder's service-coverage overlay. It is computed, not observed:
    (`amenity=fire_station` nodes, buildings and multipolygons, collapsed
    to a point), plus any hand-placed `[[cities.facilities]]` in the
    config for stations OSM lacks. Stations are fetched up to 5 km beyond
-   the city's bounding box, so a neighbouring city's station just across
+   the city's bounding box, so a neighboring city's station just across
    the line serves the edge hexes it is nearest to. 5 km is the 240 s
    first-engine travel time at 75 km/h; a station farther out could make an
    edge hex's threshold only by freeway.
@@ -560,13 +649,13 @@ city-builder's service-coverage overlay. It is computed, not observed:
    each point on the road network its travel time from the nearest station.
    A hex's value is the **turnout** time (80 s, from NFPA 1710) plus the
    travel time to the **first point an engine reaches on any road inside
-   the hex**: first arrival anywhere in the hex, not at its centre. Timing
-   to the road nearest the centre landed many hexes on a driveway or a
+   the hex**: first arrival anywhere in the hex, not at its center. Timing
+   to the road nearest the center landed many hexes on a driveway or a
    private campus road that joins the streets far away, and made
-   neighbouring hexes differ by minutes. A hex with no road inside it that
+   neighboring hexes differ by minutes. A hex with no road inside it that
    an engine reaches (a park, a hillside, open land, or only a freeway
    passing through) is timed to the nearest reachable point along a road
-   from its centre, within 300 m. Its value reads slow because an engine
+   from its center, within 300 m. Its value reads slow because an engine
    can only stop at that road. Nearest *point*, not nearest
    intersection, so a long straight road still reaches the hexes it
    crosses. An edge hex clipped to the city boundary counts only the roads
@@ -574,7 +663,7 @@ city-builder's service-coverage overlay. It is computed, not observed:
    inside that remainder, so a sliver is not timed to a road across a
    river or in the next city.
 5. **Freeways.** A motorway or ramp passing through a hex does not count
-   as reaching it, and neither a station nor a roadless hex's centre is
+   as reaching it, and neither a station nor a roadless hex's center is
    placed on one while any other road is within reach. A freeway carriageway is
    one-way with no frontage, so a point beside it placed on it would be
    timed as reachable in one direction only. Trunk roads, often surface
@@ -595,18 +684,18 @@ city-builder's service-coverage overlay. It is computed, not observed:
    is not counted.
 8. **Incomplete station lists.** OpenStreetMap's station coverage is
    uneven, and a station missing from it reads on the map as a slow or
-   uncovered neighbourhood. The summary therefore carries the caveat
+   uncovered neighborhood. The summary therefore carries the caveat
    "Station list from OpenStreetMap may be incomplete" when no station
    inside the city serves it, or when the stations inside number fewer than
    **2 per 100,000 residents** (2020 Census, over the same hexes). That
    floor is about the 5th percentile of the showcase cities with census
    data, where cities known to be missing stations sit. The caveat is a
    prompt to check the list, not a finding: a city served under contract by
-   a county or a neighbour's department can rightly have none inside. A
+   a county or a neighbor's department can rightly have none inside. A
    station OSM lacks can be added with `[[cities.facilities]]`.
 
 Limitations: traffic, signals, unit availability, dispatch time and
-apparatus type are not modelled, nor is grade separation beyond what OSM
+apparatus type are not modeled, nor is grade separation beyond what OSM
 encodes; and OSM's station coverage is uneven (see 8).
 
 ### Assumptions and limitations
@@ -634,11 +723,12 @@ encodes; and OSM's station coverage is uneven (see 8).
 - Where OpenStreetMap maps few parking lots or sidewalks (much of Los
   Angeles County, among others), that layer's per-resident figures and
   rankings undercount the city.
-- Jurisdiction is read from each road's OpenStreetMap `ref`, `operator`
-  and `network` tags. Historic
-  designations (`US HISTORIC 66`) and ref shapes the rules don't
-  recognize count as city streets, so a city's maintained area can include
-  a little state or federal mileage.
+- Jurisdiction is read from each feature's OpenStreetMap tags (see
+  [Area figures](#area-figures)), so it is as good as the tagging. An untagged
+  parking lot counts as the city's, which overstates the city-maintained
+  area where it is private (retail lots). A service road other than an alley
+  counts as private, which understates it where a city maintains one (a park
+  or depot road with no owner tagged); an unsigned county or state road counts as a city street.
 - Output is a planning-grade estimate, not an engineering specification.
 
 ### References

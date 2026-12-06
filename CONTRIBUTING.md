@@ -67,7 +67,7 @@ For a hashed field:
 
 - add its resolved value to `computeInputs`, with defaults, env overrides and
   `[[include]]` flattening applied;
-- make it `omitempty`, with a zero value that means today's behaviour, so
+- make it `omitempty`, with a zero value that means today's behavior, so
   existing configs keep their hashes;
 - add it to `SourceDivergence`, so the stale hint can name it.
 
@@ -89,6 +89,13 @@ and settings. Examples:
 - routing, speeds or the services registry defaults;
 - census apportionment;
 - what a producer writes or drops.
+
+A change that only adds rows, and leaves every row a producer already wrote
+as it was, needs no bump: a city gains the new rows at its next compute, and
+shows what it showed before until then. Say so in the commit body, and pin
+it: `TestCompute_NoStoredWidthsStoresTheSameRows` pins every row compute
+stores for a fixture, and beside that digest goes a digest of the rows less
+the new ones, equal to the digest before the change.
 
 Every city's latest compute under the new hash is then empty, so
 `pvmt snapshots create` has nothing to freeze until the city is recomputed,
@@ -169,7 +176,7 @@ Every command follows the same rules, so the CLI reads as one tool:
 Each fact has one home. Other pages link to that home rather than restate
 it, so a change is made once and nothing drifts:
 
-- A command's or flag's behaviour lives in its cobra `Short`, `Long` and
+- A command's or flag's behavior lives in its cobra `Short`, `Long` and
   `Example` and in the flag's usage string. Other pages name the command
   and point at its `--help` (or `docs/reference/`).
 - Concepts and workflows live in `docs/`. Help text gives one sentence and
@@ -192,6 +199,7 @@ The pages and what each owns:
 | [methodology](docs/methodology.md) | what the models mean, in full |
 | [about](internal/export/docs/about.md) | the dashboard's About tab: a plain-language summary that links to the methodology |
 | [docs/validation.md](docs/validation.md) | the evidence that the models match real cities |
+| [docs/widths.md](docs/widths.md) | how street widths are measured from imagery, and what that has been checked against |
 | [examples/](examples/README.md) | which example to start from; each config's header comment describes that config |
 | `--help` (`make gendocs`) | each command's flags and usage |
 
@@ -200,7 +208,7 @@ a link. History belongs in commit messages,
 release notes and `upgrading.md`, so write no "now", "no longer" or
 "previously" notes, and keep no tables of superseded results. Don't list what
 `ls`, `--help` or `make help` already shows. A list or table earns its place
-only when it holds facts found nowhere else. When a change alters behaviour,
+only when it holds facts found nowhere else. When a change alters behavior,
 update the page that owns it in the same commit.
 
 ## Issue tracking
@@ -245,6 +253,12 @@ make site          # render ./site/ from each city's newest snapshot
 make site-report   # pvmt check-site: per-city size budgets and the asset audit
 make deploy        # force-push ./site/ to gh-pages
 ```
+
+Ingest does not fetch measured street widths. Where a city has a width file
+([widths](docs/widths.md#running-it)), store it with
+`pvmt --city <slug> widths import` after the ingest and before the
+compute; ingesting a city's roads again afterward can leave its readings
+matching no road, which the compute warns of.
 
 `make site` never creates snapshots: publishing is the deliberate
 `snapshots create`, and rolling back is `pvmt snapshots delete` of the newest

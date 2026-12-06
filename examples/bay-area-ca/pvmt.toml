@@ -11,9 +11,9 @@
 # Techniques demonstrated:
 #   - Every city takes its roads from Overpass. The 14 Alameda County
 #     cities keep the county-wide ArcGIS street centerlines feed as a
-#     commented-out arcgis_url: compute buffers both networks for a city
-#     that sets both, which double-counts paved area (docs/configuration.md,
-#     "One road source per city"). Other counties have no equivalent
+#     commented-out arcgis_url: a city that sets both is still measured on
+#     its OSM roads alone (docs/configuration.md, "One road source per
+#     city"). Other counties have no equivalent
 #     verified public service.
 #   - Berkeley uses hex_edge_m = 75 (finer grid for a compact city).
 #   - San Jose uses hex_edge_m = 150 (sprawls to ~466 km²).

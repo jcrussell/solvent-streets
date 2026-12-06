@@ -72,6 +72,25 @@ The data does not live beside `pvmt.toml`: every config on the machine shares
 one database and one download cache (see
 [Files and directories](docs/configuration.md#files-and-directories)).
 
+Roads are buffered to a width. Until a city's streets are measured it takes
+the mean width of each road class across other cities, which runs about 7%
+high and is off by about 11% for a typical city. For a city in the United
+States, measure them from public aerial imagery between the ingest and the
+compute:
+
+```
+pvmt widths measure                                    # read street widths off USDA NAIP imagery, about two minutes a city
+pvmt widths status --extremes extremes.csv             # what became of each city, and the widths to look at
+pvmt widths review --streets extremes.csv --out review # look at those; decide keep or blank in the list
+pvmt widths review --record extremes.csv               # give the decisions back
+pvmt widths import                                     # store the widths; then pvmt all compute
+```
+
+`import` holds back a city with a width outside 3.5 to 25 m that has no
+decision ([running it](docs/widths.md#running-it)). [Widths](docs/widths.md)
+says how the widths are read, how far to trust them, and where there is no
+imagery.
+
 `pvmt forecast` prints the same deterioration and cost projections in the
 terminal. The forecast is simulated whenever it is read, so tuning `[forecast]`
 never needs a recompute.

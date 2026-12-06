@@ -35,7 +35,12 @@ flowchart LR
         CLI["pvmt forecast"]
     end
 
+    subgraph Widths ["pkg/cmd/widths, internal/streetwidth"]
+        Measure["Read widths off aerial imagery"]
+    end
+
     Ingest --> Features[(features)]
+    Features --> Measure -- "widths import" --> Attributes[(feature_attributes)] --> Pavement
     Features --> Grid --> Pavement --> Latest[(latest compute)]
     Grid --> Metrics --> Latest
     Latest -- "snapshots create <name>" --> Snap[(snapshot)]
@@ -58,6 +63,7 @@ graph TD
     Factory --> RootDB --> CityDB
     CurrentCity --> CityDB
     Factory --> HttpClient
+    Factory --> UncachedHttpClient
     Factory --> UnitSystem
     Factory --> Paths
 ```
@@ -65,16 +71,28 @@ graph TD
 The root command wraps the Factory's `CurrentCity` and `UnitSystem` accessors
 with the `--city/-c` and `--units` flags (`cmdutil.AddCityOverride`,
 `wireUnitSystem`), so a flag beats per-city and top-level config when the
-accessor is first read. `PersistentPreRunE` sets only the log level. Multi-city commands iterate with `cmdutil.ForEachCity`, which builds a
-city-scoped Factory per city.
+accessor is first read. `PersistentPreRunE` sets only the log level.
+Multi-city commands iterate with `cmdutil.ForEachCity`, which builds a
+city-scoped Factory per city. `UncachedHttpClient` is `HttpClient` without
+the disk cache, with the same dialer and redirect rules and a longer wait
+for a response's headers (an imagery export takes tens of seconds), for
+`pvmt widths`' aerial imagery, which a run's tile cache already keeps once.
+
+A few commands and flags are hidden from `--help`: `pvmt widths fit` and
+`pvmt widths polygons`, and `--model` and `--keep-grids`. They serve only
+refitting the width reader built into the binary, on inputs that are not
+distributed, and [widths](widths.md#refitting-the-built-in-reader-maintainer)
+documents them.
 
 ## Geometry
 
 All area math happens in projected meters, never in degrees. Each city is
-projected to the UTM zone of its bbox centre. A road centerline is buffered by
-a width inferred from its OSM tags: the `width` tag, else `lanes`, else a
-class default, plus any parking lanes. Sidewalks are buffered the same way
-with their own defaults. Parking lots are already polygons. Buffered
+projected to the UTM zone of its bbox center. A road centerline is buffered by
+a curb-to-curb width measured in the city or, for the classes measured
+across cities, in other cities ([Measured widths](#measured-widths)), and
+otherwise by a width inferred from its OSM tags: the `width` tag, else `lanes`, else a class default, plus any
+parking lanes. Sidewalks are buffered by their tags the same way, with their
+own defaults. Parking lots are already polygons. Buffered
 geometries go into an R-tree. The city is tiled with flat-top hexes of the
 configured edge and clipped to the city boundary. For each hex, the features
 it touches are unioned and clipped to the hex, which gives its paved area
@@ -89,6 +107,142 @@ have non-obvious signatures (`NewLineString` returns one value,
 
 Large Overpass queries split into quadrants, up to depth 3 (64 requests), and
 deduplicate features at the seams.
+
+### Measured widths
+
+How the widths are measured and how well that has been checked is in
+[widths](widths.md). Measuring is its own command group, `pvmt widths`
+(`pkg/cmd/widths`, over `internal/streetwidth`), and no part of ingest or
+compute. A run is a directory under the data directory, with a status table
+of its cities, and can be stopped and run again: a city that is done is
+skipped. For each city it reads the stored roads through
+`db.RootStore.CityRoads` (decoded, with a digest of them the run records),
+picks the city's own streets with the classifier compute uses
+(`filter.ClassifyJurisdiction`) and draws the streets to read. It plans the
+imagery those streets need into exports from the imagery service, keeps the
+tiles in a tile cache every run shares, cuts a crop across each point, and
+reads the curbs with a fitted forest built into the binary
+(`model/forest.json.gz`, embedded and named by the hash of its JSON). It
+writes a width file per city (`streetwidth.WidthFile`). Widths outside 3.5
+to 25 m are reviewed by eye, and the decisions are kept in the run
+(`streetwidth.Decisions`). Nothing reaches the database until
+`pvmt widths import` stores the file as feature attributes
+(`featattr/attrimport`, which `pvmt attributes import` uses too). Compute
+reads only the attributes `db.ProducerAttributes` names for a resource,
+the ones whose digests a compute records among its inputs. A city's
+measured road widths are
+stored per feature
+(`feature_attributes`, key `width`; see [Database](#database)) and only as
+read: one row per road that was measured, with the meters of street the
+reading stands for (`represents`) when the roads are a sample. The roads compute and the combined
+pass give every road a width from them before buffering
+(`resource.ResolveWidths`). A measured road takes its reading as the whole
+width, with no parking allowance added. Any other road takes, in order:
+
+1. the mean of the measured roads with its name, highway class and direction
+   (`oneway=yes` or not);
+2. the mean of the 5 nearest measured roads of its class and direction, when
+   at least 3 lie within 400 m, midpoint to midpoint;
+3. the mean of the city's measured roads of its class and direction, pulled
+   toward the mean of that class and direction across cities;
+4. that cross-city mean alone, when the city measured no road of the class
+   and direction, as in a city with no measurements at all;
+5. the width its tags imply, for a class the cross-city table does not hold
+   (service roads, links, motorways and trunks among them).
+
+In the class mean each reading is weighted by the meters of street it stands
+for. A city measured street by street stores none, each road stands for its
+own length, and the mean is length-weighted. A sample drawn with probability
+proportional to length stores the sampling step on every drawn street, and
+the mean is a plain one: weighting such a sample by length again would count
+length twice, and width changes with a street's length. Where a class and
+direction has sampled readings, its mean is of them alone: the other
+streets read from the imagery fetched for the sample (no represents) give
+their own roads, namesakes and neighbors their width but are no sample of
+the city ([why](widths.md#from-readings-to-a-city)). The mean and the
+cross-city mean are then combined as `(n·mean + k·prior) / (n + k)`. `n` is
+the effective number of readings, `(Σa)² / Σa²` over the weights `a`, and
+`k = 4.5` is the variance of widths within a city over the variance of class
+means between cities. So a class with thirty readings keeps its own mean
+almost whole and a class with two leans on the other cities. The cross-city
+means (`widthPrior`) are those of 30 cities' sampled streets. A city with no
+reading at all has only steps 4 and 5: its residential, tertiary, secondary
+and primary roads take the cross-city means
+([how far off that is](widths.md#from-readings-to-a-city)), and
+its other roads are left to tags.
+
+The fill ranks above a road's own `width` tag, because a curb-to-curb
+reading, a neighbor's or other cities', is better evidence than a tag whose
+meaning depends on who imported it. Filling happens in compute and is never stored: OSM way ids
+change when a city is ingested again, so a road that has lost its reading
+must be filled at compute time whatever was stored, and one mechanism is
+easier to keep right than two. The order, its constants and the cross-city
+means are compute logic (`config.ComputeEpoch`).
+
+`ResolveWidths` marks each road with where its width came from
+(`Feature.WidthFrom`), and the roads compute stores the sum as city metrics
+under both roads subjects, for the total and each cohort class: the
+carriageways' centerline length (`road_length`), the mean width they are
+buffered to and the mean their tags alone imply (`mean_width`,
+`mean_tag_width`, both by length), and the length under each source
+(`width_read_length`, `width_name_length`, `width_near_length`,
+`width_class_length`, `width_prior_length`); what those leave is on tags
+(`results.RoadWidth`). Stored roads cover the city's bounding box while the
+stored areas are clipped to its boundary, so the summary counts each road by
+the length of it inside the boundary (`geo.LengthsInside`), and weights its
+width by that length: a class's area is then about its length times its
+mean width. A road's reading counts once however little of it is inside. A
+city with no measurement stores the same rows, its length split between the
+cross-city means and tags.
+
+Each entry also says what its readings look like, because readings
+themselves are not snapshotted and a snapshot must still be able to show
+them: how many roads have a reading (`width_read_count`), how many of those
+were drawn as a sample (`width_sample_count`), how many are beside a sample
+(`width_harvest_count`), and the 10th, 25th, 50th, 75th and 90th percentile
+of the measured widths. A reading is beside a sample when its highway value
+and direction has sampled streets and it is not one of them
+(`resource.WidthSampleGroups`, the fill's own rule): it takes no part in a
+class mean, and such readings are described apart, by length
+(`width_harvest_p10` to `width_harvest_p90`). Every other reading is in
+`width_read_p10` to `width_read_p90`, weighted as a class mean weights it,
+by the street it stands for or its own length. A percentile is the narrowest
+width that, with the narrower ones, carries that share of the weight, so it
+is always a width some street has and a stub of a street cannot move it. The
+fill takes its means over every stored road and the summary counts the roads
+inside the boundary, so at a city's edge the two are not quite the same
+readings.
+
+The export writes the city-scope summary into `meta.json` as `widths`
+(every owner's roads for a city that maintains none), with the stored
+readings' sources and imagery dates when it exports a latest compute (a
+snapshot's readings may since have been replaced). Its `area_change` is road
+length times the difference of the two mean widths, an approximation that
+counts junction overlaps the stored areas count once. Its `uncertainty` is
+how far the city's road area may be off, chosen by how the widths were
+arrived at: every street measured (no reading a sample's, and at least half
+the road length read), a sample of 90 streets or more, or other cities'
+means. The figures are the ones [widths](widths.md) reports, kept in one
+block of `internal/export/widths.go` and held to that document's text by
+`TestWidthUncertainty_QuotesTheDoc`. They are spreads against agents'
+readings of the same imagery, not against surveyed widths, and the Data tab
+says so. A city the document has no figure for has no `uncertainty`: a
+measured city that is neither kind (a small sample, a few stray readings),
+and one whose every road is on its tags.
+
+The Data tab's Roads section shows the summary ([design decisions](#design-decisions)).
+`compare.json` carries the total and the uncertainty, read out of
+`meta.json` under the same keys, for the Compare tab's width chart and its
+mark on cities whose widths are assumed.
+
+The roads compute also stores two values per hex, under both roads subjects:
+`mean_width`, the mean by length of the width the carriageway in the hex is
+buffered to, and `width_local_share`, the part of that length whose width is
+the road's own reading or is filled from measured roads of its name or near
+it (steps 1 and 2 above). A road's length is spread over the hexes its
+buffered polygon overlaps, by the part of the polygon in each
+(`geo.ComputeHexWeightedSharesN`): one more clip pass over the road
+polygons. A city none of whose roads is measured locally stores no share.
 
 ## Per-hex metrics
 
@@ -106,10 +260,22 @@ database, `hex-metrics.json`, `meta.json`'s `metrics`, the page config's
 Pavement coverage is just more metric keys (`paved_area`, `paved_share`, and
 `parking_spaces` for parking) over a resource subject (`roads`,
 `roads:city`, ...); `internal/results` maps the pavement compute onto those
-rows. `internal/hexmetric` is presentation only: a Spec names a catalog key
-and adds the label, format, colour scale and, for a derived metric, how the
-dashboard computes it. Every other per-hex metric has subject `""`. Two
-producers write them:
+rows. Area is clipped to the boundary hex by hex, and road and sidewalk
+length are the length inside the boundary, as is road width (see
+[Measured widths](#measured-widths)). A figure that describes whole
+features cannot be clipped, so it counts a feature when its center lies
+inside the boundary: the count and size spread of parking lots
+(`parking_lot_count`, `parking_lot_area_p10` ...). A kind of parking's spaces and ground area are clipped as the totals
+are, in the clip that apportions the spaces
+([methodology](methodology.md#parking-space-estimate)). The export publishes
+each resource's figures as its entry in `meta.json`'s `stats`, and those of
+the pavement the city maintains in `city_stats`. `internal/hexmetric` is presentation only: a Spec names a catalog key
+and adds the label, format, color scale and, for a derived metric, how the
+dashboard computes it. The road width colorings are stored under the roads
+subjects (see [Measured widths](#measured-widths)); their Specs name those
+subjects (`hexmetric.Spec.Subjects`), and the exporter publishes the rows of
+the first that has any: the city's own roads, else every owner's. Every
+other per-hex metric has subject `""`. Two producers write them:
 
 - **Fire response.** `internal/services` routes from fire stations over a
   graph built from the stored roads. A hex on the road network that no
@@ -159,11 +325,11 @@ the drawn hexes (`export.DrawnGrid`): a stored row whose hex the map does not
 draw is in neither, so the stats panel counts only what the map can paint.
 The drawn grid encodes each hex's geometry once, and the hexgrid features and
 the drawn id set both come from that, so they cannot disagree. It redraws the
-lattice compute clipped with `geo.ClipHexesToBoundaryLocal`, which cuts each
-straddling hex against a quadtree piece of the boundary rather than all of it:
-the same hexes and shapes to rounding, in under a second where the whole-
-boundary clip takes tens (Charlotte's boundary has 57,000 vertices). Compute
-keeps `geo.ClipHexesToBoundary`, which its stored results are defined on. An
+lattice compute clipped with the same clip, `geo.Boundary.ClipHexes`, which
+cuts each straddling hex against a quadtree piece of the boundary rather than
+all of it: in under a second where clipping against the whole boundary takes
+tens (Charlotte's boundary has 57,000 vertices), and minutes of CPU for
+Jacksonville's 211,000. An
 export builds one drawn grid per city for all three files, and `pvmt serve`
 caches one per city and snapshot, shared by the three endpoints and the pages.
 
@@ -244,7 +410,9 @@ long-format metric rows (metric, subject, value) rather than per-measure
 tables, so a new producer adds metric keys, not tables:
 
 - `city_metrics` holds city-wide values: a resource's totals (class `""`) and
-  its per-highway-class cohort split (class `primary`, `residential`, ...).
+  its split by class. For roads the class is a highway class (`primary`,
+  `residential`, ...), whose `paved_area` rows are the forecast's cohorts;
+  for parking it is a kind of parking (`surface`, `multi_story`, ...).
 - `hex_metrics` holds per-hex values.
 
 Both are keyed by run and measure, which makes each row write-once. The
@@ -265,6 +433,36 @@ statement of which inputs each producer reads, and the producer takes the
 digests before it reads the data, so an ingest that lands mid-compute makes
 the run look stale rather than current.
 
+`feature_attributes` holds what was observed of a feature that no ingest
+fetches: a road's measured curb-to-curb width, and later a surveyed
+condition. It is long format like the results, one row per feature and
+attribute key, so a new measurement adds a key to the catalog
+(`internal/featattr`), not a table. Each row carries its provenance: the
+`method` (`read` for a value measured on the feature itself), the `source`
+(the reader and its imagery), an optional `confidence` and `observed_at`, the
+date of the imagery or survey, which a value that ages is dated by. An
+optional `represents` is how much of the resource the observation stands for,
+in the resource's own measure (meters of street for a road): the weight of a
+sampled feature's value where it speaks for features that were not observed.
+Without it a feature stands only for itself. There is
+no foreign key to `features`, because an ingest deletes and re-inserts a
+resource's rows and a measurement must outlive that; a row whose feature is
+gone joins to nothing. `Store.ReplaceFeatureAttributes` replaces one
+attribute's rows for a resource and, in the same transaction, records their
+digest in `city_inputs` under `attr:<resource_type>:<attribute>`
+(`db.AttributeInput`). The digest covers every other column, `represents`
+included, and leaves out `imported_at`, so importing the same file again
+changes nothing. An attribute a producer reads is one of that
+producer's inputs in `db.ProducerInputs`: the roads compute and the combined
+pass read `width`, so importing widths makes both stale, as a re-ingest of
+the roads would, and a run made before any width was stored stays current.
+Results come from producers alone: whatever export or serve needs of an
+attribute's values a run writes as metric rows, so a snapshot's results
+already hold the widths its runs read and nothing about attributes is frozen
+with it. The one other reader is the export of a latest compute, which names
+the stored readings' sources and imagery dates beside the widths, and only
+while the roads run's recorded digest is the stored one.
+
 Features keep only their last successful fetch, so `ingest_attempts` keeps
 the rest: one row per source an ingest asked, per input (`boundary` or a
 `resource_type`), with its outcome (`ok`, `empty` or `failed`), its feature
@@ -276,13 +474,25 @@ kept. `Store.IngestHistory` reads each key's newest attempt, success and
 failure. It is how a failed or partial ingest is told apart from a complete
 one.
 
+The export puts that history beside the results in `meta.json`'s `sources`:
+when each part was computed and, for each layer some part read, the upstreams
+it comes from. The history also outlives the rows: a source dropped from the
+config keeps its last good fetch on record after its rows are collected. So
+a pavement layer lists only the sources the city is configured with, and the
+roads only the one network compute measures (`resource.PreferredRoads`). The
+history is live and a snapshot is not, so a fetch
+is dated, with its row count, only while the layer's stored digest is the
+one the results' runs recorded (`Store.ViewSnapshot` returns each part's
+`run_inputs` for this). A layer stored anew since is named without a date:
+its newest fetch is not the one the results came from.
+
 A service run also freezes what export draws its coverage with. It writes
 the facilities it routed from (OSM points and `[[cities.facilities]]`) to
 `run_facilities`. It also writes the turnout its times include as a
 `city_metrics` row: metric `turnout_s`, subject `service:<name>`.
 Export reads both back through the view (`Store.ListRunFacilities`,
 `ListCityMetrics`), so the station markers, legend bands and covered line
-stay those of the run that produced the colours. Later ingests and
+stay those of the run that produced the colors. Later ingests and
 `turnout_s` edits don't move them. Only `travel_threshold_s`, a
 presentation setting, comes from the current config.
 
@@ -295,6 +505,7 @@ erDiagram
     cities ||--o{ city_inputs : has
     cities ||--o{ working_parts : has
     cities ||--o{ ingest_attempts : has
+    cities ||--o{ feature_attributes : has
 
     snapshots ||--o{ snapshot_cities : covers
     snapshot_cities ||--o{ snapshot_parts : lists
@@ -327,6 +538,19 @@ erDiagram
         blob geometry
         text source_api
         int fetched_at
+    }
+    feature_attributes {
+        int city_id PK
+        text resource_type PK
+        text attribute PK
+        text feature_id PK
+        real value
+        real represents
+        text method
+        text source
+        real confidence
+        int observed_at
+        int imported_at
     }
     city_inputs {
         int city_id PK
@@ -481,7 +705,7 @@ The snapshot tables are keyed for the statements that read them, and
 | Statement | Where | Served by |
 |---|---|---|
 | does snapshot S cover city C | a pinned view (`checkPin`) | `snapshot_cities` key |
-| newest snapshot covering C | an unpinned view, export, serve | `idx_snapshot_cities_city (city_id, snapshot_id)`, read backwards |
+| newest snapshot covering C | an unpinned view, export, serve | `idx_snapshot_cities_city (city_id, snapshot_id)`, read backward |
 | C's manifest in S | every pinned read (`viewRunIDs`) | `snapshot_parts` key prefix `(snapshot_id, city_id)` |
 | S's frozen boundary for C | `GetBoundary` | `snapshot_cities` key |
 | snapshot by name | create, show, delete, `?snapshot=` | `UNIQUE(name)` |
@@ -713,6 +937,46 @@ export's manifest, validate's report and cache prune's report. `--jq` and `--tem
 and see exactly what it prints. `--jq` runs once over the whole output, and
 `--template` runs once per row, or once over the document.
 
+## Site colors
+
+Every color on a chart or the map does one job, under three rules: green,
+amber and red mean good to bad and nothing else, anywhere; a resource is
+always its own color wherever resources are shown; and within one tab no
+color means two things. The colors are theme tokens in
+`internal/export/templates/theme.html.tmpl`, with a dark value wherever the
+light one would not read on the dark page; the page script reads them (`cssVar`, `themed`) and holds no color
+of its own.
+
+| Job | Colors | Tokens |
+|---|---|---|
+| Which resource | gray, blue, amber | `ResourceColors` in `internal/export/meta.go`, sent to the page as `layer_colors` |
+| Good to bad: condition, cost tier, target met | green, amber, red | `--good`, `--fair`, `--poor`; `--status-unknown` |
+| Which scenario | neutral for the do-nothing baseline, two blues, and a purple for the dashed what-if | `--scenario-baseline`, `-full`, `-today`, `-whatif` |
+| One series, or the one picked out among many | violet, against a muted gray | `--series`, `--series-muted` |
+| Ordered classes | one violet, light to dark | `--ord-1` to `--ord-7` |
+| How much (the map) | yellow to brown | `--metric-seq-1` to `-6` |
+| Strength of evidence | one gray, light to dark | `--evidence-1` to `-5` |
+
+A scenario's color follows what the scenario is, not its place in a list.
+Hue tells apart four things at most: more identities than that (the cities
+on Compare) are named by an axis or a tooltip, with only the city in view
+picked out.
+
+The scenario lines are blue because Financials and Materials chart no
+resource; the series color is violet because Data, Compare and Aggregate
+do, and parking is blue there.
+
+One overlap is known: the amber of sidewalks and the amber of a fair
+condition are the same color. They never share a tab.
+
+`__tests__/palette.test.mjs` measures the groups in both themes: the colors
+of a group are told apart with and without a color vision deficiency, no
+scenario or series color passes for a condition, no series color for a
+resource, and each ramp
+runs one way in lightness. A new or changed token has to pass it.
+
+The Play page has a palette of its own and is not part of this.
+
 ## Design decisions
 
 **Metric internals.** Areas are stored in square meters and money in dollars.
@@ -745,6 +1009,19 @@ explicit offline sweep `pvmt cache prune` (see
 It is a command group of its own rather than part of `pvmt gc`, because
 reclaiming disk must not depend on the config or the database. An entry's age is the newer of its body and
 `.meta` files, because a 304 revalidation rewrites only the `.meta`.
+
+**The Data tab.** The tab is what is known about
+the city in view, all of it from `meta.json`: headline tiles, then one
+section per sub-tab (`?view=`, written only on this tab): the Overview first
+(view `pavement`), then one for each thing a reader comes asking about
+(Roads, Parking, People, Services, Sources). Its sub-tabs are a tablist with
+classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's
+tab code selects `.tab-btn` and `.tab-content` across the whole document. A
+sub-tab the city has no data for is hidden, and a link to it opens the
+Overview. The pavement figures follow the scope toggle, from `stats` or
+`city_stats`. What the parking view needs from compute (the ground per
+space and the kinds of parking) comes in the page config, so the page holds
+no copy of it.
 
 **One rollup for Compare.** The Compare and Aggregate tabs read a small slice
 of four data files for every city. A multi-city export writes that slice for

@@ -1,7 +1,7 @@
 # Configuration
 
 Everything pvmt does is driven by one `pvmt.toml`. It lists the cities to
-analyse as `[[cities]]` entries. Each city names its data sources and
+analyze as `[[cities]]` entries. Each city names its data sources and
 inherits shared settings from the top level: the hex grid, the forecast,
 display and export. Any city can override those settings. A config can also
 pull in other configs with `[[include]]`. The smallest config is one city:
@@ -55,6 +55,7 @@ effect on the next read.
 |---|---|---|
 | Database (`pvmt.db`) | `$XDG_DATA_HOME/pvmt`, default `~/.local/share/pvmt` | `~/Library/Application Support/pvmt/data` |
 | HTTP response cache | `$XDG_CACHE_HOME/pvmt/http`, default `~/.cache/pvmt/http` | `~/Library/Caches/pvmt/http` |
+| Street-width runs and imagery (`widths/`) | beside the database, `~/.local/share/pvmt/widths` | `~/Library/Application Support/pvmt/data/widths` |
 
 Every config on the machine shares one database and one cache. On macOS the
 `XDG_*` variables are ignored. The cache stores
@@ -62,6 +63,15 @@ upstream responses gzip-compressed. Because it belongs to no single config, a
 config only sets how old an entry its own runs accept
 ([HTTP cache](#http-cache-cache)), and `pvmt cache prune` bounds its size (see
 [troubleshooting](troubleshooting.md#disk-usage-the-http-cache-keeps-growing)).
+
+`pvmt widths` keeps its own files in `widths/`, or where `--dir` says: each
+run's status table and width files under `runs/`, and under `tiles/` the
+aerial imagery every run shares, about 100 MB for a sampled city and up to a
+gigabyte for one read in full. Imagery does not go through the HTTP cache
+and `pvmt cache prune` does not touch it. Deleting `tiles/` loses nothing
+but time: a later run fetches again what it needs. A run's directory is the
+record of what its stored widths were read from; keep it for as long as the
+widths are stored ([widths](widths.md#where-the-data-is)).
 
 ## Cities
 
@@ -110,14 +120,14 @@ the city's hexes: `census` defaults to true, unlike `overpass`. Set
 ### One road source per city
 
 pvmt accepts a city with both `overpass = true` and `arcgis_url`, but it does
-not merge the two road networks. Compute buffers every stored road from both
-sources and unions the strips. Two sources rarely draw a street on the same
-line, so where both hold it the union is wider than the street, and that part
-of its pavement is counted twice. In the 14 Alameda County cities, whose
-county centerlines duplicate OSM's streets, both sources together give about
-19% more city-maintained road area than OSM alone, and every figure priced on
-that area (need, break-even, Solvency Score) moves with it. No warning is
-printed.
+not merge the two road networks. Two sources rarely draw a street on the same
+line, so buffering both would count part of every shared street twice: in the
+14 Alameda County cities, whose county centerlines duplicate OSM's streets,
+that came to about 19% more city-maintained road area than OSM alone. Compute
+therefore measures one network per city, chosen from the rows it has stored:
+when a city holds OSM roads it uses those and leaves the agency rows out,
+with a warning that counts them; agency rows are measured only in a city with
+no OSM roads stored. Service routing makes the same choice.
 
 So give each city one road source. `overpass = true` alone gives it OSM
 roads, parking and sidewalks. `arcgis_url` alone gives it agency roads and no
@@ -125,8 +135,10 @@ parking or sidewalks layer; ArcGIS rows carry no route number, so a state
 highway in the feed is filed as city-maintained. To drop a source from a city
 that already has its data, remove the setting, run `pvmt gc` to delete that
 source's stored rows (with `--sweep-disabled-sources` when the source is
-Overpass), then `pvmt all compute`: compute reads every stored row,
-configured or not. The Alameda County cities in
+Overpass), then `pvmt all compute`: compute chooses among the stored rows,
+whether or not their source is still configured, so a city switched from OSM
+to an agency feed is measured on its old OSM roads until they are deleted.
+Compute warns when it leaves a source's roads out. The Alameda County cities in
 [`examples/bay-area-ca`](../examples/bay-area-ca/pvmt.toml) and
 [`examples/livermore-ca`](../examples/livermore-ca/pvmt.toml) use OSM and keep
 the county feed as a commented-out `arcgis_url`.
@@ -236,7 +248,7 @@ data was cut (`2026-11`, and `2026-11.1` for a second cut that month).
 | `hex_edge_m`, including `PVMT_HEX_EDGE_M` | comments, whitespace, key order |
 | `[[services]].turnout_s`, an explicit `0` too | `[[services]].travel_threshold_s` |
 | a facility's `service`, `lat` or `lon` | a facility's `name` |
-| `census = false` | `[display]`, `min_hex_area`, `[export]`, `tags`, city names |
+| `census = false` | `[display]`, `min_hex_area`, `[export]`, `tags`, the city's name |
 | a pvmt release whose compute logic changed | every `[forecast]` setting and `PVMT_FORECAST_*` |
 | | data sources: `overpass`, `arcgis_url`, `allow_private_arcgis`, `boundary_relation_id` |
 | | ingest settings: `[cache]`, `[overpass]`, `PVMT_OVERPASS_URL` |
@@ -254,6 +266,10 @@ from data ingested again since, naming the compute to rerun (see
 [troubleshooting](troubleshooting.md#snapshots-create-refuses-a-city)). After
 a single `pvmt roads compute`, for example, the combined total and the service
 coverage still read the old roads, so create asks for `pvmt all compute`.
+
+Measured road widths are stored data of the same kind: importing, changing or
+removing them makes the roads compute and the combined total stale until they
+are recomputed, and changes no hash.
 
 A service run freezes the facilities it routed from, names included, and the
 turnout it used. The map's station markers and the coverage legend therefore

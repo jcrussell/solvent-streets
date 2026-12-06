@@ -5,6 +5,41 @@ before it; a release with no section needs none. Skipping releases, apply
 every section in between, oldest first. The release notes' Breaking Changes
 list names each breaking commit; this page says what to do about it.
 
+## Unreleased
+
+Compute stores different results from v0.5.0, so every city's latest compute
+is empty until it is recomputed. Snapshots made by v0.5.0 still export, with
+a warning that they were created under other settings.
+
+```
+pvmt all compute
+pvmt snapshots create <name>
+```
+
+A compute that used to warn and carry on now fails and stores nothing:
+
+- A stored boundary the hex grid cannot be clipped to fails the city. Run
+  `pvmt --city <slug> roads ingest --rebuild-boundary`, then compute again.
+- The combined pass fails when a resource with stored features cannot be read
+  or buffered. The city keeps a combined total computed before under the same
+  settings; on the first compute after upgrading it has none, and
+  `snapshots create` refuses the city until the pass succeeds.
+
+A city with both `overpass = true` and `arcgis_url` is measured on its OSM
+roads alone ([One road source per city](configuration.md#one-road-source-per-city)).
+
+Residential, tertiary, secondary and primary streets are no longer buffered
+to a width inferred from their tags. A city takes the mean measured width of
+each class across 30 cities, or its own measured widths where some are
+stored ([widths](widths.md)). `pvmt widths measure` reads a city's widths
+off aerial imagery and `pvmt widths import` stores them
+([running it](widths.md#running-it)), after the city's roads are ingested;
+widths from another source are stored with `pvmt attributes import width`.
+An import makes the city's roads and combined total stale
+until `pvmt --city <slug> all compute`. Readings are kept by road id, so
+import after an ingest, not before one; a compute warns of readings that
+match no road the city has now.
+
 ## v0.5.0
 
 Do these steps in order. Fixing the config first fails in seconds, before

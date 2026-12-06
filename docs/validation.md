@@ -19,32 +19,34 @@ build by [`pvmt validate`](#7-what-is-gated-and-what-remains-open).
 
 | Stage | Result | Evidence |
 |---|---|---|
-| Pavement area | Length right, width short | street length matches Berkeley's published centerline miles within 7%, but area is 16% under Berkeley's published ~3.3M m² (§1) |
+| Pavement area | Matches the one published area | with measured street widths, Berkeley's area is 2% over its published ~3.3M m²; without them it is 31% under (§1) |
 | Decay form | Sound | the do-nothing curve is a clean lower bound on every city (§2) |
 | Decay rate | Not verifiable from public data | published PCI already includes maintenance (§2) |
-| Spending response | Set by five-year budgeted history | six cities at their cited budgets, 2019→2024: RMSE 4.2 PCI at the cited decay rates (§2) |
+| Spending response | Set by five-year budgeted history | six cities at their cited budgets, 2019→2024: RMSE 4.1 PCI at the cited decay rates (§2) |
 | Unit costs | Bare-construction level | they match contractor bids, and run ~2–3× below loaded municipal costs (§3) |
 | Condition spread | Partly corrected | pricing a single average understates cost ~32–37%; the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
-| Break-even budget | Rate matches Berkeley; dollars low with the area | $5.67/m²·yr against the cited $5.6; $15.6M against the cited $18.3M hold-steady, −14.5% (§6) |
+| Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.6; $19.1M against the cited $18.3M hold-steady, +4.1% (§6) |
 
-Per square metre, the solvency model reproduces the one city with an
-independent hold-steady figure. Pavement area is the weak stage: the road
-network's length is right, but the modelled street widths leave out most of
-the curb-to-curb extras, so area, and every dollar figure priced on it, runs
-low, Berkeley's by about 16%. A width calibration is planned. Until then, and
-because the cost anchor rests on a single city, read the solvency dollars as a
-planning-grade estimate: right in scale, on the low side, not a budget line
-item.
+The solvency model reproduces the one city with an independent hold-steady
+figure, per square meter and in dollars. Both rest on that single city, and
+the area rests on street widths measured from aerial imagery: read on every
+street in Berkeley and Livermore, and on a sample of about 120 streets in the
+other six cities, with the rest filled from those. Where a city has no
+measured widths, its streets take the mean measured width of their class
+across 30 cities, which runs a few percent wide and misses a single city's
+road area by 11% root mean square
+([widths](widths.md#from-readings-to-a-city)). Read the solvency dollars as
+a planning-grade estimate: right in scale, not a budget line item.
 
 ## Method
 
 Each city's area and cost figures come from running `all ingest` and
 `all compute` on the Alameda County cities of
 [`examples/bay-area-ca`](../examples/bay-area-ca/pvmt.toml), with Overpass as
-the only road source (a city that also sets `arcgis_url` counts part of its
-pavement twice; see
-[configuration](configuration.md#one-road-source-per-city)). The solvency
+the only road source, and each city's measured street widths stored with
+`pvmt widths import` between the two
+([widths](widths.md#running-it)). The solvency
 figures come from `pvmt validate`, which prices each city's committed
 reference data (`pkg/cmd/validate/reference.json`); `pvmt help validate`
 gives the run's exact settings. The `initial_pci` values in
@@ -63,38 +65,56 @@ area should come out somewhat larger.
 
 Tool area is each city's city-maintained road area.
 
-| City | Tool area | MTC lane-mi | Implied ft/lane-mi | vs 12-ft travel lane |
-|---|---|---|---|---|
-| Berkeley | 29.7M sf | 450 | 12.5 | 1.04× |
-| Oakland | 135.9M sf | 2,052 | 12.5 | 1.05× |
-| Livermore | 59.5M sf | 734 | 15.4 | 1.28× |
-| San Leandro | 35.1M sf | 394 | 16.9 | 1.41× |
-| Pleasanton | 49.0M sf | 520 | 17.8 | 1.49× |
-| Dublin | 33.5M sf | 350 | 18.1 | 1.51× |
-| Fremont | 106.7M sf | 1,095 | 18.5 | 1.54× |
-| Hayward | 67.4M sf | 681 | 18.8 | 1.56× |
+| City | Tool area | MTC lane-mi | Implied ft/lane-mi | vs 12-ft travel lane | Streets measured |
+|---|---|---|---|---|---|
+| Oakland | 151.5M sf | 2,052 | 14.0 | 1.17× | sample |
+| Berkeley | 36.2M sf | 450 | 15.2 | 1.27× | every street |
+| San Leandro | 35.9M sf | 394 | 17.3 | 1.44× | sample |
+| Livermore | 67.3M sf | 734 | 17.4 | 1.45× | every street |
+| Pleasanton | 49.4M sf | 520 | 18.0 | 1.50× | sample |
+| Hayward | 65.6M sf | 681 | 18.3 | 1.52× | sample |
+| Dublin | 34.6M sf | 350 | 18.7 | 1.56× | sample |
+| Fremont | 110.4M sf | 1,095 | 19.1 | 1.59× | sample |
 
-Tool area is 1.0–1.6× the bare travel-lane area, lowest in the dense grids
-(Berkeley, Oakland) and highest in the suburban networks. Part of it is
-service roads: alleys, driveways and parking aisles, most of which no city
-maintains or counts in its lane-miles. Without them, tool area is 0.80–1.12×
-lane area, 0.98× on average. So the width rules recover the travel lanes and
-little more. The parking lanes, shoulders and gutters that make up
-curb-to-curb pavement are mostly missing.
+Tool area is 1.1–1.6× the bare travel-lane area, lowest in the dense grids
+(Oakland, Berkeley) and highest in the suburban networks, where streets carry
+parking lanes, shoulders and turn pockets beside their travel lanes.
+
+Each street is buffered to a curb-to-curb width measured from aerial imagery
+([methodology](methodology.md)). In Berkeley and Livermore every
+city-maintained residential, tertiary, secondary and primary street with a
+stretch clear of junctions was measured along its length, and 91% of those
+classes' length in Berkeley and 93% in Livermore has a width of its own;
+other classes keep widths inferred from their tags. In the other six cities about 120 streets were
+measured. A street without a measurement takes the width of measured streets
+of the same name, then of the nearest ones, then the city's mean for its
+class and direction, pulled toward the mean across cities where few streets
+of that class and direction were measured. So the sampled cities' areas are
+less certain than Berkeley's and Livermore's.
 
 Berkeley is the one city that publishes a curb-to-curb area, about 3.3M m².
-The tool's 2.76M m² is 16% under it. The shortfall is width, not length.
-Inside Berkeley, OpenStreetMap holds 367 km of city-maintained non-service
-street, within 7% of the 214 centerline miles (344 km) the city publishes.
-But the modelled width on those streets averages 6.35 m, against the ~9.6 m
-that Berkeley's area implies. Most residential streets carry no `width` or
-`lanes` tag, so across the 14 Alameda County cities 87% of residential length
-takes the 5.5 m default, about two travel lanes and no parking. The parking
-allowance fires on none of it: it reads `parking:left` and `parking:right`,
-and these cities tag parking, where they tag it at all, as `parking:both` or
-`parking:lane:both`. A width calibration, a parking and shoulder allowance by
-road class, is planned. It has to be checked on more than Berkeley, the only
-curb-to-curb figure here, so that it fits the network rather than one city.
+The tool's 3.36M m² is 1.9% over it. The reader that measured Berkeley's
+streets is the one that reads every city, refitted without Berkeley's
+streets, so it had never seen them. A forest fitted on AI agents' readings
+alone, also without Berkeley, read the same streets 2% narrower and came to
+3.29M m², 0.3% under ([widths](widths.md#how-good-the-reader-is)); the
+published figure is itself a round one, so the two forests are not told
+apart by it. Livermore publishes no area. There the reader, refitted
+without Livermore, gives a city area 0.8% under the one from widths read
+off the same imagery street by street by an AI agent, whose readings were
+checked against hand measurements in Boston.
+
+Width inferred from tags is much narrower. Most residential streets carry no
+`width` or `lanes` tag and take a 5.5 m default, about two travel lanes and
+no parking, against a measured 9.2 m in Berkeley and 10.4 m in Livermore.
+On tags alone Berkeley's area is 2.29M m², 31% under its published figure.
+
+A city without measured widths therefore takes, for its residential,
+tertiary, secondary and primary streets, the mean measured width of the
+class and direction across 30 cities (9.2 m for a two-way residential
+street). How far that is from a city's own measurements, and how far the
+measurements themselves can be trusted, is in
+[widths](widths.md).
 
 ## 2. Decay: form and rate
 
@@ -137,28 +157,27 @@ line runs it, on its city-maintained road classes from the §1 compute
 
 | City | Budget | PCI 2019 | Predicted 2024 | Audited 2024 | Residual |
 |---|---|---|---|---|---|
-| Oakland | $60.0M | 53 | 52.3 | 58 | −5.7 |
-| Berkeley | $15.0M | 57 | 57.6 | 56 | +1.6 |
-| Hayward | $10.1M | 70 | 67.1 | 73 | −5.9 |
-| Livermore | $4.85M | 79 | 75.1 | 75 | +0.1 |
-| Pleasanton | $4.8M | 79 | 75.8 | 76 | −0.2 |
-| Dublin | $3.7M | 85 | 83.9 | 78 | +5.9 |
+| Oakland | $60.0M | 53 | 52.0 | 58 | −6.0 |
+| Berkeley | $15.0M | 57 | 56.4 | 56 | +0.4 |
+| Hayward | $10.1M | 70 | 67.4 | 73 | −5.6 |
+| Livermore | $4.85M | 79 | 74.9 | 75 | −0.1 |
+| Pleasanton | $4.8M | 79 | 75.9 | 76 | −0.1 |
+| Dublin | $3.7M | 85 | 83.8 | 78 | +5.8 |
 
-RMSE 4.2 PCI. Every city but Berkeley runs below its hold-steady need here,
-so this tests the partial-funding response: how much of a year's decay a budget short of
+RMSE 4.1 PCI. Every city runs below its hold-steady need here, so this
+tests the partial-funding response: how much of a year's decay a budget short of
 need recovers. That response and the decay rate trade off almost one for one
 over five years (slower decay with a weaker response fits about as well), so
 the data cannot set both. The decay rates stay at their LTPP-derived values,
 and the response's strength (the worst-first partial-funding efficiency, 3.0)
-is the level this table selects at those rates. Pushed further, the RMSE
-falls only to about 4.1, improving Hayward while Dublin and Livermore run
-higher. Oakland and Hayward improved on budgets the model reads as
+sits on the flat floor of this table's fit at those rates: a stronger
+response lowers the RMSE only to 4.0 (at 5.0), improving Hayward while
+Dublin and Livermore run higher. Oakland and Hayward improved on budgets the model reads as
 underfunded, so they stay about 6 PCI low under any setting: today's budgets
 stand in for 2019–24 spending, and MTC's three-year average smooths the 2024
 value. The gate fits and checks the same six cities, so it guards against a
 regression rather than validating independently. Spending above need is
-barely tested: only Berkeley's budget covers its need on these cohorts, and
-only just.
+not tested: no city's budget covers its need on these cohorts.
 
 ## 3. Cost basis: bare construction vs. loaded program cost
 
@@ -261,25 +280,22 @@ fixed there, the cost level is no longer free:
 
 The shipped defaults, that is, together reproduce Berkeley's published cost
 rate: bare-construction tiers, the condition spread and N = 12. The dollar
-break-even is that rate times the tool's area, so it inherits §1's area
-shortfall. Here is the current model on the six cities with committed
+break-even is that rate times the tool's area (§1). Here is the current
+model on the six cities with committed
 reference data (from `pvmt validate`):
 
 | City | PCI | Break-even | $/m²·yr | Published hold-steady | Current budget | Funding gap |
 |---|---|---|---|---|---|---|
-| Berkeley | 56 | $15.6M | $5.67 | $18.3M (−14.5%) | $15.0M | +4% |
-| Oakland | 58 | $67.5M | $5.35 | — | $60.0M | +13% |
-| Hayward | 73 | $18.4M | $2.93 | — | $10.1M | +82% |
-| Dublin | 78 | $7.0M | $2.24 | — | $3.7M | +89% |
-| Pleasanton | 76 | $11.3M | $2.49 | — | $4.8M | +136% |
-| Livermore | 75 | $14.5M | $2.62 | — | $4.85M | +199% |
+| Berkeley | 56 | $19.1M | $5.67 | $18.3M (+4.1%) | $15.0M | +27% |
+| Oakland | 58 | $75.3M | $5.35 | — | $60.0M | +25% |
+| Hayward | 73 | $17.9M | $2.93 | — | $10.1M | +78% |
+| Dublin | 78 | $7.2M | $2.24 | — | $3.7M | +95% |
+| Pleasanton | 76 | $11.4M | $2.49 | — | $4.8M | +138% |
+| Livermore | 75 | $16.4M | $2.62 | — | $4.85M | +238% |
 
-Berkeley's break-even is 14.5% under its published figure, and nearly all of
-that is the area: the tool prices 2.76M m² where Berkeley maintains about
-3.3M m² (−16%), at a rate 1% above Berkeley's. The other cities' areas are
-short by a similar width effect (§1), so their break-evens and funding gaps
-are likely understated too. The paved areas in that data are the §1 tool
-areas.
+Berkeley's break-even is 4.1% over its published figure: the tool prices
+3.36M m² where Berkeley maintains about 3.3M m², at a rate 1% above
+Berkeley's. The paved areas in that data are the §1 tool areas.
 San Leandro and Fremont publish no single citable annual budget, so they have
 no row; San Leandro self-reports a deferred backlog of about $180M.
 
@@ -303,8 +319,11 @@ and $6.5.
 
 Three things remain open:
 
-- **Road width.** Modelled widths leave out most curb-to-curb pavement, so
-  area and dollars run low (§1). A width calibration is planned.
+- **Road width.** Measured widths are checked against one published area,
+  Berkeley's, and six of the eight cities are measured on a sample (§1). A
+  city with no measured widths is priced on the mean width of other cities'
+  streets. What the measuring has and has not been checked against is in
+  [widths](widths.md#what-is-not-tested).
 - **Decay rate.** It needs raw field-survey PCI over a low-maintenance period
   (§2).
 - **Real condition distribution.** Ingesting measured per-segment PCI would
