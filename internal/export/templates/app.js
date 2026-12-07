@@ -1177,7 +1177,7 @@
             const err = pctText(u.area_error);
             const reader = 'Give or take about ' + err + ' on the total road area. The widths are read off aerial imagery by a program. Checked against careful readings of the same imagery in 30 cities, ' +
                 'its total for a city came out a little high in some and a little low in others, typically by about ' + err +
-                '. It has been set against a city\'s own published pavement area in only one city, Berkeley, where the two agreed within 1%: one city is too few to narrow the ' + err + ' figure, which stands for Berkeley too.';
+                '. It has been set against a city\'s own published pavement area in only one city, Berkeley, where it came out 2% over: one city is too few to narrow the ' + err + ' figure, which stands for Berkeley too.';
             switch (u.basis) {
             case 'full':
                 return reader;
@@ -6081,7 +6081,9 @@
         // file those tabs read; a city missing from it
         // reads as missing files, with no banner. `pvmt serve` has no rollup, so
         // a 404 (or a version this page does not know) falls back to fetching
-        // the four files per city.
+        // the four files per city, a few cities at a time: four hundred
+        // cities at once exhaust the browser's connections and most fetches
+        // fail.
         function loadAllCityData() {
             if (!allCityDataPromise) {
                 allCityDataPromise = (async function() {
@@ -6098,7 +6100,7 @@
                             };
                         });
                     }
-                    return Promise.all(CITIES.map(async function(city) {
+                    return mapLimit(CITIES, ROLLUP_FALLBACK_CONCURRENCY, async function(city) {
                         var prefix = 'cities/' + city.slug + '/';
                         const [meta, scenarios, seed, forecast] = await Promise.all([
                             loadJSON(prefix + 'data/meta.json'),
@@ -6107,10 +6109,39 @@
                             loadJSON(prefix + 'data/forecast.json')
                         ]);
                         return { slug: city.slug, name: city.name, meta, scenarios, seed, forecast };
-                    }));
+                    });
                 })();
             }
             return allCityDataPromise;
+        }
+
+        // ROLLUP_FALLBACK_CONCURRENCY is how many cities' files loadAllCityData
+        // fetches at once without a rollup: four files each, so a couple of
+        // dozen requests in flight, which the browser queues, where every
+        // city at once is more than it will hold.
+        const ROLLUP_FALLBACK_CONCURRENCY = 6;
+
+        /**
+         * mapLimit maps items through fn with at most limit calls in flight,
+         * keeping items' order in its result.
+         * @template T, R
+         * @param {T[]} items
+         * @param {number} limit
+         * @param {(item: T) => Promise<R>} fn
+         * @returns {Promise<R[]>}
+         */
+        async function mapLimit(items, limit, fn) {
+            /** @type {R[]} */
+            const out = new Array(items.length);
+            let next = 0;
+            async function worker() {
+                while (next < items.length) {
+                    const i = next++;
+                    out[i] = await fn(items[i]);
+                }
+            }
+            await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+            return out;
         }
 
         // cityTagsForSlug maps a slug to its tags. The fetched per-city data
