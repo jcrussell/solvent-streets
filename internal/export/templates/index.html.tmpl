@@ -100,6 +100,9 @@
         .tab-bar .theme-toggle:hover { border-color: var(--header-fg); }
         .tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 28px; z-index: 1; }
         .tab-content.active { display: block; }
+        /* Every tab but the map scrolls as a whole, its scroll bar at the
+           window's edge; the content inside is a centered column. */
+        .tab-content:not(#map-tab) { overflow-y: auto; }
         /* With no city matching the tag filters, the
            city-scoped tabs would show a stale city or empty charts; the
            no-match panel replaces them (About and Config stay). */
@@ -322,7 +325,7 @@
         .hex-detail .stat-ref { display: block; font-weight: 400; color: var(--text-muted); }
 
         /* Financials tab */
-        .financials { padding: 24px; max-width: 1200px; margin: 0 auto; overflow-y: auto; height: 100%; }
+        .financials { padding: 24px; max-width: 1200px; margin: 0 auto; }
         /* Lives inside the gear-menu popover (panel-colored surface), so
            buttons use panel/border tokens rather than header tokens. */
         .jurisdiction-toggle {
@@ -877,15 +880,13 @@
         .agg-note { background: var(--fair-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: var(--text); }
         .agg-footnote { font-size: 12px; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
 
-        #about-tab {
-            overflow-y: auto; background: var(--bg-alt);
-        }
+        #about-tab { background: var(--bg-alt); }
         #about-tab .about-prose {
             max-width: 720px; margin: 0 auto; padding: 40px 24px 64px;
         }
 
         /* Config tab */
-        .config-tab { padding: 24px; max-width: 900px; margin: 0 auto; overflow-y: auto; height: 100%; }
+        .config-tab { padding: 24px; max-width: 900px; margin: 0 auto; }
         .config-tab h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
         .config-tab h3 { font-size: 15px; margin-bottom: 8px; color: var(--text-muted); }
         .config-tab pre {
@@ -1406,7 +1407,7 @@
     </div>
 
     {{if .Cities}}
-    <div id="compare-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="compare-tab-btn" style="overflow-y:auto;">
+    <div id="compare-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="compare-tab-btn">
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="compare-scope">How the cities compare.</div>
@@ -1468,7 +1469,7 @@
             </div>
         </div>
     </div>
-    <div id="aggregate-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="aggregate-tab-btn" style="overflow-y:auto;">
+    <div id="aggregate-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="aggregate-tab-btn">
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="aggregate-scope">The cities as one fiscal entity: what does it cost to keep them solvent?</div>
