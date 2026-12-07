@@ -547,7 +547,10 @@
         .subtab-btn[hidden], .subtab-panel[hidden] { display: none; }
         .subtab-panel p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; max-width: 75ch; }
         .subtab-panel h3 { font-size: 15px; margin: 28px 0 10px; color: var(--text); }
-        .subtab-panel > h3:first-child, #data-roads-types > h3:first-child { margin-top: 0; }
+        /* A panel's first heading sits the same distance below the sub-tab bar
+           whether it opens the panel or opens the panel's first block (the
+           roads table, a service's section). */
+        .subtab-panel > :first-child, .subtab-panel > :first-child > h3:first-child { margin-top: 0; }
         #data-roads-types:empty + #data-city-widths > h3:first-child { margin-top: 0; }
         .subtab-panel .widths-note { font-size: 13px; color: var(--text-muted); }
         /* One measure for a section's tables, bars, strips and tiles. */
