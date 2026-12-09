@@ -14,6 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/paths"
+	"github.com/jcrussell/solvent-streets/internal/recovery"
 	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -224,7 +225,8 @@ func ForEachCityRows[R RowExporter](ctx context.Context, f *Factory, ios *iostre
 // one empty city doesn't fail a run that produced results elsewhere — but when
 // EVERY city yields ErrNoResults, ForEachCity returns ErrNoResults so the
 // "nothing produced" outcome maps to the same exit code (3) as the single-city
-// path, instead of silently exiting 0. A cancellation,
+// path, instead of silently exiting 0. A panic in fn is that city's error
+// (recovery.Guard). A cancellation,
 // whether ctx is done or fn returns context.Canceled, stops the loop, and a
 // database that will not open fails the run once, before any city.
 func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, cf *Factory, city *config.CityConfig) error) error {
@@ -239,8 +241,15 @@ func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, c
 		return err
 	}
 
+	// A panic in one city's work (a geometry library on a malformed shape)
+	// fails that city like any other error: its stack goes to stderr, and
+	// the cities after it still run.
+	guarded := func(ctx context.Context, cf *Factory, city *config.CityConfig) error {
+		return recovery.Guard(f.IOStreams.ErrOut, func() error { return fn(ctx, cf, city) })
+	}
+
 	if len(cities) == 1 {
-		return fn(cityContext(ctx, &cities[0]), f, &cities[0])
+		return guarded(cityContext(ctx, &cities[0]), f, &cities[0])
 	}
 
 	// Open the database before the first city. Failing to (say, a database
@@ -260,7 +269,7 @@ func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, c
 		}
 		fmt.Fprintf(f.IOStreams.ErrOut, "\n=== %s ===\n", city.Name)
 		cityCtx := cityContext(ctx, &city)
-		err := fn(cityCtx, withCity(cityCtx, f, &city), &city)
+		err := guarded(cityCtx, withCity(cityCtx, f, &city), &city)
 		out.Add(city.Name, err)
 		// A city that was canceled stops the run even when ctx is still live:
 		// a ctrl+c inside a TUI step never reaches ctx (raw mode swallows the

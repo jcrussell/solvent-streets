@@ -8,10 +8,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"runtime"
 	"slices"
-	"sync"
-	"sync/atomic"
+
+	"github.com/jcrussell/solvent-streets/internal/par"
 )
 
 // ProfileCounts is what became of the samples of a ProfileCached call.
@@ -203,17 +202,12 @@ type madeProfile struct {
 
 // profileBatch makes the profile of each of part into out, a worker a core.
 func profileBatch(ctx context.Context, tiles TileFetcher, zoom int, part []Sample, out []madeProfile) {
-	var next atomic.Int64
-	var wg sync.WaitGroup
-	for range min(runtime.NumCPU(), len(part)) {
-		wg.Go(func() {
-			for i := int(next.Add(1)) - 1; i < len(part); i = int(next.Add(1)) - 1 {
-				p, err := MakeProfile(ctx, tiles, zoom, part[i])
-				out[i] = madeProfile{p: p, err: err}
-			}
-		})
-	}
-	wg.Wait()
+	// Not ctx: a canceled fetch is each profile's own error, which the
+	// caller reports per sample.
+	par.For(context.Background(), len(part), 0, func(i int) {
+		p, err := MakeProfile(ctx, tiles, zoom, part[i])
+		out[i] = madeProfile{p: p, err: err}
+	})
 }
 
 // WriteReadings reads every profile of the grid in dir with forest and
@@ -266,15 +260,8 @@ const readBatchSize = 512
 // readBatch reads profiles with forest, a worker a core.
 func readBatch(forest Forest, profiles []Profile) ([]Reading, []bool) {
 	readings, oks := make([]Reading, len(profiles)), make([]bool, len(profiles))
-	var next atomic.Int64
-	var wg sync.WaitGroup
-	for range min(runtime.NumCPU(), max(len(profiles), 1)) {
-		wg.Go(func() {
-			for i := int(next.Add(1)) - 1; i < len(profiles); i = int(next.Add(1)) - 1 {
-				readings[i], oks[i] = Read(forest, profiles[i])
-			}
-		})
-	}
-	wg.Wait()
+	par.For(context.Background(), len(profiles), 0, func(i int) {
+		readings[i], oks[i] = Read(forest, profiles[i])
+	})
 	return readings, oks
 }

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/jcrussell/solvent-streets/internal/par"
+
 	"github.com/peterstace/simplefeatures/geom"
 )
 
@@ -95,6 +97,7 @@ func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.I
 		lc := newLocalClipper(hexes, straddling, counter)
 		lc.clip(ctx, lc.root, b.Geom, straddling, 0, clipped)
 		lc.wg.Wait()
+		lc.catch.Repanic()
 		if ctx.Err() != nil {
 			return nil // canceled part-way: some straddling hexes are unclipped
 		}
@@ -157,6 +160,8 @@ type localClipper struct {
 	// that finds no slot runs on the caller's goroutine.
 	sem chan struct{}
 	wg  sync.WaitGroup
+	// catch carries a panic on a subtree's goroutine back to ClipHexes.
+	catch par.Catcher
 	// counter, when non-nil, counts the straddling hexes decided.
 	counter *atomic.Int64
 }
@@ -241,6 +246,7 @@ func (lc *localClipper) clip(ctx context.Context, cell geom.Envelope, piece geom
 		case lc.sem <- struct{}{}:
 			lc.wg.Go(func() {
 				defer func() { <-lc.sem }()
+				defer lc.catch.Recover()
 				run()
 			})
 		default:

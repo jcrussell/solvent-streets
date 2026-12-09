@@ -13,8 +13,9 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"time"
+
+	"github.com/jcrussell/solvent-streets/internal/par"
 )
 
 // The largest export NAIP's service draws is 15,000 by 4,100 pixels
@@ -163,21 +164,10 @@ func FetchExports(ctx context.Context, client *http.Client, src Source, cacheDir
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	t := &fetchTally{budget: failBudget, cancel: cancel, done: done}
-	var next atomic.Int64
-	var wg sync.WaitGroup
-	for range min(max(fetchers, 1), MaxFetchers, max(len(exports), 1)) {
-		wg.Go(func() {
-			for {
-				i := int(next.Add(1)) - 1
-				if i >= len(exports) || ctx.Err() != nil {
-					return
-				}
-				n, kept, black, err := fetchExport(ctx, client, src, cacheDir, zoom, exports[i])
-				t.add(ctx, n, kept, black, err)
-			}
-		})
-	}
-	wg.Wait()
+	par.For(ctx, len(exports), min(max(fetchers, 1), MaxFetchers), func(i int) {
+		n, kept, black, err := fetchExport(ctx, client, src, cacheDir, zoom, exports[i])
+		t.add(ctx, n, kept, black, err)
+	})
 	if err := context.Cause(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		return t.stats, err
 	}

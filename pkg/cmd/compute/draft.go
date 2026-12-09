@@ -19,12 +19,14 @@ import (
 // neither committed nor discarded here.
 //
 // Discarding runs on a context that ignores cancellation, so a Ctrl-C'd
-// command still cleans up the runs it created.
+// command still cleans up the runs it created. A panic in fn discards the
+// owned draft too, on its way up (DiscardOnPanic).
 func WithDraft(ctx context.Context, draft *db.Draft, store db.Store, cfg *config.Config, city *config.CityConfig, fn func(*db.Draft) error) error {
 	if draft != nil {
 		return fn(draft)
 	}
 	draft = NewDraft(store, cfg, city)
+	defer DiscardOnPanic(ctx, draft)
 	err := fn(draft)
 	// An empty result (ErrNoResults) still commits whatever the step dropped:
 	// a producer that finds nothing to work from (no facilities, census
@@ -37,6 +39,19 @@ func WithDraft(ctx context.Context, draft *db.Draft, store db.Store, cfg *config
 		return CommitFailed(err, cerr, draft.Discard(context.WithoutCancel(ctx)))
 	}
 	return err
+}
+
+// DiscardOnPanic is deferred by a draft's owner. A panic in a producer (a
+// geometry library on a malformed shape, raised again on the caller by
+// par.For) would otherwise unwind past the owner's discard and leave the
+// draft's runs for gc; this discards them and lets the panic continue to the
+// recovery.Guard that reports it (cmdutil.ForEachCity).
+func DiscardOnPanic(ctx context.Context, draft *db.Draft) {
+	if r := recover(); r != nil {
+		// Best effort: the panic is the failure to report.
+		_ = draft.Discard(context.WithoutCancel(ctx)) //nolint:errcheck // see above
+		panic(r)
+	}
 }
 
 // NewDraft starts a draft for city over store, under the city's config hash.

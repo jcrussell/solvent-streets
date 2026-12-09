@@ -21,7 +21,13 @@ func Guard(errOut io.Writer, fn func() error) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			if errOut != nil {
-				fmt.Fprintf(errOut, "panic: %v\n%s\n", r, debug.Stack())
+				stack := debug.Stack()
+				// A panic re-raised from a worker goroutine (par.Panic)
+				// carries the worker's stack; ours only shows the wait.
+				if s, ok := r.(interface{ PanicStack() []byte }); ok {
+					stack = s.PanicStack()
+				}
+				fmt.Fprintf(errOut, "panic: %v\n%s\n", r, stack)
 			}
 			err = fmt.Errorf("panic: %v", r)
 		}

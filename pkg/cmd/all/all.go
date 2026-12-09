@@ -201,6 +201,7 @@ func computeCity(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fact
 		return err
 	}
 	draft := compute.NewDraft(store, cfg, city)
+	defer compute.DiscardOnPanic(ctx, draft)
 	stepsErr := computeSteps(ctx, ios, cf, draft)
 	if isCancel(stepsErr) {
 		return errors.Join(stepsErr, draft.Discard(context.WithoutCancel(ctx)))

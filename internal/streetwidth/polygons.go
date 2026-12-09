@@ -5,12 +5,15 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/jcrussell/solvent-streets/internal/par"
 
 	"github.com/peterstace/simplefeatures/geom"
 
@@ -32,31 +35,27 @@ func MeasurePolygons(ctx context.Context, client *http.Client, layer, where stri
 		k := cellKey{int(math.Floor(s.Lon / cell)), int(math.Floor(s.Lat / cell))}
 		cells[k] = append(cells[k], i)
 	}
+	groups := slices.Collect(maps.Values(cells))
 	truths := make([]Truth, len(samples))
 	var (
 		mu       sync.Mutex
 		firstErr error
 		done     int
-		wg       sync.WaitGroup
 	)
-	sem := make(chan struct{}, 4)
-	for _, idx := range cells {
-		sem <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-sem }()
-			err := polygonCell(ctx, client, layer, where, samples, idx, truths)
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil && firstErr == nil {
-				firstErr = err
-			}
-			done++
-			if progress != nil {
-				progress(done, len(cells))
-			}
-		})
-	}
-	wg.Wait()
+	// Every cell is asked for, canceled or not: a canceled request is that
+	// cell's error.
+	par.For(context.Background(), len(groups), 4, func(c int) {
+		err := polygonCell(ctx, client, layer, where, samples, groups[c], truths)
+		mu.Lock()
+		defer mu.Unlock()
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+		done++
+		if progress != nil {
+			progress(done, len(groups))
+		}
+	})
 	return truths, firstErr
 }
 

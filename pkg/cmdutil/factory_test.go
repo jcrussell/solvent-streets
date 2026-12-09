@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -350,6 +351,46 @@ func newCitiesFactory(cities []config.CityConfig, flagSet bool, current *config.
 		CurrentCity: func() (*config.CityConfig, error) { return current, nil },
 	}
 	return f, errOut.String
+}
+
+// TestForEachCity_PanicFailsTheCity: a panic in one city's work is that
+// city's failure, with its stack on stderr, and the cities after it still
+// run; with one city it is the command's error, not a crash.
+func TestForEachCity_PanicFailsTheCity(t *testing.T) {
+	cities := []config.CityConfig{{Name: "Alpha"}, {Name: "Beta"}, {Name: "Gamma"}}
+	work := func(calls *[]string) func(context.Context, *cmdutil.Factory, *config.CityConfig) error {
+		return func(_ context.Context, _ *cmdutil.Factory, city *config.CityConfig) error {
+			*calls = append(*calls, city.Name)
+			if city.Name == "Alpha" {
+				panic("bad ring")
+			}
+			return nil
+		}
+	}
+
+	t.Run("several_cities", func(t *testing.T) {
+		f, errOut := newCitiesFactory(cities, false, nil)
+		var calls []string
+		err := cmdutil.ForEachCity(context.Background(), f, work(&calls))
+		if err == nil || !strings.Contains(err.Error(), "bad ring") || !strings.Contains(err.Error(), "Alpha") {
+			t.Errorf("err = %v, want Alpha's panic", err)
+		}
+		if !slices.Equal(calls, []string{"Alpha", "Beta", "Gamma"}) {
+			t.Errorf("cities run = %v, want all three", calls)
+		}
+		if !strings.Contains(errOut(), "goroutine") {
+			t.Errorf("stderr has no stack for the panic:\n%s", errOut())
+		}
+	})
+
+	t.Run("one_city", func(t *testing.T) {
+		f, _ := newCitiesFactory(cities[:1], false, nil)
+		var calls []string
+		err := cmdutil.ForEachCity(context.Background(), f, work(&calls))
+		if err == nil || !strings.Contains(err.Error(), "bad ring") {
+			t.Errorf("err = %v, want the panic as an error", err)
+		}
+	})
 }
 
 // TestForEachCity_StopsEarly pins the failures that end a multi-city run

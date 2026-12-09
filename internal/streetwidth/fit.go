@@ -1,10 +1,10 @@
 package streetwidth
 
 import (
+	"context"
 	"errors"
 	"math"
 	"math/rand/v2"
-	"runtime"
 	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/par"
@@ -253,16 +253,7 @@ func binThresholds(sorted []float32) []float64 {
 // eachFeature calls do with every feature, on every core. What do does for
 // one feature must not depend on another's.
 func eachFeature(features int, do func(f int)) {
-	workers := min(runtime.NumCPU(), features)
-	var wg sync.WaitGroup
-	for w := range workers {
-		wg.Go(func() {
-			for f := w; f < features; f += workers {
-				do(f)
-			}
-		})
-	}
-	wg.Wait()
+	par.For(context.Background(), features, 0, do)
 }
 
 // baseline is the score that gives every row the fitted rows' weighted share
@@ -283,17 +274,13 @@ func (d *fitData) baseline() float64 {
 // in each fitted row's score.
 func (d *fitData) gradients(raw []float64, grad, hess []float32) {
 	const block = 1 << 14
-	var wg sync.WaitGroup
-	for from := 0; from < d.train; from += block {
-		wg.Go(func() {
-			for r := from; r < min(from+block, d.train); r++ {
-				p := 1 / (1 + math.Exp(-raw[r]))
-				w := float64(d.w[r])
-				grad[r], hess[r] = float32((p-float64(d.y[r]))*w), float32(p*(1-p)*w)
-			}
-		})
-	}
-	wg.Wait()
+	par.For(context.Background(), (d.train+block-1)/block, 0, func(b int) {
+		for r := b * block; r < min((b+1)*block, d.train); r++ {
+			p := 1 / (1 + math.Exp(-raw[r]))
+			w := float64(d.w[r])
+			grad[r], hess[r] = float32((p-float64(d.y[r]))*w), float32(p*(1-p)*w)
+		}
+	})
 }
 
 // heldOutLoss is the weighted mean log loss of the held-out rows.
