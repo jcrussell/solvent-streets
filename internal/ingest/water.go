@@ -2,12 +2,10 @@ package ingest
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/geo"
@@ -73,14 +71,11 @@ func fetchOSMWater(ctx context.Context, client *http.Client, baseURL string, bbo
 // fails loudly: a truncated water response would under-report water and
 // silently inflate land area.
 func parseWaterElements(data []byte) ([]overpassElement, error) {
-	var resp overpassResponse
-	if err := json.Unmarshal(data, &resp); err != nil {
-		return nil, fmt.Errorf("water: %w: %w", errOverpassParse, err)
+	elements, err := decodeOverpass(data)
+	if err != nil {
+		return nil, fmt.Errorf("water: %w", err)
 	}
-	if remarkIndicatesTruncation(resp.Remark) {
-		return nil, fmt.Errorf("overpass water remark %q: %w", strings.TrimSpace(resp.Remark), errOverpassTruncated)
-	}
-	return resp.Elements, nil
+	return elements, nil
 }
 
 // maxResponseBodyBytes caps every external API response (Overpass,
@@ -96,25 +91,16 @@ var maxResponseBodyBytes = httpio.MaxResponseBodyBytes
 // the HTTP shape (UA, retry, response-size cap, status check) lives
 // in one place.
 func postOverpass(ctx context.Context, client *http.Client, baseURL, query string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(AllowRetry(ctx), http.MethodPost, baseURL, strings.NewReader(url.Values{"data": {query}}.Encode()))
+	req, err := http.NewRequestWithContext(httpio.AllowRetry(ctx), http.MethodPost, baseURL, strings.NewReader(url.Values{"data": {query}}.Encode()))
 	if err != nil {
 		return nil, fmt.Errorf("create overpass request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	// User-Agent is stamped unconditionally by userAgentTransport.RoundTrip.
 
-	resp, err := client.Do(req)
+	body, err := httpio.Do(client, req, maxResponseBodyBytes)
 	if err != nil {
-		return nil, fmt.Errorf("overpass request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, err := httpio.ReadAllLimit(resp.Body, maxResponseBodyBytes)
-	if err != nil {
-		return nil, fmt.Errorf("read overpass response: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("overpass returned %d: %s", resp.StatusCode, truncate(string(body)))
+		return nil, fmt.Errorf("overpass: %w", err)
 	}
 	return body, nil
 }
@@ -132,10 +118,22 @@ func buildWaterQuery(bbox [4]float64) string {
 	)
 }
 
-// waterPolygon is an outer ring with optional holes (lon/lat pairs).
-type waterPolygon struct {
+// ringPolygon is an outer ring with optional holes (lon/lat pairs): a water
+// body, a boundary part or an OSM multipolygon member.
+type ringPolygon struct {
 	outer [][2]float64
 	holes [][][2]float64
+}
+
+// areas returns the unsigned lon/lat areas of the outer ring and of the
+// holes together. Holes of a valid polygon do not overlap, so their areas add
+// up, and outer-holes is the polygon's area.
+func (p ringPolygon) areas() (outer, holes float64) {
+	outer = math.Abs(ringSignedArea(p.outer))
+	for _, h := range p.holes {
+		holes += math.Abs(ringSignedArea(h))
+	}
+	return outer, holes
 }
 
 // assembleWaterGeoJSON builds the water MultiPolygon GeoJSON from a set of
@@ -147,7 +145,7 @@ type waterPolygon struct {
 func assembleWaterGeoJSON(ctx context.Context, elements []overpassElement, bbox [4]float64, landProbes LandProbes) (string, error) {
 	bboxArea := bboxLonLatArea(bbox)
 	probes := newLandProbeIndexFor(landProbes)
-	polys := make([]waterPolygon, 0, len(elements))
+	polys := make([]ringPolygon, 0, len(elements))
 	coastWays := make([][][2]float64, 0, len(elements))
 	var sumBBoxFrac float64
 	for _, e := range elements {
@@ -200,7 +198,7 @@ func assembleWaterGeoJSON(ctx context.Context, elements []overpassElement, bbox 
 // contains a presumed-land point are dropped — they're traced around
 // land in the wrong direction). Rejected polygons are logged at WARN
 // with their OSM id and reason.
-func classifyWaterElement(ctx context.Context, e overpassElement, bboxArea float64, probes *landProbeIndex) (coastline [][2]float64, polys []waterPolygon, fracSum float64) {
+func classifyWaterElement(ctx context.Context, e overpassElement, bboxArea float64, probes *landProbeIndex) (coastline [][2]float64, polys []ringPolygon, fracSum float64) {
 	switch e.Type {
 	case elementWay:
 		coords := resolveWayCoords(e, nil)
@@ -224,10 +222,10 @@ func classifyWaterElement(ctx context.Context, e overpassElement, bboxArea float
 			return nil, nil, 0
 		}
 		frac := logAcceptedWaterPolygon(ctx, "water way: accepted polygon", "way", e.ID, coords, bboxArea)
-		return nil, []waterPolygon{{outer: coords}}, frac
+		return nil, []ringPolygon{{outer: coords}}, frac
 	case elementRelation:
 		relPolys := polygonsFromRelation(ctx, e, probes.capArea(bboxArea))
-		kept := make([]waterPolygon, 0, len(relPolys))
+		kept := make([]ringPolygon, 0, len(relPolys))
 		var total float64
 		for _, p := range relPolys {
 			if hits := probes.PolygonHits(p); probes.landHit(hits) {
@@ -247,7 +245,7 @@ func classifyWaterElement(ctx context.Context, e overpassElement, bboxArea float
 }
 
 // closeAndAcceptCoastline closes one stitched coastline chain into water-
-// side rings. Returns the surviving rings as waterPolygons plus the sum of
+// side rings. Returns the surviving rings as ringPolygons plus the sum of
 // their bbox-area fractions for the summary log.
 //
 // Unlike the closed-way and relation-outer paths, coastline rings are NOT
@@ -261,7 +259,7 @@ func classifyWaterElement(ctx context.Context, e overpassElement, bboxArea float
 // (Foster City's SF Bay ring, 85.6% of a bay-dominated bbox). The
 // downstream clip-to-boundary (geo.SubtractGeoJSON) and the aggregate
 // waterStripMinAreaRatio backstop guard against any over-subtraction.
-func closeAndAcceptCoastline(ctx context.Context, chainIdx int, chain [][2]float64, bbox [4]float64, bboxArea float64, probes *landProbeIndex) (polys []waterPolygon, fracSum float64) {
+func closeAndAcceptCoastline(ctx context.Context, chainIdx int, chain [][2]float64, bbox [4]float64, bboxArea float64, probes *landProbeIndex) (polys []ringPolygon, fracSum float64) {
 	for _, ring := range closeCoastlineChain(ctx, chain, bbox, probes) {
 		if !isClosedRing(ring) {
 			logs.From(ctx).Debug("water coastline: rejected ring",
@@ -270,7 +268,7 @@ func closeAndAcceptCoastline(ctx context.Context, chainIdx int, chain [][2]float
 			continue
 		}
 		fracSum += logAcceptedWaterPolygon(ctx, "water coastline: accepted ring", "chain", int64(chainIdx), ring, bboxArea)
-		polys = append(polys, waterPolygon{outer: ring})
+		polys = append(polys, ringPolygon{outer: ring})
 	}
 	return polys, fracSum
 }
@@ -292,8 +290,8 @@ func coastlineIslands(chains [][][2]float64, bbox [4]float64) [][][2]float64 {
 // withIslands is ring as a water polygon whose holes are the islands inside
 // it. Coastlines do not cross, so an island with a vertex inside the ring
 // lies wholly inside it.
-func withIslands(ring [][2]float64, islands [][][2]float64) waterPolygon {
-	p := waterPolygon{outer: ring}
+func withIslands(ring [][2]float64, islands [][][2]float64) ringPolygon {
+	p := ringPolygon{outer: ring}
 	for _, isl := range islands {
 		if geo.PointInRing(isl[0], ring) {
 			p.holes = append(p.holes, isl)
@@ -417,10 +415,10 @@ func bboxLonLatArea(bbox [4]float64) float64 {
 // fetches pass nil (accept any closed ring). Dropped unclosed member
 // ways are logged with the relation id so operators can fix OSM data.
 //
-// The returned slice uses waterPolygon as a shared shape; the name is
+// The returned slice uses ringPolygon as a shared shape; the name is
 // a historical artifact of where the type was first defined. The
 // fields (outer + holes) are equally accurate for any OSM polygon.
-func relationToPolygons(ctx context.Context, e overpassElement, stitch func([]stitchInput) ([][][2]float64, []int64), acceptOuter func([][2]float64) bool) []waterPolygon {
+func relationToPolygons(ctx context.Context, e overpassElement, stitch func([]stitchInput) ([][][2]float64, []int64), acceptOuter func([][2]float64) bool) []ringPolygon {
 	var outerWays, innerWays []stitchInput
 	for _, m := range e.Members {
 		if m.Type != elementWay || len(m.Geometry) < 2 {
@@ -455,12 +453,12 @@ func relationToPolygons(ctx context.Context, e overpassElement, stitch func([]st
 	// Filter outers BEFORE inner-ring assignment so an inner contained
 	// by a rejected outer can still fall through to the next surviving
 	// outer (deep harbors, multi-island archipelagos).
-	polys := make([]waterPolygon, 0, len(outerRings))
+	polys := make([]ringPolygon, 0, len(outerRings))
 	for _, o := range outerRings {
 		if acceptOuter != nil && !acceptOuter(o) {
 			continue
 		}
-		polys = append(polys, waterPolygon{outer: o})
+		polys = append(polys, ringPolygon{outer: o})
 	}
 	for _, h := range innerRings {
 		// Assign each inner ring to the first outer ring that contains
@@ -477,7 +475,7 @@ func relationToPolygons(ctx context.Context, e overpassElement, stitch func([]st
 	return polys
 }
 
-func polygonsFromRelation(ctx context.Context, e overpassElement, bboxArea float64) []waterPolygon {
+func polygonsFromRelation(ctx context.Context, e overpassElement, bboxArea float64) []ringPolygon {
 	// Water/coastline stitching uses the exact, tail-only stitcher: its
 	// thresholds are calibrated against real coastlines and a tolerant
 	// snap could merge a near-miss that should stay open.
@@ -638,16 +636,16 @@ func closeCoastlineChain(ctx context.Context, chain [][2]float64, bbox [4]float6
 // islands inside it as holes, unless it holds city land. A CCW ring is an
 // island: with dense probes it is land that coastlineIslands collected, and
 // with sparse probes it is dropped.
-func closedCoastlineRing(ctx context.Context, sub [][2]float64, probes *landProbeIndex, islands [][][2]float64) (waterPolygon, bool) {
+func closedCoastlineRing(ctx context.Context, sub [][2]float64, probes *landProbeIndex, islands [][][2]float64) (ringPolygon, bool) {
 	if !ringIsCW(sub) {
 		if probes.dense {
 			logs.From(ctx).Debug("water coastline: kept CCW closed ring as an island", "vertices", len(sub))
-			return waterPolygon{}, false
+			return ringPolygon{}, false
 		}
 		logs.From(ctx).Debug("water coastline: dropped CCW closed ring (island, not water polygon)",
 			"vertices", len(sub),
 		)
-		return waterPolygon{}, false
+		return ringPolygon{}, false
 	}
 	// A closed coastline ring should not enclose any of the city's land
 	// probes — if it does, it's traced around land in the wrong direction
@@ -658,7 +656,7 @@ func closedCoastlineRing(ctx context.Context, sub [][2]float64, probes *landProb
 			"vertices", len(sub),
 			"land_hits", hits, "land_probes", probes.Len(),
 		)
-		return waterPolygon{}, false
+		return ringPolygon{}, false
 	}
 	return p, true
 }
@@ -747,232 +745,4 @@ func assembleClosedRing(sub, corners [][2]float64) ([][2]float64, bool) {
 		return nil, false
 	}
 	return ring, true
-}
-
-// clipChainToBBox clips a polyline to bbox, returning one or more
-// sub-chains that lie inside (or on the boundary of) bbox. Segments
-// are clipped per-edge via Liang-Barsky so the both-endpoints-outside
-// case where the segment still crosses the bbox is handled.
-func clipChainToBBox(chain [][2]float64, bbox [4]float64) [][][2]float64 {
-	if len(chain) < 2 {
-		return nil
-	}
-	var result [][][2]float64
-	var current [][2]float64
-
-	flush := func() {
-		if len(current) >= 2 {
-			result = append(result, current)
-		}
-		current = nil
-	}
-
-	for i := 1; i < len(chain); i++ {
-		p, q, ok := liangBarsky(chain[i-1], chain[i], bbox)
-		if !ok {
-			flush()
-			continue
-		}
-		// Start the sub-chain if we just entered the bbox or are at the
-		// first segment.
-		if len(current) == 0 {
-			current = append(current, p)
-		} else if p != current[len(current)-1] {
-			// Clip cut off something at the previous segment's tail —
-			// emit the existing run and begin a new one.
-			flush()
-			current = append(current, p)
-		}
-		current = append(current, q)
-		// If the clipped segment ended at a bbox edge that the original
-		// `chain[i]` does not equal, then chain[i] is outside bbox: the
-		// next segment will reopen.
-		if q != chain[i] {
-			flush()
-		}
-	}
-	flush()
-	return result
-}
-
-// liangBarsky clips segment a→b to bbox, returning the in-bbox portion
-// (p, q) with ok=true. If the segment lies entirely outside bbox,
-// returns ok=false.
-func liangBarsky(a, b [2]float64, bbox [4]float64) (p, q [2]float64, ok bool) {
-	south, west, north, east := bbox[0], bbox[1], bbox[2], bbox[3]
-	dx := b[0] - a[0]
-	dy := b[1] - a[1]
-	t0, t1 := 0.0, 1.0
-	for _, c := range [4]struct {
-		num, denom float64
-	}{
-		{west - a[0], dx},   // left edge: x ≥ west
-		{a[0] - east, -dx},  // right edge: x ≤ east
-		{south - a[1], dy},  // bottom: y ≥ south
-		{a[1] - north, -dy}, // top: y ≤ north
-	} {
-		if !clipEdge(c.num, c.denom, &t0, &t1) {
-			return p, q, false
-		}
-	}
-	// Preserve the original endpoints when the parametric bounds are
-	// untouched — otherwise float multiplication drifts and the
-	// clipped endpoint stops exactly equaling the input point, which
-	// breaks downstream identity checks (chain continuation, ring
-	// closure).
-	if t0 == 0 {
-		p = a
-	} else {
-		p = [2]float64{a[0] + t0*dx, a[1] + t0*dy}
-	}
-	if t1 == 1 {
-		q = b
-	} else {
-		q = [2]float64{a[0] + t1*dx, a[1] + t1*dy}
-	}
-	return p, q, true
-}
-
-// clipEdge updates the [t0, t1] parametric window against one bbox
-// half-plane constraint expressed as denom*t ≥ num. Returns false when
-// the constraint shrinks the window to empty (segment outside).
-func clipEdge(num, denom float64, t0, t1 *float64) bool {
-	if denom == 0 {
-		return num <= 0
-	}
-	t := num / denom
-	if denom > 0 {
-		if t > *t1 {
-			return false
-		}
-		if t > *t0 {
-			*t0 = t
-		}
-		return true
-	}
-	if t < *t0 {
-		return false
-	}
-	if t < *t1 {
-		*t1 = t
-	}
-	return true
-}
-
-// onBBoxEdge reports whether p lies on (within float epsilon of) any
-// bbox edge.
-func onBBoxEdge(p [2]float64, bbox [4]float64) bool {
-	return bboxPerimeterPos(p, bbox) >= 0
-}
-
-// bboxPerimeterPos returns the arc-length position of p along the bbox
-// boundary, parametrized CW from the NE corner (pos 0). Returns -1 if
-// p is not on the boundary. The CW cycle is:
-//
-//	NE (pos 0) → SE (height) → SW (height+width) → NW (2h+w) → NE (perim).
-func bboxPerimeterPos(p [2]float64, bbox [4]float64) float64 {
-	south, west, north, east := bbox[0], bbox[1], bbox[2], bbox[3]
-	height := north - south
-	width := east - west
-	const eps = 1e-9
-	switch {
-	case math.Abs(p[0]-east) < eps && p[1] >= south-eps && p[1] <= north+eps:
-		return north - p[1]
-	case math.Abs(p[1]-south) < eps && p[0] >= west-eps && p[0] <= east+eps:
-		return height + (east - p[0])
-	case math.Abs(p[0]-west) < eps && p[1] >= south-eps && p[1] <= north+eps:
-		return height + width + (p[1] - south)
-	case math.Abs(p[1]-north) < eps && p[0] >= west-eps && p[0] <= east+eps:
-		return 2*height + width + (p[0] - west)
-	}
-	return -1
-}
-
-// bboxWalkCW returns the bbox corner points encountered when walking
-// CW from `from` to `to` along the bbox boundary. Both points must lie
-// on the boundary; if either does not, nil is returned. Corners are
-// listed in CW order of encounter. When from and to share the same
-// edge and the CW-shortest path goes directly to `to`, no corners are
-// emitted.
-func bboxWalkCW(from, to [2]float64, bbox [4]float64) [][2]float64 {
-	return bboxWalk(from, to, bbox, true)
-}
-
-// bboxWalkCCW is the CCW mirror of bboxWalkCW. Returned corners are in
-// CCW order of encounter.
-func bboxWalkCCW(from, to [2]float64, bbox [4]float64) [][2]float64 {
-	return bboxWalk(from, to, bbox, false)
-}
-
-// bboxWalk is the shared CW/CCW corner walker. Direction is a parameter
-// so the two public wrappers don't fork parallel implementations.
-func bboxWalk(from, to [2]float64, bbox [4]float64, cw bool) [][2]float64 {
-	south, west, north, east := bbox[0], bbox[1], bbox[2], bbox[3]
-	height := north - south
-	width := east - west
-	perim := 2 * (height + width)
-
-	posFrom := bboxPerimeterPos(from, bbox)
-	posTo := bboxPerimeterPos(to, bbox)
-	if posFrom < 0 || posTo < 0 {
-		return nil
-	}
-
-	corners := [4]struct {
-		pos float64
-		pt  [2]float64
-	}{
-		{0, [2]float64{east, north}},                // NE
-		{height, [2]float64{east, south}},           // SE
-		{height + width, [2]float64{west, south}},   // SW
-		{2*height + width, [2]float64{west, north}}, // NW
-	}
-
-	arc := cwArc
-	if !cw {
-		arc = ccwArc
-	}
-	target := arc(posFrom, posTo, perim)
-	type withDist struct {
-		d  float64
-		pt [2]float64
-	}
-	visited := make([]withDist, 0, 4)
-	for _, c := range corners {
-		d := arc(posFrom, c.pos, perim)
-		// Strict inequality skips the case where from or to is a corner
-		// (no spurious self-visit).
-		if d > 0 && d < target {
-			visited = append(visited, withDist{d, c.pt})
-		}
-	}
-	if len(visited) == 0 {
-		return nil
-	}
-	sort.Slice(visited, func(i, j int) bool { return visited[i].d < visited[j].d })
-	out := make([][2]float64, len(visited))
-	for i, v := range visited {
-		out[i] = v.pt
-	}
-	return out
-}
-
-// cwArc returns the CW arc-length from a to b on a cycle of length
-// perim. Result is in [0, perim).
-func cwArc(a, b, perim float64) float64 {
-	d := b - a
-	for d < 0 {
-		d += perim
-	}
-	for d >= perim {
-		d -= perim
-	}
-	return d
-}
-
-// ccwArc returns the CCW arc-length from a to b on a cycle of length
-// perim. Equivalent to cwArc with a and b swapped: walking CCW from a
-// to b covers the same distance as walking CW from b to a.
-func ccwArc(a, b, perim float64) float64 {
-	return cwArc(b, a, perim)
 }

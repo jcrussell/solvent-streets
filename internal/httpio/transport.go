@@ -1,4 +1,6 @@
-// Package ingest's transport layer implements the HTTP client
+package httpio
+
+// The transport layer implements the HTTP client
 // contract: pavement-data ingest reaches the network via composed
 // http.RoundTripper middlewares over http.DefaultTransport — not
 // hashicorp/go-retryablehttp, go-resty/resty, or any other opaque wrapper.
@@ -10,7 +12,7 @@
 //
 //	UserAgent → Retry → http.DefaultTransport
 //
-// UserAgent is outermost so the header is set once and every retry attempt
+// userAgent is outermost so the header is set once and every retry attempt
 // inherits it. Retry is in the middle so each attempt is forwarded as a
 // distinct round-trip to the inner transport. The disk cache in
 // internal/cache sits outside this chain — cache hits return without
@@ -25,7 +27,6 @@
 //
 // Use NewTransport to wire the canonical chain rather than hand-composing
 // it at the call site — that keeps the order encoded in one place.
-package ingest
 
 import (
 	"context"
@@ -47,16 +48,16 @@ import (
 // NewTransport wires the canonical middleware chain over
 // inner. Pass http.DefaultTransport (or a test stand-in) as inner.
 //
-//	UserAgent → Retry(DefaultRetryConfig) → inner
+//	UserAgent → Retry(defaultRetryConfig) → inner
 //
 // The disk cache in internal/cache wraps the result from the outside; it is
 // deliberately not part of this chain because cache hits should bypass UA
 // stamping and retries entirely.
 func NewTransport(inner http.RoundTripper) http.RoundTripper {
-	return UserAgentTransport(RetryTransport(inner, DefaultRetryConfig()))
+	return UserAgentTransport(withRetry(inner, defaultRetryConfig()))
 }
 
-// UserAgent returns the outbound User-Agent string in this format:
+// userAgent returns the outbound User-Agent string in this format:
 //
 //	pvmt/<version> (<goos>; <goarch>)[ commit=<short>]
 //
@@ -64,12 +65,12 @@ func NewTransport(inner http.RoundTripper) http.RoundTripper {
 // (not build.CommitNone and not empty). The result is computed once at first
 // call from build.Current() and cached for the process lifetime via
 // sync.OnceValue, so every outbound request sees the same string.
-var UserAgent = sync.OnceValue(func() string {
+var userAgent = sync.OnceValue(func() string {
 	return formatUserAgent(build.Current())
 })
 
 // formatUserAgent renders the User-Agent contract for an arbitrary build.Info.
-// Split out from UserAgent so tests can pin the exact format without racing
+// Split out from userAgent so tests can pin the exact format without racing
 // the sync.OnceValue cache or mutating build.* package vars.
 func formatUserAgent(i build.Info) string {
 	ua := fmt.Sprintf("pvmt/%s (%s; %s)", i.Version, i.OS, i.Arch)
@@ -98,12 +99,12 @@ func UserAgentTransport(wrapped http.RoundTripper) http.RoundTripper {
 
 func (t *userAgentTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
-	req.Header.Set("User-Agent", UserAgent())
+	req.Header.Set("User-Agent", userAgent())
 	return t.wrapped.RoundTrip(req)
 }
 
-// RetryConfig controls retry behavior for the transport.
-type RetryConfig struct {
+// retryConfig controls retry behavior for the transport.
+type retryConfig struct {
 	MaxRetries    int
 	MaxBackoff    time.Duration
 	UseRetryAfter bool
@@ -112,9 +113,9 @@ type RetryConfig struct {
 	BaseBackoff time.Duration
 }
 
-// DefaultRetryConfig returns retry settings tuned for Overpass API rate limits.
-func DefaultRetryConfig() RetryConfig {
-	return RetryConfig{
+// defaultRetryConfig returns retry settings tuned for Overpass API rate limits.
+func defaultRetryConfig() retryConfig {
+	return retryConfig{
 		MaxRetries:    6,
 		MaxBackoff:    90 * time.Second,
 		UseRetryAfter: true,
@@ -123,11 +124,11 @@ func DefaultRetryConfig() RetryConfig {
 
 type retryTransport struct {
 	wrapped http.RoundTripper
-	cfg     RetryConfig
+	cfg     retryConfig
 }
 
-// RetryTransport wraps a transport with configurable retry/backoff.
-func RetryTransport(wrapped http.RoundTripper, cfg RetryConfig) http.RoundTripper {
+// withRetry wraps a transport with configurable retry/backoff.
+func withRetry(wrapped http.RoundTripper, cfg retryConfig) http.RoundTripper {
 	return &retryTransport{wrapped: wrapped, cfg: cfg}
 }
 

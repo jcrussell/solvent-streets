@@ -17,7 +17,8 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
-	"github.com/jcrussell/solvent-streets/internal/ingest"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
+	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/streetwidth"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/factory"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
@@ -184,7 +185,7 @@ func TestImageryClient_RefusesARedirectToPlainHTTP(t *testing.T) {
 	if client.Timeout != time.Minute {
 		t.Errorf("timeout %v, want a minute", client.Timeout)
 	}
-	ctx := ingest.WithAllowPrivate(context.Background())
+	ctx := httpio.WithAllowPrivate(context.Background())
 	from, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://imagery.example/exportImage", nil)
 	to, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://imagery.example/exportImage", nil)
 	if err := client.CheckRedirect(to, []*http.Request{from}); err == nil || !strings.Contains(err.Error(), "redirect blocked") {

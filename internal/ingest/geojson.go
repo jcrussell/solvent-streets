@@ -81,7 +81,7 @@ func coordsToPolygonGeoJSON(coords [][2]float64) (string, error) {
 
 // polysToMultiPolygonGeoJSON is one MultiPolygon of polys, each its outer
 // ring followed by its holes.
-func polysToMultiPolygonGeoJSON(polys []waterPolygon) (string, error) {
+func polysToMultiPolygonGeoJSON(polys []ringPolygon) (string, error) {
 	out := make([][][]coord, len(polys))
 	for i, p := range polys {
 		rings := make([][]coord, 0, 1+len(p.holes))

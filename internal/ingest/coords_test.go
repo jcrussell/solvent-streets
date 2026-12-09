@@ -36,7 +36,7 @@ func TestGeoJSONWriters_ShareOneCoordinateFormat(t *testing.T) {
 	cases := map[string]string{
 		"way line":         mustGeoJSON(t)(coordsToLineStringGeoJSON(ring)),
 		"way polygon":      mustGeoJSON(t)(coordsToPolygonGeoJSON(ring)),
-		"relation polygon": mustGeoJSON(t)(polysToMultiPolygonGeoJSON([]waterPolygon{{outer: ring, holes: [][][2]float64{ring}}})),
+		"relation polygon": mustGeoJSON(t)(polysToMultiPolygonGeoJSON([]ringPolygon{{outer: ring, holes: [][][2]float64{ring}}})),
 	}
 	wants := map[string]string{
 		"way line":         `{"type":"LineString","coordinates":[` + want + `]}`,
@@ -68,7 +68,7 @@ func legacyCoordListJSON(coords [][2]float64) string {
 	return "[" + strings.Join(parts, ",") + "]"
 }
 
-func legacyMultiPolygonJSON(polys []waterPolygon) string {
+func legacyMultiPolygonJSON(polys []ringPolygon) string {
 	parts := make([]string, len(polys))
 	for i, p := range polys {
 		rings := make([]string, 0, 1+len(p.holes))
@@ -107,7 +107,7 @@ func TestGeoJSONWriters_ByteIdenticalToHandBuilt(t *testing.T) {
 		}
 	}
 
-	multis := map[string][]waterPolygon{
+	multis := map[string][]ringPolygon{
 		"none":       nil,
 		"empty":      {},
 		"one":        {{outer: rings["closed ring"]}},
@@ -129,7 +129,7 @@ func TestGeoJSONWriters_RejectNonFinite(t *testing.T) {
 		if _, err := coordsToLineStringGeoJSON([][2]float64{{-121.5, 37.5}, {-121.5, v}}); !errors.Is(err, errNonFiniteCoord) {
 			t.Errorf("line lat %v: err = %v, want errNonFiniteCoord", v, err)
 		}
-		if _, err := polysToMultiPolygonGeoJSON([]waterPolygon{{outer: [][2]float64{{v, v}}}}); !errors.Is(err, errNonFiniteCoord) {
+		if _, err := polysToMultiPolygonGeoJSON([]ringPolygon{{outer: [][2]float64{{v, v}}}}); !errors.Is(err, errNonFiniteCoord) {
 			t.Errorf("multipolygon %v: err = %v, want errNonFiniteCoord", v, err)
 		}
 	}

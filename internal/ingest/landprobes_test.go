@@ -73,8 +73,8 @@ func TestLandProbeIndex_HitsMatchPointInRing(t *testing.T) {
 			if got, want := idx.RingHits(ring), bruteRingHits(probes, ring); got != want {
 				t.Fatalf("n=%d trial=%d: RingHits = %d, PointInRing count = %d", n, trial, got, want)
 			}
-			hole := noisyRing(rng, ring[0][0], ring[0][1], 0.1, 50)
-			poly := waterPolygon{outer: ring, holes: [][][2]float64{hole}}
+			hole := geotest.NoisyRing(rng, ring[0][0], ring[0][1], 0.1, 50)
+			poly := ringPolygon{outer: ring, holes: [][][2]float64{hole}}
 			want := 0
 			for _, p := range probes {
 				if geo.PointInRing(p, ring) && !geo.PointInRing(p, hole) {

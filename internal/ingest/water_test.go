@@ -495,7 +495,7 @@ type relMember = struct {
 
 // TestRelationToPolygons_MultipleDisjointOuters pins MultiPolygon
 // semantics: a relation with two disjoint outer rings (two separate
-// water bodies under one relation) must yield TWO waterPolygons, not a
+// water bodies under one relation) must yield TWO ringPolygons, not a
 // merged or dropped result. Calls relationToPolygons directly with a
 // nil acceptOuter (accept any closed ring) so the assertion is about
 // ring assembly, not the area/probe filters layered above it.

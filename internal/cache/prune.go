@@ -53,24 +53,13 @@ const (
 // error paths clean up after themselves). Such a file is cache bytes with
 // no reader, so prune reclaims it alongside orphans.
 //
-// The shape is derived from fsutil.TempPattern rather than restated as a
-// literal here: a hard-coded second copy would let a change to the
-// pattern silently stop this sweep from matching anything. The base must
-// still be a real entry name, so an unrelated "notes.tmp-1" is not ours.
+// The shape is fsutil.TempTarget's rather than restated as a literal here:
+// a hard-coded second copy would let a change to the pattern silently stop
+// this sweep from matching anything. The base must still be a real entry
+// name, so an unrelated "notes.tmp-1" is not ours.
 func isTempFile(name string) bool {
-	prefix, suffix, ok := strings.Cut(fsutil.TempPattern(""), "*")
+	base, ok := fsutil.TempTarget(name)
 	if !ok {
-		return false
-	}
-	if !strings.HasSuffix(name, suffix) {
-		return false
-	}
-	rest := strings.TrimSuffix(name, suffix)
-	base, random, ok := strings.CutLast(rest, prefix)
-	if !ok {
-		return false
-	}
-	if random == "" || strings.TrimLeft(random, "0123456789") != "" {
 		return false
 	}
 	_, _, ok = splitEntryName(base)

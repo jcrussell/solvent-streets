@@ -21,6 +21,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/ingest"
 	"github.com/jcrussell/solvent-streets/internal/paths"
 	"github.com/jcrussell/solvent-streets/internal/services"
@@ -74,12 +75,12 @@ func newPVMTTransport() *http.Transport {
 var dialExempt func(netip.Addr) bool
 
 // newTransport is newPVMTTransport with the given ResponseHeaderTimeout. It
-// dials through an ingest.PublicDialer, so a connection to a non-public
+// dials through an httpio.PublicDialer, so a connection to a non-public
 // address is refused unless the request opted in with
-// ingest.WithAllowPrivate (allow_private_arcgis), whatever DNS answered
+// httpio.WithAllowPrivate (allow_private_arcgis), whatever DNS answered
 // when the URL was checked.
 func newTransport(headerTimeout time.Duration) *http.Transport {
-	dialer := &ingest.PublicDialer{
+	dialer := &httpio.PublicDialer{
 		Dialer: &net.Dialer{
 			Timeout:   10 * time.Second,
 			KeepAlive: 30 * time.Second,
@@ -119,7 +120,7 @@ func (t *hostTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // headerTimeoutIsFinal marks a timeout that arrives once the inner
 // transport's ResponseHeaderTimeout has run out as not worth retrying
-// (ingest.NoRetry). The Overpass header deadline is set above the queries'
+// (httpio.NoRetry). The Overpass header deadline is set above the queries'
 // own [timeout:N], so reaching it means the server is dead, not slow, and
 // each retry would cost the full deadline again: seven attempts made one
 // dead request take about 18 minutes. Shorter
@@ -135,7 +136,7 @@ func (t *headerTimeoutIsFinal) RoundTrip(req *http.Request) (*http.Response, err
 	var ne net.Error
 	if err != nil && errors.As(err, &ne) && ne.Timeout() &&
 		time.Since(start) >= t.inner.ResponseHeaderTimeout {
-		return resp, ingest.NoRetry(err)
+		return resp, httpio.NoRetry(err)
 	}
 	return resp, err
 }
@@ -158,7 +159,7 @@ func newBaseTransport(overpassHost string) http.RoundTripper {
 //     lifetime, so commands that never hit the network (e.g. --version,
 //     `pvmt config show`) pay nothing for HTTP setup.
 //   - The transport stack is, outermost → innermost,
-//     cache.NewTransport → ingest.NewTransport (UA → Retry) → newBaseTransport
+//     cache.NewTransport → httpio.NewTransport (UA → Retry) → newBaseTransport
 //     (newPVMTTransport, with a longer header deadline for Overpass).
 //     The disk cache wraps the ingest middleware chain so cache hits skip
 //     retries and UA stamping entirely.
@@ -189,7 +190,7 @@ func httpClientFactory(f *cmdutil.Factory) func() (*http.Client, error) {
 			return nil, err
 		}
 		transport := cache.NewTransport(
-			ingest.NewTransport(base),
+			httpio.NewTransport(base),
 			cacheDir,
 			cacheTTL,
 		)
@@ -214,13 +215,13 @@ const uncachedHeaderTimeout = 2 * time.Minute
 
 // uncachedHTTPClientFactory builds the lazy closure that backs
 // f.UncachedHttpClient: the stack httpClientFactory builds less its disk
-// cache, ingest.NewTransport (UA → Retry) over newTransport, which dials
+// cache, httpio.NewTransport (UA → Retry) over newTransport, which dials
 // only public addresses, with checkRedirect's rules for every redirect.
 // Like HttpClient it has no client-wide timeout.
 func uncachedHTTPClientFactory() func() (*http.Client, error) {
 	return sync.OnceValues(func() (*http.Client, error) {
 		return &http.Client{
-			Transport:     ingest.NewTransport(newTransport(uncachedHeaderTimeout)),
+			Transport:     httpio.NewTransport(newTransport(uncachedHeaderTimeout)),
 			Timeout:       0,
 			CheckRedirect: checkRedirect,
 		}, nil
@@ -228,7 +229,7 @@ func uncachedHTTPClientFactory() func() (*http.Client, error) {
 }
 
 // checkRedirect re-runs the SSRF guard on every redirect hop. The per-call
-// ingest.validatePublicHTTPURL only checks the INITIAL URL; without this, a
+// httpio.ValidatePublicHTTPURL only checks the INITIAL URL; without this, a
 // 302 to 169.254.169.254/127.0.0.1 from a hostile or MITM'd upstream defeats
 // the guard. This hook REPLACES the stdlib default, so it re-adds the 10-hop
 // cap. The AllowPrivate opt-in is carried on the request context (set by
@@ -242,10 +243,10 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	if req.URL.Scheme != "https" && slices.ContainsFunc(via, func(r *http.Request) bool { return r.URL.Scheme == "https" }) {
 		return fmt.Errorf("redirect blocked: refusing to follow https to %s %q", req.URL.Scheme, req.URL.Host)
 	}
-	if ingest.AllowPrivateFromContext(req.Context()) {
+	if httpio.AllowPrivateFromContext(req.Context()) {
 		return nil
 	}
-	if err := ingest.ValidatePublicHTTPURL(req.Context(), req.URL.String()); err != nil {
+	if err := httpio.ValidatePublicHTTPURL(req.Context(), req.URL.String()); err != nil {
 		return fmt.Errorf("redirect blocked: %w", err)
 	}
 	return nil
@@ -327,12 +328,12 @@ func resolveOverpassURL(f *cmdutil.Factory) (string, error) {
 
 // validatePublicHTTPURL is the SSRF guard overpassURLFactory applies; a var
 // so tests can stand in for its DNS lookup, which unit tests may not make.
-var validatePublicHTTPURL = ingest.ValidatePublicHTTPURL
+var validatePublicHTTPURL = httpio.ValidatePublicHTTPURL
 
 // overpassURLFactory builds the lazy closure that backs f.OverpassURL: the
 // endpoint resolveOverpassURL picks, resolved once per process. A non-default
 // endpoint is operator-controlled, so it passes the SSRF guard
-// (ingest.ValidatePublicHTTPURL) here, after config load and before the
+// (httpio.ValidatePublicHTTPURL) here, after config load and before the
 // first Overpass fetch, and the run says on stderr which instance it uses
 // (`overpass endpoint: <host>`), once. The default endpoint is fixed, so it
 // skips both, and a run that configures nothing prints no endpoint line.

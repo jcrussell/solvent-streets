@@ -69,11 +69,11 @@ func TestClipWaterToBBox_SubtractUnchanged(t *testing.T) {
 	// Edges are densified to OSM-like lengths: the subtract projects
 	// vertices only, so a long lon/lat edge and its clipped part would
 	// bend differently.
-	lake := waterPolygon{
+	lake := ringPolygon{
 		outer: densify([][2]float64{{0.6, 0.1}, {3, 0.1}, {3, 0.9}, {0.6, 0.9}, {0.6, 0.7}, {2, 0.7}, {2, 0.3}, {0.6, 0.3}, {0.6, 0.1}}),
 		holes: [][][2]float64{densify([][2]float64{{0.8, 0.75}, {1.2, 0.75}, {1.2, 0.85}, {0.8, 0.85}, {0.8, 0.75}})},
 	}
-	clipped := clipWaterToBBox(context.Background(), []waterPolygon{lake}, bbox)
+	clipped := clipWaterToBBox(context.Background(), []ringPolygon{lake}, bbox)
 	if len(clipped) != 1 || len(clipped[0].holes) != 1 {
 		t.Fatalf("clipped = %+v, want the lake and its island cut at the padded bbox", clipped)
 	}
@@ -86,7 +86,7 @@ func TestClipWaterToBBox_SubtractUnchanged(t *testing.T) {
 		}
 	}
 
-	full, fullArea := subtractArea(t, boundary, mustGeoJSON(t)(polysToMultiPolygonGeoJSON([]waterPolygon{lake})))
+	full, fullArea := subtractArea(t, boundary, mustGeoJSON(t)(polysToMultiPolygonGeoJSON([]ringPolygon{lake})))
 	cut, cutArea := subtractArea(t, boundary, mustGeoJSON(t)(polysToMultiPolygonGeoJSON(clipped)))
 	if math.Abs(fullArea-cutArea) > 1e-6*fullArea {
 		t.Errorf("stripped area %.3f with the clip, %.3f without", cutArea, fullArea)
@@ -97,8 +97,8 @@ func TestClipWaterToBBox_SubtractUnchanged(t *testing.T) {
 	}
 
 	// A polygon inside the padded bbox is untouched.
-	small := waterPolygon{outer: [][2]float64{{0.2, 0.2}, {0.4, 0.2}, {0.4, 0.4}, {0.2, 0.4}, {0.2, 0.2}}}
-	if got := clipWaterToBBox(context.Background(), []waterPolygon{small}, bbox); len(got) != 1 || &got[0].outer[0] != &small.outer[0] {
+	small := ringPolygon{outer: [][2]float64{{0.2, 0.2}, {0.4, 0.2}, {0.4, 0.4}, {0.2, 0.4}, {0.2, 0.2}}}
+	if got := clipWaterToBBox(context.Background(), []ringPolygon{small}, bbox); len(got) != 1 || &got[0].outer[0] != &small.outer[0] {
 		t.Errorf("an inside polygon was rewritten: %+v", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestClipWaterToBBox_SubtractUnchanged(t *testing.T) {
 // greatLake is a CW ring of n vertices about 4°×3° wide with a jittered
 // shore, the size of a Great Lake relation, east of a city on its west
 // shore at (-88.3, 43.0).
-func greatLake(n int) waterPolygon {
+func greatLake(n int) ringPolygon {
 	rng := rand.New(rand.NewPCG(9, 10))
 	ring := make([][2]float64, 0, n+1)
 	for i := range n {
@@ -114,7 +114,7 @@ func greatLake(n int) waterPolygon {
 		r := 1 + 0.1*math.Sin(37*a) + 0.002*rng.Float64()
 		ring = append(ring, [2]float64{-86.2 + 2.1*r*math.Cos(a), 43.0 + 1.5*r*math.Sin(a)})
 	}
-	return waterPolygon{outer: append(ring, ring[0])}
+	return ringPolygon{outer: append(ring, ring[0])}
 }
 
 // BenchmarkSubtract_500kVertexLake times the strip of a city on the shore
@@ -128,10 +128,10 @@ func BenchmarkSubtract_500kVertexLake(b *testing.B) {
 	boundary := `{"type":"Polygon","coordinates":[[[-88.4,42.9],[-88.2,42.9],[-88.2,43.1],[-88.4,43.1],[-88.4,42.9]]]}`
 	for _, c := range []struct {
 		name  string
-		polys []waterPolygon
+		polys []ringPolygon
 	}{
-		{"clipped", clipWaterToBBox(context.Background(), []waterPolygon{lake}, bbox)},
-		{"unclipped", []waterPolygon{lake}},
+		{"clipped", clipWaterToBBox(context.Background(), []ringPolygon{lake}, bbox)},
+		{"unclipped", []ringPolygon{lake}},
 	} {
 		water := mustGeoJSON(b)(polysToMultiPolygonGeoJSON(c.polys))
 		b.Run(c.name, func(b *testing.B) {
@@ -160,7 +160,7 @@ func TestAssembleWater_CityOnAnIslandOfALakeHasNoWater(t *testing.T) {
 	if err != nil || water != "" {
 		t.Errorf("water = %q, err = %v; want no water", water, err)
 	}
-	if !waterless(waterPolygon{outer: [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 0}}, holes: [][][2]float64{{{0, 0}, {1, 0}, {1, 1}, {0, 0}}}}) {
+	if !waterless(ringPolygon{outer: [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 0}}, holes: [][][2]float64{{{0, 0}, {1, 0}, {1, 1}, {0, 0}}}}) {
 		t.Error("a polygon whose hole is its outer has water")
 	}
 }
@@ -170,14 +170,14 @@ func TestAssembleWater_CityOnAnIslandOfALakeHasNoWater(t *testing.T) {
 // otherwise outweigh the clipped outer and drop the lake as waterless (Lake
 // Champlain's big islands, miles north of Burlington).
 func TestClipWaterToBBox_FarIslandsDoNotEmptyTheLake(t *testing.T) {
-	lake := waterPolygon{
+	lake := ringPolygon{
 		outer: [][2]float64{{-1, -1}, {-1, 20}, {20, 20}, {20, -1}, {-1, -1}},
 		holes: [][][2]float64{
 			{{5, 5}, {5, 15}, {15, 15}, {15, 5}, {5, 5}},                 // far island, larger than the clipped lake
 			{{0.4, 0.4}, {0.4, 0.6}, {0.6, 0.6}, {0.6, 0.4}, {0.4, 0.4}}, // island in the bbox
 		},
 	}
-	got := clipWaterToBBox(context.Background(), []waterPolygon{lake}, [4]float64{0, 0, 1, 1})
+	got := clipWaterToBBox(context.Background(), []ringPolygon{lake}, [4]float64{0, 0, 1, 1})
 	if len(got) != 1 || len(got[0].holes) != 1 || got[0].holes[0][0] != [2]float64{0.4, 0.4} {
 		t.Fatalf("clipped = %+v; want the lake kept with only the island inside the bbox", got)
 	}

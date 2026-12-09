@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/jcrussell/solvent-streets/internal/fsutil"
-	"github.com/jcrussell/solvent-streets/internal/ingest"
+	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/streetwidth"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -88,8 +88,8 @@ func runPolygons(ctx context.Context, opts *PolygonsOptions) error {
 	}
 	// The layer is an address someone typed: it is held to the rule every
 	// configured source is, a public https or http address.
-	if !ingest.AllowPrivateFromContext(ctx) {
-		if err := ingest.ValidatePublicHTTPURL(ctx, opts.Layer); err != nil {
+	if !httpio.AllowPrivateFromContext(ctx) {
+		if err := httpio.ValidatePublicHTTPURL(ctx, opts.Layer); err != nil {
 			return fmt.Errorf("--layer: %w", err)
 		}
 	}

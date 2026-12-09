@@ -100,7 +100,7 @@ func fetchCityBoundaryFromRelation(ctx context.Context, client *http.Client, bas
 	// relationToPolygons reuses the same stitching pipeline as water
 	// (water.go), minus the water-specific acceptWaterPolygon filter
 	// — admin boundaries can legitimately cover the full query bbox.
-	// The returned waterPolygon type is a shared shape (outer +
+	// The returned ringPolygon type is a shared shape (outer +
 	// holes); the name is a historical artifact, not water-specific.
 	// Admin boundaries use the bidirectional stitcher with tolerant closure:
 	// member ways are often inconsistently oriented and have sub-~100 m
@@ -144,7 +144,7 @@ func memberBBoxSpanDeg(members []overpassRelationMember) float64 {
 // outerBBoxSpanDeg returns the larger of the lon/lat dimensions of
 // the bbox enclosing all outer rings, in degrees. Used as the input
 // to the boundaryRelationMaxSpanDeg footgun gate.
-func outerBBoxSpanDeg(polys []waterPolygon) float64 {
+func outerBBoxSpanDeg(polys []ringPolygon) float64 {
 	e := geo.NewExtent()
 	for _, p := range polys {
 		for _, c := range p.outer {

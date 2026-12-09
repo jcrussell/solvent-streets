@@ -22,6 +22,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/ingest"
 	"github.com/jcrussell/solvent-streets/internal/paths"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
@@ -313,7 +314,7 @@ func TestHttpClientFactory_DefersConstructionUntilCalled(t *testing.T) {
 // short-circuit the User-Agent and retry middlewares.
 // We do not walk the whole chain here — that belongs in the ingest package's
 // transport tests — but the outer assertion guards against a refactor that
-// re-orders the wrappers (e.g. ingest.NewTransport(cache.NewTransport(...))).
+// re-orders the wrappers (e.g. httpio.NewTransport(cache.NewTransport(...))).
 func TestHttpClientFactory_TransportChainIsCacheWrapped(t *testing.T) {
 	f := newTestFactoryForHTTP(t)
 
@@ -373,7 +374,7 @@ func TestNew_DoesNotLoadConfigEagerly(t *testing.T) {
 }
 
 // TestHttpClient_RejectsRedirectToPrivate pins the redirect-layer SSRF
-// guard: the per-call validatePublicHTTPURL only
+// guard: the per-call httpio.ValidatePublicHTTPURL only
 // checks the INITIAL URL, so a 302 to a loopback/link-local/RFC1918 host
 // must be blocked by the client's CheckRedirect re-validation. We drive
 // CheckRedirect directly (it is what the stdlib invokes on each hop),
@@ -397,7 +398,7 @@ func TestHttpClient_RejectsRedirectToPrivate(t *testing.T) {
 	}
 
 	// With AllowPrivate on the context, the same target is permitted.
-	allowed := target.WithContext(ingest.WithAllowPrivate(context.Background()))
+	allowed := target.WithContext(httpio.WithAllowPrivate(context.Background()))
 	if err := client.CheckRedirect(allowed, nil); err != nil {
 		t.Errorf("AllowPrivate context should permit private redirect, got: %v", err)
 	}
@@ -697,7 +698,7 @@ func TestOverpassHeaderTimeout_NotRetried(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 
-	client := &http.Client{Transport: ingest.NewTransport(&headerTimeoutIsFinal{inner: newTransport(100 * time.Millisecond)})}
+	client := &http.Client{Transport: httpio.NewTransport(&headerTimeoutIsFinal{inner: newTransport(100 * time.Millisecond)})}
 	_, err := client.Get(srv.URL)
 	if err == nil {
 		t.Fatal("request succeeded; want a header timeout")
@@ -763,7 +764,7 @@ func TestHttpClient_RefusesHTTPSDowngradeRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HttpClient: %v", err)
 	}
-	ctx := ingest.WithAllowPrivate(context.Background())
+	ctx := httpio.WithAllowPrivate(context.Background())
 	req := func(u string) *http.Request {
 		r, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		return r
@@ -795,7 +796,7 @@ func TestUncachedHttpClient_KeepsTheClientsRulesWithoutTheCache(t *testing.T) {
 	if got := fmt.Sprintf("%T", client.Transport); got == "*cache.CachingTransport" || client.Timeout != 0 {
 		t.Errorf("transport %s, timeout %v; want no disk cache and no client-wide timeout", got, client.Timeout)
 	}
-	ctx := ingest.WithAllowPrivate(context.Background())
+	ctx := httpio.WithAllowPrivate(context.Background())
 	req := func(u string) *http.Request {
 		r, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		return r
@@ -839,11 +840,11 @@ func TestNewTransport_RefusesPrivateDial(t *testing.T) {
 
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
 	_, err := client.Do(req)
-	if _, ok := errors.AsType[*ingest.BlockedAddressError](err); !ok {
+	if _, ok := errors.AsType[*httpio.BlockedAddressError](err); !ok {
 		t.Fatalf("dial to loopback = %v, want a BlockedAddressError", err)
 	}
 
-	req, _ = http.NewRequestWithContext(ingest.WithAllowPrivate(context.Background()), http.MethodGet, srv.URL, nil)
+	req, _ = http.NewRequestWithContext(httpio.WithAllowPrivate(context.Background()), http.MethodGet, srv.URL, nil)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("AllowPrivate dial to loopback: %v", err)

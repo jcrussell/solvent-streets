@@ -1,4 +1,4 @@
-package ingest
+package httpio
 
 import (
 	"bytes"
@@ -21,8 +21,8 @@ import (
 
 // testRetryConfig backs off from 1 ms, so a retry test waits milliseconds,
 // not the production one-second base.
-func testRetryConfig(maxRetries int) RetryConfig {
-	return RetryConfig{MaxRetries: maxRetries, MaxBackoff: 30 * time.Second, BaseBackoff: time.Millisecond}
+func testRetryConfig(maxRetries int) retryConfig {
+	return retryConfig{MaxRetries: maxRetries, MaxBackoff: 30 * time.Second, BaseBackoff: time.Millisecond}
 }
 
 // seqServer is the replacement for gock/httpmock-style
@@ -173,8 +173,8 @@ func TestFormatUserAgent_ContractFormat(t *testing.T) {
 // build.* vars can be reassigned at runtime in tests, but the cached UA must
 // not observe the change.
 func TestUserAgent_CachedAcrossCalls(t *testing.T) {
-	first := UserAgent()
-	second := UserAgent()
+	first := userAgent()
+	second := userAgent()
 	if first != second {
 		t.Errorf("UserAgent not cached across calls: %q vs %q", first, second)
 	}
@@ -231,7 +231,7 @@ func TestUserAgentTransport_SetsHeaderOnEveryRequest(t *testing.T) {
 	if len(headers) != 3 {
 		t.Fatalf("expected 3 recorded requests, got %d", len(headers))
 	}
-	want := UserAgent()
+	want := userAgent()
 	for i, h := range headers {
 		if got := h.Get("User-Agent"); got != want {
 			t.Errorf("request %d: User-Agent = %q; want %q", i, got, want)
@@ -260,7 +260,7 @@ func TestUserAgentTransport_ClonesRequest(t *testing.T) {
 func TestRetryTransport_NoRetryOn200(t *testing.T) {
 	srv := newSeqServer(t, seqResponse{status: 200, body: "ok"})
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(2))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(2))
 
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", srv.URL, nil)
 	resp, err := transport.RoundTrip(req)
@@ -283,7 +283,7 @@ func TestRetryTransport_RetriesOn500(t *testing.T) {
 	)
 
 	// maxRetries=1 means 2 total attempts (initial + 1 retry)
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(1))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(1))
 
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", srv.URL, nil)
 	resp, err := transport.RoundTrip(req)
@@ -308,7 +308,7 @@ func TestRetryTransport_NotifiesEachRetry(t *testing.T) {
 		seqResponse{status: 502, body: "busy"},
 		seqResponse{status: 200, body: "ok"},
 	)
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(3))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(3))
 	var notices []RetryNotice
 	ctx := WithRetryNotifier(context.Background(), func(n RetryNotice) { notices = append(notices, n) })
 	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL, nil)
@@ -334,7 +334,7 @@ func TestRetryTransport_RetriesOn429(t *testing.T) {
 		seqResponse{status: 200, body: "ok"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(1))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(1))
 
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", srv.URL, nil)
 	resp, err := transport.RoundTrip(req)
@@ -353,7 +353,7 @@ func TestRetryTransport_RetriesOn429(t *testing.T) {
 func TestRetryTransport_NoRetryOn400(t *testing.T) {
 	srv := newSeqServer(t, seqResponse{status: 400, body: "bad request"})
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(2))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(2))
 
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", srv.URL, nil)
 	resp, err := transport.RoundTrip(req)
@@ -375,7 +375,7 @@ func TestRetryTransport_ReturnsLastResponseOnExhaustion(t *testing.T) {
 		seqResponse{status: 500, body: "error"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(1))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(1))
 
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", srv.URL, nil)
 	resp, err := transport.RoundTrip(req)
@@ -402,7 +402,7 @@ func TestRetryTransport_DoesNotMutateCallerRequest(t *testing.T) {
 		seqResponse{status: 200, body: "ok"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(2))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(2))
 
 	payload := []byte("hello world")
 	ctx := AllowRetry(context.Background())
@@ -436,7 +436,7 @@ func TestRetryTransport_RespectsContextCancellation(t *testing.T) {
 	// Server always returns 503 so the retry loop always backs off.
 	srv := newSeqServer(t, seqResponse{status: 503, body: "unavailable"})
 
-	transport := RetryTransport(http.DefaultTransport, RetryConfig{MaxRetries: 5, MaxBackoff: 10 * time.Second})
+	transport := withRetry(http.DefaultTransport, retryConfig{MaxRetries: 5, MaxBackoff: 10 * time.Second})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL, nil)
@@ -598,7 +598,7 @@ func (e *erroringRT) RoundTrip(_ *http.Request) (*http.Response, error) {
 // (e.g. a missing call to shouldRetry on the err path) will fail here.
 func TestRetryTransport_RetriesOnRetryableTransportErr(t *testing.T) {
 	inner := &erroringRT{err: syscall.ECONNRESET}
-	transport := RetryTransport(inner, testRetryConfig(2))
+	transport := withRetry(inner, testRetryConfig(2))
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", "http://example.com", nil)
 	resp, err := transport.RoundTrip(req)
 	if resp != nil && resp.Body != nil {
@@ -617,7 +617,7 @@ func TestRetryTransport_RetriesOnRetryableTransportErr(t *testing.T) {
 // retried (it would just hit the same dead ctx every iteration).
 func TestRetryTransport_NoRetryOnContextErr(t *testing.T) {
 	inner := &erroringRT{err: context.Canceled}
-	transport := RetryTransport(inner, testRetryConfig(3))
+	transport := withRetry(inner, testRetryConfig(3))
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", "http://example.com", nil)
 	_, err := transport.RoundTrip(req)
 	if !errors.Is(err, context.Canceled) {
@@ -640,7 +640,7 @@ func TestRetryTransport_IdempotentMethodsRetryByDefault(t *testing.T) {
 				seqResponse{status: 200, body: "ok"},
 			)
 
-			transport := RetryTransport(http.DefaultTransport, testRetryConfig(1))
+			transport := withRetry(http.DefaultTransport, testRetryConfig(1))
 			req, _ := http.NewRequestWithContext(context.Background(), method, srv.URL, nil)
 			resp, err := transport.RoundTrip(req)
 			if err != nil {
@@ -664,7 +664,7 @@ func TestRetryTransport_PostNotRetriedByDefault(t *testing.T) {
 		seqResponse{status: 200, body: "ok"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(2))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(2))
 	req, _ := http.NewRequestWithContext(context.Background(), "POST", srv.URL, strings.NewReader("body"))
 	resp, err := transport.RoundTrip(req)
 	if err != nil {
@@ -688,7 +688,7 @@ func TestRetryTransport_PostRetriedWithAllowRetry(t *testing.T) {
 		seqResponse{status: 200, body: "ok"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(1))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(1))
 	ctx := AllowRetry(context.Background())
 	req, _ := http.NewRequestWithContext(ctx, "POST", srv.URL, strings.NewReader("body"))
 	resp, err := transport.RoundTrip(req)
@@ -709,7 +709,7 @@ func TestRetryTransport_PostRetriedWithAllowRetry(t *testing.T) {
 func TestRetryTransport_PatchNotRetriedByDefault(t *testing.T) {
 	srv := newSeqServer(t, seqResponse{status: 503, body: "unavailable"})
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(2))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(2))
 	req, _ := http.NewRequestWithContext(context.Background(), "PATCH", srv.URL, strings.NewReader("body"))
 	resp, err := transport.RoundTrip(req)
 	if err != nil {
@@ -740,7 +740,7 @@ func TestRetryTransport_NoRetryWhenBodyUnreplayable(t *testing.T) {
 		seqResponse{status: 200, body: "ok"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(2))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(2))
 
 	// Construct manually so GetBody stays nil (NewRequestWithContext
 	// would auto-populate it for *bytes.Reader / *strings.Reader).
@@ -775,7 +775,7 @@ func TestRetryTransport_RetriesWithReplayableBody(t *testing.T) {
 		seqResponse{status: 200, body: "ok"},
 	)
 
-	transport := RetryTransport(http.DefaultTransport, testRetryConfig(1))
+	transport := withRetry(http.DefaultTransport, testRetryConfig(1))
 	ctx := AllowRetry(context.Background())
 	req, _ := http.NewRequestWithContext(ctx, "POST", srv.URL, bytes.NewReader([]byte("hello")))
 	resp, err := transport.RoundTrip(req)
@@ -859,7 +859,7 @@ func TestParseRetryAfter_HTTPDate(t *testing.T) {
 // base * 2^attempt with no jitter) would synchronize retry waves across
 // clients, which full jitter exists to prevent.
 func TestBackoffWait_FullJitterInRange(t *testing.T) {
-	cfg := RetryConfig{MaxRetries: 4, MaxBackoff: 60 * time.Second}
+	cfg := retryConfig{MaxRetries: 4, MaxBackoff: 60 * time.Second}
 	tr := &retryTransport{cfg: cfg}
 
 	for attempt := range cfg.MaxRetries {
@@ -886,7 +886,7 @@ func TestBackoffWait_FullJitterInRange(t *testing.T) {
 // server's rate-limit hint is authoritative), and the result is clamped
 // to MaxBackoff so a hostile server cannot pin the client for hours.
 func TestBackoffWait_RetryAfterOverridesAndIsCapped(t *testing.T) {
-	cfg := RetryConfig{MaxRetries: 3, MaxBackoff: 5 * time.Second, UseRetryAfter: true}
+	cfg := retryConfig{MaxRetries: 3, MaxBackoff: 5 * time.Second, UseRetryAfter: true}
 	tr := &retryTransport{cfg: cfg}
 
 	resp := &http.Response{Header: http.Header{"Retry-After": []string{"60"}}}
@@ -899,7 +899,7 @@ func TestBackoffWait_RetryAfterOverridesAndIsCapped(t *testing.T) {
 // TestBackoffWait_RetryAfterIgnoredWhenDisabled — UseRetryAfter=false means
 // the server's hint is ignored and the jittered window is used as-is.
 func TestBackoffWait_RetryAfterIgnoredWhenDisabled(t *testing.T) {
-	cfg := RetryConfig{MaxRetries: 3, MaxBackoff: 60 * time.Second, UseRetryAfter: false}
+	cfg := retryConfig{MaxRetries: 3, MaxBackoff: 60 * time.Second, UseRetryAfter: false}
 	tr := &retryTransport{cfg: cfg}
 
 	resp := &http.Response{Header: http.Header{"Retry-After": []string{"30"}}}
@@ -913,7 +913,7 @@ func TestBackoffWait_RetryAfterIgnoredWhenDisabled(t *testing.T) {
 // TestBackoffWait_BaseBackoffSetsTheWindow: BaseBackoff replaces the
 // one-second base, and the window still doubles per attempt.
 func TestBackoffWait_BaseBackoffSetsTheWindow(t *testing.T) {
-	tr := &retryTransport{cfg: RetryConfig{MaxRetries: 3, MaxBackoff: time.Second, BaseBackoff: 10 * time.Millisecond}}
+	tr := &retryTransport{cfg: retryConfig{MaxRetries: 3, MaxBackoff: time.Second, BaseBackoff: 10 * time.Millisecond}}
 	for attempt, exp := range []time.Duration{10 * time.Millisecond, 20 * time.Millisecond, 40 * time.Millisecond} {
 		for range 100 {
 			if w := tr.backoffWait(attempt, nil); w < 0 || w >= exp {
@@ -962,7 +962,7 @@ func TestNewTransport_ChainAppliesUserAgentAndRetries(t *testing.T) {
 	if len(headers) != 2 {
 		t.Fatalf("expected 2 attempts (1 retry on 500), got %d", len(headers))
 	}
-	wantUA := UserAgent()
+	wantUA := userAgent()
 	for i, h := range headers {
 		if got := h.Get("User-Agent"); got != wantUA {
 			t.Errorf("attempt %d: User-Agent=%q, want %q", i, got, wantUA)
@@ -974,7 +974,7 @@ func TestNewTransport_ChainAppliesUserAgentAndRetries(t *testing.T) {
 // a NoRetry-wrapped timeout is not retried, yet still unwraps to the
 // original error.
 func TestNoRetry_IsFinalButKeepsTheCause(t *testing.T) {
-	cause := &url.Error{Op: "Post", URL: DefaultOverpassURL, Err: syscall.ECONNRESET}
+	cause := &url.Error{Op: "Post", URL: "https://example.test/api", Err: syscall.ECONNRESET}
 	if !isRetryableErr(cause) {
 		t.Fatal("precondition: ECONNRESET is retryable")
 	}
@@ -987,23 +987,5 @@ func TestNoRetry_IsFinalButKeepsTheCause(t *testing.T) {
 	}
 	if NoRetry(nil) != nil {
 		t.Error("NoRetry(nil) != nil")
-	}
-}
-
-// TestDefaultOverpassHost_MatchesEndpoint ties DefaultOverpassHost (which the
-// factory uses to pick the Overpass transport when no endpoint is configured)
-// to the default endpoint, and pins that endpoint's exact string: the HTTP
-// cache key hashes the request URL, so any change to it (even a trailing
-// slash) would orphan every cached Overpass response.
-func TestDefaultOverpassHost_MatchesEndpoint(t *testing.T) {
-	if DefaultOverpassURL != "https://overpass-api.de/api/interpreter" {
-		t.Errorf("DefaultOverpassURL = %q; changing it misses every cached Overpass response", DefaultOverpassURL)
-	}
-	u, err := url.Parse(DefaultOverpassURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if u.Hostname() != DefaultOverpassHost {
-		t.Errorf("DefaultOverpassURL host = %q, DefaultOverpassHost = %q", u.Hostname(), DefaultOverpassHost)
 	}
 }

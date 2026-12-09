@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/fsutil"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
@@ -322,14 +323,15 @@ func TestPrepareOutput_RemovesStaleTempFiles(t *testing.T) {
 	if _, err := runExport(t, dir, false, "a"); err != nil {
 		t.Fatal(err)
 	}
-	stale := "data/meta.json" + tempSuffix + "123"
-	foreign := map[string]string{"notes.txt" + tempSuffix + "9": "mine"}
-	writeFiles(t, dir, map[string]string{stale: "half", ManifestFileName + tempSuffix + "7": "half"})
+	temp := func(name, digits string) string { return strings.Replace(fsutil.TempPattern(name), "*", digits, 1) }
+	stale := temp("data/meta.json", "123")
+	foreign := map[string]string{temp("notes.txt", "9"): "mine"}
+	writeFiles(t, dir, map[string]string{stale: "half", temp(ManifestFileName, "7"): "half"})
 	writeFiles(t, dir, foreign)
 	if err := New(manifestTestEntries(&config.Config{}, "a"), &config.Config{}, dir, "metric", testAssets(t)).PrepareOutput(true); err != nil {
 		t.Fatal(err)
 	}
-	for _, rel := range []string{stale, ManifestFileName + tempSuffix + "7"} {
+	for _, rel := range []string{stale, temp(ManifestFileName, "7")} {
 		if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(rel))); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("stale temp file %s survived --clean (%v)", rel, err)
 		}

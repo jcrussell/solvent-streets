@@ -52,7 +52,7 @@ const (
 //
 // boundary is the unstripped city boundary, or nil; it only scopes the
 // land-side warning (waterFaces).
-func coastlineFaces(ctx context.Context, chains [][][2]float64, bbox [4]float64, probes *landProbeIndex, islands [][][2]float64, boundary []geo.LonLatPolygon) []waterPolygon {
+func coastlineFaces(ctx context.Context, chains [][][2]float64, bbox [4]float64, probes *landProbeIndex, islands [][][2]float64, boundary []geo.LonLatPolygon) []ringPolygon {
 	water, opens := coastlineSubChains(ctx, chains, bbox, probes, islands)
 	if len(opens) == 0 && len(islands) == 0 {
 		return water
@@ -69,7 +69,7 @@ func coastlineFaces(ctx context.Context, chains [][][2]float64, bbox [4]float64,
 
 // coastlineSubChains clips every chain to bbox: the lagoons (closed CW
 // rings) it accepts as water, and the open sub-chains that cut faces.
-func coastlineSubChains(ctx context.Context, chains [][][2]float64, bbox [4]float64, probes *landProbeIndex, islands [][][2]float64) (water []waterPolygon, opens [][][2]float64) {
+func coastlineSubChains(ctx context.Context, chains [][][2]float64, bbox [4]float64, probes *landProbeIndex, islands [][][2]float64) (water []ringPolygon, opens [][][2]float64) {
 	for _, chain := range chains {
 		for _, sub := range clipChainToBBox(startOutside(chain, bbox), bbox) {
 			switch {
@@ -90,8 +90,8 @@ func coastlineSubChains(ctx context.Context, chains [][][2]float64, bbox [4]floa
 // islands as holes, and returns the water ones (see the face
 // classification constants). A face's contrast is the most probes any face
 // across one of its coastlines holds.
-func waterFaces(ctx context.Context, faces []coastFace, opens [][][2]float64, probes *landProbeIndex, islands [][][2]float64, boundary []geo.LonLatPolygon) []waterPolygon {
-	parts := make([][]waterPolygon, len(faces))
+func waterFaces(ctx context.Context, faces []coastFace, opens [][][2]float64, probes *landProbeIndex, islands [][][2]float64, boundary []geo.LonLatPolygon) []ringPolygon {
+	parts := make([][]ringPolygon, len(faces))
 	hits := make([]int, len(faces))
 	for i, f := range faces {
 		parts[i] = faceWater(f, islands)
@@ -132,7 +132,7 @@ func waterFaces(ctx context.Context, faces []coastFace, opens [][][2]float64, pr
 		logs.From(ctx).Debug("water coastline: stripped a face its coastlines put on land",
 			"land_hits", hits[i], "coastlines", leftOf[i], "km2_in_boundary", inside, "at", fmt.Sprint(at))
 	}
-	var water []waterPolygon
+	var water []ringPolygon
 	for i := range faces {
 		switch h := hits[i]; {
 		case h <= probes.maxHits:
@@ -213,8 +213,8 @@ func zeroLength(sub [][2]float64) bool {
 
 // faceWater is a face as water polygons, each with the islands inside it as
 // further holes.
-func faceWater(f coastFace, islands [][][2]float64) []waterPolygon {
-	out := make([]waterPolygon, 0, len(f.polys))
+func faceWater(f coastFace, islands [][][2]float64) []ringPolygon {
+	out := make([]ringPolygon, 0, len(f.polys))
 	for _, p := range f.polys {
 		w := withIslands(p[0], islands)
 		w.holes = append(append([][][2]float64{}, p[1:]...), w.holes...)
@@ -271,13 +271,11 @@ func startOutside(chain [][2]float64, bbox [4]float64) [][2]float64 {
 	return chain
 }
 
-func facesArea(parts []waterPolygon) float64 {
+func facesArea(parts []ringPolygon) float64 {
 	var a float64
 	for _, p := range parts {
-		a += math.Abs(ringSignedArea(p.outer))
-		for _, h := range p.holes {
-			a -= math.Abs(ringSignedArea(h))
-		}
+		outer, holes := p.areas()
+		a += outer - holes
 	}
 	return a
 }

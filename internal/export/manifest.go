@@ -6,12 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math/rand/v2"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/fsutil"
@@ -228,24 +226,6 @@ func (e *Exporter) plannedPaths() []string {
 	return paths
 }
 
-// tempSuffix starts the name of the temp file writeAtomic writes beside its
-// target: "<name>.tmp-<digits>", fsutil.WriteFile's shape (fsutil.TempPattern).
-var tempSuffix = strings.TrimSuffix(fsutil.TempPattern(""), "*")
-
-// tempOf reports the file a temp file name stands in for: "a.json" for
-// "a.json.tmp-123".
-func tempOf(name string) (string, bool) {
-	i := strings.LastIndex(name, tempSuffix)
-	if i <= 0 {
-		return "", false
-	}
-	digits := name[i+len(tempSuffix):]
-	if digits == "" || strings.Trim(digits, "0123456789") != "" {
-		return "", false
-	}
-	return name[:i], true
-}
-
 // removeListed removes, under root, the files a checked manifest lists (a
 // symlink is removed, never followed) and the temp files an interrupted write
 // of one left, then each directory those paths imply once it is empty,
@@ -319,7 +299,7 @@ func removeTemps(root *os.Root, dir string, names map[string]bool) error {
 		return nil //nolint:nilerr // best-effort, as for a directory already gone
 	}
 	for _, ent := range entries {
-		if base, ok := tempOf(ent.Name()); ok && names[base] && ent.Type().IsRegular() {
+		if base, ok := fsutil.TempTarget(ent.Name()); ok && names[base] && ent.Type().IsRegular() {
 			rel := path.Join(dir, ent.Name())
 			if err := root.Remove(filepath.FromSlash(rel)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("clean %s: %w", rel, err)
@@ -329,64 +309,16 @@ func removeTemps(root *os.Root, dir string, names map[string]bool) error {
 	return nil
 }
 
-// writeAtomic writes data to rel under root: a temp file beside it, fsync,
-// rename, then an fsync of the directory, as fsutil.WriteFile does, but every
-// step through root, so no symlink can take the write outside it.
+// writeAtomic writes data to rel under root (fsutil.WriteFileIn), making
+// rel's directory first.
 func writeAtomic(root *os.Root, rel string, data []byte) error {
 	name := filepath.FromSlash(rel)
-	dir := filepath.Dir(name)
-	if dir != "." {
+	if dir := filepath.Dir(name); dir != "." {
 		if err := root.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
 	}
-	var (
-		tmp string
-		f   *os.File
-		err error
-	)
-	for range 100 {
-		tmp = name + tempSuffix + strconv.FormatUint(rand.Uint64N(1e10), 10) //nolint:gosec // O_EXCL settles a clash; the name need not be unguessable
-		f, err = root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if !errors.Is(err, fs.ErrExist) {
-			break
-		}
-	}
-	if err != nil {
-		return fmt.Errorf("create temp file for %s: %w", rel, err)
-	}
-	cleanup := func() { _ = root.Remove(tmp) }
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		cleanup()
-		return fmt.Errorf("write %s: %w", rel, err)
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		cleanup()
-		return fmt.Errorf("sync %s: %w", rel, err)
-	}
-	if err := f.Close(); err != nil {
-		cleanup()
-		return fmt.Errorf("close %s: %w", rel, err)
-	}
-	if err := root.Rename(tmp, name); err != nil {
-		cleanup()
-		return fmt.Errorf("rename %s: %w", rel, err)
-	}
-	return syncRootDir(root, dir)
-}
-
-// syncRootDir fsyncs dir under root so a rename into it survives a power
-// failure. A failure to sync is not reported: some filesystems refuse fsync
-// on a directory (fsutil.WriteFile's rule).
-func syncRootDir(root *os.Root, dir string) error {
-	d, err := root.Open(dir)
-	if err != nil {
-		return fmt.Errorf("open %s to sync it: %w", dir, err)
-	}
-	_ = d.Sync()
-	return d.Close()
+	return fsutil.WriteFileIn(root, name, data, 0o644)
 }
 
 // siteWriter writes the files of one export and keeps its manifest: each

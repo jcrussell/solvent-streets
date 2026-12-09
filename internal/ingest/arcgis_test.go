@@ -896,7 +896,7 @@ func TestParseArcGISPage_SingleParseDerivesAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := arcgisErrorMessageFromPage(page); ok {
+	if _, ok := page.Error.Summary(); ok {
 		t.Error("valid FeatureCollection should not be an error envelope")
 	}
 	features, rawIDs := rowsFromArcGISPage(context.Background(), page, "OBJECTID", "arcgis", 0)
@@ -913,7 +913,7 @@ func TestParseArcGISPage_SingleParseDerivesAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg, ok := arcgisErrorMessageFromPage(errPage)
+	msg, ok := errPage.Error.Summary()
 	if !ok || !strings.Contains(msg, "498") {
 		t.Errorf("expected error envelope message with code 498, got ok=%v msg=%q", ok, msg)
 	}

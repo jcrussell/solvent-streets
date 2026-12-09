@@ -14,7 +14,6 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/resource"
-	"github.com/jcrussell/solvent-streets/internal/textutil"
 )
 
 // DefaultOverpassURL is the Overpass interpreter queries go to when the
@@ -232,21 +231,30 @@ type overpassElement struct {
 	Members  []overpassRelationMember `json:"members,omitempty"`
 }
 
-func parseOverpassResponse(ctx context.Context, data []byte, resourceType resource.Type) ([]db.Feature, error) {
+// decodeOverpass unmarshals an Overpass response body into its elements. A
+// body that does not parse wraps errOverpassParse, and a server truncation
+// remark (runtime timeout / OOM) errOverpassTruncated, so isParseError
+// matches both.
+func decodeOverpass(data []byte) ([]overpassElement, error) {
 	var resp overpassResponse
 	if err := json.Unmarshal(data, &resp); err != nil {
-		// Wrap both the sentinel (so isParseError matches via errors.Is) and
-		// the underlying error. errOverpassParse.Error() is "parse overpass
-		// json", so the rendered message is unchanged from before.
 		return nil, fmt.Errorf("%w: %w", errOverpassParse, err)
 	}
 	if remarkIndicatesTruncation(resp.Remark) {
 		return nil, fmt.Errorf("overpass remark %q: %w", strings.TrimSpace(resp.Remark), errOverpassTruncated)
 	}
+	return resp.Elements, nil
+}
+
+func parseOverpassResponse(ctx context.Context, data []byte, resourceType resource.Type) ([]db.Feature, error) {
+	elements, err := decodeOverpass(data)
+	if err != nil {
+		return nil, err
+	}
 
 	// Build node index for resolving way geometries
 	nodes := make(map[int64][2]float64)
-	for _, e := range resp.Elements {
+	for _, e := range elements {
 		if e.Type == "node" {
 			nodes[e.ID] = [2]float64{e.Lon, e.Lat}
 		}
@@ -257,11 +265,11 @@ func parseOverpassResponse(ctx context.Context, data []byte, resourceType resour
 	// a fire station is a point of service, not a surface. Pavement types
 	// keep their line/polygon handling below and never see nodes.
 	if resourceType.IsFacility() {
-		return parseFacilityElements(ctx, resp.Elements, nodes, resourceType), nil
+		return parseFacilityElements(ctx, elements, nodes, resourceType), nil
 	}
 
 	var features []db.Feature
-	for _, e := range resp.Elements {
+	for _, e := range elements {
 		switch e.Type {
 		case elementWay:
 			if f, ok := buildFeatureFromWay(e, nodes, resourceType); ok {
@@ -293,6 +301,20 @@ func featureName(tags map[string]string) string {
 	return ""
 }
 
+// osmFeature is the stored feature for OSM element e of the given kind (way,
+// relation or node), with geometry geojson: its id is osm:<kind>:<id>.
+func osmFeature(kind string, e overpassElement, resourceType resource.Type, geojson string) db.Feature {
+	return db.Feature{
+		ID:           fmt.Sprintf("osm:%s:%d", kind, e.ID),
+		ResourceType: resourceType,
+		Name:         featureName(e.Tags),
+		Tags:         e.Tags,
+		GeometryJSON: geojson,
+		SourceAPI:    resource.SourceOverpass,
+		FetchedAt:    time.Now(),
+	}
+}
+
 func buildFeatureFromWay(e overpassElement, nodes map[int64][2]float64, resourceType resource.Type) (db.Feature, bool) {
 	coords := resolveWayCoords(e, nodes)
 	if len(coords) < 2 {
@@ -317,15 +339,7 @@ func buildFeatureFromWay(e overpassElement, nodes map[int64][2]float64, resource
 		return db.Feature{}, false
 	}
 
-	return db.Feature{
-		ID:           fmt.Sprintf("osm:way:%d", e.ID),
-		ResourceType: resourceType,
-		Name:         featureName(e.Tags),
-		Tags:         e.Tags,
-		GeometryJSON: geojson,
-		SourceAPI:    resource.SourceOverpass,
-		FetchedAt:    time.Now(),
-	}, true
+	return osmFeature("way", e, resourceType, geojson), true
 }
 
 // buildFeatureFromRelation converts a multipolygon relation into a single
@@ -343,15 +357,7 @@ func buildFeatureFromRelation(ctx context.Context, e overpassElement, resourceTy
 		return db.Feature{}, false
 	}
 
-	return db.Feature{
-		ID:           fmt.Sprintf("osm:relation:%d", e.ID),
-		ResourceType: resourceType,
-		Name:         featureName(e.Tags),
-		Tags:         e.Tags,
-		GeometryJSON: geojson,
-		SourceAPI:    resource.SourceOverpass,
-		FetchedAt:    time.Now(),
-	}, true
+	return osmFeature("relation", e, resourceType, geojson), true
 }
 
 // parseFacilityElements turns each tagged element into a Point feature: a
@@ -369,15 +375,7 @@ func parseFacilityElements(ctx context.Context, elements []overpassElement, node
 		if err != nil {
 			continue
 		}
-		features = append(features, db.Feature{
-			ID:           fmt.Sprintf("osm:%s:%d", e.Type, e.ID),
-			ResourceType: resourceType,
-			Name:         featureName(e.Tags),
-			Tags:         e.Tags,
-			GeometryJSON: geojson,
-			SourceAPI:    resource.SourceOverpass,
-			FetchedAt:    time.Now(),
-		})
+		features = append(features, osmFeature(e.Type, e, resourceType, geojson))
 	}
 	return features
 }
@@ -447,15 +445,4 @@ func resolveWayCoords(e overpassElement, nodes map[int64][2]float64) [][2]float6
 		}
 	}
 	return coords
-}
-
-// errSnippetMaxLen bounds how much of an upstream error-response body is folded
-// into an error message — enough to be diagnostic without dumping a full page.
-const errSnippetMaxLen = 200
-
-// truncate clips s to errSnippetMaxLen runes for inclusion in an error
-// message, appending an ellipsis when it clips. Rune-safe: a byte-index cut
-// could split a multi-byte UTF-8 rune mid-sequence.
-func truncate(s string) string {
-	return textutil.TruncateRunes(s, errSnippetMaxLen, "...")
 }

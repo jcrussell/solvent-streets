@@ -1,8 +1,9 @@
-// Package httpio holds shared helpers for reading HTTP response bodies from
-// external services safely. It is deliberately dependency-free so both
-// internal/ingest and internal/cache can share one size cap and one
-// overflow-detecting read, instead of each inlining io.LimitReader (which
-// truncates silently) with its own copy of the limit.
+// Package httpio is the outbound HTTP layer every external fetch shares: the
+// client transport chain (user agent, retry with backoff), the SSRF guard that
+// keeps requests on public addresses, and size-capped body reads. One size cap
+// and one overflow-detecting read serve ingest, streetwidth and the disk cache,
+// instead of each inlining io.LimitReader (which truncates silently) with its
+// own copy of the limit.
 package httpio
 
 import (

@@ -22,7 +22,7 @@ func uaClient(srv *httptest.Server) *http.Client {
 	if inner == nil {
 		inner = http.DefaultTransport
 	}
-	c.Transport = UserAgentTransport(inner)
+	c.Transport = httpio.UserAgentTransport(inner)
 	return c
 }
 

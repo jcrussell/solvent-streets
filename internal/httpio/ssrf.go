@@ -1,4 +1,4 @@
-package ingest
+package httpio
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 // =====================================================
 //
 // Any outbound URL whose host is even partially operator- or
-// user-controlled MUST pass through validatePublicHTTPURL before the
+// user-controlled MUST pass through ValidatePublicHTTPURL before the
 // HTTP client touches it. The guard rejects loopback, link-local,
 // private (RFC1918), unspecified, and multicast addresses so a hostile
 // pvmt.toml cannot steer ingest at internal services
@@ -68,21 +68,14 @@ func AllowPrivateFromContext(ctx context.Context) bool {
 	return v
 }
 
-// ValidatePublicHTTPURL is the exported wrapper around the per-call SSRF
-// guard, used by the factory's client.CheckRedirect to re-validate each
-// redirect hop's destination. See the package design comment above.
-func ValidatePublicHTTPURL(ctx context.Context, urlStr string) error {
-	return validatePublicHTTPURL(ctx, urlStr)
-}
-
-// validatePublicHTTPURL rejects URLs whose resolved host is loopback,
+// ValidatePublicHTTPURL rejects URLs whose resolved host is loopback,
 // link-local, private, unspecified, or multicast. Defense-in-depth
 // against a shared hostile pvmt.toml steering ingest at internal
 // services (localhost, 169.254.169.254, RFC1918 ranges) —
 //
 // Resolution happens at call time; PublicDialer re-checks the address each
 // connection is actually made to, which closes the DNS-rebinding gap.
-func validatePublicHTTPURL(ctx context.Context, urlStr string) error {
+func ValidatePublicHTTPURL(ctx context.Context, urlStr string) error {
 	u, err := url.Parse(urlStr)
 	if err != nil {
 		return fmt.Errorf("parse url: %w", redact.Error(err))
@@ -225,7 +218,7 @@ func checkPublicAddr(addr netip.Addr, host string) error {
 
 // PublicDialer opens connections only to public addresses, checking the
 // address each connection is actually made to: the per-URL guard
-// (validatePublicHTTPURL) resolves the host before the fetch, and a DNS
+// (ValidatePublicHTTPURL) resolves the host before the fetch, and a DNS
 // answer that changes in between (rebinding) would otherwise reach whatever
 // the second answer names. It applies blockedKind's ranges to the dialed IP
 // and refuses with a BlockedAddressError. A request whose context carries

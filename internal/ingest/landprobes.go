@@ -303,7 +303,7 @@ func (l *landProbeIndex) RingHits(ring [][2]float64) int {
 // A probe that lands in a hole is geometrically NOT in the water
 // polygon — the hole represents a non-water region (typically a real
 // island within a lake), so the polygon doesn't claim that area.
-func (l *landProbeIndex) PolygonHits(p waterPolygon) int {
+func (l *landProbeIndex) PolygonHits(p ringPolygon) int {
 	pts := l.candidates(p.outer)
 	if len(pts) == 0 {
 		return 0

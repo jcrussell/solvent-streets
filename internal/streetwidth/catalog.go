@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/httpio"
+	"github.com/jcrussell/solvent-streets/internal/ingest"
 )
 
 // Raster is one source image of an imagery service's catalog: for NAIP, a
@@ -72,15 +73,7 @@ func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLa
 	if err != nil {
 		return nil, err
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("catalog %s: HTTP %d", address, resp.StatusCode)
-	}
-	body, err := httpio.ReadAllLimit(resp.Body, maxCatalogBytes)
+	body, err := httpio.Do(client, req, maxCatalogBytes)
 	if err != nil {
 		return nil, fmt.Errorf("catalog %s: %w", address, err)
 	}
@@ -88,9 +81,7 @@ func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLa
 	// exceededTransferLimit, attributes.Name, geometry.rings) by
 	// encoding/json's case-insensitive match.
 	var answer struct {
-		Error *struct {
-			Message string
-		}
+		Error                 *ingest.ArcGISError
 		ExceededTransferLimit bool
 		Features              []struct {
 			Attributes struct {
@@ -105,8 +96,8 @@ func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLa
 		return nil, fmt.Errorf("catalog %s: %w", address, err)
 	}
 	// ArcGIS reports a failed query in the body of an HTTP 200.
-	if answer.Error != nil {
-		return nil, fmt.Errorf("catalog %s: %s", address, answer.Error.Message)
+	if msg, ok := answer.Error.Summary(); ok {
+		return nil, fmt.Errorf("catalog %s: %s", address, msg)
 	}
 	if answer.ExceededTransferLimit {
 		return nil, fmt.Errorf("catalog %s: more rasters than one answer holds", address)

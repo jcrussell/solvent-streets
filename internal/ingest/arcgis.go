@@ -197,7 +197,7 @@ func (q *ArcGISQuery) idPrefix() string {
 // allowPrivateHint hints at allow_private_arcgis when err is the SSRF
 // guard's refusal (BlockedAddressError), the one opt-out ArcGIS has.
 func allowPrivateHint(err error) error {
-	if _, ok := errors.AsType[*BlockedAddressError](err); ok {
+	if _, ok := errors.AsType[*httpio.BlockedAddressError](err); ok {
 		return hint.With(err, "set allow_private_arcgis = true on this city if the endpoint is self-hosted on an internal network")
 	}
 	return err
@@ -207,7 +207,7 @@ func allowPrivateHint(err error) error {
 func (q *ArcGISQuery) FetchAll(ctx context.Context, client *http.Client) ([]ArcGISRow, error) {
 	endpoint := q.Endpoint
 	if !q.AllowPrivate {
-		if err := validatePublicHTTPURL(ctx, endpoint); err != nil {
+		if err := httpio.ValidatePublicHTTPURL(ctx, endpoint); err != nil {
 			return nil, allowPrivateHint(fmt.Errorf("arcgis endpoint: %w", redact.Error(err)))
 		}
 	} else {
@@ -215,7 +215,7 @@ func (q *ArcGISQuery) FetchAll(ctx context.Context, client *http.Client) ([]ArcG
 		// CheckRedirect (which re-validates every redirect hop) also
 		// permits private destinations for self-hosted endpoints. The
 		// stdlib propagates this context onto each redirect request.
-		ctx = WithAllowPrivate(ctx)
+		ctx = httpio.WithAllowPrivate(ctx)
 	}
 
 	var allRows []ArcGISRow
@@ -376,8 +376,8 @@ func classifyArcGISPage(rawCount, newRaw int, exceeded, flagPresent bool) pageOu
 // (<layer>?f=json) that pagination needs. MaxRecordCount is a pointer so
 // "the server omitted the field" is distinguishable from "the server said 0".
 type arcgisLayerMeta struct {
-	Error          *arcgisErrorEnvelope `json:"error"`
-	MaxRecordCount *int                 `json:"maxRecordCount"`
+	Error          *ArcGISError `json:"error"`
+	MaxRecordCount *int         `json:"maxRecordCount"`
 }
 
 // errNoLayerMetadata reports that the layer's maxRecordCount could not be
@@ -395,7 +395,7 @@ var errNoLayerMetadata = errors.New("layer metadata unavailable")
 //
 // The layer document lives at the query endpoint minus its /query suffix. Any
 // query string the endpoint carries (an arcgis_url with ?token=...) is
-// preserved, exactly as fetchPage does. No fresh validatePublicHTTPURL
+// preserved, exactly as fetchPage does. No fresh httpio.ValidatePublicHTTPURL
 // call: this is the same scheme and host Fetch already validated, and the
 // client-level CheckRedirect re-validates every redirect hop.
 func arcgisLayerMaxRecordCount(ctx context.Context, client *http.Client, endpoint string) (int, error) {
@@ -417,18 +417,9 @@ func arcgisLayerMaxRecordCount(ctx context.Context, client *http.Client, endpoin
 	if err != nil {
 		return 0, fmt.Errorf("%w: create request: %w", errNoLayerMetadata, err)
 	}
-	resp, err := client.Do(req)
+	body, err := httpio.Do(client, req, maxResponseBodyBytes)
 	if err != nil {
-		return 0, fmt.Errorf("%w: %w", errNoLayerMetadata, redact.Error(err))
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, err := httpio.ReadAllLimit(resp.Body, maxResponseBodyBytes)
-	if err != nil {
-		return 0, fmt.Errorf("%w: read response: %w", errNoLayerMetadata, err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("%w: %s returned %d: %s", errNoLayerMetadata, redact.URL(u.String()), resp.StatusCode, redact.String(truncate(string(body))))
+		return 0, fmt.Errorf("%w: %s: %w", errNoLayerMetadata, redact.URL(u.String()), err)
 	}
 
 	var meta arcgisLayerMeta
@@ -436,7 +427,7 @@ func arcgisLayerMaxRecordCount(ctx context.Context, client *http.Client, endpoin
 		return 0, fmt.Errorf("%w: parse json: %w", errNoLayerMetadata, err)
 	}
 	// ArcGIS returns service-level errors as HTTP 200 with an error envelope.
-	if msg, ok := arcgisErrorMessageFromEnvelope(meta.Error); ok {
+	if msg, ok := meta.Error.Summary(); ok {
 		return 0, fmt.Errorf("%w: %s", errNoLayerMetadata, msg)
 	}
 	if meta.MaxRecordCount == nil || *meta.MaxRecordCount <= 0 {
@@ -604,19 +595,9 @@ func (q *ArcGISQuery) fetchPage(ctx context.Context, client *http.Client, offset
 		return nil, nil, false, false, fmt.Errorf("create arcgis request: %w", err)
 	}
 
-	resp, err := client.Do(req)
+	body, err := httpio.Do(client, req, maxResponseBodyBytes)
 	if err != nil {
-		return nil, nil, false, false, allowPrivateHint(fmt.Errorf("arcgis request: %w", redact.Error(err)))
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, err := httpio.ReadAllLimit(resp.Body, maxResponseBodyBytes)
-	if err != nil {
-		return nil, nil, false, false, fmt.Errorf("read arcgis response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, nil, false, false, fmt.Errorf("arcgis %s returned %d: %s", redact.URL(endpoint), resp.StatusCode, redact.String(truncate(string(body))))
+		return nil, nil, false, false, allowPrivateHint(fmt.Errorf("arcgis %s: %w", redact.URL(endpoint), err))
 	}
 
 	// Parse the body exactly ONCE into a combined envelope that carries the
@@ -633,7 +614,7 @@ func (q *ArcGISQuery) fetchPage(ctx context.Context, client *http.Client, offset
 	// error envelope (e.g. stale layer path, retired service). Detect those
 	// up front so the caller sees the underlying message + endpoint instead
 	// of an empty feature list.
-	if msg, ok := arcgisErrorMessageFromPage(page); ok {
+	if msg, ok := page.Error.Summary(); ok {
 		return nil, nil, false, false, fmt.Errorf("arcgis %s: %s", redact.URL(endpoint), redact.String(msg))
 	}
 
@@ -642,11 +623,11 @@ func (q *ArcGISQuery) fetchPage(ctx context.Context, client *http.Client, offset
 	return rows, rawIDs, exceeded, present, nil
 }
 
-// arcgisErrorEnvelope is the {"error":{...}} object ArcGIS returns as an HTTP
-// 200 body for service-level failures (stale layer path, retired service, bad
-// orderByFields). Shared by arcgisPage and arcgisLayerMeta so both request
-// shapes detect it the same way.
-type arcgisErrorEnvelope struct {
+// ArcGISError is the {"error":{...}} object ArcGIS returns as an HTTP 200 body
+// for service-level failures (stale layer path, retired service, bad
+// orderByFields). Shared by arcgisPage, arcgisLayerMeta and the streetwidth
+// catalog query so every request shape detects and words it the same way.
+type ArcGISError struct {
 	Code    int      `json:"code"`
 	Message string   `json:"message"`
 	Details []string `json:"details"`
@@ -660,7 +641,7 @@ type arcgisErrorEnvelope struct {
 // three times. Pointer flag fields distinguish "present and false" from "absent"
 // (critical for pagination; see the loop in Fetch).
 type arcgisPage struct {
-	Error    *arcgisErrorEnvelope `json:"error"`
+	Error    *ArcGISError `json:"error"`
 	Features []struct {
 		Properties map[string]any  `json:"properties"`
 		Geometry   json.RawMessage `json:"geometry"`
@@ -703,22 +684,13 @@ func transferLimitFromPage(page arcgisPage) (exceeded, present bool) {
 	return false, false
 }
 
-// arcgisErrorMessageFromPage reports whether page is an ArcGIS error envelope of
-// the form {"error":{"code":N,"message":"..."}} and returns a human-readable
-// summary. Returns ok=false for any non-error response (including valid GeoJSON
-// FeatureCollections, which have no "error" key).
-func arcgisErrorMessageFromPage(page arcgisPage) (string, bool) {
-	return arcgisErrorMessageFromEnvelope(page.Error)
-}
-
-// arcgisErrorMessageFromEnvelope formats an error envelope, if there is one.
-// Split out so the layer-metadata request (which is not a page) reuses exactly
-// the same detection and wording.
-func arcgisErrorMessageFromEnvelope(e *arcgisErrorEnvelope) (string, bool) {
+// Summary formats the error, if there is one: ok is false for a nil receiver,
+// which is how a response without an "error" key decodes.
+func (e *ArcGISError) Summary() (msg string, ok bool) {
 	if e == nil {
 		return "", false
 	}
-	msg := e.Message
+	msg = e.Message
 	if msg == "" {
 		msg = "unknown error"
 	}

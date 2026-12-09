@@ -21,6 +21,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/internal/httpio"
 	ingestpkg "github.com/jcrussell/solvent-streets/internal/ingest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
@@ -802,7 +803,7 @@ func TestResolveBoundary_RelationErrorHintsAreClassSpecific(t *testing.T) {
 		},
 		{
 			name:            "SSRF refusal is not a network error",
-			fetchErr:        &url.Error{Op: "Get", URL: "https://x.example/", Err: &net.OpError{Op: "dial", Net: "tcp", Err: &ingestpkg.BlockedAddressError{Host: "x.example", Kind: "private"}}},
+			fetchErr:        &url.Error{Op: "Get", URL: "https://x.example/", Err: &net.OpError{Op: "dial", Net: "tcp", Err: &httpio.BlockedAddressError{Host: "x.example", Kind: "private"}}},
 			wantHintMissing: []string{"network connection"},
 		},
 		{

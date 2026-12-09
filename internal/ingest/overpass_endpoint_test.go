@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -90,5 +91,23 @@ func TestOverpassEndpoint_ThreadedToEveryCaller(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestDefaultOverpassHost_MatchesEndpoint ties DefaultOverpassHost (which the
+// factory uses to pick the Overpass transport when no endpoint is configured)
+// to the default endpoint, and pins that endpoint's exact string: the HTTP
+// cache key hashes the request URL, so any change to it (even a trailing
+// slash) would orphan every cached Overpass response.
+func TestDefaultOverpassHost_MatchesEndpoint(t *testing.T) {
+	if DefaultOverpassURL != "https://overpass-api.de/api/interpreter" {
+		t.Errorf("DefaultOverpassURL = %q; changing it misses every cached Overpass response", DefaultOverpassURL)
+	}
+	u, err := url.Parse(DefaultOverpassURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Hostname() != DefaultOverpassHost {
+		t.Errorf("DefaultOverpassURL host = %q, DefaultOverpassHost = %q", u.Hostname(), DefaultOverpassHost)
 	}
 }

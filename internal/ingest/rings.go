@@ -18,34 +18,7 @@ type stitchInput struct {
 // Water/coastline stitching uses this exact, tail-only variant; admin
 // boundaries use stitchRingsBidi.
 func stitchRings(ways []stitchInput) (rings [][][2]float64, dropped []int64) {
-	used := make([]bool, len(ways))
-
-	for i := range ways {
-		if used[i] || len(ways[i].coords) < 2 {
-			continue
-		}
-		used[i] = true
-		ring := append([][2]float64{}, ways[i].coords...)
-		consumed := []int{i}
-
-		for ring[0] != ring[len(ring)-1] {
-			extended, next, nextIdx := extendRing(ring, ways, used)
-			if !extended {
-				break
-			}
-			ring = next
-			consumed = append(consumed, nextIdx)
-		}
-
-		if isClosedRing(ring) {
-			rings = append(rings, ring)
-		} else {
-			for _, c := range consumed {
-				dropped = append(dropped, ways[c].id)
-			}
-		}
-	}
-	return rings, dropped
+	return stitchWays(ways, false, 0)
 }
 
 // stitchRingsBidi chains open ways into closed rings, matching each candidate
@@ -62,6 +35,14 @@ func stitchRings(ways []stitchInput) (rings [][][2]float64, dropped []int64) {
 // its OWN endpoints, so distinct rings stay distinct and a chain with a large
 // gap still drops.
 func stitchRingsBidi(ways []stitchInput) (rings [][][2]float64, dropped []int64) {
+	return stitchWays(ways, true, boundaryCloseTolDeg)
+}
+
+// stitchWays is the ring walk behind stitchRings and stitchRingsBidi: grow
+// each unused way by growRing until it closes or nothing connects, snap a
+// chain whose ends lie within closeTol degrees shut (0 disables the snap),
+// and keep the closed rings.
+func stitchWays(ways []stitchInput, bothEnds bool, closeTol float64) (rings [][][2]float64, dropped []int64) {
 	used := make([]bool, len(ways))
 
 	for i := range ways {
@@ -73,7 +54,7 @@ func stitchRingsBidi(ways []stitchInput) (rings [][][2]float64, dropped []int64)
 		consumed := []int{i}
 
 		for ring[0] != ring[len(ring)-1] {
-			grew, next, idx := growRing(ring, ways, used)
+			grew, next, idx := growRing(ring, ways, used, bothEnds)
 			if !grew {
 				break
 			}
@@ -81,8 +62,8 @@ func stitchRingsBidi(ways []stitchInput) (rings [][][2]float64, dropped []int64)
 			consumed = append(consumed, idx)
 		}
 
-		if !isClosedRing(ring) && len(ring) >= 4 &&
-			sqDistDeg(ring[0], ring[len(ring)-1]) <= boundaryCloseTolDeg*boundaryCloseTolDeg {
+		if closeTol > 0 && !isClosedRing(ring) && len(ring) >= 4 &&
+			sqDistDeg(ring[0], ring[len(ring)-1]) <= closeTol*closeTol {
 			ring = append(ring, ring[0])
 		}
 
@@ -97,11 +78,11 @@ func stitchRingsBidi(ways []stitchInput) (rings [][][2]float64, dropped []int64)
 	return rings, dropped
 }
 
-// growRing splices the first unused way that connects to EITHER end of ring
-// onto that end (reversing the way when its orientation requires it), marks it
-// used, and returns the extended ring. Returns (false, ring, -1) when no way
-// connects to either end.
-func growRing(ring [][2]float64, ways []stitchInput, used []bool) (bool, [][2]float64, int) {
+// growRing splices the first unused way that connects to ring's tail (or,
+// with bothEnds, to either end) onto that end, reversing the way when its
+// orientation requires it, marks it used, and returns the extended ring.
+// Returns (false, ring, -1) when no way connects.
+func growRing(ring [][2]float64, ways []stitchInput, used []bool, bothEnds bool) (bool, [][2]float64, int) {
 	head, tail := ring[0], ring[len(ring)-1]
 	for j := range ways {
 		if used[j] || len(ways[j].coords) < 2 {
@@ -116,9 +97,9 @@ func growRing(ring [][2]float64, ways []stitchInput, used []bool) (bool, [][2]fl
 			for k := last - 1; k >= 0; k-- {
 				ring = append(ring, w[k])
 			}
-		case head == w[last]: // prepend forward, dropping the shared node
+		case bothEnds && head == w[last]: // prepend forward, dropping the shared node
 			ring = append(append([][2]float64{}, w[:last]...), ring...)
-		case head == w[0]: // prepend reversed
+		case bothEnds && head == w[0]: // prepend reversed
 			rev := make([][2]float64, 0, last)
 			for k := last; k >= 1; k-- {
 				rev = append(rev, w[k])
@@ -140,32 +121,6 @@ func sqDistDeg(a, b [2]float64) float64 {
 	dx := a[0] - b[0]
 	dy := a[1] - b[1]
 	return dx*dx + dy*dy
-}
-
-// extendRing finds an unused way whose endpoint matches ring's tail and
-// appends it to ring (reversing the way if needed). The matched way is
-// marked used. Returns (false, ring, -1) when no way matches.
-func extendRing(ring [][2]float64, ways []stitchInput, used []bool) (bool, [][2]float64, int) {
-	tail := ring[len(ring)-1]
-	for j := range ways {
-		if used[j] || len(ways[j].coords) < 2 {
-			continue
-		}
-		w := ways[j].coords
-		switch {
-		case tail == w[0]:
-			ring = append(ring, w[1:]...)
-		case tail == w[len(w)-1]:
-			for k := len(w) - 2; k >= 0; k-- {
-				ring = append(ring, w[k])
-			}
-		default:
-			continue
-		}
-		used[j] = true
-		return true, ring, j
-	}
-	return false, ring, -1
 }
 
 func isClosedRing(coords [][2]float64) bool {

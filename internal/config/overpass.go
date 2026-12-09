@@ -15,7 +15,7 @@ type OverpassConfig struct {
 	// overpass-api.de instance (ingest.DefaultOverpassURL). PVMT_OVERPASS_URL
 	// overrides it. It is read from the loaded config only; an [[include]]d
 	// file's [overpass] is ignored. checkOverpassURL is the rule, applied at
-	// load; the SSRF guard (ingest.ValidatePublicHTTPURL) runs before the
+	// load; the SSRF guard (httpio.ValidatePublicHTTPURL) runs before the
 	// first fetch, since it needs DNS.
 	URL string `toml:"url,omitempty"`
 }

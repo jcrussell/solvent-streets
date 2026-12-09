@@ -57,22 +57,9 @@ func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string,
 	// User-Agent is stamped unconditionally by userAgentTransport.RoundTrip,
 	// so an explicit set here would be redundant.
 
-	resp, err := client.Do(req)
+	body, err := httpio.Do(client, req, maxResponseBodyBytes)
 	if err != nil {
-		return "", "", fmt.Errorf("nominatim request: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	// Read the (bounded) body before branching on status so a non-200 error
-	// can include a snippet AND the connection is drained for reuse — matching
-	// the overpass/arcgis idiom.
-	body, err := httpio.ReadAllLimit(resp.Body, maxResponseBodyBytes)
-	if err != nil {
-		return "", "", fmt.Errorf("read nominatim response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("nominatim returned status %d: %s", resp.StatusCode, truncate(string(body)))
+		return "", "", fmt.Errorf("nominatim: %w", err)
 	}
 
 	var results []struct {

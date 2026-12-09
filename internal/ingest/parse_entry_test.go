@@ -12,13 +12,13 @@ import (
 // parsed values on.
 
 // arcgisErrorMessage is the byte-level entry point used by the parse tests; it parses
-// then delegates to arcgisErrorMessageFromPage. A parse failure returns ok=false.
+// then delegates to ArcGISError.Summary. A parse failure returns ok=false.
 func arcgisErrorMessage(body []byte) (string, bool) {
 	page, err := parseArcGISPage(body)
 	if err != nil {
 		return "", false
 	}
-	return arcgisErrorMessageFromPage(page)
+	return page.Error.Summary()
 }
 
 // parseArcGISGeoJSON is the byte-level entry point used by the parse tests: one
