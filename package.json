@@ -9,10 +9,10 @@
     "test": "node --test 'internal/export/templates/__tests__/*.test.mjs'"
   },
   "devDependencies": {
-    "@eslint/js": "^9.13.0",
-    "eslint": "^9.13.0",
-    "globals": "^15.11.0",
-    "jsdom": "^29.1.1",
-    "typescript": "^5.6.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2"
   }
 }
