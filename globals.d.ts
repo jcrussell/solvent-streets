@@ -92,9 +92,12 @@ interface PvmtSelectorsAPI {
 declare const PvmtSelectors: PvmtSelectorsAPI;
 
 // window.PvmtCommon, assigned by common.js (loaded before the page script):
-// the money formatter, error banner, JSON fetch and WASM plumbing both pages
+// the number and money formatters, typed DOM accessors, error banner, JSON fetch and WASM plumbing both pages
 // share.
 interface PvmtCommonAPI {
+  fmtNum(n: number): string;
+  fmtNum1(n: number): string;
+  pct1(f: number): string;
   compact(n: number, scale?: 'count' | 'money'): string;
   fmtMoney(n: number | null | undefined, opts?: { full?: boolean }): string;
   shownPCI(pci: number): number;

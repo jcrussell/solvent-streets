@@ -72,8 +72,8 @@ test('Year-1 need per area divides by the year-1 area', async () => {
   const cat = boardWith(win.document, c.slug, win.PvmtCommon.fmtMoney(want));
   assert.ok(cat, 'no ranking shows the year-1 need per area');
   const row = cat.querySelector('.lb-row .lb-name').textContent;
-  assert.ok(row.includes(win.fmtNum(win.toAreaLarge(y1.area)) + ' ' + win.areaLargeUnit() + ' in year 1'), row);
-  assert.ok(!row.includes(win.fmtNum(win.toAreaLarge(c.seed.city_maintained_area)) + ' '), 'the row names the base area: ' + row);
+  assert.ok(row.includes(win.PvmtCommon.fmtNum(win.toAreaLarge(y1.area)) + ' ' + win.areaLargeUnit() + ' in year 1'), row);
+  assert.ok(!row.includes(win.PvmtCommon.fmtNum(win.toAreaLarge(c.seed.city_maintained_area)) + ' '), 'the row names the base area: ' + row);
 
   const noArea = city((x) => { delete x.scenarios.city[0].years[0].area; });
   const n = win.extractMetrics(noArea);

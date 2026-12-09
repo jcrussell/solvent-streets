@@ -88,6 +88,26 @@ test('the index legend shows an edge just under a million as 1M', () => {
   assert.equal(win.fmtLegend(999_960, 'usd', false), '$1M');
 });
 
+// Every figure uses one locale (en-US), whatever the browser's: a German
+// browser must not turn 12,345.7 into "12.345,7".
+test('fmtNum and fmtNum1 ignore the browser locale', () => {
+  for (const page of PAGES) {
+    const { win } = load({ page });
+    const proto = win.Number.prototype;
+    const native = proto.toLocaleString;
+    proto.toLocaleString = function (locale, opts) {
+      return native.call(this, locale === undefined ? 'de-DE' : locale, opts);
+    };
+    try {
+      assert.equal(win.PvmtCommon.fmtNum1(12_345.67), '12,345.7', page);
+      assert.equal(win.PvmtCommon.fmtNum1(2), '2.0', page);
+      assert.equal(win.PvmtCommon.fmtNum(12_345.67), '12,346', page);
+    } finally {
+      proto.toLocaleString = native;
+    }
+  }
+});
+
 // The complaint behind the shared formatter: the same hold-steady budget read
 // "$12.3M" on Financials and "$12.35M" on Play.
 test('the hold-steady budget reads the same on Financials and on Play', async () => {

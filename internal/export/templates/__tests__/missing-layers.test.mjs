@@ -94,7 +94,7 @@ test('Compare drops a city missing sidewalks from Walkability and its award', as
   assert.doesNotMatch(award ? award.textContent : '', /Alpha/);
 
   // A metric that reads no layer still ranks it: the city-area ranking.
-  const area = boardWith(doc, 'alpha-ca', win.fmtNum(alpha.cityAreaLarge) + ' ' + win.areaLargeUnit());
+  const area = boardWith(doc, 'alpha-ca', win.PvmtCommon.fmtNum(alpha.cityAreaLarge) + ' ' + win.areaLargeUnit());
   assert.ok(area, 'City Area needs no layer');
   assert.ok(slugs(area, '.lb-row:not(.lb-na)').includes('alpha-ca'));
 

@@ -26,9 +26,10 @@
             mapHref = MAP_HREF + PvmtSelectors.linkQuery(slug, selected, PVMT_CONFIG.tag_dimensions);
             for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', mapHref);
         }
-        // Money formatting, the error banner and the JSON fetch wrapper are the
-        // shared ones from common.js, which the page loads before this script.
-        const { fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
+        // Number and money formatting, the error banner and the JSON fetch
+        // wrapper are the shared ones from common.js, which the page loads
+        // before this script.
+        const { fmtNum, fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
 
         // Typed DOM accessors (common.js), as in app.js.
         const { elementById, inputById, selectById, queryAll } = PvmtCommon;
@@ -356,7 +357,7 @@
                     row('Years', (s.year != null ? s.year.toFixed(1) : '—')) +
                     row('Final PCI', (s.network_pci != null ? String(finalPCI(s)) : '—')) +
                     row('Total spent', fmtMoney(s.total_spend)) +
-                    row('Treatments', (s.treatment_count || 0).toLocaleString('en-US')) +
+                    row('Treatments', fmtNum(s.treatment_count || 0)) +
                     row('Gravel', gravelPct.toFixed(0) + '%') +
                     row('Peak backlog', fmtMoney(peakBacklog)) +
                 '</div>' +

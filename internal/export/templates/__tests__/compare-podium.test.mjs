@@ -198,7 +198,7 @@ test('the solvency card lists city-maintained roads before the backlog year', as
   assert.ok(values[1].startsWith(money(m.breakEvenBudget)), values[1]);
   assert.equal(values[2], (m.fundingGap >= 0 ? '+' : '') + m.fundingGap.toFixed(0) + '%');
   assert.ok(m.solvencyRoadsAreaLarge > 0, 'fixture: no city-maintained roads area');
-  assert.equal(values[3], win.fmtNum(m.solvencyRoadsAreaLarge) + ' ' + win.areaLargeUnit());
+  assert.equal(values[3], win.PvmtCommon.fmtNum(m.solvencyRoadsAreaLarge) + ' ' + win.areaLargeUnit());
   assert.equal(values[4], win.inYearsText(12));
 });
 

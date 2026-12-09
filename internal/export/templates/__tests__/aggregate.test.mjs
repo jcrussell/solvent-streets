@@ -149,7 +149,7 @@ test('the per-area card and ranking show the denominator and scope they divide b
     const ms = cities.map((c) => win.extractMetrics(c));
     const denominator = ms.reduce((sum, m) => sum + m.year1AreaLarge, 0);
     const sub = card(doc, CARD.perArea).querySelector('.sub').textContent;
-    assert.ok(sub.includes(win.fmtNum(denominator) + ' ' + win.areaLargeUnit()), query + ': ' + sub);
+    assert.ok(sub.includes(win.PvmtCommon.fmtNum(denominator) + ' ' + win.areaLargeUnit()), query + ': ' + sub);
     assert.ok(sub.includes(win.scopeName()), query + ': ' + sub);
 
     win.renderCompare(cities);
@@ -157,7 +157,7 @@ test('the per-area card and ranking show the denominator and scope they divide b
     assert.ok(cat, query + ': no ranking shows Alpha at its year-1 need per area');
     for (const m of ms) {
       const name = cat.querySelector(`.lb-row[data-slug="${m.slug}"] .lb-name`).textContent;
-      assert.ok(name.includes(win.fmtNum(m.year1AreaLarge) + ' ' + win.areaLargeUnit()), query + ': ' + name);
+      assert.ok(name.includes(win.PvmtCommon.fmtNum(m.year1AreaLarge) + ' ' + win.areaLargeUnit()), query + ': ' + name);
     }
   }
   // The two scopes are told apart by name.

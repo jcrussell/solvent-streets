@@ -57,7 +57,7 @@ test('the stats panel renders a card per resource from meta.city_stats[] / stats
   // The summary card's rows carry no key, so look for the figure itself.
   const reads = (key) => {
     assert.ok(metaJSON[key] > 0, 'fixture: meta.json has no ' + key);
-    const want = win.fmtNum1(win.toAreaLarge(metaJSON[key]));
+    const want = win.PvmtCommon.fmtNum1(win.toAreaLarge(metaJSON[key]));
     assert.ok(parseFloat(want) > 0);
     const summary = $$('#stats .summary-card .stat-value').map((v) => v.textContent);
     assert.ok(summary.includes(want), `no summary row reads the paved footprint ${want} — meta.${key} did not reach the panel: ${summary}`);

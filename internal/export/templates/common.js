@@ -1,5 +1,5 @@
-// Shared page plumbing for the index (app.js) and play (game.js) pages: money
-// and PCI formatting, the error banner, the JSON fetch wrapper, and booting and calling
+// Shared page plumbing for the index (app.js) and play (game.js) pages: number,
+// money and PCI formatting, the error banner, the JSON fetch wrapper, and booting and calling
 // the forecast WASM. One implementation, loaded by both pages as a plain
 // classic script BEFORE the page script, exposing a single window.PvmtCommon
 // namespace (no module wrapper: like the page scripts it is go:embed'd
@@ -14,6 +14,35 @@ window.PvmtCommon = (function () {
     /** @param {number} abs a non-negative whole-dollar amount */
     function wholeDollars(abs) {
         return Math.round(abs).toLocaleString(LOCALE, { maximumFractionDigits: 0 });
+    }
+
+    /**
+     * fmtNum is a figure rounded to a whole number, thousands separated
+     * ("12,346").
+     * @param {number} n
+     * @returns {string}
+     */
+    function fmtNum(n) {
+        return Math.round(n).toLocaleString(LOCALE);
+    }
+
+    /**
+     * fmtNum1 is fmtNum to one decimal place ("12,345.7").
+     * @param {number} n
+     * @returns {string}
+     */
+    function fmtNum1(n) {
+        return n.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+
+    /**
+     * pct1 is a fraction as a percentage to one decimal place (0.1234 is
+     * "12.3%").
+     * @param {number} f
+     * @returns {string}
+     */
+    function pct1(f) {
+        return (f * 100).toFixed(1) + '%';
     }
 
     // The compact scales, each unit largest first: the divisor, its suffix
@@ -479,6 +508,9 @@ window.PvmtCommon = (function () {
     }
 
     return {
+        fmtNum: fmtNum,
+        fmtNum1: fmtNum1,
+        pct1: pct1,
         compact: compact,
         fmtMoney: fmtMoney,
         shownPCI: shownPCI,

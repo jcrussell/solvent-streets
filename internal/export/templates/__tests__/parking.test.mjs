@@ -56,7 +56,7 @@ test('the Compare leaderboard ranks parking spaces without a second parking awar
   const spaces = boardWith(doc, 'alpha-ca', fixtureSpaces.toLocaleString('en-US'));
   assert.ok(spaces, 'missing the parking-spaces category');
   assert.equal(spaces.querySelector('.lb-award'), null, 'the spaces category must not add an award');
-  const area = boardWith(doc, 'alpha-ca', win.fmtNum(m.parkingAreaLarge) + ' ' + win.areaLargeUnit());
+  const area = boardWith(doc, 'alpha-ca', win.PvmtCommon.fmtNum(m.parkingAreaLarge) + ' ' + win.areaLargeUnit());
   assert.ok(area, 'missing the parking-area category');
   assert.ok(area.querySelector('.lb-award'), 'the parking-area category gives the parking award');
 });
