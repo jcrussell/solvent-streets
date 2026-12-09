@@ -163,121 +163,233 @@ func TestParseArcGISGeoJSON_BaseIndexOffset(t *testing.T) {
 	}
 }
 
-// makeArcGISFeatures builds a GeoJSON response with n features, each having
-// an OBJECTID starting at startOID.
-func makeArcGISFeatures(n, startOID int) []byte {
+// transferLimit is the exceededTransferLimit flag a fakePage carries.
+type transferLimit int
+
+const (
+	flagAbsent transferLimit = iota // the field is omitted, as some servers do
+	flagMore                        // exceededTransferLimit: true, more rows remain
+	flagLast                        // exceededTransferLimit: false, this is the last page
+)
+
+// fakePage describes a GeoJSON page an ArcGIS server returns: n features with
+// OBJECTIDs from start. With nullGeom every feature carries an explicit
+// "geometry": null, so the geometry guard drops them all and the page
+// contributes zero post-filter features while its raw row count is still n.
+// A present flag is nested under top-level "properties", matching how
+// f=geojson services (e.g. Alameda County) signal more rows. The zero value
+// is the empty page a server returns past its last record.
+type fakePage struct {
+	n, start int
+	nullGeom bool
+	flag     transferLimit
+}
+
+func (p fakePage) body() []byte {
 	type feat struct {
 		Properties map[string]any  `json:"properties"`
 		Geometry   json.RawMessage `json:"geometry"`
 	}
-	feats := make([]feat, n)
-	for i := range feats {
-		feats[i] = feat{
-			Properties: map[string]any{"OBJECTID": startOID + i},
-			Geometry:   json.RawMessage(`{"type":"Point","coordinates":[-121.77,37.68]}`),
-		}
+	geom := json.RawMessage(`{"type":"Point","coordinates":[-121.77,37.68]}`)
+	if p.nullGeom {
+		geom = json.RawMessage(`null`)
 	}
-	data, _ := json.Marshal(map[string]any{"features": feats})
+	feats := make([]feat, p.n)
+	for i := range feats {
+		feats[i] = feat{Properties: map[string]any{"OBJECTID": p.start + i}, Geometry: geom}
+	}
+	doc := map[string]any{"features": feats}
+	if p.flag != flagAbsent {
+		doc["properties"] = map[string]any{"exceededTransferLimit": p.flag == flagMore}
+	}
+	data, _ := json.Marshal(doc)
 	return data
 }
 
-// makeArcGISPage builds a GeoJSON page with n features (OBJECTIDs from
-// startOID) and the exceededTransferLimit flag nested under "properties",
-// matching how f=geojson services (e.g. Alameda County) signal more rows.
-func makeArcGISPage(n, startOID int, exceeded bool) []byte {
-	type feat struct {
-		Properties map[string]any  `json:"properties"`
-		Geometry   json.RawMessage `json:"geometry"`
+// testArcGISSource is the roads source most tests fetch through: a fixed
+// bbox over endpoint. AllowPrivate is set because httptest.Server binds
+// 127.0.0.1, which the SSRF guard would otherwise refuse.
+func testArcGISSource(endpoint string) *ArcGISSource {
+	return &ArcGISSource{
+		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
+		URL:          endpoint,
+		AllowPrivate: true,
 	}
-	feats := make([]feat, n)
-	for i := range feats {
-		feats[i] = feat{
-			Properties: map[string]any{"OBJECTID": startOID + i},
-			Geometry:   json.RawMessage(`{"type":"Point","coordinates":[-121.77,37.68]}`),
-		}
-	}
-	data, _ := json.Marshal(map[string]any{
-		"features":   feats,
-		"properties": map[string]any{"exceededTransferLimit": exceeded},
-	})
-	return data
 }
 
-// makeArcGISNullPage builds a GeoJSON page with n features that all carry an
-// explicit "geometry": null, plus the exceededTransferLimit flag nested under
-// "properties". Every feature here is dropped by the null-geometry guard, so
-// the page contributes zero post-filter features — used to prove pagination is
-// driven off the raw row count, not the filtered slice length.
-func makeArcGISNullPage(n, startOID int, exceeded bool) []byte {
-	type feat struct {
-		Properties map[string]any  `json:"properties"`
-		Geometry   json.RawMessage `json:"geometry"`
-	}
-	feats := make([]feat, n)
-	for i := range feats {
-		feats[i] = feat{
-			Properties: map[string]any{"OBJECTID": startOID + i},
-			Geometry:   json.RawMessage(`null`),
-		}
-	}
-	data, _ := json.Marshal(map[string]any{
-		"features":   feats,
-		"properties": map[string]any{"exceededTransferLimit": exceeded},
-	})
-	return data
-}
-
-// TestFetch_PaginationContinuesPastAllNullPage: a page whose rows are all dropped by the null-geometry guard
-// contributes zero post-filter features, but exceededTransferLimit is set. The
-// loop must keep paging (off the raw row count) instead of terminating, and the
-// offset must advance by the raw count so page 2 is not re-read.
-func TestFetch_PaginationContinuesPastAllNullPage(t *testing.T) {
-	const nullPageSize = 100 // all skipped, but exceeded=true
-	const realPageSize = 30
-
-	calls := 0
-	var sawOffsets []int
+// pagedServer serves pages[resultOffset] and records every request's query
+// parameters. A request for an offset not in pages fails the test, so pages
+// must list every offset the fetch is expected to ask for.
+func pagedServer(t *testing.T, pages map[int]fakePage) (*httptest.Server, *[]url.Values) {
+	t.Helper()
+	var queries []url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		sawOffsets = append(sawOffsets, offset)
-		var body []byte
-		switch offset {
-		case 0:
-			body = makeArcGISNullPage(nullPageSize, 1, true)
-		case nullPageSize:
-			body = makeArcGISPage(realPageSize, nullPageSize+1, false)
-		default:
+		q := r.URL.Query()
+		queries = append(queries, q)
+		offset, _ := strconv.Atoi(q.Get("resultOffset"))
+		page, ok := pages[offset]
+		if !ok {
 			t.Errorf("unexpected offset %d", offset)
-			http.Error(w, "bad offset", 400)
+			http.Error(w, "bad offset", http.StatusBadRequest)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
+		_, _ = w.Write(page.body())
 	}))
 	t.Cleanup(srv.Close)
+	return srv, &queries
+}
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
-	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(features) != realPageSize {
-		t.Fatalf("expected %d real features (all-null page skipped), got %d", realPageSize, len(features))
-	}
-	if calls != 2 {
-		t.Errorf("expected 2 server calls (paged past all-null page), got %d", calls)
-	}
-	if len(sawOffsets) != 2 || sawOffsets[0] != 0 || sawOffsets[1] != nullPageSize {
-		t.Errorf("expected offsets [0 %d], got %v", nullPageSize, sawOffsets)
-	}
-	// The real features must actually be the page-2 rows.
-	if features[0].ID != fmt.Sprintf("arcgis:%d", nullPageSize+1) {
-		t.Errorf("first feature id: want arcgis:%d, got %s", nullPageSize+1, features[0].ID)
+// TestFetch_Paging drives Fetch against servers that honor resultOffset and
+// pins, per server shape, how many features come back and exactly which
+// offsets are requested: pagination advances by the raw row count and stops
+// only on an authoritative signal.
+func TestFetch_Paging(t *testing.T) {
+	big := arcgisMaxRecords
+	for _, tc := range []struct {
+		name         string
+		pages        map[int]fakePage
+		wantFeatures int
+		wantOffsets  []int
+		wantIDs      map[int]string // feature index -> id
+	}{
+		// A page whose rows are all dropped by the null-geometry guard
+		// contributes zero post-filter features, but exceededTransferLimit
+		// is set. The loop must keep paging (off the raw row count) instead
+		// of terminating, and the offset must advance by the raw count so
+		// page 2 is not re-read.
+		{
+			name: "PaginationContinuesPastAllNullPage",
+			pages: map[int]fakePage{
+				0:   {n: 100, start: 1, nullGeom: true, flag: flagMore},
+				100: {n: 30, start: 101, flag: flagLast},
+			},
+			wantFeatures: 30,
+			wantOffsets:  []int{0, 100},
+			wantIDs:      map[int]string{0: "arcgis:101"}, // the page-2 rows
+		},
+		// ArcGIS servers clamp each response to their own maxRecordCount,
+		// which can be below our requested arcgisMaxRecords. Pages here are
+		// far smaller than arcgisMaxRecords, so a "short page == last page"
+		// heuristic would stop after page 1. Paging must instead follow
+		// exceededTransferLimit.
+		{
+			name: "PaginationExceededTransferLimit",
+			pages: map[int]fakePage{
+				0:   {n: 100, start: 1, flag: flagMore},
+				100: {n: 100, start: 101, flag: flagMore},
+				200: {n: 50, start: 201, flag: flagLast},
+			},
+			wantFeatures: 250,
+			wantOffsets:  []int{0, 100, 200},
+		},
+		// A server that clamps its page size below arcgisMaxRecords AND
+		// omits exceededTransferLimit entirely. The old break condition
+		// `!exceeded && rawCount < arcgisMaxRecords` would stop after page 1
+		// (100 < 5000, flag absent -> exceeded=false), silently dropping
+		// every later page. The fix paginates until an empty page, so all
+		// rows are fetched.
+		{
+			name: "PaginationFlagOmittedShortPages",
+			pages: map[int]fakePage{
+				0:   {n: 100, start: 1},
+				100: {n: 100, start: 101},
+				200: {n: 100, start: 201},
+				300: {}, // past the last record: the only reliable end signal
+			},
+			wantFeatures: 300,
+			wantOffsets:  []int{0, 100, 200, 300},
+		},
+		// A full arcgisMaxRecords page, then a smaller one. Neither carries
+		// exceededTransferLimit, so termination is confirmed by an empty
+		// page past the last record (as a real ArcGIS service returns for an
+		// offset beyond its row count).
+		{
+			name: "Pagination",
+			pages: map[int]fakePage{
+				0:        {n: big, start: 1},
+				big:      {n: 42, start: big + 1},
+				big + 42: {},
+			},
+			wantFeatures: big + 42,
+			wantOffsets:  []int{0, big, big + 42},
+			wantIDs:      map[int]string{0: "arcgis:1", big: fmt.Sprintf("arcgis:%d", big+1)},
+		},
+		// A single short page with NO exceededTransferLimit flag. Because a
+		// missing flag is not authoritative (the server might have clamped
+		// and dropped rows), termination is confirmed by one follow-up
+		// request that returns an empty page — so a genuine single-page
+		// dataset costs one extra confirming request.
+		{
+			name: "SinglePage",
+			pages: map[int]fakePage{
+				0:  {n: 10, start: 1},
+				10: {},
+			},
+			wantFeatures: 10,
+			wantOffsets:  []int{0, 10},
+		},
+		// Guards the no-new-ids rule against the case it must NOT fire on:
+		// a page whose rows were all dropped by the null-geometry filter
+		// also contributes no new ids, but says nothing about whether more
+		// rows remain. Breaking there would truncate.
+		{
+			name: "NullGeometryPageKeepsPaging",
+			pages: map[int]fakePage{
+				0:  {n: 10, start: 1},
+				10: {n: 10, start: 90000, nullGeom: true}, // rawCount 10, zero features survive
+				20: {n: 10, start: 21},
+				30: {},
+			},
+			wantFeatures: 20,
+			wantOffsets:  []int{0, 10, 20, 30},
+		},
+		// The cross-page dedup: Esri offset paging can re-return a boundary
+		// OBJECTID on the next page (reorder / mid-clamp overlap). The
+		// result must contain each OBJECTID once, while pagination still
+		// advances off the RAW server row count (so the overlap does not
+		// stall the offset). 10 + 10 raw rows sharing OBJECTID 10 give 19.
+		{
+			name: "DeduplicatesAcrossPages",
+			pages: map[int]fakePage{
+				0:  {n: 10, start: 1, flag: flagMore},
+				10: {n: 10, start: 10, flag: flagLast}, // OBJECTID 10 overlaps page 1
+			},
+			wantFeatures: 19,
+			wantOffsets:  []int{0, 10},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, queries := pagedServer(t, tc.pages)
+			src := testArcGISSource(srv.URL)
+			features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(features) != tc.wantFeatures {
+				t.Fatalf("got %d features, want %d", len(features), tc.wantFeatures)
+			}
+			var offsets []int
+			for _, q := range *queries {
+				o, _ := strconv.Atoi(q.Get("resultOffset"))
+				offsets = append(offsets, o)
+			}
+			if !slices.Equal(offsets, tc.wantOffsets) {
+				t.Errorf("requested offsets %v, want %v", offsets, tc.wantOffsets)
+			}
+			for i, want := range tc.wantIDs {
+				if features[i].ID != want {
+					t.Errorf("feature %d id = %s, want %s", i, features[i].ID, want)
+				}
+			}
+			seen := make(map[string]bool)
+			for _, f := range features {
+				if seen[f.ID] {
+					t.Errorf("duplicate feature id survived dedup: %s", f.ID)
+				}
+				seen[f.ID] = true
+			}
+		})
 	}
 }
 
@@ -327,18 +439,14 @@ func TestFetch_PreservesEndpointQueryString(t *testing.T) {
 			gotToken = q.Get("token")
 			gotWhere = q.Get("where")
 			gotOffset = q.Get("resultOffset")
-			w.Write(makeArcGISFeatures(10, 1))
+			w.Write(fakePage{n: 10, start: 1}.body())
 			return
 		}
-		w.Write(makeArcGISFeatures(0, 1)) // empty page past the last record
+		w.Write(fakePage{}.body()) // empty page past the last record
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL + "?token=abc",
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
+	src := testArcGISSource(srv.URL + "?token=abc")
 	if _, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads)); err != nil {
 		t.Fatal(err)
 	}
@@ -369,7 +477,7 @@ func TestFetch_MetadataRequestPreservesEndpointQueryString(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/FeatureServer/0/query", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(makeArcGISFeatures(10, 1)) // offset-ignoring: always the same rows
+		_, _ = w.Write(fakePage{n: 10, start: 1}.body()) // offset-ignoring: always the same rows
 	})
 	mux.HandleFunc("/FeatureServer/0", func(w http.ResponseWriter, r *http.Request) {
 		metaHits++
@@ -381,11 +489,7 @@ func TestFetch_MetadataRequestPreservesEndpointQueryString(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL + "/FeatureServer/0/query?token=abc",
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(srv.URL + "/FeatureServer/0/query?token=abc")
 	if _, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads)); err != nil {
 		t.Fatal(err)
 	}
@@ -411,10 +515,10 @@ func TestFetch_HealthyPaginationSkipsLayerMetadata(t *testing.T) {
 		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
 		w.Header().Set("Content-Type", "application/json")
 		if offset >= 20 {
-			_, _ = w.Write(makeArcGISFeatures(0, 1)) // past the last record
+			_, _ = w.Write(fakePage{}.body()) // past the last record
 			return
 		}
-		_, _ = w.Write(makeArcGISFeatures(10, offset+1))
+		_, _ = w.Write(fakePage{n: 10, start: offset + 1}.body())
 	})
 	mux.HandleFunc("/FeatureServer/0", func(w http.ResponseWriter, r *http.Request) {
 		metaHits++
@@ -424,11 +528,7 @@ func TestFetch_HealthyPaginationSkipsLayerMetadata(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL + "/FeatureServer/0/query",
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(srv.URL + "/FeatureServer/0/query")
 	features, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads))
 	if err != nil {
 		t.Fatal(err)
@@ -442,213 +542,25 @@ func TestFetch_HealthyPaginationSkipsLayerMetadata(t *testing.T) {
 	}
 }
 
-// TestFetch_PaginationExceededTransferLimit: ArcGIS servers clamp each response to their own maxRecordCount, which
-// can be below our requested arcgisMaxRecords. Pages here are far smaller than
-// arcgisMaxRecords, so a "short page == last page" heuristic would stop after
-// page 1. Paging must instead follow exceededTransferLimit.
-func TestFetch_PaginationExceededTransferLimit(t *testing.T) {
-	const pageSize = 100 // well under arcgisMaxRecords
-	const lastPageSize = 50
-
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		var body []byte
-		switch offset {
-		case 0:
-			body = makeArcGISPage(pageSize, 1, true)
-		case pageSize:
-			body = makeArcGISPage(pageSize, pageSize+1, true)
-		case 2 * pageSize:
-			body = makeArcGISPage(lastPageSize, 2*pageSize+1, false)
-		default:
-			t.Errorf("unexpected offset %d", offset)
-			http.Error(w, "bad offset", 400)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
-	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := 2*pageSize + lastPageSize; len(features) != want {
-		t.Fatalf("expected %d features across all pages, got %d", want, len(features))
-	}
-	if calls != 3 {
-		t.Errorf("expected 3 server calls, got %d", calls)
-	}
-}
-
-// TestFetch_PaginationFlagOmittedShortPages:
-// a server that clamps its page size below arcgisMaxRecords AND omits
-// exceededTransferLimit entirely. The old break condition
-// `!exceeded && rawCount < arcgisMaxRecords` would stop after page 1 (100 < 5000,
-// flag absent -> exceeded=false), silently dropping every later page. The fix
-// paginates until an empty page, so all rows are fetched.
-func TestFetch_PaginationFlagOmittedShortPages(t *testing.T) {
-	const pageSize = 100 // well under arcgisMaxRecords, and the flag is never sent
-	const pages = 3
-
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		w.Header().Set("Content-Type", "application/json")
-		if offset >= pages*pageSize {
-			// Past the last record: an empty page is the only reliable end signal.
-			w.Write(makeArcGISFeatures(0, 1))
-			return
-		}
-		w.Write(makeArcGISFeatures(pageSize, offset+1))
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
-	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := pages * pageSize; len(features) != want {
-		t.Fatalf("expected %d features across all pages, got %d (short-page heuristic truncated?)", want, len(features))
-	}
-	if want := pages + 1; calls != want { // pages + one terminating empty page
-		t.Errorf("expected %d server calls, got %d", want, calls)
-	}
-}
-
-func TestFetch_Pagination(t *testing.T) {
-	// Simulate a server that returns arcgisMaxRecords on the first page
-	// and a smaller set on the second page.
-	pageSize := arcgisMaxRecords
-	const page2Size = 42
-
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		var body []byte
-		switch offset {
-		case 0:
-			body = makeArcGISFeatures(pageSize, 1)
-		case pageSize:
-			body = makeArcGISFeatures(page2Size, pageSize+1)
-		default:
-			// Neither page carries exceededTransferLimit, so termination is
-			// confirmed by an empty page past the last record (as a real ArcGIS
-			// service returns for an offset beyond its row count).
-			body = makeArcGISFeatures(0, 1)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write(body)
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
-	rt := resource.ByType(resource.TypeRoads)
-	features, err := src.Fetch(context.Background(), srv.Client(), rt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(features) != pageSize+page2Size {
-		t.Fatalf("expected %d features, got %d", pageSize+page2Size, len(features))
-	}
-	if calls != 3 { // page 0, page 1 (short, flag absent), terminating empty page
-		t.Errorf("expected 3 server calls, got %d", calls)
-	}
-	// Verify IDs from both pages are present.
-	if features[0].ID != "arcgis:1" {
-		t.Errorf("first feature id: want arcgis:1, got %s", features[0].ID)
-	}
-	if features[pageSize].ID != fmt.Sprintf("arcgis:%d", pageSize+1) {
-		t.Errorf("first page-2 feature id: want arcgis:%d, got %s", pageSize+1, features[pageSize].ID)
-	}
-}
-
 // TestFetch_PagesOrderedByOBJECTID pins that every paged ArcGIS query
 // carries orderByFields=OBJECTID, so offset-based paging is deterministic
 // across hosted and non-hosted (map-service/enterprise) backends.
 func TestFetch_PagesOrderedByOBJECTID(t *testing.T) {
-	var sawOrderBy []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sawOrderBy = append(sawOrderBy, r.URL.Query().Get("orderByFields"))
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		w.Header().Set("Content-Type", "application/json")
-		if offset == 0 {
-			w.Write(makeArcGISFeatures(10, 1)) // short page, no exceededTransferLimit flag
-			return
-		}
-		w.Write(makeArcGISFeatures(0, 1)) // empty page past the last record
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
+	srv, queries := pagedServer(t, map[int]fakePage{
+		0:  {n: 10, start: 1}, // short page, no exceededTransferLimit flag
+		10: {},                // empty page past the last record
+	})
+	src := testArcGISSource(srv.URL)
 	if _, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads)); err != nil {
 		t.Fatal(err)
 	}
-	if len(sawOrderBy) == 0 {
+	if len(*queries) == 0 {
 		t.Fatal("expected at least one request")
 	}
-	for i, got := range sawOrderBy {
-		if got != "OBJECTID" {
+	for i, q := range *queries {
+		if got := q.Get("orderByFields"); got != "OBJECTID" {
 			t.Errorf("request %d: orderByFields=%q, want %q", i, got, "OBJECTID")
 		}
-	}
-}
-
-func TestFetch_SinglePage(t *testing.T) {
-	// A single short page with NO exceededTransferLimit flag. Because a missing
-	// flag is not authoritative (the server might have clamped and dropped rows),
-	// termination is confirmed by one follow-up request that returns an empty
-	// page — so a genuine single-page dataset costs one extra confirming request.
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		w.Header().Set("Content-Type", "application/json")
-		if offset == 0 {
-			w.Write(makeArcGISFeatures(10, 1))
-			return
-		}
-		w.Write(makeArcGISFeatures(0, 1)) // empty page past the last record
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
-	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(features) != 10 {
-		t.Fatalf("expected 10 features, got %d", len(features))
-	}
-	if calls != 2 { // the short page, then a terminating empty page
-		t.Errorf("expected 2 server calls, got %d", calls)
 	}
 }
 
@@ -662,11 +574,7 @@ func TestFetch_ArcGISErrorEnvelope(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
+	src := testArcGISSource(srv.URL)
 	_, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
 	if err == nil {
 		t.Fatal("expected error for ArcGIS error envelope, got nil")
@@ -687,11 +595,7 @@ func TestFetch_NonOKStatusIncludesEndpoint(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
+	src := testArcGISSource(srv.URL)
 	_, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
 	if err == nil {
 		t.Fatal("expected error for HTTP 400, got nil")
@@ -792,64 +696,10 @@ func TestFetch_AllowPrivateOptIn(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(srv.URL)
 	_, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
 	if err != nil {
 		t.Fatalf("expected loopback override to permit fetch, got: %v", err)
-	}
-}
-
-// TestFetch_DeduplicatesAcrossPages pins the cross-page dedup: Esri
-// offset paging can re-return a boundary OBJECTID on the next page (reorder /
-// mid-clamp overlap). The deduped result must contain each OBJECTID once, while
-// pagination still advances off the RAW server row count (so the overlap does
-// not stall the offset).
-func TestFetch_DeduplicatesAcrossPages(t *testing.T) {
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		w.Header().Set("Content-Type", "application/json")
-		switch offset {
-		case 0:
-			// OBJECTIDs 1..10, more rows remain.
-			w.Write(makeArcGISPage(10, 1, true))
-		case 10:
-			// OBJECTIDs 10..19 — OBJECTID 10 overlaps page 1. Last page.
-			w.Write(makeArcGISPage(10, 10, false))
-		default:
-			t.Errorf("unexpected offset %d", offset)
-			http.Error(w, "bad offset", 400)
-		}
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
-	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// 10 + 10 raw rows, one shared OBJECTID (10) → 19 unique features.
-	if len(features) != 19 {
-		t.Fatalf("expected 19 unique features after dedup, got %d", len(features))
-	}
-	if calls != 2 {
-		t.Errorf("expected 2 server calls, got %d", calls)
-	}
-	seen := make(map[string]bool)
-	for _, f := range features {
-		if seen[f.ID] {
-			t.Errorf("duplicate feature id survived dedup: %s", f.ID)
-		}
-		seen[f.ID] = true
 	}
 }
 
@@ -891,7 +741,7 @@ func TestParseArcGISGeoJSON_LargeOBJECTIDPrecision(t *testing.T) {
 // consistently. Here a well-formed FeatureCollection carries the flag
 // nested under top-level "properties" and has no error.
 func TestParseArcGISPage_SingleParseDerivesAll(t *testing.T) {
-	body := makeArcGISPage(3, 1, true) // 3 features, exceeded=true under "properties"
+	body := fakePage{n: 3, start: 1, flag: flagMore}.body() // 3 features, exceeded=true under "properties"
 	page, err := parseArcGISPage(body)
 	if err != nil {
 		t.Fatal(err)
@@ -926,11 +776,7 @@ func TestFetch_EmptyResponse(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
+	src := testArcGISSource(srv.URL)
 	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
 	if err != nil {
 		t.Fatal(err)
@@ -955,7 +801,7 @@ func offsetIgnoringServer(t *testing.T, rows, maxRecordCount int) (endpoint stri
 	mux.HandleFunc("/FeatureServer/0/query", func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(makeArcGISFeatures(rows, 1))
+		_, _ = w.Write(fakePage{n: rows, start: 1}.body())
 	})
 	mux.HandleFunc("/FeatureServer/0", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -996,12 +842,8 @@ func TestFetch_OffsetIgnoringServerStopsCleanly(t *testing.T) {
 	endpoint, calls := offsetIgnoringServer(t, pageSize, 100)
 
 	var progress strings.Builder
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          endpoint,
-		Progress:     &progress,
-		AllowPrivate: true, // httptest.Server binds 127.0.0.1; the SSRF guard would otherwise refuse it.
-	}
+	src := testArcGISSource(endpoint)
+	src.Progress = &progress
 	features, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads))
 	if err != nil {
 		t.Fatalf("Fetch on an offset-ignoring server: %v (must stop cleanly, not abort)", err)
@@ -1046,11 +888,7 @@ func TestFetch_OffsetIgnoringServerOverOurCapSucceeds(t *testing.T) {
 	const pageSize = 6
 	endpoint, calls := offsetIgnoringServer(t, pageSize, 10)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          endpoint,
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(endpoint)
 	features, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads))
 	if err != nil {
 		t.Fatalf("Fetch refused a complete layer: %v", err)
@@ -1081,11 +919,7 @@ func TestFetch_OffsetIgnoringServerAtMaxRecordCountErrors(t *testing.T) {
 	const pageSize = 10
 	endpoint, _ := offsetIgnoringServer(t, pageSize, pageSize) // clamped: rows == cap
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          endpoint,
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(endpoint)
 	features, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads))
 	if err == nil {
 		t.Fatalf("Fetch succeeded with %d features; a clamped offset-ignoring layer is TRUNCATED "+
@@ -1134,7 +968,7 @@ func TestFetch_RepeatedPageWithUnverifiableLayerErrors(t *testing.T) {
 			mux := http.NewServeMux()
 			mux.HandleFunc("/FeatureServer/0/query", func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write(makeArcGISFeatures(10, 1))
+				_, _ = w.Write(fakePage{n: 10, start: 1}.body())
 			})
 			mux.HandleFunc("/FeatureServer/0", func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
@@ -1143,11 +977,7 @@ func TestFetch_RepeatedPageWithUnverifiableLayerErrors(t *testing.T) {
 			srv := httptest.NewServer(mux)
 			t.Cleanup(srv.Close)
 
-			src := &ArcGISSource{
-				BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-				URL:          srv.URL + "/FeatureServer/0/query",
-				AllowPrivate: true,
-			}
+			src := testArcGISSource(srv.URL + "/FeatureServer/0/query")
 			features, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads))
 			if err == nil {
 				t.Fatalf("Fetch succeeded with %d features; completeness was never proven", len(features))
@@ -1169,15 +999,11 @@ func TestFetch_RepeatedPageWithoutQuerySuffixErrors(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(makeArcGISFeatures(10, 1))
+		_, _ = w.Write(fakePage{n: 10, start: 1}.body())
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL, // no /query to trim
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(srv.URL) // no /query to trim
 	if _, err := src.Fetch(context.Background(), http.DefaultClient, resource.ByType(resource.TypeRoads)); err == nil {
 		t.Fatal("Fetch succeeded; an endpoint with no layer document cannot prove completeness")
 	}
@@ -1224,47 +1050,6 @@ func TestRepeatedPageOutcome(t *testing.T) {
 	}
 }
 
-// TestFetch_NullGeometryPageKeepsPaging guards the no-new-ids rule against the
-// case it must NOT fire on: a page whose rows were all dropped by the
-// null-geometry filter also contributes no new ids, but says nothing about
-// whether more rows remain. Breaking there would truncate.
-func TestFetch_NullGeometryPageKeepsPaging(t *testing.T) {
-	const pageSize = 10
-
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case offset == pageSize:
-			// A full page of rows that all fail the geometry guard: rawCount
-			// is pageSize, but zero features survive.
-			_, _ = w.Write(makeArcGISNullGeometryPage(pageSize))
-		case offset >= 3*pageSize:
-			_, _ = w.Write(makeArcGISFeatures(0, 1))
-		default:
-			_, _ = w.Write(makeArcGISFeatures(pageSize, offset+1))
-		}
-	}))
-	t.Cleanup(srv.Close)
-
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true,
-	}
-	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Pages at offsets 0 and 2*pageSize carry real rows; the middle page is
-	// all-null and must not stop the loop.
-	if want := 2 * pageSize; len(features) != want {
-		t.Errorf("got %d features, want %d (an all-null page must not terminate paging)", len(features), want)
-	}
-}
-
 // TestFetch_RepeatedGeometryRowAmongNewNullRowsKeepsPaging:
 // on a server that paginates correctly but omits exceededTransferLimit, a page
 // whose only geometry row is a re-served boundary row and whose other rows are
@@ -1288,7 +1073,7 @@ func TestFetch_RepeatedGeometryRowAmongNewNullRowsKeepsPaging(t *testing.T) {
 		offset, _ := strconv.Atoi(r.URL.Query().Get("resultOffset"))
 		switch offset {
 		case 0:
-			_, _ = w.Write(makeArcGISFeatures(3, 1)) // OIDs 1-3
+			_, _ = w.Write(fakePage{n: 3, start: 1}.body()) // OIDs 1-3
 		case 3:
 			// OID 3 again, with geometry, then two new rows without.
 			data, _ := json.Marshal(map[string]any{"features": []feat{
@@ -1298,9 +1083,9 @@ func TestFetch_RepeatedGeometryRowAmongNewNullRowsKeepsPaging(t *testing.T) {
 			}})
 			_, _ = w.Write(data)
 		case 6:
-			_, _ = w.Write(makeArcGISFeatures(2, 6)) // OIDs 6-7
+			_, _ = w.Write(fakePage{n: 2, start: 6}.body()) // OIDs 6-7
 		default:
-			_, _ = w.Write(makeArcGISFeatures(0, 1))
+			_, _ = w.Write(fakePage{}.body())
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -1332,7 +1117,7 @@ func TestFetch_RepeatedNullGeometryPageIsRepeated(t *testing.T) {
 			return
 		}
 		calls++
-		_, _ = w.Write(makeArcGISNullGeometryPage(5)) // the same five rows every time
+		_, _ = w.Write(fakePage{n: 5, start: 90000, nullGeom: true}.body()) // the same five rows every time
 	}))
 	t.Cleanup(srv.Close)
 
@@ -1344,24 +1129,6 @@ func TestFetch_RepeatedNullGeometryPageIsRepeated(t *testing.T) {
 	if len(rows) != 0 || calls != 2 {
 		t.Errorf("rows = %d, query calls = %d; want 0 rows after 2 calls", len(rows), calls)
 	}
-}
-
-// makeArcGISNullGeometryPage builds a page of n rows that all have null
-// geometry, so rawCount is n but every row is dropped by the geometry guard.
-func makeArcGISNullGeometryPage(n int) []byte {
-	type feat struct {
-		Properties map[string]any  `json:"properties"`
-		Geometry   json.RawMessage `json:"geometry"`
-	}
-	feats := make([]feat, n)
-	for i := range feats {
-		feats[i] = feat{
-			Properties: map[string]any{"OBJECTID": 90000 + i},
-			Geometry:   json.RawMessage(`null`),
-		}
-	}
-	data, _ := json.Marshal(map[string]any{"features": feats})
-	return data
 }
 
 // TestFetch_RepeatedRowsWithExceededFlagErrors guards the other side of the
@@ -1385,15 +1152,11 @@ func TestFetch_RepeatedRowsWithExceededFlagErrors(t *testing.T) {
 		// Same rows every time AND "there are more rows" — a clamping layer
 		// that ignores resultOffset.
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(makeArcGISPage(pageSize, 1, true))
+		_, _ = w.Write(fakePage{n: pageSize, start: 1, flag: flagMore}.body())
 	}))
 	t.Cleanup(srv.Close)
 
-	src := &ArcGISSource{
-		BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-		URL:          srv.URL,
-		AllowPrivate: true,
-	}
+	src := testArcGISSource(srv.URL)
 	features, err := src.Fetch(context.Background(), srv.Client(), resource.ByType(resource.TypeRoads))
 	if err == nil {
 		t.Fatalf("Fetch returned %d features and no error; a truncated result must not be "+
@@ -1641,10 +1404,10 @@ func TestArcGISQuery_ProgressLabel(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Query().Get("resultOffset") == "0" {
-			_, _ = w.Write(makeArcGISPage(2, 1, true))
+			_, _ = w.Write(fakePage{n: 2, start: 1, flag: flagMore}.body())
 			return
 		}
-		_, _ = w.Write(makeArcGISFeatures(0, 1))
+		_, _ = w.Write(fakePage{}.body())
 	}))
 	t.Cleanup(srv.Close)
 	var progress strings.Builder
@@ -1672,11 +1435,7 @@ func TestFetch_ErrorsRedactToken(t *testing.T) {
 
 	for name, base := range map[string]string{"status": failing.URL, "dial": closedURL} {
 		t.Run(name, func(t *testing.T) {
-			src := &ArcGISSource{
-				BBox:         [4]float64{37.0, -122.0, 38.0, -121.0},
-				URL:          base + "/FeatureServer/0/query?token=" + secret,
-				AllowPrivate: true,
-			}
+			src := testArcGISSource(base + "/FeatureServer/0/query?token=" + secret)
 			_, err := src.Fetch(context.Background(), failing.Client(), resource.ByType(resource.TypeRoads))
 			if err == nil {
 				t.Fatal("Fetch succeeded against a failing server")

@@ -11,38 +11,8 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
-
-// noisyRing is a closed CW ring of n vertices around (cx, cy): a circle of
-// radius r whose radius jumps at random by up to 30% from vertex to vertex,
-// so it is non-convex and its edges straddle many latitude bands.
-func noisyRing(rng *rand.Rand, cx, cy, r float64, n int) [][2]float64 {
-	return wobblyRing(cx, cy, r, n, func(float64) float64 { return 0.7 + 0.3*rng.Float64() })
-}
-
-// coastRing is a closed CW ring of n vertices shaped like a coastline: a
-// circle of radius r with smooth bays and headlands, whose edges are short.
-func coastRing(cx, cy, r float64, n int) [][2]float64 {
-	return wobblyRing(cx, cy, r, n, func(a float64) float64 { return 1 + 0.15*math.Sin(9*a) + 0.05*math.Sin(41*a) })
-}
-
-func wobblyRing(cx, cy, r float64, n int, scale func(a float64) float64) [][2]float64 {
-	ring := make([][2]float64, 0, n+1)
-	for i := range n {
-		a := -2 * math.Pi * float64(i) / float64(n) // negative: CW
-		rr := r * scale(a)
-		ring = append(ring, [2]float64{cx + rr*math.Cos(a), cy + rr*math.Sin(a)})
-	}
-	return append(ring, ring[0])
-}
-
-func randomPoints(rng *rand.Rand, n int, minX, minY, maxX, maxY float64) [][2]float64 {
-	pts := make([][2]float64, n)
-	for i := range pts {
-		pts[i] = [2]float64{minX + rng.Float64()*(maxX-minX), minY + rng.Float64()*(maxY-minY)}
-	}
-	return pts
-}
 
 func bruteRingHits(probes, ring [][2]float64) int {
 	hits := 0
@@ -62,10 +32,10 @@ func bruteRingHits(probes, ring [][2]float64) int {
 func TestLandProbeIndex_HitsMatchPointInRing(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	for _, n := range []int{1, 3, geo.IndexedRingMinProbes - 1, geo.IndexedRingMinProbes, 500, 20000} {
-		probes := randomPoints(rng, n, 0, 0, 1, 1)
+		probes := geotest.RandomPoints(rng, n, 0, 0, 1, 1)
 		idx := newLandProbeIndex(probes)
 		for trial := range 20 {
-			ring := noisyRing(rng, rng.Float64(), rng.Float64(), 0.05+0.5*rng.Float64(), 3+rng.IntN(400))
+			ring := geotest.NoisyRing(rng, rng.Float64(), rng.Float64(), 0.05+0.5*rng.Float64(), 3+rng.IntN(400))
 			if trial == 0 && n > 2 {
 				// Probes sitting exactly on ring vertices.
 				ring = append(append([][2]float64{}, probes[:3]...), [2]float64{2, 2}, probes[0])
@@ -93,8 +63,8 @@ func TestLandProbeIndex_HitsMatchPointInRing(t *testing.T) {
 // or lake ring that covers much of them.
 func BenchmarkRingHits_150kRoads_10kRing(b *testing.B) {
 	rng := rand.New(rand.NewPCG(5, 6))
-	idx := newLandProbeIndex(randomPoints(rng, 150_000, 0, 0, 1, 1))
-	ring := coastRing(0.5, 0.5, 0.38, 10_000)
+	idx := newLandProbeIndex(geotest.RandomPoints(rng, 150_000, 0, 0, 1, 1))
+	ring := geotest.CoastRing(0.5, 0.5, 0.38, 10_000)
 	b.ResetTimer()
 	for b.Loop() {
 		_ = idx.RingHits(ring)
@@ -204,7 +174,7 @@ func TestWaterLandHitAllowance(t *testing.T) {
 func TestAssembleWater_DenseProbesAllowAFewHits(t *testing.T) {
 	body := closedWayBody(7, [][2]float64{{0.2, 0.2}, {0.2, 0.4}, {0.4, 0.4}, {0.4, 0.2}, {0.2, 0.2}})
 	bbox := [4]float64{0, 0, 1, 1}
-	outside := randomPoints(rand.New(rand.NewPCG(7, 8)), 200, 0.5, 0.5, 1, 1)
+	outside := geotest.RandomPoints(rand.New(rand.NewPCG(7, 8)), 200, 0.5, 0.5, 1, 1)
 	inLake := [][2]float64{{0.25, 0.25}, {0.3, 0.3}, {0.35, 0.35}, {0.3, 0.25}}
 	for _, c := range []struct {
 		name   string

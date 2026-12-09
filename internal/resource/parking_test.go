@@ -9,8 +9,16 @@ import (
 func TestParking_OverpassQuery(t *testing.T) {
 	p := &Parking{}
 	q := p.OverpassQuery([4]float64{37.64, -121.84, 37.72, -121.68})
-	if !strings.Contains(q, "amenity") || !strings.Contains(q, "parking") {
-		t.Error("query should contain amenity=parking")
+	// Lots are areas: ways and relations tagged amenity=parking, each
+	// restricted to the bbox.
+	const bbox = "(37.640000,-121.840000,37.720000,-121.680000)"
+	for _, sel := range []string{
+		`way["amenity"="parking"]` + bbox + ";",
+		`relation["amenity"="parking"]` + bbox + ";",
+	} {
+		if !strings.Contains(q, sel) {
+			t.Errorf("query lacks %s:\n%s", sel, q)
+		}
 	}
 }
 
@@ -66,13 +74,5 @@ func TestParking_BufferFeatures_LineStringSkipped(t *testing.T) {
 	bufs := p.BufferFeaturesPaired(context.Background(), features, testProj)
 	if len(bufs) != 0 {
 		t.Errorf("expected no buffered geometries when only LineString features (no polygons), got %d", len(bufs))
-	}
-}
-
-func TestParking_BufferFeatures_Empty(t *testing.T) {
-	p := &Parking{}
-	bufs := p.BufferFeaturesPaired(context.Background(), nil, testProj)
-	if len(bufs) != 0 {
-		t.Errorf("expected no buffered geometries for empty features, got %d", len(bufs))
 	}
 }

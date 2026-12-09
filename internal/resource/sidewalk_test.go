@@ -36,11 +36,3 @@ func TestSidewalk_BufferFeatures_LineString(t *testing.T) {
 		t.Errorf("expected positive buffered area, got %f", geoms[0].Area())
 	}
 }
-
-func TestSidewalk_BufferFeatures_Empty(t *testing.T) {
-	s := &Sidewalk{}
-	bufs := s.BufferFeaturesPaired(context.Background(), nil, testProj)
-	if len(bufs) != 0 {
-		t.Errorf("expected no buffered geometries for empty feature slice, got %d", len(bufs))
-	}
-}

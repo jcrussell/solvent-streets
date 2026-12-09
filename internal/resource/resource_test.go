@@ -1,9 +1,22 @@
 package resource
 
 import (
+	"context"
 	"slices"
 	"testing"
 )
+
+// TestBufferFeatures_Empty: every source buffers no features into nothing.
+func TestBufferFeatures_Empty(t *testing.T) {
+	for _, src := range All {
+		t.Run(string(src.Type()), func(t *testing.T) {
+			bufs := src.BufferFeaturesPaired(context.Background(), nil, testProj)
+			if len(bufs) != 0 {
+				t.Errorf("expected no buffered geometries for empty features, got %d", len(bufs))
+			}
+		})
+	}
+}
 
 // TestByType: each pavement type resolves to its own Source, in the order
 // the fan-out commands visit them.

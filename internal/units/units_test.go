@@ -5,45 +5,28 @@ import (
 	"testing"
 )
 
-func approxEqual(a, b, tol float64) bool {
-	return math.Abs(a-b) < tol
-}
-
-func TestSqMToSqFt(t *testing.T) {
-	// 1 sq m ≈ 10.764 sq ft
-	got := SqMToSqFt(1)
-	if !approxEqual(got, 10.7639, 0.001) {
-		t.Errorf("SqMToSqFt(1) = %f, want ~10.7639", got)
+// TestSqMConversions: each conversion maps one of its target unit's worth of
+// square meters to ~1 (sq ft the other way round: 1 sq m ~ 10.7639 sq ft).
+func TestSqMConversions(t *testing.T) {
+	cases := []struct {
+		name string
+		fn   func(float64) float64
+		in   float64
+		want float64
+		tol  float64
+	}{
+		{"SqMToSqFt", SqMToSqFt, 1, 10.7639, 0.001},
+		{"SqMToAcres", SqMToAcres, 4046.86, 1, 0.01},
+		{"SqMToSqMi", SqMToSqMi, 2_589_988, 1, 0.01},
+		{"SqMToHectares", SqMToHectares, 10_000, 1, 0},
+		{"SqMToSqKm", SqMToSqKm, 1_000_000, 1, 0},
 	}
-}
-
-func TestSqMToAcres(t *testing.T) {
-	// 1 acre = 4046.86 sq m
-	got := SqMToAcres(4046.86)
-	if !approxEqual(got, 1.0, 0.01) {
-		t.Errorf("SqMToAcres(4046.86) = %f, want ~1.0", got)
-	}
-}
-
-func TestSqMToSqMi(t *testing.T) {
-	// 1 sq mi ≈ 2,589,988 sq m
-	got := SqMToSqMi(2_589_988)
-	if !approxEqual(got, 1.0, 0.01) {
-		t.Errorf("SqMToSqMi(2589988) = %f, want ~1.0", got)
-	}
-}
-
-func TestSqMToHectares(t *testing.T) {
-	got := SqMToHectares(10_000)
-	if got != 1.0 {
-		t.Errorf("SqMToHectares(10000) = %f, want 1.0", got)
-	}
-}
-
-func TestSqMToSqKm(t *testing.T) {
-	got := SqMToSqKm(1_000_000)
-	if got != 1.0 {
-		t.Errorf("SqMToSqKm(1000000) = %f, want 1.0", got)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.fn(tc.in); math.Abs(got-tc.want) > tc.tol {
+				t.Errorf("%s(%g) = %f, want %g (tol %g)", tc.name, tc.in, got, tc.want, tc.tol)
+			}
+		})
 	}
 }
 

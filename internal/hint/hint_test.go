@@ -21,15 +21,6 @@ func TestWith_NilErrorPropagatesAsNilInterface(t *testing.T) {
 	}
 }
 
-func TestWithf_NilErrorPropagatesAsNilInterface(t *testing.T) {
-	// The whole point of returning `error` from Withf is so that this
-	// comparison is true. If Withf were declared `func(...) *ErrHint`,
-	// returning a typed nil would yield a non-nil interface here.
-	if err := Withf(nil, "remediation"); err != nil {
-		t.Fatalf("Withf(nil, ...) = %v, want nil", err)
-	}
-}
-
 func TestWithf_WrapsErrorAndCarriesHint(t *testing.T) {
 	base := errors.New("disk full")
 	err := Withf(base, "free space in %s", "/var")

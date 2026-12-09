@@ -1,9 +1,9 @@
 // Package corpustest lets a test measure a rule over a real ingested
 // database, so a rule change is checked against measured movement instead of
 // reasoning. Tests built on it are skipped unless PVMT_CORPUS_DB names a
-// database:
+// database, and the log-only dumps among them build only with the corpus tag:
 //
-//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -p 1 ./internal/filter ./internal/resource -run Corpus -v
+//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags corpus -p 1 ./internal/filter ./internal/resource -run Corpus -v
 //
 // Run them before and after a change and diff the output. The database is
 // opened read-only (db.OpenReadOnly); -p 1 runs the packages one at a time,

@@ -87,14 +87,6 @@ func TestPavement_BufferFeatures_Polygon(t *testing.T) {
 	}
 }
 
-func TestPavement_BufferFeatures_Empty(t *testing.T) {
-	p := &Pavement{}
-	bufs := p.BufferFeaturesPaired(context.Background(), nil, testProj)
-	if len(bufs) != 0 {
-		t.Errorf("expected no buffered geometries for empty features, got %d", len(bufs))
-	}
-}
-
 func TestPavement_BufferFeatures_InvalidSkipped(t *testing.T) {
 	features := []Feature{
 		{

@@ -324,31 +324,16 @@ func TestProjectInsolvency(t *testing.T) {
 	}
 }
 
-// TestProjectInsolvencyBadHorizon asserts an out-of-range horizon returns the
-// "no result" signal (ok=false) without panicking through
-// forecast.Simulate -> EstimateGrowth's make([]float64, years).
-func TestProjectInsolvencyBadHorizon(t *testing.T) {
-	for name, h := range map[string]float64{
-		"negative": -10,
-		"zero":     0,
-		"huge":     1e18,
-	} {
-		t.Run(name, func(t *testing.T) {
-			cfg := baseConfig()
-			cfg.HorizonYears = h
-			if _, ok := ProjectInsolvency(cfg); ok {
-				t.Fatalf("expected ok=false for horizon %g", h)
-			}
-		})
-	}
-}
-
-// TestProjectInsolvencyNonFiniteInputs asserts the pregame preview path (which
+// TestProjectInsolvencyBadInputs asserts the pregame preview path (which
 // reaches insolvencyFromForecast straight from an untrusted Config, bypassing
-// New) treats non-finite/out-of-range numerics as "no result" (ok=false) rather
-// than returning a silently garbage year.
-func TestProjectInsolvencyNonFiniteInputs(t *testing.T) {
+// New) treats an out-of-range horizon or non-finite/out-of-range numerics as
+// "no result" (ok=false): no panic through forecast.Simulate ->
+// EstimateGrowth's make([]float64, years), and no silently garbage year.
+func TestProjectInsolvencyBadInputs(t *testing.T) {
 	cases := map[string]func(*Config){
+		"negative horizon": func(c *Config) { c.HorizonYears = -10 },
+		"zero horizon":     func(c *Config) { c.HorizonYears = 0 },
+		"huge horizon":     func(c *Config) { c.HorizonYears = 1e18 },
 		"nan initial_pci":  func(c *Config) { c.InitialPCI = math.NaN() },
 		"initial_pci>100":  func(c *Config) { c.InitialPCI = 101 },
 		"inf growth":       func(c *Config) { c.GrowthRate = math.Inf(1) },
@@ -357,32 +342,24 @@ func TestProjectInsolvencyNonFiniteInputs(t *testing.T) {
 		"neg cohort area":  func(c *Config) { c.Cohorts[0].Area = -1 },
 		"inf cohort decay": func(c *Config) { c.Cohorts[0].DecayRate = math.Inf(1) },
 		// A sub-annual cycle survives ResolveCycleYears and makes
-		// eligibleFrac = 1/1e-9 = 1e9, which reported insolvency in year 1 even
-		// at a $1e12 budget before the re-guard.
+		// eligibleFrac = 1/1e-9 = 1e9: the entire network was eligible every
+		// year, so before the re-guard it reported insolvency in year 1 no
+		// matter how large the budget was.
 		"tiny cycle": func(c *Config) { c.TreatmentCycleYears = 1e-9 },
+		"tiny cycle at huge budget": func(c *Config) {
+			c.TreatmentCycleYears = 1e-9
+			c.AnnualBudget = 1e12
+		},
 		"huge cycle": func(c *Config) { c.TreatmentCycleYears = 41 },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
 			cfg := baseConfig()
 			mutate(&cfg)
-			if _, ok := ProjectInsolvency(cfg); ok {
-				t.Fatalf("expected ok=false for %q", name)
+			if year, ok := ProjectInsolvency(cfg); ok {
+				t.Fatalf("expected ok=false for %q, got year %d", name, year)
 			}
 		})
-	}
-}
-
-// TestProjectInsolvencyTinyCycleIgnoresBudget pins the specific symptom the
-// cycleYears re-guard closes: before it, a sub-annual treatment cycle reported
-// insolvency in year 1 no matter how large the budget was, because
-// eligibleFrac = 1/cycleYears made the entire network eligible every year.
-func TestProjectInsolvencyTinyCycleIgnoresBudget(t *testing.T) {
-	cfg := baseConfig()
-	cfg.TreatmentCycleYears = 1e-9
-	cfg.AnnualBudget = 1e12
-	if year, ok := ProjectInsolvency(cfg); ok {
-		t.Fatalf("expected ok=false for a sub-annual cycle at a $1e12 budget, got year %d", year)
 	}
 }
 

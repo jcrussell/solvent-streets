@@ -1,40 +1,11 @@
 package geo
 
 import (
-	"math"
 	"math/rand/v2"
 	"testing"
+
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
-
-// wobblyRing is a closed CW ring of n vertices around (cx, cy): a circle of
-// radius r scaled at each vertex by scale(angle).
-func wobblyRing(cx, cy, r float64, n int, scale func(a float64) float64) [][2]float64 {
-	ring := make([][2]float64, 0, n+1)
-	for i := range n {
-		a := -2 * math.Pi * float64(i) / float64(n) // negative: CW
-		rr := r * scale(a)
-		ring = append(ring, [2]float64{cx + rr*math.Cos(a), cy + rr*math.Sin(a)})
-	}
-	return append(ring, ring[0])
-}
-
-// noisyRing is non-convex, its edges straddling many latitude bands;
-// coastRing has smooth bays and headlands and short edges.
-func noisyRing(rng *rand.Rand, cx, cy, r float64, n int) [][2]float64 {
-	return wobblyRing(cx, cy, r, n, func(float64) float64 { return 0.7 + 0.3*rng.Float64() })
-}
-
-func coastRing(cx, cy, r float64, n int) [][2]float64 {
-	return wobblyRing(cx, cy, r, n, func(a float64) float64 { return 1 + 0.15*math.Sin(9*a) + 0.05*math.Sin(41*a) })
-}
-
-func randomPoints(rng *rand.Rand, n int, minX, minY, maxX, maxY float64) [][2]float64 {
-	pts := make([][2]float64, n)
-	for i := range pts {
-		pts[i] = [2]float64{minX + rng.Float64()*(maxX-minX), minY + rng.Float64()*(maxY-minY)}
-	}
-	return pts
-}
 
 func TestPointInRing(t *testing.T) {
 	ring := [][2]float64{{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}}
@@ -62,9 +33,9 @@ func TestPointInRing(t *testing.T) {
 // with points on band boundaries and outside the ring's latitude range.
 func TestIndexedRing_ContainsMatchesPointInRing(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 4))
-	for _, ring := range [][][2]float64{noisyRing(rng, 0, 0, 1, 1000), coastRing(0, 0, 1, 1000)} {
+	for _, ring := range [][][2]float64{geotest.NoisyRing(rng, 0, 0, 1, 1000), geotest.CoastRing(0, 0, 1, 1000)} {
 		ir := newIndexedRing(ring)
-		pts := randomPoints(rng, 20000, -1.2, -1.2, 1.2, 1.2)
+		pts := geotest.RandomPoints(rng, 20000, -1.2, -1.2, 1.2, 1.2)
 		for b := range len(ir.bands) + 1 {
 			pts = append(pts, [2]float64{0, ir.minY + float64(b)*ir.step})
 		}
@@ -83,14 +54,14 @@ func TestIndexedRing_ContainsMatchesPointInRing(t *testing.T) {
 // parts.
 func TestNewPolygonsTester_MatchesPolygonsContain(t *testing.T) {
 	rng := rand.New(rand.NewPCG(5, 6))
-	outer := noisyRing(rng, 0, 0, 1, 400)
+	outer := geotest.NoisyRing(rng, 0, 0, 1, 400)
 	polys := []LonLatPolygon{
-		{outer, noisyRing(rng, 0.1, 0.1, 0.3, 60), coastRing(-0.4, -0.2, 0.15, 80)},
-		{coastRing(3, 0, 0.8, 300)},
+		{outer, geotest.NoisyRing(rng, 0.1, 0.1, 0.3, 60), geotest.CoastRing(-0.4, -0.2, 0.15, 80)},
+		{geotest.CoastRing(3, 0, 0.8, 300)},
 		{{{5, 5}, {6, 5}, {5, 5}}}, // too few vertices: holds nothing
 	}
 	in := NewPolygonsTester(polys)
-	pts := randomPoints(rng, 20000, -1.5, -1.5, 4.5, 1.5)
+	pts := geotest.RandomPoints(rng, 20000, -1.5, -1.5, 4.5, 1.5)
 	pts = append(pts, outer[:40]...)
 	for _, p := range pts {
 		if got, want := in(p), PolygonsContain(polys, p); got != want {

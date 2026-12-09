@@ -39,6 +39,11 @@ Unit tests never touch the network. Packages that talk to upstreams call
 dial. Inject a fake fetcher or use an `httptest` server instead. Live-network
 tests live in `integration/` behind `make e2e`.
 
+Corpus tests measure a rule over a real database and skip unless
+`PVMT_CORPUS_DB` names one (see `internal/corpustest`); the log-only dumps
+among them are behind the `corpus` build tag, so run them with
+`go test -tags corpus`.
+
 `make pre-commit` runs fmt, vet, lint and the JavaScript lint. Run it by hand:
 git takes its hooks from `.beads/hooks`, so a `.git/hooks/pre-commit` would
 never run.

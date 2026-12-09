@@ -822,144 +822,240 @@ func TestFetchOSMWater_CutOffJSONAtMaxDepthErrors(t *testing.T) {
 	}
 }
 
-func TestStitchRings_AlreadyClosed(t *testing.T) {
-	ways := []stitchInput{
-		{id: 1, coords: [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0}}},
-	}
-	rings, dropped := stitchRings(ways)
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	if len(dropped) != 0 {
-		t.Errorf("expected no dropped ids, got %v", dropped)
-	}
-	if !ringsEquivalent(rings[0], ways[0].coords) {
-		t.Errorf("ring changed unexpectedly: got %v", rings[0])
-	}
-}
-
-func TestStitchRings_TwoWaysChainForward(t *testing.T) {
-	ways := []stitchInput{
-		{id: 1, coords: [][2]float64{{0, 0}, {1, 0}, {1, 1}}},
-		{id: 2, coords: [][2]float64{{1, 1}, {0, 1}, {0, 0}}},
-	}
-	rings, dropped := stitchRings(ways)
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	if len(dropped) != 0 {
-		t.Errorf("expected no dropped ids, got %v", dropped)
-	}
-	want := [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0}}
-	if !ringsEquivalent(rings[0], want) {
-		t.Errorf("got %v, want %v", rings[0], want)
-	}
-}
-
-func TestStitchRings_ReversedWayChained(t *testing.T) {
-	// Same square but the second way is written in reverse — the stitcher
-	// must walk it tail-to-head to extend the ring.
-	ways := []stitchInput{
-		{id: 1, coords: [][2]float64{{0, 0}, {1, 0}, {1, 1}}},
-		{id: 2, coords: [][2]float64{{0, 0}, {0, 1}, {1, 1}}}, // reversed: ends where ring1 ends
-	}
-	rings, _ := stitchRings(ways)
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	want := [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0}}
-	if !ringsEquivalent(rings[0], want) {
-		t.Errorf("got %v, want %v", rings[0], want)
-	}
-}
-
-func TestStitchRings_OpenChainDropped(t *testing.T) {
-	// Two ways that form a chain but never close back to the start. The
-	// ids of the partial chain must surface in `dropped` so callers can
-	// log which OSM ways were lost.
-	ways := []stitchInput{
-		{id: 11, coords: [][2]float64{{0, 0}, {1, 0}}},
-		{id: 22, coords: [][2]float64{{1, 0}, {2, 0}}},
-	}
-	rings, dropped := stitchRings(ways)
-	if len(rings) != 0 {
-		t.Errorf("expected open chain to be dropped, got %d rings: %v", len(rings), rings)
-	}
-	want := map[int64]bool{11: true, 22: true}
-	if len(dropped) != len(want) {
-		t.Fatalf("expected dropped ids %v, got %v", want, dropped)
-	}
-	for _, id := range dropped {
-		if !want[id] {
-			t.Errorf("unexpected dropped id %d (want %v)", id, want)
-		}
+func TestStitchRings(t *testing.T) {
+	square := [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0}}
+	for _, tc := range []struct {
+		name        string
+		ways        []stitchInput
+		wantRings   [][][2]float64 // compared with ringsEquivalent
+		wantDropped []int64        // in any order
+	}{
+		{
+			name:      "AlreadyClosed",
+			ways:      []stitchInput{{id: 1, coords: square}},
+			wantRings: [][][2]float64{square},
+		},
+		{
+			name: "TwoWaysChainForward",
+			ways: []stitchInput{
+				{id: 1, coords: [][2]float64{{0, 0}, {1, 0}, {1, 1}}},
+				{id: 2, coords: [][2]float64{{1, 1}, {0, 1}, {0, 0}}},
+			},
+			wantRings: [][][2]float64{square},
+		},
+		// Same square but the second way is written in reverse — the
+		// stitcher must walk it tail-to-head to extend the ring.
+		{
+			name: "ReversedWayChained",
+			ways: []stitchInput{
+				{id: 1, coords: [][2]float64{{0, 0}, {1, 0}, {1, 1}}},
+				{id: 2, coords: [][2]float64{{0, 0}, {0, 1}, {1, 1}}}, // reversed: ends where ring1 ends
+			},
+			wantRings: [][][2]float64{square},
+		},
+		// Two ways that form a chain but never close back to the start.
+		// The ids of the partial chain must surface in `dropped` so callers
+		// can log which OSM ways were lost.
+		{
+			name: "OpenChainDropped",
+			ways: []stitchInput{
+				{id: 11, coords: [][2]float64{{0, 0}, {1, 0}}},
+				{id: 22, coords: [][2]float64{{1, 0}, {2, 0}}},
+			},
+			wantDropped: []int64{11, 22},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rings, dropped := stitchRings(tc.ways)
+			if len(rings) != len(tc.wantRings) {
+				t.Fatalf("got %d rings, want %d: %v", len(rings), len(tc.wantRings), rings)
+			}
+			for i, want := range tc.wantRings {
+				if !ringsEquivalent(rings[i], want) {
+					t.Errorf("ring %d = %v, want %v", i, rings[i], want)
+				}
+			}
+			dropped = slices.Clone(dropped)
+			slices.Sort(dropped)
+			if !slices.Equal(dropped, tc.wantDropped) {
+				t.Errorf("dropped ids = %v, want %v", dropped, tc.wantDropped)
+			}
+		})
 	}
 }
 
-func TestStitchCoastlineChains_PreservesDirection(t *testing.T) {
-	// Three ways meeting head-to-tail. Reversal is forbidden so they
-	// must already be oriented to chain forward.
-	ways := [][][2]float64{
-		{{0, 0}, {1, 0}},
-		{{1, 0}, {1, 1}},
-		{{1, 1}, {0, 1}},
-	}
-	chains := stitchCoastlineChains(ways)
-	if len(chains) != 1 {
-		t.Fatalf("expected 1 chain, got %d", len(chains))
-	}
-	want := [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}}
-	if !reflect.DeepEqual(chains[0], want) {
-		t.Errorf("chain = %v, want %v", chains[0], want)
+func TestStitchCoastlineChains(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		ways       [][][2]float64
+		wantChains int
+		want       [][][2]float64 // exact chains; nil skips the comparison
+		wantClosed bool           // the single chain is a closed ring
+	}{
+		// Three ways meeting head-to-tail. Reversal is forbidden so they
+		// must already be oriented to chain forward.
+		{
+			name: "PreservesDirection",
+			ways: [][][2]float64{
+				{{0, 0}, {1, 0}},
+				{{1, 0}, {1, 1}},
+				{{1, 1}, {0, 1}},
+			},
+			wantChains: 1,
+			want:       [][][2]float64{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}},
+		},
+		// Given the middle way first, stitching should walk back to the
+		// chain head and then forward through every way.
+		{
+			name: "FindsHeadBeforeBuilding",
+			ways: [][][2]float64{
+				{{1, 0}, {1, 1}}, // middle
+				{{0, 0}, {1, 0}}, // head
+				{{1, 1}, {0, 1}}, // tail
+			},
+			wantChains: 1,
+			want:       [][][2]float64{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}},
+		},
+		// Two ways that would chain only if the second were reversed;
+		// since coastline orientation is sacred, they must be emitted as
+		// two separate chains rather than fused.
+		{
+			name: "DoesNotReverseWays",
+			ways: [][][2]float64{
+				{{0, 0}, {1, 0}, {1, 1}},
+				{{0, 0}, {0, 1}, {1, 1}}, // ends where ways[0] ends — would need reversal to chain
+			},
+			wantChains: 2,
+		},
+		// A coastline that loops back to itself entirely inside the bbox.
+		{
+			name: "ClosedLoop",
+			ways: [][][2]float64{
+				{{0, 0}, {1, 0}},
+				{{1, 0}, {1, 1}},
+				{{1, 1}, {0, 1}},
+				{{0, 1}, {0, 0}},
+			},
+			wantChains: 1,
+			wantClosed: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chains := stitchCoastlineChains(tc.ways)
+			if len(chains) != tc.wantChains {
+				t.Fatalf("got %d chains, want %d: %v", len(chains), tc.wantChains, chains)
+			}
+			if tc.want != nil && !reflect.DeepEqual(chains, tc.want) {
+				t.Errorf("chains = %v, want %v", chains, tc.want)
+			}
+			if tc.wantClosed && !isClosedRing(chains[0]) {
+				t.Errorf("expected closed ring, got %v", chains[0])
+			}
+		})
 	}
 }
 
-func TestStitchCoastlineChains_FindsHeadBeforeBuilding(t *testing.T) {
-	// Given the middle way first, stitching should walk back to the
-	// chain head and then forward through every way.
-	ways := [][][2]float64{
-		{{1, 0}, {1, 1}}, // middle
-		{{0, 0}, {1, 0}}, // head
-		{{1, 1}, {0, 1}}, // tail
-	}
-	chains := stitchCoastlineChains(ways)
-	if len(chains) != 1 {
-		t.Fatalf("expected 1 chain, got %d", len(chains))
-	}
-	want := [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}}
-	if !reflect.DeepEqual(chains[0], want) {
-		t.Errorf("chain = %v, want %v", chains[0], want)
-	}
-}
-
-func TestStitchCoastlineChains_DoesNotReverseWays(t *testing.T) {
-	// Two ways that would chain only if the second were reversed; since
-	// coastline orientation is sacred, they must be emitted as two
-	// separate chains rather than fused.
-	ways := [][][2]float64{
-		{{0, 0}, {1, 0}, {1, 1}},
-		{{0, 0}, {0, 1}, {1, 1}}, // ends where ways[0] ends — would need reversal to chain
-	}
-	chains := stitchCoastlineChains(ways)
-	if len(chains) != 2 {
-		t.Fatalf("expected 2 chains (no reversal allowed), got %d: %v", len(chains), chains)
-	}
-}
-
-func TestStitchCoastlineChains_ClosedLoop(t *testing.T) {
-	// A coastline that loops back to itself entirely inside the bbox.
-	ways := [][][2]float64{
-		{{0, 0}, {1, 0}},
-		{{1, 0}, {1, 1}},
-		{{1, 1}, {0, 1}},
-		{{0, 1}, {0, 0}},
-	}
-	chains := stitchCoastlineChains(ways)
-	if len(chains) != 1 {
-		t.Fatalf("expected 1 chain, got %d", len(chains))
-	}
-	if !isClosedRing(chains[0]) {
-		t.Errorf("expected closed ring, got %v", chains[0])
+// TestCloseCoastlineChain covers how a coastline chain is clipped to the
+// bbox and closed along its edges, with one land probe placed on the land
+// side. The closed-ring cases that also check the log record are their own
+// tests below.
+func TestCloseCoastlineChain(t *testing.T) {
+	bbox := [4]float64{0, 0, 1, 1}
+	for _, tc := range []struct {
+		name  string
+		chain [][2]float64
+		probe [2]float64
+		want  [][][2]float64 // nil: the chain is dropped
+	}{
+		// Coastline crosses the bbox west-to-east at y=0.5. By OSM
+		// convention water is on the right of start→end direction, so
+		// water is south. The closed polygon should enclose the southern
+		// half of the bbox. The land probe is on the land side (north) so
+		// the water-side ring (south) is the one selected.
+		{
+			name:  "NorthFacingCoast",
+			chain: [][2]float64{{0, 0.5}, {1, 0.5}},
+			probe: [2]float64{0.5, 0.75},
+			want:  [][][2]float64{{{0, 0.5}, {1, 0.5}, {1, 0}, {0, 0}, {0, 0.5}}},
+		},
+		// Coastline extends beyond bbox at both ends. After clipping the
+		// in-bbox segment runs from (0, 0.5) to (1, 0.5); closing should
+		// then add the southern corners.
+		{
+			name:  "ClipsAndCloses",
+			chain: [][2]float64{{-0.5, 0.5}, {1.5, 0.5}},
+			probe: [2]float64{0.5, 0.75},
+			want:  [][][2]float64{{{0, 0.5}, {1, 0.5}, {1, 0}, {0, 0}, {0, 0.5}}},
+		},
+		// A chain entirely inside the bbox with endpoints away from any
+		// edge can't be closed using bbox-edge rules. Should be dropped.
+		{
+			name:  "DropsInteriorChain",
+			chain: [][2]float64{{0.2, 0.5}, {0.8, 0.5}},
+			probe: [2]float64{0.5, 0.5},
+		},
+		// CW closed coastline: walk goes north → east → south → west. By
+		// the OSM right-hand-water rule, water is on the right of the walk
+		// direction, which is the inside of the ring — a lake. Should pass
+		// through unchanged. Land is OUTSIDE the lake (near the bbox
+		// corner); a probe inside the ring would have the closed-ring
+		// land-probe check drop the lake as a wrongly-traced ring.
+		{
+			name:  "PassesThroughCWClosed",
+			chain: [][2]float64{{0.2, 0.2}, {0.2, 0.8}, {0.8, 0.8}, {0.8, 0.2}, {0.2, 0.2}},
+			probe: [2]float64{0.9, 0.9},
+			want:  [][][2]float64{{{0.2, 0.2}, {0.2, 0.8}, {0.8, 0.8}, {0.8, 0.2}, {0.2, 0.2}}},
+		},
+		// Pins the current behavior for a coastline whose endpoints both
+		// lie on the same bbox edge with no corner between them in the CW
+		// direction. The walk returns no corners, the ring degenerates to
+		// three vertices, and the chain is silently dropped. This is
+		// correct when water-on-right points outside the bbox; it is wrong
+		// when water points inside (the long CCW arc would be needed). The
+		// current pipeline does not distinguish these cases.
+		{
+			name:  "SameEdgeEndpointsDropped",
+			chain: [][2]float64{{0.2, 0}, {0.8, 0}}, // both on south edge
+			probe: [2]float64{0.5, 0.5},
+		},
+		// A coastline ending exactly at a bbox corner closes correctly.
+		// The corner sits on two edges; bboxPerimeterPos resolves it to a
+		// single canonical perimeter position (the east-edge case fires
+		// first), and bboxWalkCW emits only the corners strictly between
+		// (so the touched corner is never duplicated). West edge → NE
+		// corner: water-on-right of west→east is south, land is north of
+		// the diagonal chain, so the probe sits well above it.
+		{
+			name:  "EndpointAtBBoxCorner",
+			chain: [][2]float64{{0, 0.5}, {1, 1}},
+			probe: [2]float64{0.2, 0.95},
+			want:  [][][2]float64{{{0, 0.5}, {1, 1}, {1, 0}, {0, 0}, {0, 0.5}}},
+		},
+		// A coastline running east→west at y=0.5 places water on the
+		// right of forward direction = NORTH. The closing direction is
+		// derived from the coastline orientation (the right-hand rule), so
+		// the result is the north strip (the water side), CCW from (0, 0.5)
+		// back to (1, 0.5) through NW and NE. Blindly walking CW from tail
+		// to head would produce the south strip (the LAND side), which then
+		// gets subtracted from the city boundary and erases real city area.
+		{
+			name:  "EastToWestPicksNorthSide",
+			chain: [][2]float64{{1, 0.5}, {0, 0.5}},
+			probe: [2]float64{0.5, 0.25}, // land is south
+			want:  [][][2]float64{{{1, 0.5}, {0, 0.5}, {0, 1}, {1, 1}, {1, 0.5}}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rings := closeCoastlineChain(context.Background(), tc.chain, bbox, newLandProbeIndex([][2]float64{tc.probe}))
+			if len(rings) != len(tc.want) {
+				t.Fatalf("got %d rings, want %d: %v", len(rings), len(tc.want), rings)
+			}
+			for i, want := range tc.want {
+				if !reflect.DeepEqual(rings[i], want) {
+					t.Errorf("ring %d = %v, want %v", i, rings[i], want)
+				}
+			}
+		})
 	}
 }
 
@@ -1028,72 +1124,6 @@ func TestBBoxWalkCW(t *testing.T) {
 				t.Errorf("bboxWalkCW(%v, %v) = %v, want %v", c.from, c.to, got, c.want)
 			}
 		})
-	}
-}
-
-func TestCloseCoastlineChain_NorthFacingCoast(t *testing.T) {
-	// Coastline crosses the bbox west-to-east at y=0.5. By OSM
-	// convention water is on the right of start→end direction, so
-	// water is south. The closed polygon should enclose the southern
-	// half of the bbox.
-	bbox := [4]float64{0, 0, 1, 1}
-	chain := [][2]float64{{0, 0.5}, {1, 0.5}}
-	// Water is south; land is north. landProbe must be on the land side
-	// so the water-side ring (south) is the one selected.
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.5, 0.75}}))
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	want := [][2]float64{{0, 0.5}, {1, 0.5}, {1, 0}, {0, 0}, {0, 0.5}}
-	if !reflect.DeepEqual(rings[0], want) {
-		t.Errorf("ring = %v, want %v", rings[0], want)
-	}
-}
-
-func TestCloseCoastlineChain_ClipsAndCloses(t *testing.T) {
-	// Coastline extends beyond bbox at both ends. After clipping the
-	// in-bbox segment runs from (0, 0.5) to (1, 0.5); closing should
-	// then add the southern corners.
-	bbox := [4]float64{0, 0, 1, 1}
-	chain := [][2]float64{{-0.5, 0.5}, {1.5, 0.5}}
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.5, 0.75}}))
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	got := rings[0]
-	want := [][2]float64{{0, 0.5}, {1, 0.5}, {1, 0}, {0, 0}, {0, 0.5}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("ring = %v, want %v", got, want)
-	}
-}
-
-func TestCloseCoastlineChain_DropsInteriorChain(t *testing.T) {
-	// A chain entirely inside the bbox with endpoints away from any
-	// edge can't be closed using bbox-edge rules. Should be dropped.
-	bbox := [4]float64{0, 0, 1, 1}
-	chain := [][2]float64{{0.2, 0.5}, {0.8, 0.5}}
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.5, 0.5}}))
-	if len(rings) != 0 {
-		t.Errorf("expected interior chain to be dropped, got %d rings: %v", len(rings), rings)
-	}
-}
-
-func TestCloseCoastlineChain_PassesThroughCWClosed(t *testing.T) {
-	// CW closed coastline: walk goes north → east → south → west.
-	// By the OSM right-hand-water rule, water is on the right of the
-	// walk direction, which is the inside of the ring — a lake.
-	// Should pass through unchanged.
-	bbox := [4]float64{0, 0, 1, 1}
-	chain := [][2]float64{{0.2, 0.2}, {0.2, 0.8}, {0.8, 0.8}, {0.8, 0.2}, {0.2, 0.2}}
-	// Lake at (0.2-0.8); land is OUTSIDE the lake (e.g. near the bbox
-	// corner). landProbe must be outside the ring or the new closed-ring
-	// land-probe check would drop the lake as a wrongly-traced ring.
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.9, 0.9}}))
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	if !reflect.DeepEqual(rings[0], chain) {
-		t.Errorf("CW closed chain should pass through unchanged: got %v", rings[0])
 	}
 }
 
@@ -1277,44 +1307,6 @@ func TestParseWaterResponse_DegenerateRingDoesNotCrash(t *testing.T) {
 	}
 }
 
-// TestCloseCoastlineChain_SameEdgeEndpointsDropped pins the current
-// behavior for a coastline whose endpoints both lie on the same bbox
-// edge with no corner between them in the CW direction. The walk
-// returns no corners, the ring degenerates to three vertices, and the
-// chain is silently dropped. This is correct when water-on-right
-// points outside the bbox; it is wrong when water points inside (the
-// long CCW arc would be needed). The current pipeline does not
-// distinguish these cases.
-func TestCloseCoastlineChain_SameEdgeEndpointsDropped(t *testing.T) {
-	bbox := [4]float64{0, 0, 1, 1}
-	chain := [][2]float64{{0.2, 0}, {0.8, 0}} // both on south edge
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.5, 0.5}}))
-	if len(rings) != 0 {
-		t.Errorf("expected same-edge coastline to be dropped, got %d rings: %v", len(rings), rings)
-	}
-}
-
-// TestCloseCoastlineChain_EndpointAtBBoxCorner verifies that a
-// coastline ending exactly at a bbox corner closes correctly. The
-// corner sits on two edges; bboxPerimeterPos resolves it to a single
-// canonical perimeter position (the east-edge case fires first), and
-// bboxWalkCW emits only the corners strictly between (so the touched
-// corner is never duplicated).
-func TestCloseCoastlineChain_EndpointAtBBoxCorner(t *testing.T) {
-	bbox := [4]float64{0, 0, 1, 1}
-	// West edge → NE corner. Water-on-right of west→east is south.
-	// Land is north of the diagonal chain; pick a probe well above it.
-	chain := [][2]float64{{0, 0.5}, {1, 1}}
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.2, 0.95}}))
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d: %v", len(rings), rings)
-	}
-	want := [][2]float64{{0, 0.5}, {1, 1}, {1, 0}, {0, 0}, {0, 0.5}}
-	if !reflect.DeepEqual(rings[0], want) {
-		t.Errorf("ring = %v, want %v", rings[0], want)
-	}
-}
-
 // TestPolygonsFromRelation_NestedOuterFirstMatchWins pins the
 // first-match-wins inner-to-outer assignment. When a relation has
 // nested outers (outer B fully inside outer A) and an inner ring lying
@@ -1418,28 +1410,6 @@ func TestStitchRings_ManySegments(t *testing.T) {
 	}
 	if !ringsEquivalent(rings[0], verts) {
 		t.Errorf("stitched ring not equivalent to source square: got %v", rings[0])
-	}
-}
-
-// TestCloseCoastlineChain_EastToWestPicksNorthSide: a coastline running
-// east→west at y=0.5 places water on the right of forward direction = NORTH.
-// The closing direction is derived from the coastline orientation (the
-// right-hand rule), so the result is the north strip (the water side).
-// Blindly walking CW from tail to head would produce the south strip (the
-// LAND side), which then gets subtracted from the city boundary and erases
-// real city area.
-func TestCloseCoastlineChain_EastToWestPicksNorthSide(t *testing.T) {
-	bbox := [4]float64{0, 0, 1, 1}
-	chain := [][2]float64{{1, 0.5}, {0, 0.5}}
-	// East-to-west → water-on-right is north. Land is south; probe south.
-	rings := closeCoastlineChain(context.Background(), chain, bbox, newLandProbeIndex([][2]float64{{0.5, 0.25}}))
-	if len(rings) != 1 {
-		t.Fatalf("expected 1 ring, got %d", len(rings))
-	}
-	// CCW from (0, 0.5) back to (1, 0.5) visits NW (0,1), NE (1,1).
-	want := [][2]float64{{1, 0.5}, {0, 0.5}, {0, 1}, {1, 1}, {1, 0.5}}
-	if !reflect.DeepEqual(rings[0], want) {
-		t.Errorf("ring = %v, want %v", rings[0], want)
 	}
 }
 
