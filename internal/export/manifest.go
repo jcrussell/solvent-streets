@@ -210,6 +210,9 @@ func (e *Exporter) checkForeign(root *os.Root, listed map[string]bool) error {
 // directory with forward slashes.
 func (e *Exporter) plannedPaths() []string {
 	paths := SiteRootFiles()
+	if e.assets != nil && e.assets.Vendored() {
+		paths = append(paths, libFileNames()...)
+	}
 	data := []string{DataDirName}
 	if len(e.entries) > 1 {
 		paths = append(paths, CitiesFileName, CompareFileName)

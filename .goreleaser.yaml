@@ -6,6 +6,9 @@ before:
   hooks:
     - go mod tidy
     - make wasm
+    # Embed the pages' map and chart libraries, so released sites need no CDN.
+    - npm ci
+    - make vendor
     - go run ./cmd/gendocs
 
 builds:

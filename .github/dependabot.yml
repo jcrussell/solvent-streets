@@ -27,8 +27,12 @@ updates:
         patterns:
           - "*"
 
-  # Dev tooling only (eslint, typescript, jsdom): nothing from npm ships in
-  # the binary or the exported site.
+  # npm: "dependencies" are the libraries the exported pages load
+  # (maplibre-gl, chart.js; internal/export/libs.go), embedded by `make build`
+  # and served from the site, or from their CDN when a binary was built
+  # without node_modules. A bump fails the tests until
+  # `node scripts/sync-libs.mjs` updates libs.go; check the map and charts
+  # before merging. "devDependencies" are lint/typecheck/test tooling only.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -37,6 +41,6 @@ updates:
       prefix: chore
       include: scope
     groups:
-      npm:
-        patterns:
-          - "*"
+      # Tooling bumps share one PR; each page library gets its own.
+      npm-tooling:
+        dependency-type: development

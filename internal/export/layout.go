@@ -21,7 +21,8 @@ const (
 )
 
 // SiteRootFiles are the files every site root carries: the pages, the
-// .nojekyll marker and the browser assets (Assets.Names).
+// .nojekyll marker and the browser assets. A site from a binary that vendored
+// the third-party libraries (Assets.Vendored) also carries those.
 func SiteRootFiles() []string {
 	return append([]string{IndexFileName, PlayFileName, NojekyllFileName}, assetNames...)
 }

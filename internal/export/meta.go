@@ -105,7 +105,17 @@ type TemplateData struct {
 	// footer. A release names its tag, and a development build's version
 	// already carries its commit (v0.4.1-532-gb5bbc142).
 	BuildVersion string
+	// Vendored is whether the site carries the third-party libraries at its
+	// root (Assets.Vendored), so the pages load them from there rather than
+	// their CDN.
+	Vendored bool
 }
+
+// IndexLibs is the third-party library tags the index page renders.
+func (d TemplateData) IndexLibs() []LibTag { return pageLibs(false, d.Vendored) }
+
+// GameLibs is the third-party library tags the play page renders.
+func (d TemplateData) GameLibs() []LibTag { return pageLibs(true, d.Vendored) }
 
 // CityGroups returns the default-dimension groups the city selector renders
 // as <optgroup>s (non-empty tags first, untagged "Other" last), or nil when

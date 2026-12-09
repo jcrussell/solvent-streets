@@ -43,6 +43,10 @@ dist/
 internal/export/wasm/pvmt.wasm
 internal/export/wasm/wasm_exec.js
 
+# Vendored browser libraries (copied from node_modules by `make vendor`)
+internal/export/vendor/*
+!internal/export/vendor/README.md
+
 # Beads / Dolt files (added by bd init)
 .dolt/
 *.db

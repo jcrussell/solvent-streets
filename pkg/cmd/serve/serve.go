@@ -98,6 +98,9 @@ func runServe(ctx context.Context, opts *Options) error {
 	if err != nil {
 		return err
 	}
+	if !assets.Vendored() {
+		warn.Fprintf(opts.IO.ErrOut, "%s", exportpkg.CDNFallbackNote)
+	}
 
 	_, entries, err := opts.Load(ctx, opts.Snapshot)
 	if err != nil {

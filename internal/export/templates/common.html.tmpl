@@ -6,6 +6,12 @@ wires; error_banner_styles is its look, included inside each page's <style>.
 The banner sets its own colors and font so it reads the same over either
 page's theme.
 */}}
+{{/* lib_tags renders a page's third-party libraries (export.LibTag): from the
+     site root when the binary vendored them, else their CDN, pinned by SRI. */}}
+{{define "lib_tags"}}{{range .}}
+    {{if .Style}}<link rel="stylesheet" href="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}>{{else}}<script src="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}></script>{{end}}{{end}}
+{{end}}
+
 {{define "error_banner_styles"}}
         .error-banner {
             position: fixed;

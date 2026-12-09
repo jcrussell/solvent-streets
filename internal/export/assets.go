@@ -26,21 +26,29 @@ var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "sel
 // NewAssets (exporttest.AssetFiles), so no unit test needs the real 3.5 MB
 // WASM. An Assets is immutable once built.
 type Assets struct {
-	files map[string][]byte
+	files    map[string][]byte
+	vendored bool
 }
 
-// NewAssets builds an Assets from file name to contents. It requires exactly
-// the site-root names (see Names), each non-empty: a missing or empty asset
-// would ship a page that cannot load.
+// NewAssets builds an Assets from file name to contents. It requires the
+// site-root names (assetNames), each non-empty: a missing or empty asset
+// would ship a page that cannot load. The third-party libraries (libs) are
+// all present or all absent: with them the site loads them from its root,
+// without them from their CDN.
 func NewAssets(files map[string][]byte) (*Assets, error) {
-	var missing, unknown []string
+	var missing, unknown, libsHad []string
 	for _, name := range assetNames {
 		if len(files[name]) == 0 {
 			missing = append(missing, name)
 		}
 	}
+	for _, name := range libFileNames() {
+		if len(files[name]) > 0 {
+			libsHad = append(libsHad, name)
+		}
+	}
 	for name := range files {
-		if !slices.Contains(assetNames, name) {
+		if !slices.Contains(assetNames, name) && !slices.Contains(libFileNames(), name) {
 			unknown = append(unknown, name)
 		}
 	}
@@ -50,12 +58,25 @@ func NewAssets(files map[string][]byte) (*Assets, error) {
 		return nil, fmt.Errorf("site assets: missing or empty %s", strings.Join(missing, ", "))
 	case len(unknown) > 0:
 		return nil, fmt.Errorf("site assets: unknown %s", strings.Join(unknown, ", "))
+	case len(libsHad) > 0 && len(libsHad) < len(libs):
+		return nil, fmt.Errorf("site assets: only some vendored libraries (%s)", strings.Join(libsHad, ", "))
 	}
-	return &Assets{files: files}, nil
+	return &Assets{files: files, vendored: len(libsHad) > 0}, nil
 }
 
-// Names returns the asset file names in write/serve order.
-func (a *Assets) Names() []string { return slices.Clone(assetNames) }
+// Names returns the asset file names in write/serve order: the vendored
+// libraries last, when there are any.
+func (a *Assets) Names() []string {
+	names := slices.Clone(assetNames)
+	if a.vendored {
+		names = append(names, libFileNames()...)
+	}
+	return names
+}
+
+// Vendored reports whether the assets carry the third-party libraries, so the
+// pages load them from the site root rather than their CDN.
+func (a *Assets) Vendored() bool { return a.vendored }
 
 // Bytes returns the named asset's contents, or nil for a name not in Names.
 // The slice is shared: callers must not modify it.
@@ -68,7 +89,7 @@ func (a *Assets) WriteTo(dir string, write func(path string, data []byte) error)
 	if write == nil {
 		write = func(path string, data []byte) error { return fsutil.WriteFile(path, data, 0o644) }
 	}
-	for _, name := range assetNames {
+	for _, name := range a.Names() {
 		if err := write(filepath.Join(dir, name), a.files[name]); err != nil {
 			return fmt.Errorf("write %s: %w", name, err)
 		}
@@ -85,6 +106,13 @@ func (a *Assets) WriteTo(dir string, write func(path string, data []byte) error)
 //
 //go:embed wasm
 var wasmFS embed.FS
+
+// vendorFS holds the third-party libraries (libs) when `make vendor` copied
+// them from node_modules; like wasm/, the directory's README is its one
+// tracked file. Without them the pages load the libraries from their CDN.
+//
+//go:embed vendor
+var vendorFS embed.FS
 
 // app.js and game.js are the index and play pages' application JavaScript,
 // extracted out of index.html.tmpl / game.html.tmpl so they can be linted
@@ -111,16 +139,16 @@ var ErrNoWasm = errors.New("this pvmt binary was built without the forecast WASM
 
 // embeddedAssets loads once: embed.FS.ReadFile copies, and pvmt.wasm is
 // ~3.5 MB.
-var embeddedAssets = sync.OnceValues(func() (*Assets, error) { return loadEmbeddedAssets(wasmFS) })
+var embeddedAssets = sync.OnceValues(func() (*Assets, error) { return loadEmbeddedAssets(wasmFS, vendorFS) })
 
 // EmbeddedAssets returns the assets compiled into this binary, or an error
 // wrapping ErrNoWasm, with a remediation hint, when it has no WASM.
 func EmbeddedAssets() (*Assets, error) { return embeddedAssets() }
 
-// loadEmbeddedAssets reads the WASM pair from wasm (the embed in production,
-// an fstest.MapFS in tests) and joins it with the
-// always-embedded JavaScript.
-func loadEmbeddedAssets(wasm fs.FS) (*Assets, error) {
+// loadEmbeddedAssets reads the WASM pair from wasm and the vendored libraries,
+// if any, from vendor (the embeds in production, fstest.MapFS in tests), and
+// joins them with the always-embedded JavaScript.
+func loadEmbeddedAssets(wasm, vendor fs.FS) (*Assets, error) {
 	wasmBin, werr := fs.ReadFile(wasm, "wasm/pvmt.wasm")
 	execJS, jerr := fs.ReadFile(wasm, "wasm/wasm_exec.js")
 	if werr != nil || jerr != nil || len(wasmBin) == 0 || len(execJS) == 0 {
@@ -129,12 +157,18 @@ func loadEmbeddedAssets(wasm fs.FS) (*Assets, error) {
 				"'go install' builds from the published module, which cannot include the\n"+
 				"generated WASM; every other pvmt command works with this binary")
 	}
-	return NewAssets(map[string][]byte{
+	files := map[string][]byte{
 		"pvmt.wasm":    wasmBin,
 		"wasm_exec.js": execJS,
 		"app.js":       appJS,
 		"game.js":      gameJS,
 		"selectors.js": selectorsJS,
 		"common.js":    commonJS,
-	})
+	}
+	for _, name := range libFileNames() {
+		if b, err := fs.ReadFile(vendor, "vendor/"+name); err == nil {
+			files[name] = b
+		}
+	}
+	return NewAssets(files)
 }

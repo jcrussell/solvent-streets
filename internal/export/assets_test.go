@@ -105,7 +105,7 @@ func TestLoadEmbeddedAssets(t *testing.T) {
 		{"pvmt.wasm empty", fstest.MapFS{"wasm/pvmt.wasm": &fstest.MapFile{}, "wasm/wasm_exec.js": execJS}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a, err := loadEmbeddedAssets(tc.fsys)
+			a, err := loadEmbeddedAssets(tc.fsys, fstest.MapFS{})
 			if tc.ok {
 				if err != nil {
 					t.Fatalf("loadEmbeddedAssets: %v", err)

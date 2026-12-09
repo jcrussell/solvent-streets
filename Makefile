@@ -13,7 +13,7 @@ LDFLAGS := -X github.com/jcrussell/solvent-streets/internal/build.Version=$(VERS
 	-X github.com/jcrussell/solvent-streets/internal/build.Commit=$(COMMIT) \
 	-X github.com/jcrussell/solvent-streets/internal/build.Date=$(DATE)
 
-.PHONY: build test test-js e2e clean wasm lint lint-js gendocs release-dry-run site site-clean site-report deploy \
+.PHONY: build test test-js e2e clean wasm vendor lint lint-js gendocs release-dry-run site site-clean site-report deploy \
 	fmt vet tidy cover help install pre-commit vuln test-hooks
 
 # wasm_exec.js is copied with install -m, not cp: a module-cache toolchain's
@@ -29,7 +29,18 @@ wasm:
 	GOOS=js GOARCH=wasm go build -o internal/export/wasm/pvmt.wasm ./cmd/wasm/pvmt
 	install -m 0644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" internal/export/wasm/wasm_exec.js
 
-build: wasm
+# The pages' third-party libraries (internal/export/libs.go), copied from
+# node_modules so the binary serves them and a site loads without a CDN.
+# Without node_modules this warns and the binary falls back to the CDN copies.
+VENDOR_FILES := maplibre-gl/dist/maplibre-gl.js maplibre-gl/dist/maplibre-gl.css chart.js/dist/chart.umd.js
+vendor:
+	@if [ -d node_modules/maplibre-gl ] && [ -d node_modules/chart.js ]; then \
+	  for f in $(VENDOR_FILES); do install -m 0644 node_modules/$$f internal/export/vendor/; done; \
+	else \
+	  echo "warning: node_modules missing (run 'npm ci'); the site will load its libraries from their CDN"; \
+	fi
+
+build: wasm vendor
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/pvmt
 
 install: build

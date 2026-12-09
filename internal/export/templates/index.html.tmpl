@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{template "theme_boot" .}}
     <title>Solvent Streets &mdash; {{.HeadingName}}</title>
-    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.css">
-    <script src="https://unpkg.com/maplibre-gl@4.1.2/dist/maplibre-gl.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    {{- template "lib_tags" .IndexLibs}}
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         /* --banner-h and --tabbar-h are the fixed WIP banner and tab bar; every

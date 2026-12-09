@@ -13,7 +13,9 @@ names the exact release CI uses, and with the default `GOTOOLCHAIN=auto` the
 go command downloads it for you. You also need
 golangci-lint at the version in [`.golangci-version`](.golangci-version) (see
 its [install guide](https://golangci-lint.run/welcome/install/#local-installation)),
-`make`, and Node for the JavaScript lint and tests. Nothing needs CGO: `pvmt`
+`make`, and Node for the JavaScript lint and tests and for the map and chart
+libraries `make build` embeds (`npm ci`; without it the site loads them from
+their CDN). Nothing needs CGO: `pvmt`
 builds with `CGO_ENABLED=0`, and must keep doing so. SQL goes through
 `modernc.org/sqlite` and geometry through `peterstace/simplefeatures`; don't add
 CGO-backed replacements.

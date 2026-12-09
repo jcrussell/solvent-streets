@@ -269,6 +269,7 @@ func (s *Server) templateData(ctx context.Context, cfg *config.Config, meta expo
 	}
 	td.ActiveSlug = activeSlug
 	td.IsLiveServer = true
+	td.Vendored = s.assets.Vendored()
 	return td, nil
 }
 
