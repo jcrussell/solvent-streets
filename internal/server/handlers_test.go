@@ -28,8 +28,10 @@ import (
 
 var srvRtRoads = resource.TypeRoads
 
+// testBoundary is the test city's boundary, a box around Livermore, CA.
+const testBoundary = `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+
 func TestHandleDataMetaJSON(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
 		// Only roads is computed; BuildMeta skips the others.
@@ -76,7 +78,6 @@ func TestHandleDataMetaJSON(t *testing.T) {
 }
 
 func TestHandleIndex(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 	// Count boundary reads so we can assert the index page is built once and
 	// served from cache thereafter (each render does ≥1 GetBoundary via
 	// BuildMeta/firstRenderableCity).
@@ -148,7 +149,6 @@ func TestHandleIndex(t *testing.T) {
 // later agent replaces with the real board. Uses the same computed-city
 // fixture as TestHandleIndex, since /play reuses the index TemplateData.
 func TestHandleGame(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
 	}
@@ -226,7 +226,6 @@ func TestHandleGame(t *testing.T) {
 // first), and an unknown slug falls back to the first renderable city instead
 // of 404/500.
 func TestHandleGame_MultiCity(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 	newStore := func() *dbtest.MockStore {
 		return &dbtest.MockStore{
 			GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
@@ -297,7 +296,6 @@ func TestHandleGame_MultiCity(t *testing.T) {
 // slug whose buildIndexData fails) falls back to the first renderable city
 // rather than 500ing, matching firstRenderableCity's skip-broken tolerance.
 func TestHandleGame_MultiCity_BrokenCityFallback(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 	// City A renders; City B is broken (no boundary → buildIndexData errors).
 	storeA := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
@@ -420,16 +418,7 @@ func TestHandleSnapshots_SingleCity(t *testing.T) {
 // zero rows) — so this assertion must run through real SQLite.
 func TestHandleSnapshots_EmptyEmitsArrayNotNull(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	cityID, err := root.EnsureCity(ctx, "test-city", "Test City", "test-cfg")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(cityID)
+	_, _, store := dbtest.OpenCity(t, "test-city", "Test City", "test-cfg")
 
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test City"}}}
 	entry := export.CityEntry{
@@ -740,7 +729,7 @@ func TestBuildForecasts_DBErrorEvicts(t *testing.T) {
 // and TestBuildForecasts_DBErrorEvicts.
 func TestServeHexGridGeoJSON_DBErrorEvicts(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	var hexCalls atomic.Int32
 	failingStore := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
@@ -782,7 +771,7 @@ func TestServeHexGridGeoJSON_DBErrorEvicts(t *testing.T) {
 // zero-area/synthetic payload for the server's lifetime.
 func TestServeScenariosJSON_DBErrorEvicts(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	var calls atomic.Int32
 	failingStore := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
@@ -823,7 +812,7 @@ func TestServeScenariosJSON_DBErrorEvicts(t *testing.T) {
 // surfaced as a 500 — the flip side of TestServeScenariosJSON_DBErrorEvicts.
 func TestServeScenariosJSON_NoRowsIsEmpty(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
 	}
@@ -843,7 +832,7 @@ func TestServeScenariosJSON_NoRowsIsEmpty(t *testing.T) {
 // city under the requested slug's key. Once the store recovers, re-requesting
 // the same slug must return the correct city, not the pinned fallback.
 func TestRenderGame_TransientRecovers(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	// City A always renders. City B fails its FIRST render (transient DB
 	// error) then recovers.
 	storeA := &dbtest.MockStore{
@@ -902,7 +891,7 @@ func TestRenderGame_TransientRecovers(t *testing.T) {
 // and retries), rather than silently dropped into the lifetime-cached HTML.
 // A genuinely-unconfigured city (ErrNoBoundary) is skipped-with-a-log instead.
 func TestBuildIndexData_TransientCityErrorLoggedAndPropagated(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	storeA := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
 	}
@@ -934,7 +923,7 @@ func TestBuildIndexData_TransientCityErrorLoggedAndPropagated(t *testing.T) {
 // unconfigured sibling city (ErrNoBoundary) is skipped from the dropdown but
 // LOGGED naming the city, not dropped silently.
 func TestBuildIndexData_UnconfiguredCityLogged(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	storeA := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
 	}
@@ -1007,7 +996,7 @@ func TestServeJSONCached_PanicEvicts(t *testing.T) {
 // If this fails after adding a CityInfo field, update both call sites
 // (server here + Exporter.runMultiCity writing cities.json) together.
 func TestHandleCitiesList_SchemaParity(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
 	}
@@ -1055,7 +1044,7 @@ func TestHandleCitiesList_SchemaParity(t *testing.T) {
 // CityEntry.Info like the static cities.json, so the derived state:XX tag
 // (CityConfig.EffectiveTags) shows up on both surfaces identically.
 func TestHandleCitiesList_DerivesStateTag(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
 	}
@@ -1088,7 +1077,7 @@ func TestHandleCitiesList_DerivesStateTag(t *testing.T) {
 // once, and the second response carries the Cache-Control header the cached
 // endpoints set.
 func TestHandleCitiesList_Cached(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	var boundaryReads atomic.Int32
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) {
@@ -1284,7 +1273,6 @@ func TestServeBoundaryGeoJSON_UndetectableProjectionStillServes(t *testing.T) {
 // a map with no heatmap — into a blank page under `pvmt serve`. That is a worse
 // outcome than the format skew the gate exists to catch.
 func TestServeHexGridGeoJSON_EmptyFCCarriesVersion(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test City"}}}
 	entry := export.CityEntry{
 		Config: cfg,
@@ -1326,7 +1314,7 @@ func TestServeHexGridGeoJSON_EmptyFCCarriesVersion(t *testing.T) {
 // The pages open in the unit system the caller chose (pvmt serve passes
 // --units), and in the config's own when none was chosen.
 func TestBuildIndexData_UnitSystem(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
 	}
@@ -1357,7 +1345,7 @@ func TestBuildIndexData_UnitSystem(t *testing.T) {
 // boundary left out, and any other read failure an error (retried on the next
 // request) rather than a list that silently lacks the city.
 func TestHandleCitiesList_OrderAndSkipPolicy(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
+	boundary := testBoundary
 	ok := func() *dbtest.MockStore {
 		return &dbtest.MockStore{GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil }}
 	}
@@ -1496,7 +1484,7 @@ func TestHandleIndex_PublishesNoArcGISToken(t *testing.T) {
 	}
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(context.Context) (string, error) {
-			return `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`, nil
+			return testBoundary, nil
 		},
 	}
 	cfg := &config.Config{SourcePath: src, Cities: []config.CityConfig{{Name: "Test City", ArcGISURL: arcgis}}}

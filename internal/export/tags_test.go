@@ -35,7 +35,7 @@ func TestCityInfoTagsJSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if !equalSlice(back.Tags, []string{"Bay Area", "Top 50"}) {
+	if !slices.Equal(back.Tags, []string{"Bay Area", "Top 50"}) {
 		t.Errorf("tags did not round-trip: got %v", back.Tags)
 	}
 }
@@ -63,7 +63,7 @@ func TestIndexConfigJSON_EmitsTags(t *testing.T) {
 	if len(cfg.Cities) != 2 {
 		t.Fatalf("expected 2 cities in payload, got %d", len(cfg.Cities))
 	}
-	if !equalSlice(cfg.Cities[0].Tags, []string{"Bay Area", "Top 50"}) {
+	if !slices.Equal(cfg.Cities[0].Tags, []string{"Bay Area", "Top 50"}) {
 		t.Errorf("San Jose tags = %v; want [Bay Area Top 50]", cfg.Cities[0].Tags)
 	}
 	// Untagged city must omit the field entirely (omitempty), so app.js's
@@ -99,15 +99,15 @@ func TestGroupCitiesByTag(t *testing.T) {
 	}
 
 	// Cities within Bay Area sorted by name: Alameda, Oakland.
-	if names := cityNames(got[0].Cities); !equalSlice(names, []string{"Alameda", "Oakland"}) {
+	if names := cityNames(got[0].Cities); !slices.Equal(names, []string{"Alameda", "Oakland"}) {
 		t.Errorf("Bay Area cities = %v; want [Alameda Oakland]", names)
 	}
 	// Colorado: Boulder, Denver.
-	if names := cityNames(got[1].Cities); !equalSlice(names, []string{"Boulder", "Denver"}) {
+	if names := cityNames(got[1].Cities); !slices.Equal(names, []string{"Boulder", "Denver"}) {
 		t.Errorf("Colorado cities = %v; want [Boulder Denver]", names)
 	}
 	// Untagged group sorted by name: Aspen, Zephyr.
-	if names := cityNames(got[2].Cities); !equalSlice(names, []string{"Aspen", "Zephyr"}) {
+	if names := cityNames(got[2].Cities); !slices.Equal(names, []string{"Aspen", "Zephyr"}) {
 		t.Errorf("untagged cities = %v; want [Aspen Zephyr]", names)
 	}
 
@@ -145,13 +145,13 @@ func TestGroupCitiesByTag_MultiMembership(t *testing.T) {
 		}
 	}
 	// San Jose appears under both Bay Area and Top 50.
-	if names := cityNames(got[0].Cities); !equalSlice(names, []string{"Oakland", "San Jose"}) {
+	if names := cityNames(got[0].Cities); !slices.Equal(names, []string{"Oakland", "San Jose"}) {
 		t.Errorf("Bay Area cities = %v; want [Oakland San Jose]", names)
 	}
-	if names := cityNames(got[1].Cities); !equalSlice(names, []string{"San Jose"}) {
+	if names := cityNames(got[1].Cities); !slices.Equal(names, []string{"San Jose"}) {
 		t.Errorf("Top 50 cities = %v; want [San Jose]", names)
 	}
-	if names := cityNames(got[2].Cities); !equalSlice(names, []string{"Reno"}) {
+	if names := cityNames(got[2].Cities); !slices.Equal(names, []string{"Reno"}) {
 		t.Errorf("untagged cities = %v; want [Reno]", names)
 	}
 }
@@ -167,7 +167,7 @@ func TestGroupCitiesByTag_AllUntagged(t *testing.T) {
 	if got[0].Tag != "" {
 		t.Errorf("group tag = %q; want empty", got[0].Tag)
 	}
-	if names := cityNames(got[0].Cities); !equalSlice(names, []string{"A", "B"}) {
+	if names := cityNames(got[0].Cities); !slices.Equal(names, []string{"A", "B"}) {
 		t.Errorf("cities = %v; want [A B]", names)
 	}
 }
@@ -194,7 +194,7 @@ func TestGroupCitiesByTag_EmptyTagString(t *testing.T) {
 			t.Errorf("group[%d].Tag = %q; want %q", i, got[i].Tag, w)
 		}
 	}
-	if names := cityNames(got[1].Cities); !equalSlice(names, []string{"Ghost"}) {
+	if names := cityNames(got[1].Cities); !slices.Equal(names, []string{"Ghost"}) {
 		t.Errorf("untagged cities = %v; want [Ghost]", names)
 	}
 }
@@ -212,18 +212,6 @@ func cityNames(cs []CityInfo) []string {
 		out[i] = c.Name
 	}
 	return out
-}
-
-func equalSlice(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // TestGroupCitiesByTag_CaseDifferingTagsDeterministic pins the byte-identical
@@ -248,7 +236,7 @@ func TestGroupCitiesByTag_CaseDifferingTagsDeterministic(t *testing.T) {
 		for j, g := range got {
 			tags[j] = g.Tag
 		}
-		if !equalSlice(tags, want) {
+		if !slices.Equal(tags, want) {
 			t.Fatalf("iteration %d: group order = %v; want %v", i, tags, want)
 		}
 	}
@@ -283,7 +271,7 @@ func TestGroupCitiesByDimension_Order(t *testing.T) {
 	if len(grp) != 2 || grp[0].Tag != "Bay Area" || grp[0].Label != "Bay Area" || grp[1].Tag != "" {
 		t.Fatalf("group dimension groups = %+v", grp)
 	}
-	if names := cityNames(grp[1].Cities); !equalSlice(names, []string{"Boulder", "Zephyr"}) {
+	if names := cityNames(grp[1].Cities); !slices.Equal(names, []string{"Boulder", "Zephyr"}) {
 		t.Errorf("untagged = %v; want [Boulder Zephyr]", names)
 	}
 	// metro: only Oakland, no untagged bucket.
@@ -295,7 +283,7 @@ func TestGroupCitiesByDimension_Order(t *testing.T) {
 	if len(st) != 2 || st[0].Tag != "state:CA" || st[0].Label != "CA" || st[1].Tag != "state:CO" {
 		t.Fatalf("state groups = %+v", st)
 	}
-	if names := cityNames(st[0].Cities); !equalSlice(names, []string{"Alameda", "Oakland"}) {
+	if names := cityNames(st[0].Cities); !slices.Equal(names, []string{"Alameda", "Oakland"}) {
 		t.Errorf("state:CA cities = %v; want [Alameda Oakland]", names)
 	}
 }

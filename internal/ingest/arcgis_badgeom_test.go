@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 )
 
@@ -40,16 +41,8 @@ func TestRowsFromArcGISPage_DropsGeometryTheStoreRefuses(t *testing.T) {
 		t.Errorf("log = %q, want one record with the dropped count 2 and the example id arcgis:2", buf.String())
 	}
 
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	id, err := root.EnsureCity(ctx, "c", "C", "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := root.ForCity(id).UpsertFeatures(ctx, rtRoads, roadFeaturesFromRows(rows, rtRoads), nil); err != nil {
+	_, _, store := dbtest.OpenCity(t, "c", "C", "test")
+	if err := store.UpsertFeatures(ctx, rtRoads, roadFeaturesFromRows(rows, rtRoads), nil); err != nil {
 		t.Errorf("saving the kept rows: %v", err)
 	}
 }

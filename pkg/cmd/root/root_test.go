@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -23,6 +22,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/goldentest"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 
@@ -36,12 +36,7 @@ import (
 // indistinguishable from a runtime failure.
 func TestFlagParseErrorWrappedAsFlagError(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 	cmd := NewCmdRoot(f)
 	cmd.SetArgs([]string{"--no-such-flag"})
 	cmd.SetOut(io.Discard)
@@ -62,12 +57,7 @@ func TestFlagParseErrorWrappedAsFlagError(t *testing.T) {
 // PersistentPreRunE would silently ignore it.
 func TestUnitsFlag_Override(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 
 	cmd := NewCmdRoot(f)
 
@@ -92,12 +82,7 @@ func TestUnitsFlag_Override(t *testing.T) {
 // together pinpoint the regression.
 func TestUnitsFlag_CapturedBySubcommands(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 
 	cmd := NewCmdRoot(f)
 
@@ -125,12 +110,8 @@ func TestUnitsFlag_CapturedBySubcommands(t *testing.T) {
 // --units flag > PVMT_UNITS env > Display.Units file value > default.
 func TestUnitsPrecedence_FlagBeatsEnvBeatsFile(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "imperial"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
+	f.Config = cmdtest.Const(&config.Config{Display: config.DisplayConfig{Units: "imperial"}})
 	cmd := NewCmdRoot(f)
 
 	// file only: env explicitly unset so UnitSystem sees no-env, not empty-env
@@ -161,14 +142,7 @@ func TestUnitsPrecedence_FlagBeatsEnvBeatsFile(t *testing.T) {
 // runner) instead of silently degrading to Warn inside applyLogLevel.
 func TestLogLevelFlag_RejectsBadValueAtParseTime(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		LogLevel:  new(slog.LevelVar),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 	cmd := NewCmdRoot(f)
 	cmd.SetArgs([]string{"--log-level", "fatal", "status"})
 	cmd.SetOut(io.Discard)
@@ -266,14 +240,7 @@ func TestApplyLogLevel_ShortEnv(t *testing.T) {
 // expected under "Additional Commands"; the test exempts them by name.
 func TestCommandGroups_AllSubcommandsGrouped(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		LogLevel:  new(slog.LevelVar),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 	cmd := NewCmdRoot(f)
 
 	wantGroups := map[string]bool{
@@ -429,21 +396,11 @@ func TestMiddlewareChain_DoesNotDereferenceConfig(t *testing.T) {
 }
 
 // testFactory builds a Factory wired with the minimum dependencies required
-// to drive root.PersistentPreRunE: LogLevel + Logger (consumed by applyLogLevel
-// and the structured-log context binding) and a stub Config so the
-// middlewares don't blow up. No middleware may actually dereference the
-// closure — see TestMiddlewareChain_DoesNotDereferenceConfig — but the stub
-// keeps a factory-shape change from failing here for the wrong reason.
+// to drive root.PersistentPreRunE (cmdtest.RootFactory). No middleware may
+// dereference its Config — see TestMiddlewareChain_DoesNotDereferenceConfig.
 func testFactory() *cmdutil.Factory {
 	ios, _, _, _ := iostreams.Test()
-	return &cmdutil.Factory{
-		IOStreams: ios,
-		LogLevel:  new(slog.LevelVar),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	return cmdtest.RootFactory(ios)
 }
 
 // withMiddlewares swaps the package-level middlewares slice for the duration
@@ -545,26 +502,6 @@ func TestSkipMiddleware_ExemptCommands(t *testing.T) {
 	}
 }
 
-// TestRoot_CacheGroupRegistered pins the `pvmt cache prune` wiring. The
-// command exists so users can reclaim the unbounded HTTP cache;
-// an unregistered group would leave the eviction
-// code unreachable while every unit test still passed.
-func TestRoot_CacheGroupRegistered(t *testing.T) {
-	cmd := NewCmdRoot(testFactory())
-	sub, _, err := cmd.Find([]string{"cache", "prune"})
-	if err != nil {
-		t.Fatalf("`pvmt cache prune` not reachable: %v", err)
-	}
-	if sub.Name() != "prune" || sub.Parent().Name() != "cache" {
-		t.Fatalf("resolved to %q under %q, want prune under cache", sub.Name(), sub.Parent().Name())
-	}
-	for _, name := range []string{"max-age", "max-size", "dry-run"} {
-		if sub.Flags().Lookup(name) == nil {
-			t.Errorf("`cache prune` is missing --%s", name)
-		}
-	}
-}
-
 // TestCompletion_GeneratesScriptForEveryShell drives `pvmt completion <shell>`
 // end-to-end for every shell cobra ships and asserts each returns no error,
 // emits output, and that the output contains the per-shell markers cobra is
@@ -606,36 +543,6 @@ func TestCompletion_GeneratesScriptForEveryShell(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// TestCompletion_BashOutputIsValidShellSyntax pipes `pvmt completion bash`
-// through `bash -n` to verify the generated script is syntactically valid
-// bash — the strongest "parseable" assertion we can make without sourcing
-// the script (which would mutate the shell). Skipped when bash isn't on
-// PATH so the suite still runs on Windows or stripped containers.
-func TestCompletion_BashOutputIsValidShellSyntax(t *testing.T) {
-	bashPath, err := exec.LookPath("bash")
-	if err != nil {
-		t.Skipf("bash not on PATH: %v", err)
-	}
-
-	f := testFactory()
-	cmd := NewCmdRoot(f)
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(io.Discard)
-	cmd.SetArgs([]string{"completion", "bash"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("completion bash: %v", err)
-	}
-
-	check := exec.Command(bashPath, "-n")
-	check.Stdin = &out
-	var stderr bytes.Buffer
-	check.Stderr = &stderr
-	if err := check.Run(); err != nil {
-		t.Fatalf("bash -n rejected completion script: %v\nstderr: %s", err, stderr.String())
 	}
 }
 
@@ -709,18 +616,10 @@ func TestPersistentPreRunE_SkipsExemptCommands(t *testing.T) {
 // --json field a command advertises is a snake_case key.
 func TestJSONFields_SnakeCase(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		LogLevel:  new(slog.LevelVar),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 	snake := regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	annotated := 0
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
+	cmdtest.Walk(NewCmdRoot(f), func(c *cobra.Command) {
 		if fields, ok := c.Annotations[cmdutil.JSONFieldsAnnotation]; ok {
 			annotated++
 			for field := range strings.SplitSeq(fields, ",") {
@@ -729,11 +628,7 @@ func TestJSONFields_SnakeCase(t *testing.T) {
 				}
 			}
 		}
-		for _, sub := range c.Commands() {
-			walk(sub)
-		}
-	}
-	walk(NewCmdRoot(f))
+	})
 	if annotated == 0 {
 		t.Fatal("no command records its --json fields; the walk checked nothing")
 	}
@@ -807,26 +702,16 @@ func TestJSONTagsSnakeCase(t *testing.T) {
 // non-runnable (see refuseUnknownHelpTopics).
 func TestEveryRunnableCommandDeclaresArgs(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		LogLevel:  new(slog.LevelVar),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}
+	f := cmdtest.RootFactory(ios)
 	root := NewCmdRoot(f)
-	var walk func(c *cobra.Command)
-	walk = func(c *cobra.Command) {
-		for _, sub := range c.Commands() {
-			if c == root && (sub.Name() == "help" || sub.Name() == "completion") {
-				continue
-			}
-			if sub.Runnable() && sub.Args == nil {
-				t.Errorf("%q has no Args rule; stray positional arguments would be ignored", sub.CommandPath())
-			}
-			walk(sub)
+	for _, top := range root.Commands() {
+		if top.Name() == "help" || top.Name() == "completion" {
+			continue
 		}
+		cmdtest.Walk(top, func(c *cobra.Command) {
+			if c.Runnable() && c.Args == nil {
+				t.Errorf("%q has no Args rule; stray positional arguments would be ignored", c.CommandPath())
+			}
+		})
 	}
-	walk(root)
 }

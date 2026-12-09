@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -76,11 +77,11 @@ tags = ["Top 50"]
 		t.Fatalf("expected 3 unique cities (San Jose, Oakland, Austin), got %d: %+v", len(cfg.Cities), cfg.Cities)
 	}
 	sj := cityBySlug(t, cfg, "san-jose-ca")
-	if !equalStrings(sj.Tags, []string{"Bay Area", "Top 50"}) {
+	if !slices.Equal(sj.Tags, []string{"Bay Area", "Top 50"}) {
 		t.Errorf("San Jose tags = %v; want [Bay Area Top 50]", sj.Tags)
 	}
 	oak := cityBySlug(t, cfg, "oakland-ca")
-	if !equalStrings(oak.Tags, []string{"Bay Area"}) {
+	if !slices.Equal(oak.Tags, []string{"Bay Area"}) {
 		t.Errorf("Oakland tags = %v; want [Bay Area]", oak.Tags)
 	}
 }
@@ -261,7 +262,7 @@ tags = ["B"]
 		if rfc := cfg.ResolvedForecast(&reno); rfc.DecayRate != 0.04 {
 			t.Errorf("Reno decay = %g; want 0.04 (first include's value kept)", rfc.DecayRate)
 		}
-		if !equalStrings(reno.Tags, []string{"A", "B"}) {
+		if !slices.Equal(reno.Tags, []string{"A", "B"}) {
 			t.Errorf("Reno tags = %v; want [A B]", reno.Tags)
 		}
 		// Deferral is not a disagreement: nothing was dropped, so warning
@@ -438,7 +439,7 @@ tags = ["Top 50"]
 	if got := cfg.ResolvedMinHexArea(&la); got != 20 {
 		t.Errorf("LA min hex area = %g; want 20", got)
 	}
-	if !equalStrings(la.Tags, []string{"Metro", "Top 50"}) {
+	if !slices.Equal(la.Tags, []string{"Metro", "Top 50"}) {
 		t.Errorf("LA tags = %v; want [Metro Top 50] — the losing include still contributes tags", la.Tags)
 	}
 }
@@ -723,7 +724,7 @@ tags = ["Top 50"]
 	if !strings.Contains(w[0], `"../ca/pvmt.toml"`) {
 		t.Errorf("nested winner should be named relative to the top-level config\ngot: %s", w[0])
 	}
-	if !equalStrings(la.Tags, []string{"West", "CA", "Top 50"}) {
+	if !slices.Equal(la.Tags, []string{"West", "CA", "Top 50"}) {
 		t.Errorf("LA tags = %v; want [West CA Top 50] — the outer include site tags first, then the nested ones", la.Tags)
 	}
 }
@@ -935,7 +936,7 @@ tags = ["Top 50"]
 	if got := cfg.ResolvedForecast(&sj).DecayRate; got != 0.04 {
 		t.Errorf("San Jose decay = %g; want 0.04 (bay came first)", got)
 	}
-	if !equalStrings(sj.Tags, []string{"Bay Area", "Top 50"}) {
+	if !slices.Equal(sj.Tags, []string{"Bay Area", "Top 50"}) {
 		t.Errorf("San Jose tags = %v; want [Bay Area Top 50]", sj.Tags)
 	}
 }
@@ -1115,7 +1116,7 @@ tags = ["West"]
 	// ([West]). Each merge prepends the include-site tag, so the outer "West"
 	// lands before the inner "Nested".
 	reno := cityBySlug(t, cfg, "reno-nv")
-	if !equalStrings(reno.Tags, []string{"West", "Nested"}) {
+	if !slices.Equal(reno.Tags, []string{"West", "Nested"}) {
 		t.Errorf("Reno tags = %v; want [West Nested]", reno.Tags)
 	}
 	// The grandchild's decay calibration survives the two-level flatten.
@@ -1125,7 +1126,7 @@ tags = ["West"]
 	}
 	// Sparks came from the child directly and picks up only the top include's tag.
 	sparks := cityBySlug(t, cfg, "sparks-nv")
-	if !equalStrings(sparks.Tags, []string{"West"}) {
+	if !slices.Equal(sparks.Tags, []string{"West"}) {
 		t.Errorf("Sparks tags = %v; want [West]", sparks.Tags)
 	}
 }
@@ -1174,7 +1175,7 @@ path = "../right/pvmt.toml"
 		t.Fatalf("expected Reno merged once, got %d cities: %+v", len(cfg.Cities), cfg.Cities)
 	}
 	reno := cityBySlug(t, cfg, "reno-nv")
-	if !equalStrings(reno.Tags, []string{"Left", "Right"}) {
+	if !slices.Equal(reno.Tags, []string{"Left", "Right"}) {
 		t.Errorf("Reno tags = %v; want [Left Right]", reno.Tags)
 	}
 }
@@ -1481,7 +1482,7 @@ tags = ["West"]
 	// Reno was declared directly first; the include only unions its tag and does
 	// not overwrite the parent's own calibration.
 	reno := cityBySlug(t, cfg, "reno-nv")
-	if !equalStrings(reno.Tags, []string{"West"}) {
+	if !slices.Equal(reno.Tags, []string{"West"}) {
 		t.Errorf("Reno tags = %v; want [West]", reno.Tags)
 	}
 	if rfc := cfg.ResolvedForecast(&reno); rfc.DecayRate != 0.02 {
@@ -1543,18 +1544,6 @@ func TestInclude_NonRegularFile(t *testing.T) {
 	if err == nil || !errors.Is(err, ErrInvalidConfig) {
 		t.Fatalf("include of a non-regular file should be ErrInvalidConfig, got %v", err)
 	}
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // TestInclude_SourceIdentityMatchesStandaloneLoad is the whole point of the
@@ -1913,7 +1902,7 @@ tags = ["metro:Kansas City"]
 	}
 	kc := cityBySlug(t, cfg, "kansas-city-mo")
 	want := []string{"metro:Kansas City", "Top 50", "state:MO", "state:KS"}
-	if !equalStrings(kc.Tags, want) {
+	if !slices.Equal(kc.Tags, want) {
 		t.Errorf("tags = %v; want %v", kc.Tags, want)
 	}
 }

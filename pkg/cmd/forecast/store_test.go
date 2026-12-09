@@ -14,8 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
-	"github.com/jcrussell/solvent-streets/internal/units"
-	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
 
@@ -82,18 +81,10 @@ func runForecastJSON(t *testing.T, cfg *config.Config, city *config.CityConfig, 
 func runForecastJSONStderr(t *testing.T, cfg *config.Config, city *config.CityConfig, store db.Store, extra ...string) ([]map[string]any, string) {
 	t.Helper()
 	ios, _, stdout, stderr := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CityFlagSet: func() bool { return true },
-	}
+	f := cmdtest.Factory(ios, store, city, cfg)
+	f.CityFlagSet = func() bool { return true }
 	cmd := NewCmdForecast(f, nil)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs(append([]string{"--json", "city,scope,resource_type,year,pci,area,annual_need,cost_tier"}, extra...))
-	if err := cmd.ExecuteContext(context.Background()); err != nil {
+	if err := cmdtest.Run(cmd, append([]string{"--json", "city,scope,resource_type,year,pci,area,annual_need,cost_tier"}, extra...)...); err != nil {
 		t.Fatalf("forecast: %v\nstderr:\n%s", err, stderr.String())
 	}
 	var rows []map[string]any

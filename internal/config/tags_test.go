@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -96,7 +97,7 @@ func TestCityConfig_EffectiveTags(t *testing.T) {
 	}
 	for _, tc := range cases {
 		got := tc.city.EffectiveTags()
-		if !equalStrings(got, tc.want) {
+		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s: EffectiveTags() = %v, want %v", tc.name, got, tc.want)
 		}
 	}
@@ -104,7 +105,7 @@ func TestCityConfig_EffectiveTags(t *testing.T) {
 	explicit := []string{"Bay Area"}
 	c := CityConfig{Name: "Oakland, CA", Tags: explicit[:1:1]}
 	_ = c.EffectiveTags()
-	if !equalStrings(explicit, []string{"Bay Area"}) || len(c.Tags) != 1 {
+	if !slices.Equal(explicit, []string{"Bay Area"}) || len(c.Tags) != 1 {
 		t.Errorf("EffectiveTags mutated the receiver's tags: %v / %v", explicit, c.Tags)
 	}
 }

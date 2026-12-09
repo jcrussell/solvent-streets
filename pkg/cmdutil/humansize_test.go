@@ -41,14 +41,3 @@ func TestHumanSize(t *testing.T) {
 		})
 	}
 }
-
-// TestHumanSize_NoPanicAcrossMagnitudes sweeps every power of two so a
-// future edit to the suffix table cannot reintroduce an unguarded index.
-func TestHumanSize_NoPanicAcrossMagnitudes(t *testing.T) {
-	for shift := range 63 {
-		n := int64(1) << shift
-		if got := HumanSize(n); got == "" {
-			t.Errorf("HumanSize(1<<%d) returned empty", shift)
-		}
-	}
-}

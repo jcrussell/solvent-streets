@@ -49,7 +49,6 @@ type IOStreams struct {
 
 	stdinIsTTY     bool
 	stdoutIsTTY    bool
-	stderrIsTTY    bool
 	isColorEnabled bool
 
 	colorScheme *ColorScheme
@@ -58,14 +57,12 @@ type IOStreams struct {
 func System() *IOStreams {
 	stdinTTY := isTerminal(os.Stdin)
 	stdoutTTY := isTerminal(os.Stdout)
-	stderrTTY := isTerminal(os.Stderr)
 	return &IOStreams{
 		In:             os.Stdin,
 		Out:            os.Stdout,
 		ErrOut:         os.Stderr,
 		stdinIsTTY:     stdinTTY,
 		stdoutIsTTY:    stdoutTTY,
-		stderrIsTTY:    stderrTTY,
 		isColorEnabled: shouldEnableColor(stdoutTTY, os.LookupEnv),
 	}
 }
@@ -95,7 +92,6 @@ func Test() (*IOStreams, *bytes.Buffer, *bytes.Buffer, *bytes.Buffer) {
 		ErrOut:         errOut,
 		stdinIsTTY:     false,
 		stdoutIsTTY:    false,
-		stderrIsTTY:    false,
 		isColorEnabled: false,
 	}, in, out, errOut
 }
@@ -105,22 +101,14 @@ func Test() (*IOStreams, *bytes.Buffer, *bytes.Buffer, *bytes.Buffer) {
 // prompting would block on input that's never coming.
 func (s *IOStreams) IsStdinTTY() bool { return s.stdinIsTTY }
 
-// IsStdoutTTY reports whether Out is a terminal. Drives color and human-vs-
-// machine output formatting decisions.
-func (s *IOStreams) IsStdoutTTY() bool { return s.stdoutIsTTY }
-
-// IsStderrTTY reports whether ErrOut is a terminal. Drives whether progress
-// indicators and prompts should render fancy interactive output.
-func (s *IOStreams) IsStderrTTY() bool { return s.stderrIsTTY }
-
-// IsTTY is shorthand for IsStdoutTTY — kept because most callers' decisions
-// (color, table padding, relative-time suffix) key off stdout specifically.
+// IsTTY reports whether Out is a terminal. Color, table padding and the
+// human-vs-machine output decisions key off it.
 func (s *IOStreams) IsTTY() bool {
 	return s.stdoutIsTTY
 }
 
 // SetTTY overrides the stdout TTY flag (useful in tests that want to
-// exercise the TTY rendering paths). Does not affect stdin or stderr.
+// exercise the TTY rendering paths). Does not affect stdin.
 func (s *IOStreams) SetTTY(v bool) {
 	s.stdoutIsTTY = v
 }
@@ -129,12 +117,6 @@ func (s *IOStreams) SetTTY(v bool) {
 // prompting behavior).
 func (s *IOStreams) SetStdinTTY(v bool) {
 	s.stdinIsTTY = v
-}
-
-// SetStderrTTY overrides the stderr TTY flag (useful in tests that exercise
-// progress-indicator behavior).
-func (s *IOStreams) SetStderrTTY(v bool) {
-	s.stderrIsTTY = v
 }
 
 func (s *IOStreams) ColorScheme() *ColorScheme {

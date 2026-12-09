@@ -11,11 +11,13 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -32,11 +34,7 @@ type diffFixture struct {
 func newDiffFixture(t *testing.T) *diffFixture {
 	t.Helper()
 	ctx := context.Background()
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := dbtest.OpenRoot(t)
 	cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Alpha"}, {Name: "Beta"}, {Name: "Gamma"}}}
 	ids := map[string]int64{}
 	for _, c := range cfg.Cities {
@@ -140,14 +138,12 @@ func (fx *diffFixture) run(t *testing.T, args ...string) (stdout, stderr string,
 	t.Helper()
 	ios, _, out, errOut := iostreams.Test()
 	cmd := NewCmdDiff(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *DiffOptions) error {
-		opts.RootDB = rootDBFunc(fx.root)
-		opts.Config = func() (*config.Config, error) { return fx.cfg, nil }
-		opts.UnitSystem = func() units.System { return units.Metric }
+		opts.RootDB = cmdtest.Const[db.RootStorer](fx.root)
+		opts.Config = cmdtest.Const(fx.cfg)
+		opts.UnitSystem = cmdtest.Units(units.Metric)
 		return runDiff(ctx, opts)
 	})
-	cmd.SetArgs(args)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	err = cmd.Execute()
+	err = cmdtest.Run(cmd, args...)
 	return out.String(), errOut.String(), err
 }
 
@@ -173,7 +169,7 @@ func TestDiff_Table(t *testing.T) {
 	// The header line names both snapshots, each with its compute epoch,
 	// then counts the 1 city in both and the 2 in only one.
 	header, _, _ := strings.Cut(errOut, "\n")
-	n := numbersIn(header, "v1", "v2")
+	n := cmdtest.NumbersIn(header, "v1", "v2")
 	if !strings.Contains(header, "v1") || !strings.Contains(header, "v2") || len(n) != 4 || !slices.Equal(n[2:], []string{"1", "2"}) {
 		t.Errorf("header = %q", errOut)
 	}

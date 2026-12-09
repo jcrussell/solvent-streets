@@ -84,12 +84,12 @@ func TestParseSystem(t *testing.T) {
 	}
 }
 
-func TestSystemString(t *testing.T) {
-	if Metric.String() != MetricName {
-		t.Error("Metric.String() should be 'metric'")
-	}
-	if Imperial.String() != "imperial" {
-		t.Error("Imperial.String() should be 'imperial'")
+// TestSystemString_RoundTrips: every System's name parses back to it.
+func TestSystemString_RoundTrips(t *testing.T) {
+	for _, s := range allSystems {
+		if got := ParseSystem(s.String()); got != s {
+			t.Errorf("ParseSystem(%q) = %v, want %v", s.String(), got, s)
+		}
 	}
 }
 

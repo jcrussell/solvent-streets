@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
@@ -18,7 +17,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
-	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
 
@@ -368,17 +367,9 @@ func TestCompute_HexWidths_ByLength(t *testing.T) {
 		},
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	const primary, residential = 15.54, 9.19
@@ -405,17 +396,9 @@ func TestCompute_UnmatchedReadingsWarn(t *testing.T) {
 		}
 		storeWidths(t, store, widths)
 		ios, _, stdout, stderr := iostreams.Test()
-		f := &cmdutil.Factory{
-			IOStreams:   ios,
-			UnitSystem:  func() units.System { return units.Metric },
-			CityDB:      func() (db.Store, error) { return store, nil },
-			CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-			Config:      func() (*config.Config, error) { return testCfg, nil },
-		}
+		f := testFactory(ios, store, units.Metric)
 		cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-		cmd.SilenceErrors, cmd.SilenceUsage = true, true
-		cmd.SetArgs([]string{"--json", "city,area"})
-		if err := cmd.Execute(); err != nil {
+		if err := cmdtest.Run(cmd, "--json", "city,area"); err != nil {
 			t.Fatalf("roads compute: %v\n%s", err, stderr.String())
 		}
 		if strings.Contains(stdout.String(), "warning") {

@@ -14,6 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -33,13 +34,10 @@ var testBlocks = []db.Feature{
 type saved map[string][]db.HexMetric
 
 // fixtureStore serves the blocks and boundary, records every saved metric in
-// out, and checks the save went to a "census" run. commits, when non-nil,
-// receives each committed manifest. No roads compute is mocked: population
-// does not depend on one.
-func fixtureStore(out saved, commits *[]map[string]int64) *dbtest.MockStore {
-	runs := map[int64]string{}
-	var next int64
-	return &dbtest.MockStore{
+// out, and checks the save went to a "census" run; commits are the store's
+// Commits. No roads compute is mocked: population does not depend on one.
+func fixtureStore(out saved) *dbtest.MockStore {
+	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: func(_ context.Context, rt resource.Type) ([]db.Feature, error) {
 			if rt == resource.TypeCensusBlocks {
@@ -47,39 +45,22 @@ func fixtureStore(out saved, commits *[]map[string]int64) *dbtest.MockStore {
 			}
 			return nil, nil
 		},
-		CreateRunFunc: func(_ context.Context, producer, hash string, _ map[string]string) (*db.Run, error) {
-			next++
-			runs[next] = producer
-			return &db.Run{ID: next, Producer: producer, ConfigHash: hash}, nil
-		},
-		SaveHexMetricsFunc: func(_ context.Context, runID int64, rows []db.HexMetric) error {
-			if runs[runID] != Producer {
-				return fmt.Errorf("metrics saved under run %d (%q), want a %q run", runID, runs[runID], Producer)
-			}
-			for _, r := range rows {
-				out[r.Metric] = append(out[r.Metric], r)
-			}
-			return nil
-		},
-		CommitLatestFunc: func(_ context.Context, _ string, parts map[string]int64) error {
-			if commits != nil {
-				*commits = append(*commits, parts)
-			}
-			return nil
-		},
 	}
+	store.SaveHexMetricsFunc = func(_ context.Context, runID int64, rows []db.HexMetric) error {
+		if got := store.RunProducers()[runID]; got != Producer {
+			return fmt.Errorf("metrics saved under run %d (%q), want a %q run", runID, got, Producer)
+		}
+		for _, r := range rows {
+			out[r.Metric] = append(out[r.Metric], r)
+		}
+		return nil
+	}
+	return store
 }
 
 func testFactory(store db.Store, city *config.CityConfig) *cmdutil.Factory {
 	ios, _, _, _ := iostreams.Test()
-	return &cmdutil.Factory{
-		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		Config: func() (*config.Config, error) {
-			return &config.Config{ConfigID: "test", Cities: []config.CityConfig{*city}}, nil
-		},
-	}
+	return cmdtest.Factory(ios, store, city, &config.Config{ConfigID: "test", Cities: []config.CityConfig{*city}})
 }
 
 // TestCensusCompute_StoresPopulationMetrics drives `pvmt census compute`
@@ -88,12 +69,10 @@ func testFactory(store db.Store, city *config.CityConfig) *cmdutil.Factory {
 // sums back to the blocks' 200 residents.
 func TestCensusCompute_StoresPopulationMetrics(t *testing.T) {
 	out := saved{}
-	var commits []map[string]int64
 	city := &config.CityConfig{Name: "Livermore, CA", Overpass: true}
-	cmd := NewCmdCensus(testFactory(fixtureStore(out, &commits), city))
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute"})
-	if err := cmd.Execute(); err != nil {
+	store := fixtureStore(out)
+	cmd := NewCmdCensus(testFactory(store, city))
+	if err := cmdtest.Run(cmd, "compute"); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range []string{metric.Population, metric.HousingUnits, metric.PopulationDensity} {
@@ -108,6 +87,7 @@ func TestCensusCompute_StoresPopulationMetrics(t *testing.T) {
 	if math.Abs(total-200) > 1e-6 {
 		t.Errorf("apportioned population = %v, want 200", total)
 	}
+	commits := store.CommittedParts()
 	if len(commits) != 1 || len(commits[0]) != 1 || commits[0][Producer] == 0 {
 		t.Errorf("commits = %v, want one snapshot swapping in only the %q part", commits, Producer)
 	}
@@ -117,14 +97,14 @@ func TestCensusCompute_StoresPopulationMetrics(t *testing.T) {
 // empty result, not a failure, and it removes the census part, so population
 // computed from blocks that are now gone stops being published.
 func TestCensusCompute_NoBlocksIsNoResults(t *testing.T) {
-	var commits []map[string]int64
-	store := fixtureStore(saved{}, &commits)
+	store := fixtureStore(saved{})
 	store.ListFeaturesFunc = func(context.Context, resource.Type) ([]db.Feature, error) { return nil, nil }
 	city := &config.CityConfig{Name: "Livermore, CA", Overpass: true}
 	err := RunComputeForCity(context.Background(), testFactory(store, city), nil, nil)
 	if !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Errorf("err = %v, want ErrNoResults", err)
 	}
+	commits := store.CommittedParts()
 	if len(commits) != 1 || len(commits[0]) != 1 || commits[0][Producer] != 0 {
 		t.Errorf("commits = %v, want one that drops the census part (census: 0)", commits)
 	}
@@ -135,8 +115,7 @@ func TestCensusCompute_NoBlocksIsNoResults(t *testing.T) {
 func TestCensus_OptOutSkips(t *testing.T) {
 	off := false
 	city := &config.CityConfig{Name: "Toronto, ON", Overpass: true, Census: &off}
-	var commits []map[string]int64
-	store := fixtureStore(saved{}, &commits)
+	store := fixtureStore(saved{})
 	store.ListFeaturesFunc = func(context.Context, resource.Type) ([]db.Feature, error) {
 		t.Fatal("an opted-out city must not be computed")
 		return nil, nil
@@ -154,6 +133,7 @@ func TestCensus_OptOutSkips(t *testing.T) {
 		t.Error("the skip should say why")
 	}
 	// Opting out after population was computed must stop publishing it.
+	commits := store.CommittedParts()
 	if len(commits) != 1 || commits[0][Producer] != 0 {
 		t.Errorf("compute commits = %v, want one dropping the census part", commits)
 	}
@@ -181,20 +161,18 @@ func TestRunComputeForCity_CanceledBeforeStart(t *testing.T) {
 // TestCensusCompute_RecordsInputs: the census run records the digests of the
 // boundary and the census blocks.
 func TestCensusCompute_RecordsInputs(t *testing.T) {
-	store := fixtureStore(saved{}, nil)
+	store := fixtureStore(saved{})
 	store.Digests = map[string]string{"boundary": "b", "layer-census-blocks": "c", "roads": "r"}
-	var recorded map[string]string
-	create := store.CreateRunFunc
-	store.CreateRunFunc = func(ctx context.Context, producer, hash string, inputs map[string]string) (*db.Run, error) {
-		recorded = inputs
-		return create(ctx, producer, hash, inputs)
-	}
 	city := &config.CityConfig{Name: "Livermore, CA", Overpass: true}
 	cmd := NewCmdCensus(testFactory(store, city))
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "compute"); err != nil {
 		t.Fatal(err)
+	}
+	var recorded map[string]string
+	for id, producer := range store.RunProducers() {
+		if producer == Producer {
+			recorded = store.RunInputs[id]
+		}
 	}
 	want := map[string]string{"boundary": "b", "layer-census-blocks": "c"}
 	if !maps.Equal(recorded, want) {

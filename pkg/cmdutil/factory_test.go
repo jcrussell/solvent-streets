@@ -268,8 +268,8 @@ func TestCityOverride_AmbiguousMatch(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := f.CurrentCity()
-		var fe *cmdutil.FlagError
-		if err == nil || !strings.Contains(err.Error(), "matches no [[cities]] entry") || !errors.As(err, &fe) {
+		_, ok := errors.AsType[*cmdutil.FlagError](err)
+		if err == nil || !strings.Contains(err.Error(), "matches no [[cities]] entry") || !ok {
 			t.Errorf("expected a not-found usage error, got %v", err)
 		}
 	})
@@ -400,8 +400,8 @@ func TestForEachCity_StopsEarly(t *testing.T) {
 		if n := strings.Count(err.Error(), db.ErrIncompatibleDatabase.Error()); n != 1 {
 			t.Errorf("error reports the database failure %d times, want once:\n%v", n, err)
 		}
-		var he *hint.ErrHint
-		if !errors.As(err, &he) || he.Hint != "move the old database aside" {
+		he, ok := errors.AsType[*hint.ErrHint](err)
+		if !ok || he.Hint != "move the old database aside" {
 			t.Errorf("ForEachCity = %v, want the open error's hint intact", err)
 		}
 		if len(calls) != 0 {

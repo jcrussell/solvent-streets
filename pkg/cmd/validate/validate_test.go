@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -160,8 +161,9 @@ func TestRun_JSONIsCleanOnStdout(t *testing.T) {
 func TestOptions_ValidateRejectsBadTolerance(t *testing.T) {
 	for _, tol := range []float64{0, -1, 11} {
 		opts := &Options{Tolerance: tol}
-		var flagErr *cmdutil.FlagError
-		if err := opts.Validate(); !errors.As(err, &flagErr) {
+		err := opts.Validate()
+		_, ok := errors.AsType[*cmdutil.FlagError](err)
+		if !ok {
 			t.Errorf("tolerance %g: err = %v, want a FlagError", tol, err)
 		}
 	}
@@ -177,9 +179,7 @@ func TestNewCmdValidate_RunFOverride(t *testing.T) {
 		got = o
 		return nil
 	})
-	cmd.SetArgs([]string{"--tolerance", "0.5", "--json"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "--tolerance", "0.5", "--json"); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if got == nil {
@@ -209,9 +209,7 @@ func TestNewCmdValidate_JQOverTheReport(t *testing.T) {
 	}
 	ios, _, out, _ := iostreams.Test()
 	cmd := NewCmdValidate(&cmdutil.Factory{IOStreams: ios}, nil)
-	cmd.SetArgs([]string{"--json", "--jq", ".results | length"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	if err := cmd.Execute(); err != nil && !errors.Is(err, cmdutil.ErrSilent) {
+	if err := cmdtest.Run(cmd, "--json", "--jq", ".results | length"); err != nil && !errors.Is(err, cmdutil.ErrSilent) {
 		t.Fatalf("Execute: %v", err)
 	}
 	if got, want := strings.TrimSpace(out.String()), strconv.Itoa(len(report.Results)); got != want {

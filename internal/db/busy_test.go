@@ -139,8 +139,8 @@ func TestOpen_LockedPastTheBudgetNamesTheOtherProcess(t *testing.T) {
 	if !isBusy(err) {
 		t.Errorf("err = %v, want a busy database", err)
 	}
-	var h *hint.ErrHint
-	if !errors.As(err, &h) || !strings.Contains(h.Hint, "another pvmt process is initializing or writing") || !strings.Contains(h.Hint, path) {
+	h, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(h.Hint, "another pvmt process is initializing or writing") || !strings.Contains(h.Hint, path) {
 		t.Errorf("hint = %v, want one naming another pvmt process and %s", h, path)
 	}
 	if err := <-released; err != nil {
@@ -197,8 +197,8 @@ func TestWrites_LockedPastTheBudgetNamesTheOtherProcess(t *testing.T) {
 	if !isBusy(err) {
 		t.Fatalf("err = %v, want a busy database", err)
 	}
-	var h *hint.ErrHint
-	if !errors.As(err, &h) || !strings.Contains(h.Hint, "another pvmt process is writing") ||
+	h, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(h.Hint, "another pvmt process is writing") ||
 		!strings.Contains(h.Hint, "troubleshooting.md#database-is-locked") {
 		t.Errorf("hint = %v, want the database-is-locked hint", h)
 	}

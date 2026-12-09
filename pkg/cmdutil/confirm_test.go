@@ -37,8 +37,8 @@ func TestConfirmDestructiveRefusesOffTTY(t *testing.T) {
 	if _, ok := errors.AsType[*FlagError](err); !ok {
 		t.Fatalf("got %v, want FlagError", err)
 	}
-	var hint *hint.ErrHint
-	if !errors.As(err, &hint) || !strings.Contains(hint.Hint, "--yes") {
+	hint, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(hint.Hint, "--yes") {
 		t.Errorf("got %v, want --yes hint", err)
 	}
 }
@@ -93,8 +93,8 @@ func TestConfirmDestructiveNotTTYFromPrompterGetsHint(t *testing.T) {
 	if _, ok := errors.AsType[*FlagError](err); !ok {
 		t.Fatalf("got %v, want FlagError", err)
 	}
-	var hint *hint.ErrHint
-	if !errors.As(err, &hint) || !strings.Contains(hint.Hint, "--yes") {
+	hint, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(hint.Hint, "--yes") {
 		t.Errorf("got %v, want --yes hint", err)
 	}
 }

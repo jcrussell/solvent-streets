@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -33,34 +33,6 @@ func twoCityConfig() []config.CityConfig {
 	}
 }
 
-func resolveCitiesFunc(cities []config.CityConfig) func() ([]config.CityConfig, error) {
-	return func() ([]config.CityConfig, error) { return cities, nil }
-}
-
-func rootDBFunc(root db.RootStorer) func() (db.RootStorer, error) {
-	return func() (db.RootStorer, error) { return root, nil }
-}
-
-// TestNewCmdList_RunFInjection pins the test-injection seam so future
-// refactors of the constructor wiring can't quietly break callers'
-// ability to substitute a fake run path.
-func TestNewCmdList_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-	called := false
-	cmd := NewCmdList(f, func(context.Context, *ListOptions) error {
-		called = true
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Error("runF was not called")
-	}
-}
-
 // askStub is a prompt.Stub that records each confirmation question.
 type askStub struct {
 	prompt.Stub
@@ -70,16 +42,6 @@ type askStub struct {
 func (s *askStub) Confirm(ctx context.Context, msg string, def bool) (bool, error) {
 	s.Asked = append(s.Asked, msg)
 	return s.Stub.Confirm(ctx, msg, def)
-}
-
-// numbersIn returns the integers in s, in order, once the given names (which
-// may hold digits of their own, like "v2") are cut out: the values a line of
-// prose reports, whatever its wording.
-func numbersIn(s string, names ...string) []string {
-	for _, n := range names {
-		s = strings.ReplaceAll(s, n, "")
-	}
-	return regexp.MustCompile(`\d+`).FindAllString(s, -1)
 }
 
 // tagRoot is a mock root holding two snapshots, newest first: v2 over alpha
@@ -150,7 +112,7 @@ func tagRoot(deleted *[]string) *dbtest.MockRootStore {
 // epoch; --city keeps the snapshots covering that city.
 func TestRunList(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &ListOptions{IO: ios, RootDB: rootDBFunc(tagRoot(nil)), ResolveCities: resolveCitiesFunc(twoCityConfig())}
+	opts := &ListOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(nil)), ResolveCities: cmdtest.Const(twoCityConfig())}
 	if err := runList(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +124,7 @@ func TestRunList(t *testing.T) {
 
 	stdout.Reset()
 	opts.CityFlagSet = func() bool { return true }
-	opts.ResolveCities = resolveCitiesFunc(twoCityConfig()[1:]) // beta
+	opts.ResolveCities = cmdtest.Const(twoCityConfig()[1:]) // beta
 	opts.Config = func() (*config.Config, error) { return &config.Config{ConfigID: "test"}, nil }
 	if err := runList(context.Background(), opts); err != nil {
 		t.Fatal(err)
@@ -176,7 +138,7 @@ func TestRunList(t *testing.T) {
 // one on stderr and writes nothing to stdout.
 func TestRunList_EmptyDatabase(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
-	opts := &ListOptions{IO: ios, RootDB: rootDBFunc(&dbtest.MockRootStore{})}
+	opts := &ListOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](&dbtest.MockRootStore{})}
 	if err := runList(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -189,11 +151,10 @@ func TestRunList_EmptyDatabase(t *testing.T) {
 func TestList_JSON(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	cmd := NewCmdList(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *ListOptions) error {
-		opts.RootDB = rootDBFunc(tagRoot(nil))
+		opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(nil))
 		return runList(ctx, opts)
 	})
-	cmd.SetArgs([]string{"--json", "name,created_at,city_count,compute_epoch"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "--json", "name,created_at,city_count,compute_epoch"); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
@@ -210,7 +171,7 @@ func TestList_JSON(t *testing.T) {
 // narrows to one; an unknown name is an error naming `list`.
 func TestRunShow(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
-	opts := &ShowOptions{IO: ios, RootDB: rootDBFunc(tagRoot(nil)), Name: "v2"}
+	opts := &ShowOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(nil)), Name: "v2"}
 	if err := runShow(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -221,14 +182,14 @@ func TestRunShow(t *testing.T) {
 	// The header, on stderr, names the snapshot, when it was created, and
 	// ends with its compute epoch (3) and city count (2).
 	header := stderr.String()
-	if n := numbersIn(header, "v2"); !strings.Contains(header, "v2") || !strings.Contains(header, "2026-05-18") ||
+	if n := cmdtest.NumbersIn(header, "v2"); !strings.Contains(header, "v2") || !strings.Contains(header, "2026-05-18") ||
 		len(n) < 2 || !slices.Equal(n[len(n)-2:], []string{"3", "2"}) {
 		t.Errorf("show header = %q", header)
 	}
 
 	stdout.Reset()
 	opts.CityFlagSet = func() bool { return true }
-	opts.ResolveCities = resolveCitiesFunc(twoCityConfig()[1:])
+	opts.ResolveCities = cmdtest.Const(twoCityConfig()[1:])
 	if err := runShow(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -246,11 +207,10 @@ func TestRunShow(t *testing.T) {
 func TestShow_JSON(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	cmd := NewCmdShow(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *ShowOptions) error {
-		opts.RootDB = rootDBFunc(tagRoot(nil))
+		opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(nil))
 		return runShow(ctx, opts)
 	})
-	cmd.SetArgs([]string{"v1", "--json", "snapshot,city,config_hash,hex_edge_m,parts"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "v1", "--json", "snapshot,city,config_hash,hex_edge_m,parts"); err != nil {
 		t.Fatal(err)
 	}
 	var rows []struct {
@@ -272,7 +232,7 @@ func TestShow_JSON(t *testing.T) {
 func TestRunDelete_DeletesByName(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &DeleteOptions{IO: ios, RootDB: rootDBFunc(tagRoot(&deleted)), Name: "v1", Yes: true}
+	opts := &DeleteOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v1", Yes: true}
 	if err := runDelete(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -287,12 +247,12 @@ func TestRunDelete_DryRunDeletesNothing(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
-	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: rootDBFunc(tagRoot(&deleted)), Name: "v2", DryRun: true}
+	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2", DryRun: true}
 	if err := runDelete(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
 	// The plan names the snapshot and its 2 cities.
-	if out := stdout.String(); len(deleted) != 0 || !strings.Contains(out, `"v2"`) || !slices.Equal(numbersIn(out, "v2"), []string{"2"}) {
+	if out := stdout.String(); len(deleted) != 0 || !strings.Contains(out, `"v2"`) || !slices.Equal(cmdtest.NumbersIn(out, "v2"), []string{"2"}) {
 		t.Errorf("deleted = %v, stdout = %q", deleted, stdout)
 	}
 }
@@ -304,14 +264,14 @@ func TestRunDelete_PromptsOnTTY(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
 	stub := &askStub{Confirms: []bool{true}}
-	opts := &DeleteOptions{IO: ios, Prompter: stub, RootDB: rootDBFunc(tagRoot(&deleted)), Name: "v2"}
+	opts := &DeleteOptions{IO: ios, Prompter: stub, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
 	if err := runDelete(context.Background(), opts); err != nil {
 		t.Fatalf("runDelete: %v", err)
 	}
 	if len(stub.Confirms) != 0 || len(deleted) != 1 {
 		t.Errorf("confirms left %v, deleted %v", stub.Confirms, deleted)
 	}
-	if len(stub.Asked) != 1 || !strings.Contains(stub.Asked[0], `"v2"`) || !slices.Equal(numbersIn(stub.Asked[0], "v2"), []string{"2"}) {
+	if len(stub.Asked) != 1 || !strings.Contains(stub.Asked[0], `"v2"`) || !slices.Equal(cmdtest.NumbersIn(stub.Asked[0], "v2"), []string{"2"}) {
 		t.Errorf("asked %q, want one question naming v2 and its 2 cities", stub.Asked)
 	}
 }
@@ -322,7 +282,7 @@ func TestRunDelete_CancelOnPromptNo(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
-	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{Confirms: []bool{false}}, RootDB: rootDBFunc(tagRoot(&deleted)), Name: "v2"}
+	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{Confirms: []bool{false}}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
 	if err := runDelete(context.Background(), opts); !errors.Is(err, cmdutil.ErrCancel) {
 		t.Errorf("want ErrCancel, got: %v", err)
 	}
@@ -337,10 +297,10 @@ func TestRunDelete_CancelOnPromptNo(t *testing.T) {
 func TestRunDelete_NoTTYWithoutYesIsFlagError(t *testing.T) {
 	var deleted []string
 	ios, _, _, _ := iostreams.Test()
-	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: rootDBFunc(tagRoot(&deleted)), Name: "v2"}
+	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
 	err := runDelete(context.Background(), opts)
-	var fe *cmdutil.FlagError
-	if !errors.As(err, &fe) || len(deleted) != 0 {
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok || len(deleted) != 0 {
 		t.Errorf("err = %v (deleted %v), want a FlagError and nothing deleted", err, deleted)
 	}
 }
@@ -349,7 +309,7 @@ func TestRunDelete_NoTTYWithoutYesIsFlagError(t *testing.T) {
 // `snapshots list`.
 func TestRunDelete_NotFoundReturnsHint(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	opts := &DeleteOptions{IO: ios, RootDB: rootDBFunc(tagRoot(nil)), Name: "v9", Yes: true}
+	opts := &DeleteOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(nil)), Name: "v9", Yes: true}
 	err := runDelete(context.Background(), opts)
 	if !isUnknownSnapshot(err, "v9") {
 		t.Errorf("err = %v, want the unknown-snapshot usage error", err)
@@ -382,9 +342,7 @@ func TestDelete_RejectsCityAndBadNames(t *testing.T) {
 			f := &cmdutil.Factory{IOStreams: ios, CityFlagSet: func() bool { return c.citySet }}
 			ran := false
 			cmd := NewCmdDelete(f, func(context.Context, *DeleteOptions) error { ran = true; return nil })
-			cmd.SetArgs(c.args)
-			cmd.SilenceErrors, cmd.SilenceUsage = true, true
-			if err := cmd.Execute(); err == nil || ran {
+			if err := cmdtest.Run(cmd, c.args...); err == nil || ran {
 				t.Errorf("err = %v, ran = %v; want a refusal before running", err, ran)
 			}
 		})
@@ -396,12 +354,12 @@ func TestDelete_RejectsCityAndBadNames(t *testing.T) {
 func TestRunPrune_KeepsNMostRecent(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &PruneOptions{IO: ios, RootDB: rootDBFunc(tagRoot(&deleted)), Keep: 1, Yes: true}
+	opts := &PruneOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1, Yes: true}
 	if err := runPrune(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
 	// The report counts the 1 pruned and the 1 kept.
-	if len(deleted) != 1 || deleted[0] != "v1" || !slices.Equal(numbersIn(stdout.String()), []string{"1", "1"}) {
+	if len(deleted) != 1 || deleted[0] != "v1" || !slices.Equal(cmdtest.NumbersIn(stdout.String()), []string{"1", "1"}) {
 		t.Errorf("deleted %v, stdout %q; want v1 pruned", deleted, stdout)
 	}
 }
@@ -412,14 +370,14 @@ func TestRunPrune_DryRunDeletesNothing(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
-	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: rootDBFunc(tagRoot(&deleted)), Keep: 1, DryRun: true}
+	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1, DryRun: true}
 	if err := runPrune(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
 	// The plan counts 1 to delete and 1 to keep, then lists the one to
 	// delete, v1, on a line of its own; the kept v2 is not listed.
 	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
-	if len(deleted) != 0 || len(lines) != 2 || !slices.Equal(numbersIn(lines[0]), []string{"1", "1"}) || strings.TrimSpace(lines[1]) != "v1" {
+	if len(deleted) != 0 || len(lines) != 2 || !slices.Equal(cmdtest.NumbersIn(lines[0]), []string{"1", "1"}) || strings.TrimSpace(lines[1]) != "v1" {
 		t.Errorf("deleted %v, stdout %q", deleted, stdout)
 	}
 }
@@ -428,7 +386,7 @@ func TestRunPrune_DryRunDeletesNothing(t *testing.T) {
 func TestRunPrune_NothingToDo(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &PruneOptions{IO: ios, RootDB: rootDBFunc(tagRoot(&deleted)), Keep: 2, Yes: true}
+	opts := &PruneOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 2, Yes: true}
 	if err := runPrune(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -446,7 +404,7 @@ func TestRunPrune_CancelOnPromptNo(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
 	stub := &askStub{Confirms: []bool{false}}
-	opts := &PruneOptions{IO: ios, Prompter: stub, RootDB: rootDBFunc(tagRoot(&deleted)), Keep: 1}
+	opts := &PruneOptions{IO: ios, Prompter: stub, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1}
 	if err := runPrune(context.Background(), opts); !errors.Is(err, cmdutil.ErrCancel) {
 		t.Errorf("want ErrCancel, got %v", err)
 	}
@@ -459,9 +417,10 @@ func TestRunPrune_CancelOnPromptNo(t *testing.T) {
 func TestRunPrune_NoTTYWithoutYesIsFlagError(t *testing.T) {
 	var deleted []string
 	ios, _, _, _ := iostreams.Test()
-	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: rootDBFunc(tagRoot(&deleted)), Keep: 1}
-	var fe *cmdutil.FlagError
-	if err := runPrune(context.Background(), opts); !errors.As(err, &fe) || len(deleted) != 0 {
+	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1}
+	err := runPrune(context.Background(), opts)
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok || len(deleted) != 0 {
 		t.Errorf("err = %v (deleted %v), want a FlagError", err, deleted)
 	}
 }
@@ -481,10 +440,7 @@ func TestNewCmdPrune_RequiresKeepFlag(t *testing.T) {
 			f := &cmdutil.Factory{IOStreams: ios, CityFlagSet: func() bool { return c.citySet }}
 			ran := false
 			cmd := NewCmdPrune(f, func(context.Context, *PruneOptions) error { ran = true; return nil })
-			cmd.SetArgs(c.args)
-			cmd.SetOut(ios.Out)
-			cmd.SetErr(ios.ErrOut)
-			if err := cmd.Execute(); err == nil || ran {
+			if err := cmdtest.Run(cmd, c.args...); err == nil || ran {
 				t.Errorf("err = %v, ran = %v; want a refusal", err, ran)
 			}
 		})
@@ -499,8 +455,7 @@ func TestDeleteAndPrune_JSON(t *testing.T) {
 		var deleted []string
 		ios, _, stdout, _ := iostreams.Test()
 		c := cmd(&cmdutil.Factory{IOStreams: ios}, &deleted)
-		c.SetArgs(args)
-		if err := c.Execute(); err != nil {
+		if err := cmdtest.Run(c, args...); err != nil {
 			t.Fatal(err)
 		}
 		var rows []map[string]any
@@ -511,13 +466,13 @@ func TestDeleteAndPrune_JSON(t *testing.T) {
 	}
 	del := func(f *cmdutil.Factory, deleted *[]string) *cobra.Command {
 		return NewCmdDelete(f, func(ctx context.Context, opts *DeleteOptions) error {
-			opts.RootDB = rootDBFunc(tagRoot(deleted))
+			opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(deleted))
 			return runDelete(ctx, opts)
 		})
 	}
 	prune := func(f *cmdutil.Factory, deleted *[]string) *cobra.Command {
 		return NewCmdPrune(f, func(ctx context.Context, opts *PruneOptions) error {
-			opts.RootDB = rootDBFunc(tagRoot(deleted))
+			opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(deleted))
 			return runPrune(ctx, opts)
 		})
 	}
@@ -562,12 +517,10 @@ func TestPrune_JSONFailsPartway(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	cmd := NewCmdPrune(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *PruneOptions) error {
-		opts.RootDB = rootDBFunc(root)
+		opts.RootDB = cmdtest.Const[db.RootStorer](root)
 		return runPrune(ctx, opts)
 	})
-	cmd.SetArgs([]string{"--keep=1", "--yes", "--json", "name,deleted"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	if err := cmd.Execute(); !errors.Is(err, boom) {
+	if err := cmdtest.Run(cmd, "--keep=1", "--yes", "--json", "name,deleted"); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the delete failure", err)
 	}
 	var rows []map[string]any
@@ -586,9 +539,9 @@ func TestRunDelete_LostRaceIsNotAUsageError(t *testing.T) {
 	root := tagRoot(nil)
 	root.DeleteSnapshotFunc = func(context.Context, string) (bool, error) { return false, nil }
 	ios, _, _, _ := iostreams.Test()
-	err := runDelete(context.Background(), &DeleteOptions{IO: ios, RootDB: rootDBFunc(root), Name: "v1", Yes: true})
-	var fe *cmdutil.FlagError
-	if err == nil || errors.As(err, &fe) || !strings.Contains(err.Error(), `"v1"`) {
+	err := runDelete(context.Background(), &DeleteOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](root), Name: "v1", Yes: true})
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if err == nil || ok || !strings.Contains(err.Error(), `"v1"`) {
 		t.Errorf("err = %v, want a not-found failure that is not a usage error", err)
 	}
 }

@@ -243,11 +243,8 @@ func TestGeometryToGeoJSONWithPrecision_RoundsCoords(t *testing.T) {
 // produced by binary float roundoff are not counted as significant.
 func fractionalDigits(v float64) int {
 	s := strconv.FormatFloat(v, 'f', -1, 64)
-	dot := strings.IndexByte(s, '.')
-	if dot < 0 {
-		return 0
-	}
-	return len(s) - dot - 1
+	_, frac, _ := strings.Cut(s, ".")
+	return len(frac)
 }
 
 func TestGeoJSONToProjectedGeometry_LineString(t *testing.T) {

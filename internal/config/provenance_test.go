@@ -1,8 +1,9 @@
 package config
 
 import (
+	"maps"
 	"os"
-	"sort"
+	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -325,7 +326,7 @@ func TestResolve_EmitsMinHexArea(t *testing.T) {
 
 	top, ok := byKey["grid.min_hex_area"]
 	if !ok {
-		t.Fatalf("Resolve did not emit grid.min_hex_area; got keys %v", keysOf(byKey))
+		t.Fatalf("Resolve did not emit grid.min_hex_area; got keys %v", slices.Sorted(maps.Keys(byKey)))
 	}
 	if top.Value != 40.0 || top.Source.String() != "file:grid.min_hex_area" {
 		t.Errorf("grid.min_hex_area = %v (%s); want 40 (file:grid.min_hex_area)", top.Value, top.Source)
@@ -333,7 +334,7 @@ func TestResolve_EmitsMinHexArea(t *testing.T) {
 
 	city, ok := byKey["cities[fine-city].min_hex_area"]
 	if !ok {
-		t.Fatalf("Resolve did not emit the per-city min_hex_area override; got keys %v", keysOf(byKey))
+		t.Fatalf("Resolve did not emit the per-city min_hex_area override; got keys %v", slices.Sorted(maps.Keys(byKey)))
 	}
 	if city.Value != 5.0 || city.Source.String() != "file:cities[fine-city].min_hex_area" {
 		t.Errorf("cities[fine-city].min_hex_area = %v (%s); want 5 (file:cities[fine-city].min_hex_area)", city.Value, city.Source)
@@ -373,7 +374,7 @@ func TestResolve_EmitsCostMultiplier(t *testing.T) {
 	}
 	got, ok := byKey["forecast.cost_multiplier"]
 	if !ok {
-		t.Fatalf("Resolve did not emit forecast.cost_multiplier; got keys %v", keysOf(byKey))
+		t.Fatalf("Resolve did not emit forecast.cost_multiplier; got keys %v", slices.Sorted(maps.Keys(byKey)))
 	}
 	if got.Value != 1.3 || got.Source.String() != "file:forecast.cost_multiplier" {
 		t.Errorf("forecast.cost_multiplier = %v (%s); want 1.3 (file:forecast.cost_multiplier)", got.Value, got.Source)
@@ -524,7 +525,7 @@ func TestResolve_EmitsPerCityCostMultiplier(t *testing.T) {
 
 	got, ok := byKey["cities[denver].forecast.cost_multiplier"]
 	if !ok {
-		t.Fatalf("Resolve did not emit the per-city cost_multiplier override; got keys %v", keysOf(byKey))
+		t.Fatalf("Resolve did not emit the per-city cost_multiplier override; got keys %v", slices.Sorted(maps.Keys(byKey)))
 	}
 	if got.Value != 1.8 || got.Source.String() != "file:cities[denver].forecast.cost_multiplier" {
 		t.Errorf("cities[denver].forecast.cost_multiplier = %v (%s); want 1.8 (file:...)", got.Value, got.Source)
@@ -534,15 +535,6 @@ func TestResolve_EmitsPerCityCostMultiplier(t *testing.T) {
 	if _, ok := byKey["cities[inherits].forecast.cost_multiplier"]; ok {
 		t.Error("city without a cost_multiplier override should not emit a per-city line")
 	}
-}
-
-func keysOf(m map[string]ResolvedField) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func TestResolve_FlagUnitsWins(t *testing.T) {

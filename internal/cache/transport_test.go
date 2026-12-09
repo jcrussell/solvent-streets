@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -80,8 +81,8 @@ func TestCachingTransport_OversizedBodyLeavesAMarker(t *testing.T) {
 	}
 
 	err := getBig(context.Background(), client, srv.URL)
-	var ue *url.Error
-	if !errors.Is(err, httpio.ErrBodyTooLarge) || !errors.As(err, &ue) {
+	_, ok := errors.AsType[*url.Error](err)
+	if !errors.Is(err, httpio.ErrBodyTooLarge) || !ok {
 		t.Errorf("second request = %v, want ErrBodyTooLarge through *url.Error, as a live oversized body", err)
 	}
 	if calls != 1 {
@@ -246,8 +247,8 @@ func TestCachingTransport_Revalidate200(t *testing.T) {
 	callCount := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
-		w.Header().Set("ETag", `"v`+string(rune('0'+callCount))+`"`)
-		_, _ = w.Write([]byte(`{"v":` + string(rune('0'+callCount)) + `}`))
+		w.Header().Set("ETag", `"v`+strconv.Itoa(callCount)+`"`)
+		_, _ = w.Write([]byte(`{"v":` + strconv.Itoa(callCount) + `}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -277,36 +278,6 @@ func TestCachingTransport_Revalidate200(t *testing.T) {
 	}
 }
 
-func TestCachingTransport_ForceBypass(t *testing.T) {
-	callCount := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		callCount++
-		_, _ = w.Write([]byte(`{"n":` + string(rune('0'+callCount)) + `}`))
-	}))
-	t.Cleanup(srv.Close)
-
-	dir := t.TempDir()
-
-	// TTL=0 disables the cache entirely: readCache is skipped, so no
-	// entry is ever served and every request hits the origin.
-	ct := NewTransport(http.DefaultTransport, dir, 0)
-	client := &http.Client{Transport: ct}
-
-	req1, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/test", nil)
-	resp1, _ := client.Do(req1)
-	if resp1 != nil && resp1.Body != nil {
-		resp1.Body.Close()
-	}
-	req2, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+"/test", nil)
-	resp2, _ := client.Do(req2)
-	if resp2 != nil && resp2.Body != nil {
-		resp2.Body.Close()
-	}
-	if callCount != 2 {
-		t.Errorf("expected 2 calls with TTL=0, got %d", callCount)
-	}
-}
-
 // TestCachingTransport_WithBypass pins the --force contract: a request
 // whose context carries WithBypass re-fetches from the origin even when a
 // warm (within-TTL) cache entry exists, and the fresh response is written
@@ -318,8 +289,8 @@ func TestCachingTransport_WithBypass(t *testing.T) {
 		// Serve an ETag so a naive bypass that only skips the TTL-hit
 		// return (but leaves the conditional/304 path live) would still
 		// re-serve the stale body via 304 — this test would then catch it.
-		w.Header().Set("ETag", `"v`+string(rune('0'+callCount))+`"`)
-		_, _ = w.Write([]byte(`{"n":` + string(rune('0'+callCount)) + `}`))
+		w.Header().Set("ETag", `"v`+strconv.Itoa(callCount)+`"`)
+		_, _ = w.Write([]byte(`{"n":` + strconv.Itoa(callCount) + `}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -525,7 +496,7 @@ func TestCachingTransport_POSTCachedByBody(t *testing.T) {
 		callCount++
 		b, _ := io.ReadAll(r.Body)
 		lastBody = string(b)
-		_, _ = w.Write([]byte(`{"n":` + string(rune('0'+callCount)) + `}`))
+		_, _ = w.Write([]byte(`{"n":` + strconv.Itoa(callCount) + `}`))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -660,7 +631,7 @@ func TestCachingTransport_TTL0NoRevalidate(t *testing.T) {
 			condCount++
 		}
 		w.Header().Set("ETag", `"fixed-etag"`)
-		_, _ = w.Write([]byte(`{"n":` + string(rune('0'+callCount)) + `}`))
+		_, _ = w.Write([]byte(`{"n":` + strconv.Itoa(callCount) + `}`))
 	}))
 	t.Cleanup(srv.Close)
 

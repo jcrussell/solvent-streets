@@ -106,8 +106,7 @@ func (t *CachingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	}
 
 	key := cacheKey(req.Method, req.URL.String(), bodyBytes)
-	bodyPath := filepath.Join(t.Dir, key+bodyExt)
-	metaPath := filepath.Join(t.Dir, key+metaExt)
+	bodyPath, metaPath := EntryPaths(t.Dir, key)
 	markerPath := filepath.Join(t.Dir, key+tooLargeExt)
 
 	// Two things suppress the read entirely: TTL=0 (cache fully disabled)
@@ -224,6 +223,12 @@ func firstHeaderValue(h map[string][]string, key string) string {
 // A request whose 200 response was over httpio.MaxResponseBodyBytes has,
 // instead of the pair, a <key>.toolarge marker (tooLargeMarker): it is
 // remembered as too large, like any entry, for the TTL.
+// EntryPaths is where the cache in dir keeps the body and the metadata of
+// the entry named key.
+func EntryPaths(dir, key string) (body, meta string) {
+	return filepath.Join(dir, key+bodyExt), filepath.Join(dir, key+metaExt)
+}
+
 const (
 	bodyExt     = ".json.gz"
 	metaExt     = ".meta"

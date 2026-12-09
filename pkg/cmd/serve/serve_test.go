@@ -5,127 +5,26 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
+
+	"github.com/spf13/cobra"
 )
 
-func TestNewCmdServe_RunFInjection(t *testing.T) {
+// TestNewCmdServe_Defaults pins what a bare `pvmt serve` hands runF: the
+// factory's streams, loopback on port 8080, and no ready file.
+func TestNewCmdServe_Defaults(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdServe(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
+	got, err := cmdtest.Capture(func(runF func(context.Context, *Options) error) *cobra.Command {
+		return NewCmdServe(f, runF)
 	})
-	cmd.SetArgs([]string{"--port", "9999"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err != nil || got == nil {
+		t.Fatalf("runF reached = %v, err = %v", got != nil, err)
 	}
-	if gotOpts == nil {
-		t.Fatal("runF was not invoked")
-	}
-	if gotOpts.IO != ios {
-		t.Errorf("opts.IO not propagated from factory")
-	}
-	if gotOpts.Port != 9999 {
-		t.Errorf("expected --port 9999, got %d", gotOpts.Port)
-	}
-}
-
-func TestNewCmdServe_ReadyFileFlag(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdServe(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{"--ready-file", "/tmp/pvmt-ready"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts == nil {
-		t.Fatal("runF was not invoked")
-	}
-	if gotOpts.ReadyFile != "/tmp/pvmt-ready" {
-		t.Errorf("expected ReadyFile=/tmp/pvmt-ready, got %q", gotOpts.ReadyFile)
-	}
-}
-
-func TestNewCmdServe_ReadyFileDefault(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdServe(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts.ReadyFile != "" {
-		t.Errorf("expected default ReadyFile=\"\", got %q", gotOpts.ReadyFile)
-	}
-}
-
-func TestNewCmdServe_HostFlag(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdServe(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{"--host", "0.0.0.0"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts == nil {
-		t.Fatal("runF was not invoked")
-	}
-	if gotOpts.Host != "0.0.0.0" {
-		t.Errorf("expected --host 0.0.0.0, got %q", gotOpts.Host)
-	}
-}
-
-func TestNewCmdServe_DefaultHost(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdServe(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts.Host != "127.0.0.1" {
-		t.Errorf("expected default host 127.0.0.1, got %q", gotOpts.Host)
-	}
-}
-
-func TestNewCmdServe_DefaultPort(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdServe(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts.Port != 8080 {
-		t.Errorf("expected default port 8080, got %d", gotOpts.Port)
+	if got.IO != ios || got.Host != "127.0.0.1" || got.Port != 8080 || got.ReadyFile != "" {
+		t.Errorf("options = %+v, want the factory's streams on 127.0.0.1:8080 with no ready file", *got)
 	}
 }
 

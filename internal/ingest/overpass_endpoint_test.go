@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/internal/offlinetest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
@@ -17,7 +18,7 @@ import (
 func recordingClient() (*http.Client, func() []string) {
 	var mu sync.Mutex
 	var urls []string
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		mu.Lock()
 		urls = append(urls, r.URL.String())
 		mu.Unlock()

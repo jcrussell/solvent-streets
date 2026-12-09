@@ -9,6 +9,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/all"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
 
@@ -56,9 +57,7 @@ func (s *draftProbeStore) DiscardRun(ctx context.Context, runID int64) error {
 func computeAllOver(ctx context.Context, store db.Store) (string, error) {
 	ios, _, _, errOut := iostreams.Test()
 	cmd := all.NewCmdAll(allComputeFactory(ios, store))
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute"})
-	err := cmd.ExecuteContext(ctx)
+	err := cmdtest.RunContext(ctx, cmd, "compute")
 	return errOut.String(), err
 }
 

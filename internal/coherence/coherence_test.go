@@ -203,8 +203,7 @@ func TestCheck(t *testing.T) {
 			if r.Hint != c.hint {
 				t.Errorf("hint = %q, want %q", r.Hint, c.hint)
 			}
-			var refused *RefusedError
-			if got := errors.As(r.Err(), &refused); got != r.Refused() {
+			if _, got := errors.AsType[*RefusedError](r.Err()); got != r.Refused() {
 				t.Errorf("Err() refused = %v, Refused() = %v", got, r.Refused())
 			}
 		})

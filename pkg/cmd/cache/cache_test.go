@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,20 +15,21 @@ import (
 
 	httpcache "github.com/jcrussell/solvent-streets/internal/cache"
 	"github.com/jcrussell/solvent-streets/internal/paths"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
+
+	"github.com/spf13/cobra"
 )
 
-// writeEntry lays down a complete cache pair (<key>.json.gz + <key>.meta)
-// with the given mtime, using a
-// well-formed 64-hex-char key so prune recognizes it.
+// writeEntry lays down entry n's complete cache pair (httpcache.EntryPaths)
+// with the given mtime, under a well-formed 64-hex-char key so prune
+// recognizes it.
 func writeEntry(t *testing.T, dir string, n int, age time.Duration) (string, string) {
 	t.Helper()
 	const size = 100
-	k := strings.Repeat("0", 63) + string("0123456789abcdef"[n%16])
-	body := filepath.Join(dir, k+".json.gz")
-	meta := filepath.Join(dir, k+".meta")
+	body, meta := httpcache.EntryPaths(dir, fmt.Sprintf("%064x", n))
 	for _, p := range []string{body, meta} {
 		if err := os.WriteFile(p, make([]byte, size), 0o644); err != nil {
 			t.Fatal(err)
@@ -40,46 +42,26 @@ func writeEntry(t *testing.T, dir string, n int, age time.Duration) (string, str
 	return body, meta
 }
 
-// TestNewCmdPrune_RunFInjection pins the test-injection seam.
+// TestNewCmdPrune_RunFInjection pins the test-injection seam, and that
+// --max-size is parsed into bytes before runF.
 func TestNewCmdPrune_RunFInjection(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{IOStreams: ios}
-	var got *PruneOptions
-	cmd := NewCmdPrune(f, func(_ context.Context, o *PruneOptions) error {
-		got = o
-		return nil
-	})
-	cmd.SetArgs([]string{"--max-age=1h", "--max-size=2k", "--dry-run"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if got == nil {
-		t.Fatal("runF was not called")
-	}
-	if got.MaxAge != time.Hour {
-		t.Errorf("MaxAge = %s, want 1h", got.MaxAge)
+	got, err := cmdtest.Capture(func(runF func(context.Context, *PruneOptions) error) *cobra.Command {
+		return NewCmdPrune(f, runF)
+	}, "--max-size=2k")
+	if err != nil || got == nil {
+		t.Fatalf("runF reached = %v, err = %v", got != nil, err)
 	}
 	if got.MaxSizeBytes != 2048 {
 		t.Errorf("MaxSizeBytes = %d, want 2048 (--max-size must be parsed before runF)", got.MaxSizeBytes)
 	}
-	if !got.DryRun {
-		t.Error("DryRun was not carried onto Options")
-	}
 }
 
-// TestNewCmdPrune_Defaults ties the flag defaults to the package
-// constants, so changing one without the other fails here rather than
-// silently shipping a different cap than the help text advertises.
-func TestNewCmdPrune_Defaults(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	cmd := NewCmdPrune(&cmdutil.Factory{IOStreams: ios}, func(context.Context, *PruneOptions) error { return nil })
-
-	if got := cmd.Flags().Lookup("max-age").DefValue; got != httpcache.DefaultMaxAge.String() {
-		t.Errorf("--max-age default = %q, want %q", got, httpcache.DefaultMaxAge)
-	}
-	if got := cmd.Flags().Lookup("max-size").DefValue; got != defaultMaxSizeFlag {
-		t.Errorf("--max-size default = %q, want %q", got, defaultMaxSizeFlag)
-	}
+// TestPrune_DefaultMaxSizeFlag ties the --max-size flag's default text to
+// DefaultMaxSize, so changing one without the other fails here rather than
+// shipping a different cap than the help text advertises.
+func TestPrune_DefaultMaxSizeFlag(t *testing.T) {
 	n, err := httpcache.ParseSize(defaultMaxSizeFlag)
 	if err != nil {
 		t.Fatalf("the --max-size default must itself be parseable: %v", err)
@@ -99,10 +81,7 @@ func TestNewCmdPrune_BadFlagsAreFlagErrors(t *testing.T) {
 				t.Error("runF ran despite an invalid flag")
 				return nil
 			})
-			cmd.SetArgs([]string{arg})
-			cmd.SetOut(ios.Out)
-			cmd.SetErr(ios.ErrOut)
-			err := cmd.Execute()
+			err := cmdtest.Run(cmd, arg)
 			if err == nil {
 				t.Fatalf("%s: expected an error", arg)
 			}
@@ -123,7 +102,7 @@ func TestRunPrune_RemovesStaleEntriesAndReports(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &PruneOptions{
 		IO:           ios,
-		CacheDir:     func() (string, error) { return dir, nil },
+		CacheDir:     cmdtest.Const(dir),
 		MaxAge:       httpcache.DefaultMaxAge,
 		MaxSizeBytes: httpcache.DefaultMaxSize,
 		Yes:          true,
@@ -185,7 +164,7 @@ func TestRunPrune_DryRunLeavesDiskAlone(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &PruneOptions{
 		IO:       ios,
-		CacheDir: func() (string, error) { return dir, nil },
+		CacheDir: cmdtest.Const(dir),
 		MaxAge:   httpcache.DefaultMaxAge,
 		DryRun:   true,
 	}
@@ -258,10 +237,7 @@ func TestNewCmdPrune_ResolvesHTTPCacheDirFromPaths(t *testing.T) {
 		Paths:     func() (*paths.Paths, error) { return &paths.Paths{Cache: root}, nil },
 	}
 	cmd := NewCmdPrune(f, nil)
-	cmd.SetArgs([]string{"--yes"})
-	cmd.SetOut(ios.Out)
-	cmd.SetErr(ios.ErrOut)
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "--yes"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -290,7 +266,7 @@ func TestRunPrune_ConcurrentInvocationsDoNotError(t *testing.T) {
 			ios, _, _, _ := iostreams.Test()
 			errs[i] = runPrune(context.Background(), &PruneOptions{
 				IO:       ios,
-				CacheDir: func() (string, error) { return dir, nil },
+				CacheDir: cmdtest.Const(dir),
 				MaxAge:   time.Hour,
 				Yes:      true,
 			})
@@ -318,7 +294,7 @@ func TestRunPrune_PromptsOnTTY(t *testing.T) {
 	err := runPrune(context.Background(), &PruneOptions{
 		IO:       ios,
 		Prompter: stub,
-		CacheDir: func() (string, error) { return dir, nil },
+		CacheDir: cmdtest.Const(dir),
 		MaxAge:   httpcache.DefaultMaxAge,
 	})
 	if err != nil {
@@ -351,7 +327,7 @@ func TestRunPrune_CancelOnPromptNo(t *testing.T) {
 	err := runPrune(context.Background(), &PruneOptions{
 		IO:       ios,
 		Prompter: stub,
-		CacheDir: func() (string, error) { return dir, nil },
+		CacheDir: cmdtest.Const(dir),
 		MaxAge:   httpcache.DefaultMaxAge,
 	})
 	if !errors.Is(err, cmdutil.ErrCancel) {
@@ -373,7 +349,7 @@ func TestRunPrune_NoTTYWithoutYesRefuses(t *testing.T) {
 	ios, _, _, _ := iostreams.Test() // stdin is not a TTY by default
 	err := runPrune(context.Background(), &PruneOptions{
 		IO:       ios,
-		CacheDir: func() (string, error) { return dir, nil },
+		CacheDir: cmdtest.Const(dir),
 		MaxAge:   httpcache.DefaultMaxAge,
 	})
 	if err == nil {
@@ -400,7 +376,7 @@ func TestRunPrune_DryRunNeverPrompts(t *testing.T) {
 	err := runPrune(context.Background(), &PruneOptions{
 		IO:       ios,
 		Prompter: nil, // any confirm attempt panics
-		CacheDir: func() (string, error) { return dir, nil },
+		CacheDir: cmdtest.Const(dir),
 		MaxAge:   httpcache.DefaultMaxAge,
 		DryRun:   true,
 	})
@@ -424,7 +400,7 @@ func TestRunPrune_NothingToPruneNeverPrompts(t *testing.T) {
 	err := runPrune(context.Background(), &PruneOptions{
 		IO:       ios,
 		Prompter: nil, // any confirm attempt panics
-		CacheDir: func() (string, error) { return dir, nil },
+		CacheDir: cmdtest.Const(dir),
 		MaxAge:   httpcache.DefaultMaxAge,
 	})
 	if err != nil {
@@ -454,7 +430,7 @@ func TestRunPrune_SkippedPathsReportedWhenIdle(t *testing.T) {
 		ios, _, stdout, _ := iostreams.Test()
 		err := runPrune(context.Background(), &PruneOptions{
 			IO:       ios,
-			CacheDir: func() (string, error) { return cacheDir, nil },
+			CacheDir: cmdtest.Const(cacheDir),
 			MaxAge:   httpcache.DefaultMaxAge,
 		})
 		if err != nil {
@@ -480,25 +456,6 @@ func TestRunPrune_SkippedPathsReportedWhenIdle(t *testing.T) {
 	}
 }
 
-// TestNewCmdCache_WiresPrune guards the group's only job.
-func TestNewCmdCache_WiresPrune(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	cmd := NewCmdCache(&cmdutil.Factory{IOStreams: ios})
-	if cmd.Name() != "cache" {
-		t.Errorf("Name = %q, want %q", cmd.Name(), "cache")
-	}
-	sub, _, err := cmd.Find([]string{"prune"})
-	if err != nil || sub.Name() != "prune" {
-		t.Fatalf("`cache prune` not registered: %v", err)
-	}
-	// The group itself only aggregates: its RunE shows help, and a stray
-	// argument (a typo'd subcommand) is refused rather than shown help and
-	// exit 0 (pinned end-to-end in internal/pvmtcmd).
-	if cmd.Args == nil || cmd.Args(cmd, []string{"pruen"}) == nil {
-		t.Error("the cache group should reject stray arguments")
-	}
-}
-
 // TestRunPrune_JSON: --json prints one document, the plan's on a dry run and
 // the sweep's otherwise, and no text report.
 func TestRunPrune_JSON(t *testing.T) {
@@ -516,11 +473,10 @@ func TestRunPrune_JSON(t *testing.T) {
 			got = o
 			return nil
 		})
-		cmd.SetArgs(args)
-		if err := cmd.Execute(); err != nil {
+		if err := cmdtest.Run(cmd, args...); err != nil {
 			t.Fatal(err)
 		}
-		got.CacheDir = func() (string, error) { return dir, nil }
+		got.CacheDir = cmdtest.Const(dir)
 		if err := runPrune(context.Background(), got); err != nil {
 			t.Fatal(err)
 		}

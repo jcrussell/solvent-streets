@@ -6,13 +6,12 @@ import (
 	"math"
 	"testing"
 
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
-	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
 
@@ -46,17 +45,9 @@ func TestCompute_ParkingByKind(t *testing.T) {
 		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return features, nil },
 	}
 	ios, _, _, stderr := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Parking{}, nil)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("parking compute: %v\nstderr:\n%s", err, stderr.String())
 	}
 

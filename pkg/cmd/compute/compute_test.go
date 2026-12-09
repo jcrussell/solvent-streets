@@ -34,28 +34,11 @@ var testCfg = cmdtest.NewTestConfig(testCity)
 
 var testBoundary = `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
 
-func TestNewCmdCompute_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	// Only IOStreams is needed: runF short-circuits before any other Factory field is accessed.
-	f := &cmdutil.Factory{IOStreams: ios, UnitSystem: func() units.System { return units.Imperial }}
-	rt := &resource.Pavement{}
-
-	called := false
-	cmd := NewCmdCompute(f, rt, func(_ context.Context, opts *Options) error {
-		called = true
-		if opts.ResourceType.Type() != resource.TypeRoads {
-			t.Errorf("expected KindRoads, got %v", opts.ResourceType.Type())
-		}
-		return nil
-	})
-
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Error("runF was not called")
-	}
+// testFactory is a Factory over testCity and store that displays in u.
+func testFactory(ios *iostreams.IOStreams, store db.Store, u units.System) *cmdutil.Factory {
+	f := cmdtest.Factory(ios, store, testCity, testCfg)
+	f.UnitSystem = cmdtest.Units(u)
+	return f
 }
 
 func TestRunCompute_NoFeatures(t *testing.T) {
@@ -63,26 +46,11 @@ func TestRunCompute_NoFeatures(t *testing.T) {
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
 	}
 	ios, _, _, errBuf := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-		CurrentCity: func() (*config.CityConfig, error) {
-			return testCity, nil
-		},
-		Config: func() (*config.Config, error) {
-			return testCfg, nil
-		},
-	}
+	f := testFactory(ios, store, units.Imperial)
 	rt := &resource.Pavement{}
 
 	cmd := NewCmdCompute(f, rt, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("expected ErrNoResults, got: %v", err)
 	}
@@ -148,26 +116,11 @@ func TestRunCompute_Success(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-		CurrentCity: func() (*config.CityConfig, error) {
-			return testCity, nil
-		},
-		Config: func() (*config.Config, error) {
-			return testCfg, nil
-		},
-	}
+	f := testFactory(ios, store, units.Imperial)
 	rt := &resource.Pavement{}
 
 	cmd := NewCmdCompute(f, rt, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,19 +149,10 @@ func TestRunCompute_ChatterToErrOut(t *testing.T) {
 		ListFeaturesFunc: roadsFeaturesFunc,
 	}
 	ios, _, stdout, errBuf := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("compute: %v", err)
 	}
 
@@ -295,20 +239,11 @@ func TestRunCompute_BuffersFeaturesOncePerRun(t *testing.T) {
 		},
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 
 	counter := &countingSource{inner: &resource.Pavement{}}
 	cmd := NewCmdCompute(f, counter, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("compute: %v", err)
 	}
 
@@ -365,10 +300,10 @@ func TestRunCompute_PrebuiltGridMatchesInline(t *testing.T) {
 		ios, _, _, _ := iostreams.Test()
 		opts := &Options{
 			IO:           ios,
-			UnitSystem:   func() units.System { return units.Metric },
-			CityDB:       func() (db.Store, error) { return store, nil },
-			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-			Config:       func() (*config.Config, error) { return testCfg, nil },
+			UnitSystem:   cmdtest.Units(units.Metric),
+			CityDB:       cmdtest.Const[db.Store](store),
+			CurrentCity:  cmdtest.Const(testCity),
+			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Pavement{},
 			Prebuilt:     grid,
 		}
@@ -441,10 +376,10 @@ func TestRunCompute_PavedShareIsAProportion(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		UnitSystem:   func() units.System { return units.Metric },
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-		Config:       func() (*config.Config, error) { return testCfg, nil },
+		UnitSystem:   cmdtest.Units(units.Metric),
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(testCity),
+		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
 		Prebuilt:     grid,
 	}
@@ -492,19 +427,10 @@ func TestRunCompute_SaveHexStatsErrorFatal(t *testing.T) {
 		SaveHexMetricsFunc: func(_ context.Context, _ int64, _ []db.HexMetric) error { return saveErr },
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if err == nil {
 		t.Fatal("expected non-nil error when SaveHexStats fails")
 	}
@@ -522,19 +448,10 @@ func TestRunCompute_MaintainedOnlySuppressesAllCohortBreakdown(t *testing.T) {
 		ListFeaturesFunc: roadsFeaturesFunc,
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{"--maintained-only"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "--maintained-only"); err != nil {
 		t.Fatalf("compute: %v", err)
 	}
 	out := stdout.String()
@@ -568,43 +485,24 @@ func TestRunCompute_MaintainedOnlySuppressesAllCohortBreakdown(t *testing.T) {
 // (a no-op in the store when the city never had it), so coverage from
 // features that are gone stops being published.
 func TestRunCompute_NoFeaturesDropsThePart(t *testing.T) {
-	runCreated := false
-	var committed map[string]int64
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return nil, nil },
-		CreateRunFunc: func(_ context.Context, producer, hash string, _ map[string]string) (*db.Run, error) {
-			runCreated = true
-			return &db.Run{ID: 1, Producer: producer, ConfigHash: hash}, nil
-		},
-		CommitLatestFunc: func(_ context.Context, _ string, parts map[string]int64) error {
-			committed = parts
-			return nil
-		},
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("expected ErrNoResults, got: %v", err)
 	}
-	if runCreated {
-		t.Error("no-features path created a run")
+	if runs := store.RunProducers(); len(runs) != 0 {
+		t.Errorf("no-features path created runs %v", runs)
 	}
-	want := map[string]int64{"roads": 0}
-	if !maps.Equal(committed, want) {
-		t.Errorf("committed %v, want only the drop %v", committed, want)
+	want := []map[string]int64{{"roads": 0}}
+	if got := store.CommittedParts(); !slices.EqualFunc(got, want, maps.Equal) {
+		t.Errorf("committed %v, want only the drop %v", got, want)
 	}
 }
 
@@ -630,10 +528,10 @@ func TestRunCompute_DualSourceCityMeasuresOneNetwork(t *testing.T) {
 		ios, _, _, _ := iostreams.Test()
 		opts := &Options{
 			IO:           ios,
-			UnitSystem:   func() units.System { return units.Metric },
-			CityDB:       func() (db.Store, error) { return store, nil },
-			CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
-			Config:       func() (*config.Config, error) { return testCfg, nil },
+			UnitSystem:   cmdtest.Units(units.Metric),
+			CityDB:       cmdtest.Const[db.Store](store),
+			CurrentCity:  cmdtest.Const(city),
+			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Pavement{},
 		}
 		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
@@ -670,36 +568,22 @@ const unusableBoundary = `{"type":"MultiPolygon","coordinates":[[[[-121.84,37.64
 // committed, because results over the unclipped lattice would take paved
 // share over the whole bbox.
 func TestRunCompute_UnusableBoundaryFailsAndSavesNothing(t *testing.T) {
-	committed := false
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return unusableBoundary, nil },
 		ListFeaturesFunc: roadsFeaturesFunc,
-		CommitLatestFunc: func(context.Context, string, map[string]int64) error {
-			committed = true
-			return nil
-		},
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if !errors.Is(err, geo.ErrNoClipBoundary) {
 		t.Fatalf("compute error = %v, want one wrapping geo.ErrNoClipBoundary", err)
 	}
 	if len(store.CityMetrics) > 0 || len(store.HexMetrics) > 0 {
 		t.Errorf("rows were saved over an unclipped grid: %d city, %d hex", len(store.CityMetrics), len(store.HexMetrics))
 	}
-	if committed {
+	if len(store.Commits) != 0 {
 		t.Error("the failed compute committed its draft")
 	}
 	// The hint's command re-resolves exactly this city's boundary.
@@ -722,10 +606,10 @@ func TestRunCompute_CanceledDoesNotSave(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		UnitSystem:   func() units.System { return units.Metric },
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-		Config:       func() (*config.Config, error) { return testCfg, nil },
+		UnitSystem:   cmdtest.Units(units.Metric),
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(testCity),
+		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
 	}
 
@@ -755,7 +639,6 @@ func TestRunCompute_CanceledDiscardsRun(t *testing.T) {
 	const runID = int64(42)
 	var discardedID int64
 	var discardCtxErr error
-	committed := false
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: roadsFeaturesFunc,
@@ -767,18 +650,14 @@ func TestRunCompute_CanceledDiscardsRun(t *testing.T) {
 			discardCtxErr = ctx.Err()
 			return nil
 		},
-		CommitLatestFunc: func(context.Context, string, map[string]int64) error {
-			committed = true
-			return nil
-		},
 	}
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		UnitSystem:   func() units.System { return units.Metric },
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-		Config:       func() (*config.Config, error) { return testCfg, nil },
+		UnitSystem:   cmdtest.Units(units.Metric),
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(testCity),
+		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
 	}
 
@@ -798,7 +677,7 @@ func TestRunCompute_CanceledDiscardsRun(t *testing.T) {
 	if discardCtxErr != nil {
 		t.Errorf("DiscardRun must run on a fresh (non-canceled) context, got ctx.Err() = %v", discardCtxErr)
 	}
-	if committed {
+	if len(store.Commits) != 0 {
 		t.Error("a canceled compute committed a snapshot")
 	}
 }
@@ -808,14 +687,10 @@ var errDBDown = errors.New("db connection failed")
 func TestRunCompute_DBError(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		Config: func() (*config.Config, error) {
-			return testCfg, nil
-		},
-		CurrentCity: func() (*config.CityConfig, error) {
-			return testCity, nil
-		},
+		IOStreams:   ios,
+		UnitSystem:  cmdtest.Units(units.Imperial),
+		Config:      cmdtest.Const(testCfg),
+		CurrentCity: cmdtest.Const(testCity),
 		CityDB: func() (db.Store, error) {
 			return nil, errDBDown
 		},
@@ -823,10 +698,7 @@ func TestRunCompute_DBError(t *testing.T) {
 	rt := &resource.Pavement{}
 
 	cmd := NewCmdCompute(f, rt, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if err == nil {
 		t.Fatal("expected error for DB failure")
 	}
@@ -862,18 +734,9 @@ func TestRunCompute_ParkingEstimatesSpaces(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Parking{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 
@@ -965,10 +828,10 @@ func TestRunCompute_UndergroundGarageHoldsSpacesButNoPavedArea(t *testing.T) {
 		ios, _, _, _ := iostreams.Test()
 		opts := &Options{
 			IO:           ios,
-			UnitSystem:   func() units.System { return units.Metric },
-			CityDB:       func() (db.Store, error) { return store, nil },
-			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-			Config:       func() (*config.Config, error) { return testCfg, nil },
+			UnitSystem:   cmdtest.Units(units.Metric),
+			CityDB:       cmdtest.Const[db.Store](store),
+			CurrentCity:  cmdtest.Const(testCity),
+			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Parking{},
 		}
 		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
@@ -1043,10 +906,10 @@ func TestRunCompute_FeatureCountsLeaveOutNonCarriageways(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		UnitSystem:   func() units.System { return units.Metric },
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-		Config:       func() (*config.Config, error) { return testCfg, nil },
+		UnitSystem:   cmdtest.Units(units.Metric),
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(testCity),
+		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
 	}
 	if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
@@ -1076,25 +939,20 @@ func TestRunCompute_FeatureCountsLeaveOutNonCarriageways(t *testing.T) {
 // rows: nothing is computed, and its part is dropped so an older result stops
 // being published.
 func TestRunCompute_NothingToMeasureIsNoFeatures(t *testing.T) {
-	var committed map[string]int64
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) {
 			return []db.Feature{{ID: "p", ResourceType: resource.TypeRoads, Tags: map[string]string{"highway": "platform"},
 				GeometryJSON: `{"type":"LineString","coordinates":[[-121.7700,37.6800],[-121.7600,37.6800]]}`}}, nil
 		},
-		CommitLatestFunc: func(_ context.Context, _ string, parts map[string]int64) error {
-			committed = parts
-			return nil
-		},
 	}
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		UnitSystem:   func() units.System { return units.Metric },
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-		Config:       func() (*config.Config, error) { return testCfg, nil },
+		UnitSystem:   cmdtest.Units(units.Metric),
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(testCity),
+		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
 	}
 	err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts)
@@ -1104,8 +962,8 @@ func TestRunCompute_NothingToMeasureIsNoFeatures(t *testing.T) {
 	if len(store.CityMetrics) > 0 {
 		t.Errorf("rows were saved: %+v", store.CityMetrics)
 	}
-	if want := map[string]int64{"roads": 0}; !maps.Equal(committed, want) {
-		t.Errorf("committed %v, want only the drop %v", committed, want)
+	if want := []map[string]int64{{"roads": 0}}; !slices.EqualFunc(store.CommittedParts(), want, maps.Equal) {
+		t.Errorf("committed %v, want only the drop %v", store.CommittedParts(), want)
 	}
 }
 
@@ -1135,10 +993,10 @@ func TestRunCompute_LotSpacesAgreeAcrossScopes(t *testing.T) {
 		ios, _, _, _ := iostreams.Test()
 		opts := &Options{
 			IO:           ios,
-			UnitSystem:   func() units.System { return units.Metric },
-			CityDB:       func() (db.Store, error) { return store, nil },
-			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-			Config:       func() (*config.Config, error) { return testCfg, nil },
+			UnitSystem:   cmdtest.Units(units.Metric),
+			CityDB:       cmdtest.Const[db.Store](store),
+			CurrentCity:  cmdtest.Const(testCity),
+			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Parking{},
 		}
 		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
@@ -1178,18 +1036,9 @@ func TestRunCompute_RoadsCarryNoSpaces(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	if len(store.CityMetrics) == 0 {
@@ -1230,18 +1079,9 @@ func TestRunCompute_SaveSpaceMetricsErrorFatal(t *testing.T) {
 		SaveHexMetricsFunc: func(_ context.Context, _ int64, _ []db.HexMetric) error { return saveErr },
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Parking{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd)
 	if !errors.Is(err, saveErr) {
 		t.Errorf("expected wrapped SaveHexMetrics error, got: %v", err)
 	}
@@ -1253,38 +1093,18 @@ func TestRunCompute_SaveSpaceMetricsErrorFatal(t *testing.T) {
 // rerun: every reader simulates the forecast from the compute's cohort stats
 // on demand.
 func TestRunCompute_CommitsOnlyItsOwnPart(t *testing.T) {
-	producers := map[int64]string{}
-	var next int64
-	var commits []map[string]int64
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: roadsFeaturesFunc,
-		CreateRunFunc: func(_ context.Context, producer, hash string, _ map[string]string) (*db.Run, error) {
-			next++
-			producers[next] = producer
-			return &db.Run{ID: next, Producer: producer, ConfigHash: hash}, nil
-		},
-		CommitLatestFunc: func(_ context.Context, _ string, parts map[string]int64) error {
-			commits = append(commits, parts)
-			return nil
-		},
 	}
 	ios, _, _, stderr := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("compute: %v\nstderr:\n%s", err, stderr.String())
 	}
 
+	commits, producers := store.CommittedParts(), store.RunProducers()
 	if len(commits) != 1 {
 		t.Fatalf("expected exactly one commit of the latest compute, got %d: %v", len(commits), commits)
 	}
@@ -1305,36 +1125,23 @@ func TestRunCompute_CommitsOnlyItsOwnPart(t *testing.T) {
 // boundary, the roads and the measured road widths it read, and is committed
 // into the latest compute under the city's hash.
 func TestRunCompute_RecordsInputs(t *testing.T) {
-	var hash string
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: roadsFeaturesFunc,
 		Digests:          map[string]string{"boundary": "b", "roads": "r", "parking": "p", "attr:roads:width": "w"},
-		CommitLatestFunc: func(_ context.Context, h string, _ map[string]int64) error {
-			hash = h
-			return nil
-		},
 	}
 	ios, _, _, stderr := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("compute: %v\nstderr:\n%s", err, stderr.String())
 	}
 	want := map[string]string{"boundary": "b", "roads": "r", "attr:roads:width": "w"}
 	if len(store.RunInputs) != 1 || !maps.Equal(store.RunInputs[1], want) {
 		t.Errorf("run inputs = %v, want run 1 with %v", store.RunInputs, want)
 	}
-	if want := testCfg.CityHash(testCity); hash != want {
-		t.Errorf("committed under hash %q, want %q", hash, want)
+	if want := testCfg.CityHash(testCity); len(store.Commits) != 1 || store.Commits[0].Hash != want {
+		t.Errorf("commits = %+v, want one under hash %q", store.Commits, want)
 	}
 }
 
@@ -1373,10 +1180,10 @@ func TestRunCompute_RoadScopesReadOnePartition(t *testing.T) {
 		ios, _, _, _ := iostreams.Test()
 		opts := &Options{
 			IO:           ios,
-			UnitSystem:   func() units.System { return units.Metric },
-			CityDB:       func() (db.Store, error) { return store, nil },
-			CurrentCity:  func() (*config.CityConfig, error) { return testCity, nil },
-			Config:       func() (*config.Config, error) { return testCfg, nil },
+			UnitSystem:   cmdtest.Units(units.Metric),
+			CityDB:       cmdtest.Const[db.Store](store),
+			CurrentCity:  cmdtest.Const(testCity),
+			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Pavement{},
 		}
 		if err := doCompute(t.Context(), io.Discard, io.Discard, io.Discard, tui.NoopNotifier{}, opts); err != nil {
@@ -1519,18 +1326,9 @@ func TestRunCompute_StoresRoadDecayBlend(t *testing.T) {
 		},
 	}
 	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 

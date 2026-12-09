@@ -125,8 +125,8 @@ func TestCreateSnapshot_AllOrNothing(t *testing.T) {
 	reqs := requests(a, b, empty)
 	reqs[1].Check = func([]LatestPart, []InputState) error { return refuse }
 	_, err := root.CreateSnapshot(ctx, "v1", testEpoch, reqs)
-	var refused *SnapshotRefusedError
-	if !errors.As(err, &refused) {
+	refused, ok := errors.AsType[*SnapshotRefusedError](err)
+	if !ok {
 		t.Fatalf("err = %v, want a *SnapshotRefusedError", err)
 	}
 	if len(refused.Refusals) != 2 || refused.Refusals[0].CityID != b || !errors.Is(refused.Refusals[0].Err, refuse) ||

@@ -20,6 +20,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/streetwidth"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/factory"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -62,18 +63,9 @@ func (s *imageryService) RoundTrip(r *http.Request) (*http.Response, error) {
 func measureFixture(t *testing.T) (*cmdutil.Factory, *bytes.Buffer, string) {
 	t.Helper()
 	ctx := context.Background()
-	root, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Testville", Tags: []string{"state:CA"}}}}
 	city := &cfg.Cities[0]
-	id, err := root.EnsureCity(ctx, city.Slug(), city.Name, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	root, _, store := dbtest.OpenCity(t, city.Slug(), city.Name, "test")
 	if err := store.SaveBoundary(ctx, `{"type":"Polygon","coordinates":[[[-122.1,37.9],[-121.9,37.9],[-121.9,38.4],[-122.1,38.4],[-122.1,37.9]]]}`, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -90,8 +82,8 @@ func measureFixture(t *testing.T) (*cmdutil.Factory, *bytes.Buffer, string) {
 	ios, _, stdout, _ := iostreams.Test()
 	return &cmdutil.Factory{
 		IOStreams: ios,
-		Config:    func() (*config.Config, error) { return cfg, nil },
-		RootDB:    func() (*db.RootStore, error) { return root, nil },
+		Config:    cmdtest.Const(cfg),
+		RootDB:    cmdtest.Const(root),
 	}, stdout, t.TempDir()
 }
 
@@ -100,13 +92,10 @@ func measure(t *testing.T, f *cmdutil.Factory, dir string, service *imageryServi
 	t.Helper()
 	cmd := NewCmdMeasure(f, func(ctx context.Context, o *MeasureOptions) error {
 		o.HttpClient = func() (*http.Client, error) { return &http.Client{Transport: service}, nil }
-		o.Revision = func() (string, error) { return "abc123", nil }
+		o.Revision = cmdtest.Const("abc123")
 		return runMeasure(ctx, o)
 	})
-	cmd.SetArgs(append([]string{"--dir", dir}, args...))
-	cmd.SetOut(io.Discard)
-	cmd.SetErr(io.Discard)
-	return cmd.ExecuteContext(context.Background())
+	return cmdtest.RunContext(context.Background(), cmd, append([]string{"--dir", dir}, args...)...)
 }
 
 // The command measures a configured city end to end: a first run is named

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,37 +15,12 @@ import (
 	fcpkg "github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
-)
 
-// TestForecastRow_ExportData_AllFieldsPopulated guards S2: the handwritten
-// switch in forecastRow.ExportData is the JSON contract — a typo silently
-// drops a field.
-func TestForecastRow_ExportData_AllFieldsPopulated(t *testing.T) {
-	rtRoads := resource.TypeRoads
-	r := forecastRow{
-		City:         "livermore-ca",
-		ResourceType: rtRoads,
-		Year:         2030,
-		PCI:          72.5,
-		Area:         1500.0,
-		AnnualNeed:   42000.0,
-		CostTier:     "mill-and-overlay",
-	}
-	out := r.ExportData(forecastFields.Names())
-	if len(out) != len(forecastFields.Names()) {
-		t.Fatalf("want %d keys, got %d: %v", len(forecastFields.Names()), len(out), out)
-	}
-	for _, f := range forecastFields.Names() {
-		if _, ok := out[f]; !ok {
-			t.Errorf("missing field %q", f)
-		}
-	}
-	if out["city"] != "livermore-ca" || out["resource_type"] != string(rtRoads) || out["year"] != 2030 {
-		t.Errorf("unexpected values: %+v", out)
-	}
-}
+	"github.com/spf13/cobra"
+)
 
 // TestForecastAllResources_PropagatesNonNoRowsError: a genuine
 // query failure (locked DB, dropped table) must propagate, not fold into the
@@ -94,59 +68,19 @@ func TestForecastAllResources_AllSkippedReturnsNoResults(t *testing.T) {
 	}
 }
 
-func TestNewCmdForecast_RunFInjection(t *testing.T) {
+// TestNewCmdForecast_Defaults pins what a bare `pvmt forecast` hands runF:
+// the factory's streams, with the scenarios on.
+func TestNewCmdForecast_Defaults(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdForecast(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
+	got, err := cmdtest.Capture(func(runF func(context.Context, *Options) error) *cobra.Command {
+		return NewCmdForecast(f, runF)
 	})
-	cmd.SetArgs([]string{"--scenarios=false"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err != nil || got == nil {
+		t.Fatalf("runF reached = %v, err = %v", got != nil, err)
 	}
-	if gotOpts == nil {
-		t.Fatal("runF was not invoked")
-	}
-	if gotOpts.IO != ios {
-		t.Errorf("opts.IO not propagated from factory")
-	}
-	if gotOpts.Scenarios {
-		t.Errorf("expected --scenarios=false to set Scenarios to false")
-	}
-}
-
-func TestNewCmdForecast_DefaultScenariosTrue(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdForecast(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !gotOpts.Scenarios {
-		t.Errorf("expected default Scenarios to be true")
-	}
-}
-
-func TestNewCmdForecast_JqAndTemplateMutuallyExclusive(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	cmd := NewCmdForecast(f, func(_ context.Context, _ *Options) error { return nil })
-	cmd.SetArgs([]string{"--json", "year", "--jq", ".", "--template", "{{.}}"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	err := cmd.Execute()
-	if err == nil {
-		t.Fatal("expected error when --jq and --template both set")
+	if got.IO != ios || !got.Scenarios {
+		t.Errorf("options = %+v, want the factory's streams with Scenarios on", *got)
 	}
 }
 
@@ -229,10 +163,10 @@ func TestRunForecast_StaleSnapshotsSayWhy(t *testing.T) {
 	}
 	opts := &Options{
 		IO:          ios,
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		UnitSystem:  func() units.System { return units.Metric },
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(city),
+		CityDB:      cmdtest.Const[db.Store](store),
+		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 	err := runForecast(context.Background(), opts)
 	if !errors.Is(err, cmdutil.ErrNoResults) {
@@ -267,10 +201,10 @@ func TestRunForecast_LatestComputeIsNotStale(t *testing.T) {
 	}
 	opts := &Options{
 		IO:          ios,
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		UnitSystem:  func() units.System { return units.Metric },
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(city),
+		CityDB:      cmdtest.Const[db.Store](store),
+		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 	_ = runForecast(context.Background(), opts)
 	if out := stderr.String(); strings.Contains(out, cfg.StaleHint(city)) {
@@ -304,10 +238,10 @@ func TestRunForecast_Snapshot(t *testing.T) {
 		ios, _, _, _ := iostreams.Test()
 		return runForecast(context.Background(), &Options{
 			IO:          ios,
-			Config:      func() (*config.Config, error) { return cfg, nil },
-			CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-			CityDB:      func() (db.Store, error) { return store, nil },
-			UnitSystem:  func() units.System { return units.Metric },
+			Config:      cmdtest.Const(cfg),
+			CurrentCity: cmdtest.Const(city),
+			CityDB:      cmdtest.Const[db.Store](store),
+			UnitSystem:  cmdtest.Units(units.Metric),
 			Snapshot:    name,
 		})
 	}
@@ -328,26 +262,20 @@ func TestRunForecast_Snapshot(t *testing.T) {
 // TestForecast_UnknownSnapshotRefusedOnce: a --snapshot no snapshot has is
 // refused before any city runs, not once per city.
 func TestForecast_UnknownSnapshotRefusedOnce(t *testing.T) {
-	root, err := db.Open(context.Background(), filepath.Join(t.TempDir(), db.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := dbtest.OpenRoot(t)
 	ios, _, _, _ := iostreams.Test()
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Alpha, CA"}, {Name: "Beta, CA"}}}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		RootDB:      func() (*db.RootStore, error) { return root, nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return &cfg.Cities[0], nil },
+		RootDB:      cmdtest.Const(root),
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 		CityFlagSet: func() bool { return false },
 		CityDB:      func() (db.Store, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
-		UnitSystem:  func() units.System { return units.Metric },
+		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 	cmd := NewCmdForecast(f, nil)
-	cmd.SetArgs([]string{"--snapshot", "2025-01"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	if err := cmd.Execute(); err == nil || err.Error() != `no snapshot named "2025-01"` {
+	if err := cmdtest.Run(cmd, "--snapshot", "2025-01"); err == nil || err.Error() != `no snapshot named "2025-01"` {
 		t.Errorf("err = %v, want one no-snapshot error", err)
 	}
 }

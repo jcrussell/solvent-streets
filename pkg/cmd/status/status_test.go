@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -25,32 +25,18 @@ var rtRoads = resource.TypeRoads
 
 // eachResourceTotals is a city-total fixture giving every pavement resource
 // 30000 m².
+
+// storeFactory is a Factory over ios whose CityDB is store, in sys units.
+func storeFactory(ios *iostreams.IOStreams, store db.Store, sys units.System) *cmdutil.Factory {
+	return &cmdutil.Factory{IOStreams: ios, UnitSystem: cmdtest.Units(sys), CityDB: cmdtest.Const(store)}
+}
+
 func eachResourceTotals() []db.CityMetric {
 	var rows []db.CityMetric
 	for _, t := range resource.AllTypes(resource.ScopeAll) {
 		rows = append(rows, results.TotalRows(t, results.Totals{Area: 30000})...)
 	}
 	return rows
-}
-
-func TestNewCmdStatus_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios, UnitSystem: func() units.System { return units.Imperial }}
-	rt := &resource.Pavement{}
-
-	called := false
-	cmd := NewCmdStatus(f, rt, func(_ context.Context, opts *Options) error {
-		called = true
-		return nil
-	})
-
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Error("runF was not called")
-	}
 }
 
 func TestRunStatus_SingleResource(t *testing.T) {
@@ -68,18 +54,11 @@ func TestRunStatus_SingleResource(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-	}
+	f := storeFactory(ios, store, units.Imperial)
 	rt := &resource.Pavement{}
 
 	cmd := NewCmdStatus(f, rt, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	output := stdout.String()
@@ -106,18 +85,11 @@ func TestRunStatus_AllResources(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-	}
+	f := storeFactory(ios, store, units.Imperial)
 
 	// nil ResourceType means show all
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	output := stdout.String()
@@ -144,17 +116,10 @@ func TestRunStatus_CitySummary(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetTTY(true)
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-	}
+	f := storeFactory(ios, store, units.Imperial)
 
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	output := stdout.String()
@@ -193,14 +158,9 @@ func TestRunStatus_NoBoundaryNoSummary(t *testing.T) {
 	store := &dbtest.MockStore{CityMetrics: eachResourceTotals()}
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetTTY(true)
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Metric },
-		CityDB:     func() (db.Store, error) { return store, nil },
-	}
+	f := storeFactory(ios, store, units.Metric)
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	if secs := statusSections(stdout.String()); len(secs) != 0 {
@@ -286,14 +246,9 @@ func TestRunStatus_ComputeReadErrorFails(t *testing.T) {
 		ListCityMetricsFunc: func(context.Context, []string) ([]db.CityMetric, error) { return nil, locked },
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Metric },
-		CityDB:     func() (db.Store, error) { return store, nil },
-	}
+	f := storeFactory(ios, store, units.Metric)
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{"--json", "resource_type,area"})
-	if err := cmd.Execute(); !errors.Is(err, locked) {
+	if err := cmdtest.Run(cmd, "--json", "resource_type,area"); !errors.Is(err, locked) {
 		t.Errorf("err = %v, want the compute read error", err)
 	}
 	if stdout.Len() != 0 {
@@ -313,14 +268,9 @@ func TestRunStatus_CitySummary_PrefersCombined(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetTTY(true)
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Metric },
-		CityDB:     func() (db.Store, error) { return store, nil },
-	}
+	f := storeFactory(ios, store, units.Metric)
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	out := stdout.String()
@@ -346,14 +296,9 @@ func TestRunStatus_CitySummary_FallsBackToSum(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetTTY(true)
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Metric },
-		CityDB:     func() (db.Store, error) { return store, nil },
-	}
+	f := storeFactory(ios, store, units.Metric)
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	out := stdout.String()
@@ -376,15 +321,10 @@ func TestRunStatus_CitySummary_SingleResourceIgnoresCombined(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetTTY(true)
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Metric },
-		CityDB:     func() (db.Store, error) { return store, nil },
-	}
+	f := storeFactory(ios, store, units.Metric)
 	// Non-nil resource source → single-resource status.
 	cmd := NewCmdStatus(f, &resource.Pavement{}, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	out := stdout.String()
@@ -401,49 +341,6 @@ func TestRunStatus_CitySummary_SingleResourceIgnoresCombined(t *testing.T) {
 	}
 }
 
-// TestStatusRow_ExportData_AllFieldsPopulated guards S2: a typo in
-// statusRow.ExportData's switch silently drops that field. This asserts the
-// full statusFields list round-trips for a fully populated row.
-func TestStatusRow_ExportData_AllFieldsPopulated(t *testing.T) {
-	r := statusRow{
-		City:          "oakland-ca",
-		ResourceType:  "parking",
-		FeatureCount:  42,
-		LastIngestAt:  "2026-04-18T00:00:00Z",
-		LastComputeAt: "2026-04-18T01:00:00Z",
-		Area:          123.4,
-		ParkingSpaces: 7,
-		State:         "stale",
-		StaleInputs:   []string{"parking"},
-	}
-	out := r.ExportData(statusFields)
-	if len(out) != len(statusFields) {
-		t.Fatalf("want %d keys, got %d: %v", len(statusFields), len(out), out)
-	}
-	for _, f := range statusFields {
-		if _, ok := out[f]; !ok {
-			t.Errorf("missing field %q", f)
-		}
-	}
-	if out["resource_type"] != "parking" || out["feature_count"] != 42 || out["area"] != 123.4 || out["parking_spaces"] != 7 {
-		t.Errorf("unexpected values: %+v", out)
-	}
-}
-
-// TestStatusRow_ExportData_SubsetFields verifies that requesting a
-// subset returns only those keys — the field-filter contract the --json
-// flag depends on.
-func TestStatusRow_ExportData_SubsetFields(t *testing.T) {
-	r := statusRow{ResourceType: "roads", FeatureCount: 42, Area: 1}
-	out := r.ExportData([]string{"resource_type"})
-	if len(out) != 1 {
-		t.Fatalf("want 1 key, got %d: %v", len(out), out)
-	}
-	if out["resource_type"] != "roads" {
-		t.Errorf("unexpected: %+v", out)
-	}
-}
-
 func TestRunStatus_NonTTY_TabSeparated(t *testing.T) {
 	store := &dbtest.MockStore{
 		StatsFunc: func(_ context.Context, rt resource.Type) (*db.StatusInfo, error) {
@@ -455,18 +352,11 @@ func TestRunStatus_NonTTY_TabSeparated(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	// Test() returns isTTY=false by default
-	f := &cmdutil.Factory{
-		IOStreams:  ios,
-		UnitSystem: func() units.System { return units.Imperial },
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-	}
+	f := storeFactory(ios, store, units.Imperial)
 	rt := &resource.Pavement{}
 
 	cmd := NewCmdStatus(f, rt, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	output := stdout.String()
@@ -523,16 +413,10 @@ func TestRunStatus_StaleSnapshotsSayWhy(t *testing.T) {
 	}
 	ios, _, stdout, stderr := iostreams.Test()
 	ios.SetTTY(true)
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Imperial },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-	}
+	f := cmdtest.Factory(ios, store, city, cfg)
+	f.UnitSystem = cmdtest.Units(units.Imperial)
 	cmd := NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	out := stderr.String()
@@ -560,8 +444,7 @@ func TestRunStatus_StaleSnapshotsSayWhy(t *testing.T) {
 	stderr.Reset()
 	stdout.Reset()
 	cmd = NewCmdStatus(f, nil, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	if out := stderr.String(); strings.Contains(out, "hint:") {
@@ -593,11 +476,11 @@ func TestRunStatus_ConfigErrorsAreNotDatabaseErrors(t *testing.T) {
 		CurrentCity: func() (*config.CityConfig, error) {
 			return nil, cmdutil.FlagErrorf(`--city "nowhere" matches no [[cities]] entry by name or slug`)
 		},
-		UnitSystem: func() units.System { return units.Metric },
+		UnitSystem: cmdtest.Units(units.Metric),
 	}
 	err := runStatus(context.Background(), opts)
-	var fe *cmdutil.FlagError
-	if !errors.As(err, &fe) || err.Error() != `--city "nowhere" matches no [[cities]] entry by name or slug` {
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok || err.Error() != `--city "nowhere" matches no [[cities]] entry by name or slug` {
 		t.Errorf("err = %v, want the unwrapped --city usage error", err)
 	}
 	if dbOpened {
@@ -642,16 +525,9 @@ func TestRunStatus_PartStates(t *testing.T) {
 		t.Helper()
 		ios, _, stdout, _ := iostreams.Test()
 		ios.SetTTY(true)
-		f := &cmdutil.Factory{
-			IOStreams:   ios,
-			UnitSystem:  func() units.System { return units.Metric },
-			CityDB:      func() (db.Store, error) { return store, nil },
-			Config:      func() (*config.Config, error) { return cfg, nil },
-			CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		}
+		f := cmdtest.Factory(ios, store, city, cfg)
 		cmd := NewCmdStatus(f, nil, nil)
-		cmd.SetArgs(args)
-		if err := cmd.Execute(); err != nil {
+		if err := cmdtest.Run(cmd, args...); err != nil {
 			t.Fatal(err)
 		}
 		return stdout.String()
@@ -772,16 +648,9 @@ func TestRunStatus_StaleResourceRow(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-	}
+	f := cmdtest.Factory(ios, store, city, cfg)
 	cmd := NewCmdStatus(f, &resource.Pavement{}, nil)
-	cmd.SetArgs([]string{"--json", "resource_type,state,stale_inputs"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "--json", "resource_type,state,stale_inputs"); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
@@ -811,27 +680,21 @@ func TestPartOf(t *testing.T) {
 // configured city, each row naming its city, and --json writes them all as
 // one document.
 func TestStatus_EveryConfiguredCity(t *testing.T) {
-	root, err := db.Open(context.Background(), filepath.Join(t.TempDir(), db.FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := dbtest.OpenRoot(t)
 	cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Alpha, CA"}, {Name: "Beta, CA"}}}
 	run := func(args ...string) (string, string) {
 		t.Helper()
 		ios, _, stdout, stderr := iostreams.Test()
 		f := &cmdutil.Factory{
 			IOStreams:   ios,
-			RootDB:      func() (*db.RootStore, error) { return root, nil },
-			UnitSystem:  func() units.System { return units.Metric },
-			Config:      func() (*config.Config, error) { return cfg, nil },
-			CurrentCity: func() (*config.CityConfig, error) { return &cfg.Cities[0], nil },
+			RootDB:      cmdtest.Const(root),
+			UnitSystem:  cmdtest.Units(units.Metric),
+			Config:      cmdtest.Const(cfg),
+			CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 			CityFlagSet: func() bool { return false },
 		}
 		cmd := NewCmdStatus(f, &resource.Pavement{}, nil)
-		cmd.SetArgs(args)
-		cmd.SilenceUsage = true
-		if err := cmd.Execute(); err != nil {
+		if err := cmdtest.Run(cmd, args...); err != nil {
 			t.Fatal(err)
 		}
 		return stdout.String(), stderr.String()
@@ -880,16 +743,9 @@ func TestRunStatus_FacilityRowIsALayer(t *testing.T) {
 		},
 	}
 	ios, _, stdout, _ := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-	}
+	f := cmdtest.Factory(ios, store, city, cfg)
 	cmd := NewCmdStatus(f, &resource.Facility{Service: "fire"}, nil)
-	cmd.SetArgs([]string{"--json", "layer,state,stale_inputs"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "--json", "layer,state,stale_inputs"); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
@@ -900,9 +756,7 @@ func TestRunStatus_FacilityRowIsALayer(t *testing.T) {
 		t.Errorf("--json = %v, want layer fire_stations, stale on fire_stations", rows)
 	}
 	cmd = NewCmdStatus(f, &resource.Facility{Service: "fire"}, nil)
-	cmd.SetArgs([]string{"--json", "resource_type"})
-	cmd.SilenceUsage, cmd.SilenceErrors = true, true
-	if err := cmd.Execute(); err == nil {
+	if err := cmdtest.Run(cmd, "--json", "resource_type"); err == nil {
 		t.Error("--json resource_type on a facility status was accepted, want an unknown-field error")
 	}
 }

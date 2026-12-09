@@ -89,8 +89,8 @@ func TestOutcomes_PrereqBesideAResult(t *testing.T) {
 	if err == nil || OnlyPrereqs(err) {
 		t.Fatalf("err = %v, OnlyPrereqs true; want a failure that exits 1", err)
 	}
-	var h *hint.ErrHint
-	if !errors.As(err, &h) || !strings.Contains(err.Error(), "no boundary stored for Beta") {
+	_, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(err.Error(), "no boundary stored for Beta") {
 		t.Errorf("err = %v; want the skipped city reported with its hint", err)
 	}
 }

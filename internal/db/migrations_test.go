@@ -838,8 +838,8 @@ func TestOpen_RefusesOlderGeneration(t *testing.T) {
 			if want := fmt.Sprintf("schema generation %d predates this pvmt's %d", tc.gen, schemaGeneration); !strings.Contains(err.Error(), want) {
 				t.Errorf("err = %v, want it to say %q", err, want)
 			}
-			var h *hint.ErrHint
-			if !errors.As(err, &h) || !strings.Contains(h.Hint, path) {
+			h, ok := errors.AsType[*hint.ErrHint](err)
+			if !ok || !strings.Contains(h.Hint, path) {
 				t.Errorf("hint = %v, want one naming %s", h, path)
 			}
 			after, err := os.ReadFile(path)

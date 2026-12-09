@@ -3,7 +3,6 @@ package status
 import (
 	"context"
 	"errors"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,7 +11,9 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/coherence"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -24,11 +25,7 @@ import (
 func albanyBoard(t *testing.T) []boardCity {
 	t.Helper()
 	ctx := context.Background()
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := dbtest.OpenRoot(t)
 	city := func(name string) (config.CityConfig, db.Store) {
 		c := config.CityConfig{Name: name, Overpass: true, ArcGISURL: "https://example.com/query"}
 		id, err := root.EnsureCity(ctx, c.Slug(), c.Name, "test")
@@ -153,7 +150,7 @@ func TestBoard_TableAndExitStatus(t *testing.T) {
 		t.Errorf("census listed for a city that opted out:\n%s", out)
 	}
 	// The summary counts the incomplete cities and all of them, on stderr.
-	if got := regexp.MustCompile(`\d+`).FindAllString(errOut, -1); !slices.Equal(got, []string{"1", "2"}) {
+	if got := cmdtest.NumbersIn(errOut); !slices.Equal(got, []string{"1", "2"}) {
 		t.Errorf("summary counts = %v, want 1 incomplete of 2 cities: %q", got, errOut)
 	}
 
@@ -170,11 +167,9 @@ func TestNewCmdStatus_BoardFlagsNeedAll(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{IOStreams: ios}
 	cmd := NewCmdStatus(f, nil, func(context.Context, *Options) error { return nil })
-	cmd.SetArgs([]string{"--incomplete"})
-	cmd.SetOut(ios.Out)
-	cmd.SetErr(ios.ErrOut)
-	var flagErr *cmdutil.FlagError
-	if err := cmd.Execute(); !errors.As(err, &flagErr) {
+	err := cmdtest.Run(cmd, "--incomplete")
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok {
 		t.Errorf("--incomplete without --all = %v, want a flag error", err)
 	}
 	if NewCmdStatus(f, &resource.Pavement{}, nil).Flags().Lookup("all") != nil {
@@ -200,17 +195,8 @@ func (e *recordingExporter) Write(_ *iostreams.IOStreams, rows []map[string]any)
 // mapped).
 func TestBoard_EmptyUpstreamIsNotIncomplete(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
 	c := config.CityConfig{Name: "Springfield, GA", Overpass: true, Census: new(bool)}
-	id, err := root.EnsureCity(ctx, c.Slug(), c.Name, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	_, _, store := dbtest.OpenCity(t, c.Slug(), c.Name, "test")
 	now := time.Now()
 	if err := store.RecordIngestAttempts(ctx, []db.IngestAttempt{
 		{Input: "sidewalks", Source: "overpass", StartedAt: now, FinishedAt: now, Outcome: db.IngestEmpty},

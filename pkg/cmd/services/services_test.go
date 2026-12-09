@@ -16,6 +16,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/services"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -32,11 +33,9 @@ func testCfg() *config.Config {
 // beside it. No roads compute is mocked: coverage routes over the road
 // features and needs none. Saved rows are recorded with the producer of the
 // run they were saved under (in Metric's place for an empty save, see
-// below), and each committed manifest is appended to *commits when non-nil.
-func fixtureStore(saved *[]db.HexMetric, commits *[]map[string]int64) *dbtest.MockStore {
-	runs := map[int64]string{}
-	var next int64
-	return &dbtest.MockStore{
+// below); commits are the store's Commits.
+func fixtureStore(saved *[]db.HexMetric) *dbtest.MockStore {
+	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(context.Context) (string, error) { return testBoundary, nil },
 		ListFeaturesFunc: func(_ context.Context, rt resource.Type) ([]db.Feature, error) {
 			if rt == resource.TypeRoads {
@@ -54,31 +53,21 @@ func fixtureStore(saved *[]db.HexMetric, commits *[]map[string]int64) *dbtest.Mo
 			}
 			return nil, nil
 		},
-		CreateRunFunc: func(_ context.Context, producer, hash string, _ map[string]string) (*db.Run, error) {
-			next++
-			runs[next] = producer
-			return &db.Run{ID: next, Producer: producer, ConfigHash: hash}, nil
-		},
-		SaveHexMetricsFunc: func(_ context.Context, runID int64, rows []db.HexMetric) error {
-			if runs[runID] != db.ServiceProducer("fire") {
-				return fmt.Errorf("metrics saved under run %d (%q), want a %q run", runID, runs[runID], db.ServiceProducer("fire"))
-			}
-			for _, r := range rows {
-				r.RunID = runID
-				*saved = append(*saved, r)
-			}
-			if len(rows) == 0 {
-				*saved = append(*saved, db.HexMetric{Metric: metric.FireResponseS, RunID: runID, HexID: "<empty>"})
-			}
-			return nil
-		},
-		CommitLatestFunc: func(_ context.Context, _ string, parts map[string]int64) error {
-			if commits != nil {
-				*commits = append(*commits, parts)
-			}
-			return nil
-		},
 	}
+	store.SaveHexMetricsFunc = func(_ context.Context, runID int64, rows []db.HexMetric) error {
+		if got := store.RunProducers()[runID]; got != db.ServiceProducer("fire") {
+			return fmt.Errorf("metrics saved under run %d (%q), want a %q run", runID, got, db.ServiceProducer("fire"))
+		}
+		for _, r := range rows {
+			r.RunID = runID
+			*saved = append(*saved, r)
+		}
+		if len(rows) == 0 {
+			*saved = append(*saved, db.HexMetric{Metric: metric.FireResponseS, RunID: runID, HexID: "<empty>"})
+		}
+		return nil
+	}
+	return store
 }
 
 // committedOnlyFire reports whether commits is exactly one snapshot that
@@ -89,12 +78,7 @@ func committedOnlyFire(commits []map[string]int64, runID int64) bool {
 
 func testFactory(store db.Store) *cmdutil.Factory {
 	ios, _, _, _ := iostreams.Test()
-	return &cmdutil.Factory{
-		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg(), nil },
-	}
+	return cmdtest.Factory(ios, store, testCity, testCfg())
 }
 
 // TestServicesCompute_StoresFireMetric drives `pvmt services compute` end to
@@ -104,12 +88,10 @@ func testFactory(store db.Store) *cmdutil.Factory {
 // nearest the station is faster than one at the far end of the road.
 func TestServicesCompute_StoresFireMetric(t *testing.T) {
 	var saved []db.HexMetric
-	var commits []map[string]int64
-	f := testFactory(fixtureStore(&saved, &commits))
+	store := fixtureStore(&saved)
+	f := testFactory(store)
 	cmd := NewCmdServices(f)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "compute"); err != nil {
 		t.Fatal(err)
 	}
 	if len(saved) == 0 {
@@ -129,6 +111,7 @@ func TestServicesCompute_StoresFireMetric(t *testing.T) {
 	if maxV <= minV {
 		t.Errorf("expected a spread of response times along the road, got min=max=%v", minV)
 	}
+	commits := store.CommittedParts()
 	if !committedOnlyFire(commits, saved[0].RunID) {
 		t.Errorf("commits = %v, want one snapshot swapping in only %s = run %d", commits, db.ServiceProducer("fire"), saved[0].RunID)
 	}
@@ -136,14 +119,12 @@ func TestServicesCompute_StoresFireMetric(t *testing.T) {
 
 func TestServicesCompute_UnknownServiceIsFlagError(t *testing.T) {
 	var saved []db.HexMetric
-	f := testFactory(fixtureStore(&saved, nil))
+	f := testFactory(fixtureStore(&saved))
 	cmd := NewCmdServices(f)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute", "--service", "police"})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd, "compute", "--service", "police")
 	// A usage error (exit 2) quoting the value it does not know.
-	var fe *cmdutil.FlagError
-	if !errors.As(err, &fe) || !strings.Contains(err.Error(), `"police"`) {
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok || !strings.Contains(err.Error(), `"police"`) {
 		t.Fatalf("expected an unknown-service flag error naming police, got %v", err)
 	}
 	if len(saved) != 0 {
@@ -157,8 +138,7 @@ func TestServicesCompute_UnknownServiceIsFlagError(t *testing.T) {
 // publishing the coverage they produced.
 func TestServicesCompute_NoFacilitiesIsNoResults(t *testing.T) {
 	var saved []db.HexMetric
-	var commits []map[string]int64
-	store := fixtureStore(&saved, &commits)
+	store := fixtureStore(&saved)
 	inner := store.ListFeaturesFunc
 	store.ListFeaturesFunc = func(ctx context.Context, rt resource.Type) ([]db.Feature, error) {
 		if rt.IsFacility() {
@@ -171,6 +151,7 @@ func TestServicesCompute_NoFacilitiesIsNoResults(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), cmdutil.ErrNoResults.Error()) {
 		t.Fatalf("expected ErrNoResults, got %v", err)
 	}
+	commits := store.CommittedParts()
 	if len(commits) != 1 || len(commits[0]) != 1 || commits[0][db.ServiceProducer("fire")] != 0 {
 		t.Errorf("commits = %v, want one dropping the fire part (service:fire: 0)", commits)
 	}
@@ -184,7 +165,7 @@ func TestServicesCompute_NoFacilitiesIsNoResults(t *testing.T) {
 // [[services]] override changes the turnout every row carries.
 func TestServicesCompute_ConfigFacilityAndOverrides(t *testing.T) {
 	var saved []db.HexMetric
-	store := fixtureStore(&saved, nil)
+	store := fixtureStore(&saved)
 	inner := store.ListFeaturesFunc
 	store.ListFeaturesFunc = func(ctx context.Context, rt resource.Type) ([]db.Feature, error) {
 		if rt.IsFacility() {
@@ -195,7 +176,7 @@ func TestServicesCompute_ConfigFacilityAndOverrides(t *testing.T) {
 	f := testFactory(store)
 	city := *testCity
 	city.Facilities = []config.FacilityConfig{{Service: "fire", Name: "Manual", Lat: 37.6805, Lon: -121.755}}
-	f.CurrentCity = func() (*config.CityConfig, error) { return &city, nil }
+	f.CurrentCity = cmdtest.Const(&city)
 	f.Config = func() (*config.Config, error) {
 		cfg := testCfg()
 		cfg.Services = []config.ServiceOverride{{Name: "fire", TurnoutS: new(200.0)}}
@@ -223,8 +204,7 @@ func TestServicesCompute_ConfigFacilityAndOverrides(t *testing.T) {
 // post-routing ctx.Err() check is what must stop the save.
 func TestServicesCompute_CanceledSavesNothing(t *testing.T) {
 	var saved []db.HexMetric
-	var commits []map[string]int64
-	store := fixtureStore(&saved, &commits)
+	store := fixtureStore(&saved)
 	ctx, cancel := context.WithCancel(context.Background())
 	inner := store.GetBoundaryFunc
 	store.GetBoundaryFunc = func(ctx context.Context) (string, error) {
@@ -239,6 +219,7 @@ func TestServicesCompute_CanceledSavesNothing(t *testing.T) {
 	if len(saved) != 0 {
 		t.Errorf("canceled run persisted %d rows", len(saved))
 	}
+	commits := store.CommittedParts()
 	if len(commits) != 0 {
 		t.Errorf("canceled run committed %v", commits)
 	}
@@ -252,7 +233,7 @@ func TestServicesCompute_ZeroTurnoutIsHonored(t *testing.T) {
 	byHex := func(override []config.ServiceOverride) map[string]float64 {
 		t.Helper()
 		var saved []db.HexMetric
-		f := testFactory(fixtureStore(&saved, nil))
+		f := testFactory(fixtureStore(&saved))
 		f.Config = func() (*config.Config, error) {
 			cfg := testCfg()
 			cfg.Services = override
@@ -287,8 +268,7 @@ func TestServicesCompute_ZeroTurnoutIsHonored(t *testing.T) {
 // recorded as unreachable.
 func TestServicesCompute_NoReachCommitsEmptyRun(t *testing.T) {
 	var saved []db.HexMetric
-	var commits []map[string]int64
-	store := fixtureStore(&saved, &commits)
+	store := fixtureStore(&saved)
 	inner := store.ListFeaturesFunc
 	store.ListFeaturesFunc = func(ctx context.Context, rt resource.Type) ([]db.Feature, error) {
 		if rt.IsFacility() {
@@ -315,7 +295,7 @@ func TestServicesCompute_NoReachCommitsEmptyRun(t *testing.T) {
 	// fetches them), the station, which names it and not the city, and last
 	// the summary, which names the service and the city left without a
 	// coverage figure.
-	warned := warningLines(errOut.String())
+	warned := cmdtest.WarningLines(errOut.String())
 	if len(warned) != 3 || !strings.Contains(warned[0], "'pvmt services ingest'") ||
 		!strings.Contains(warned[1], "osm:node:far") || strings.Contains(warned[1], testCity.Name) ||
 		!strings.Contains(warned[2], "fire") || !strings.Contains(warned[2], testCity.Name) || strings.Contains(warned[2], "'pvmt services ingest'") {
@@ -326,20 +306,10 @@ func TestServicesCompute_NoReachCommitsEmptyRun(t *testing.T) {
 			t.Fatalf("expected only unreachable %s rows of one run, got %+v", metric.FireResponseS, r)
 		}
 	}
+	commits := store.CommittedParts()
 	if !committedOnlyFire(commits, saved[0].RunID) {
 		t.Errorf("commits = %v, want the empty fire run %d committed", commits, saved[0].RunID)
 	}
-}
-
-// warningLines returns the "warning: ..." lines of a run's stderr.
-func warningLines(stderr string) []string {
-	var ws []string
-	for line := range strings.SplitSeq(stderr, "\n") {
-		if strings.HasPrefix(line, "warning: ") {
-			ws = append(ws, line)
-		}
-	}
-	return ws
 }
 
 // TestSummarize_ShareIsAFraction: within_threshold_share is a 0..1 fraction
@@ -417,19 +387,17 @@ func TestSummarize_UnreachableLowersShare(t *testing.T) {
 // before the compute read them.
 func TestServicesCompute_RecordsInputs(t *testing.T) {
 	var saved []db.HexMetric
-	store := fixtureStore(&saved, nil)
+	store := fixtureStore(&saved)
 	store.Digests = map[string]string{"boundary": "b", "roads": "r", "routing-roads": "rr", "facility-fire": "f", "parking": "p"}
-	var recorded map[string]string
-	create := store.CreateRunFunc
-	store.CreateRunFunc = func(ctx context.Context, producer, hash string, inputs map[string]string) (*db.Run, error) {
-		recorded = inputs
-		return create(ctx, producer, hash, inputs)
-	}
 	cmd := NewCmdServices(testFactory(store))
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "compute"); err != nil {
 		t.Fatal(err)
+	}
+	var recorded map[string]string
+	for id, producer := range store.RunProducers() {
+		if producer == db.ServiceProducer("fire") {
+			recorded = store.RunInputs[id]
+		}
 	}
 	want := map[string]string{"boundary": "b", "roads": "r", "routing-roads": "rr", "facility-fire": "f"}
 	if !maps.Equal(recorded, want) {
@@ -443,7 +411,7 @@ func TestServicesCompute_RecordsInputs(t *testing.T) {
 // computed.
 func TestServicesCompute_FreezesFacilitiesAndTurnout(t *testing.T) {
 	var saved []db.HexMetric
-	store := fixtureStore(&saved, nil)
+	store := fixtureStore(&saved)
 	var facilities []db.RunFacility
 	var facilityRun int64
 	store.SaveRunFacilitiesFunc = func(_ context.Context, runID int64, fs []db.RunFacility) error {
@@ -453,7 +421,7 @@ func TestServicesCompute_FreezesFacilitiesAndTurnout(t *testing.T) {
 	f := testFactory(store)
 	city := *testCity
 	city.Facilities = []config.FacilityConfig{{Service: "fire", Name: "Manual", Lat: 37.6805, Lon: -121.755}}
-	f.CurrentCity = func() (*config.CityConfig, error) { return &city, nil }
+	f.CurrentCity = cmdtest.Const(&city)
 	f.Config = func() (*config.Config, error) {
 		cfg := testCfg()
 		cfg.Services = []config.ServiceOverride{{Name: "fire", TurnoutS: new(200.0)}}
@@ -492,7 +460,7 @@ func TestServicesCompute_StationOutsideTheBoundaryServesEdgeHexes(t *testing.T) 
 	run := func(withRouting bool) []db.HexMetric {
 		t.Helper()
 		var saved []db.HexMetric
-		store := fixtureStore(&saved, nil)
+		store := fixtureStore(&saved)
 		inner := store.ListFeaturesFunc
 		store.ListFeaturesFunc = func(ctx context.Context, rt resource.Type) ([]db.Feature, error) {
 			switch {
@@ -515,7 +483,7 @@ func TestServicesCompute_StationOutsideTheBoundaryServesEdgeHexes(t *testing.T) 
 		}
 		// Missing routing roads are warned about, since they cost the edge
 		// hexes, with the command that fetches them.
-		warned := slices.ContainsFunc(warningLines(errOut.String()), func(w string) bool {
+		warned := slices.ContainsFunc(cmdtest.WarningLines(errOut.String()), func(w string) bool {
 			return strings.Contains(w, "'pvmt services ingest'")
 		})
 		if warned == withRouting {

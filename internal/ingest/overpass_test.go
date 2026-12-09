@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/cache"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/logs"
+	"github.com/jcrussell/solvent-streets/internal/offlinetest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
@@ -444,12 +446,6 @@ func TestIsParseError_BodyTooLarge(t *testing.T) {
 	}
 }
 
-// roundTripFunc adapts a function to http.RoundTripper so a test can serve
-// canned Overpass responses without reaching DefaultOverpassURL.
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 // TestFetch_OversizedBodySplitsQuadrants is the behavioral half of
 // TestIsParseError_BodyTooLarge: a first response over the size cap must drive
 // the quadrant split, not abort the whole resource. Returned straight out, the
@@ -470,7 +466,7 @@ func TestFetch_OversizedBodySplitsQuadrants(t *testing.T) {
 
 	var mu sync.Mutex
 	requests := 0
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		mu.Lock()
 		requests++
 		n := requests
@@ -554,7 +550,7 @@ func TestParseOverpassResponse_FacilityPoints(t *testing.T) {
 		if err := json.Unmarshal([]byte(f.GeometryJSON), &p); err != nil {
 			t.Fatalf("%s: %v", f.ID, err)
 		}
-		if p.Type != "Point" || abs(p.Coordinates[0]-w.c[0]) > 1e-6 || abs(p.Coordinates[1]-w.c[1]) > 1e-6 {
+		if p.Type != "Point" || math.Abs(p.Coordinates[0]-w.c[0]) > 1e-6 || math.Abs(p.Coordinates[1]-w.c[1]) > 1e-6 {
 			t.Errorf("%s: geometry = %+v, want Point at %v", f.ID, p, w.c)
 		}
 	}
@@ -571,13 +567,6 @@ func TestParseOverpassResponse_NodesIgnoredForRoads(t *testing.T) {
 	if len(features) != 0 {
 		t.Errorf("roads must not emit node features, got %+v", features)
 	}
-}
-
-func abs(v float64) float64 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // TestParseOverpassResponse_UnnamedFeatureNames: an unnamed feature is named
@@ -625,7 +614,7 @@ func TestParseOverpassResponse_UnnamedFeatureNames(t *testing.T) {
 // other resource ignores Exclude.
 func TestOverpassSource_ExcludeSendsDifference(t *testing.T) {
 	var queries []string
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		body, _ := io.ReadAll(r.Body)
 		form, _ := url.ParseQuery(string(body))
 		queries = append(queries, form.Get("data"))
@@ -666,7 +655,7 @@ func TestFetch_TooLargeMarkerSkipsTheFullRequestOnRepeat(t *testing.T) {
 	full := fmt.Sprintf("(%f,%f,%f,%f)", bbox[0], bbox[1], bbox[2], bbox[3])
 	var mu sync.Mutex
 	upstream := 0
-	inner := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	inner := offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		raw, _ := io.ReadAll(r.Body)
 		form, _ := url.ParseQuery(string(raw))
 		mu.Lock()

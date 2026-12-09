@@ -39,9 +39,9 @@ func TestWithf_WrapsErrorAndCarriesHint(t *testing.T) {
 	if !errors.Is(err, base) {
 		t.Errorf("errors.Is(err, base) = false; Unwrap chain broken")
 	}
-	var h *ErrHint
-	if !errors.As(err, &h) {
-		t.Fatalf("errors.As(*ErrHint) failed: %T", err)
+	h, ok := errors.AsType[*ErrHint](err)
+	if !ok {
+		t.Fatalf("errors.AsType[*ErrHint] failed: %T", err)
 	}
 	if got, want := h.Hint, "free space in /var"; got != want {
 		t.Errorf("Hint: got %q, want %q", got, want)
@@ -62,9 +62,9 @@ func TestWithf_SurvivesFmtErrorfWrap(t *testing.T) {
 	hinted := Withf(base, "free space in /var")
 	wrapped := fmt.Errorf("compute snapshot: %w", hinted)
 
-	var h *ErrHint
-	if !errors.As(wrapped, &h) {
-		t.Fatalf("errors.As(*ErrHint) through fmt.Errorf wrap failed: %T", wrapped)
+	h, ok := errors.AsType[*ErrHint](wrapped)
+	if !ok {
+		t.Fatalf("errors.AsType[*ErrHint] through fmt.Errorf wrap failed: %T", wrapped)
 	}
 	if got, want := h.Hint, "free space in /var"; got != want {
 		t.Errorf("Hint after wrap: got %q, want %q", got, want)

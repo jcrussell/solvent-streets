@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -96,10 +97,8 @@ func TestReaderRows_LookFeatures(t *testing.T) {
 	}
 	names := ReaderFeatures()
 	at := func(side, k int, name string) float64 {
-		for i, n := range names {
-			if n == name {
-				return rows[side][k][i]
-			}
+		if i := slices.Index(names, name); i >= 0 {
+			return rows[side][k][i]
 		}
 		t.Fatalf("no feature %s", name)
 		return 0

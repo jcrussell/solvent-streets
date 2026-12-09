@@ -14,7 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
-	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 
@@ -60,13 +60,7 @@ func roadAndParking(_ context.Context, rt resource.Type) ([]db.Feature, error) {
 func combinedFactory(store db.Store) (*config.Config, *cmdutil.Factory) {
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test City"}}}
 	ios, _, _, _ := iostreams.Test()
-	return cfg, &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return &cfg.Cities[0], nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-	}
+	return cfg, cmdtest.Factory(ios, store, &cfg.Cities[0], cfg)
 }
 
 // TestRunCombined_DedupesCrossResourceOverlap exercises the combined dedupe end-to-end:
@@ -169,16 +163,6 @@ func TestRunCombined_NoFeaturesSkipsSave(t *testing.T) {
 	}
 }
 
-// commitSpy records whether store's latest compute was committed.
-func commitSpy(store *dbtest.MockStore) *bool {
-	committed := new(bool)
-	store.CommitLatestFunc = func(context.Context, string, map[string]int64) error {
-		*committed = true
-		return nil
-	}
-	return committed
-}
-
 // TestRunCombined_ResourceLoadFailureSavesNothing: when a resource's features
 // cannot be read, the pass fails naming that resource and saves no total. A
 // total of the remaining layers would read as the city's whole paved area.
@@ -193,13 +177,12 @@ func TestRunCombined_ResourceLoadFailureSavesNothing(t *testing.T) {
 			return roadAndParking(ctx, rt)
 		},
 	}
-	committed := commitSpy(store)
 	_, f := combinedFactory(store)
 
 	err := RunCombined(t.Context(), f, nil, nil)
 
-	var resErr *CombinedResourceError
-	if !errors.As(err, &resErr) || resErr.Resource != resource.TypeParking {
+	resErr, ok := errors.AsType[*CombinedResourceError](err)
+	if !ok || resErr.Resource != resource.TypeParking {
 		t.Fatalf("RunCombined error = %v, want a CombinedResourceError for parking", err)
 	}
 	if !errors.Is(err, errLocked) {
@@ -208,7 +191,7 @@ func TestRunCombined_ResourceLoadFailureSavesNothing(t *testing.T) {
 	if len(store.CityMetrics) > 0 {
 		t.Errorf("a combined total was saved without parking: %+v", store.CityMetrics)
 	}
-	if *committed {
+	if len(store.Commits) != 0 {
 		t.Error("the failed pass committed its draft")
 	}
 }
@@ -261,8 +244,8 @@ func TestBufferAllResources(t *testing.T) {
 	t.Run("unbufferable source fails", func(t *testing.T) {
 		sources := []resource.Source{&resource.Pavement{}, unbufferable{&resource.Parking{}}}
 		_, err := bufferAllResources(t.Context(), store, sources, proj, io.Discard)
-		var resErr *CombinedResourceError
-		if !errors.As(err, &resErr) || resErr.Resource != resource.TypeParking {
+		resErr, ok := errors.AsType[*CombinedResourceError](err)
+		if !ok || resErr.Resource != resource.TypeParking {
 			t.Fatalf("bufferAllResources error = %v, want a CombinedResourceError for parking", err)
 		}
 	})
@@ -271,8 +254,8 @@ func TestBufferAllResources(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		_, err := bufferAllResources(ctx, store, resource.All, proj, io.Discard)
-		var resErr *CombinedResourceError
-		if !errors.Is(err, context.Canceled) || errors.As(err, &resErr) {
+		_, ok := errors.AsType[*CombinedResourceError](err)
+		if !errors.Is(err, context.Canceled) || ok {
 			t.Fatalf("bufferAllResources error = %v, want context.Canceled and no CombinedResourceError", err)
 		}
 	})
@@ -286,15 +269,14 @@ func TestRunCombined_UnusableBoundaryFails(t *testing.T) {
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return collinear, nil },
 		ListFeaturesFunc: roadAndParking,
 	}
-	committed := commitSpy(store)
 	_, f := combinedFactory(store)
 
 	err := RunCombined(t.Context(), f, nil, nil)
 	if !errors.Is(err, geo.ErrNoClipBoundary) {
 		t.Fatalf("RunCombined error = %v, want one wrapping geo.ErrNoClipBoundary", err)
 	}
-	if len(store.CityMetrics) > 0 || *committed {
-		t.Errorf("saved %d rows, committed=%v; want nothing stored", len(store.CityMetrics), *committed)
+	if len(store.CityMetrics) > 0 || len(store.Commits) != 0 {
+		t.Errorf("saved %d rows, commits %v; want nothing stored", len(store.CityMetrics), store.Commits)
 	}
 }
 

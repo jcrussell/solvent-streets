@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	ingestpkg "github.com/jcrussell/solvent-streets/internal/ingest"
+	"github.com/jcrussell/solvent-streets/internal/offlinetest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
@@ -29,7 +29,7 @@ type overpassRecorder struct {
 }
 
 func (r *overpassRecorder) client() *http.Client {
-	return &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	return &http.Client{Transport: offlinetest.RoundTripFunc(func(req *http.Request) (*http.Response, error) {
 		r.mu.Lock()
 		r.urls = append(r.urls, req.URL.String())
 		r.mu.Unlock()
@@ -98,9 +98,9 @@ func TestRunIngest_UsesConfiguredOverpass(t *testing.T) {
 		client := rec.client()
 		return runIngest(ctx, &Options{
 			IO:           ios,
-			CityDB:       func() (db.Store, error) { return store, nil },
-			CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
-			HttpClient:   func() (*http.Client, error) { return client, nil },
+			CityDB:       cmdtest.Const[db.Store](store),
+			CurrentCity:  cmdtest.Const(city),
+			HttpClient:   cmdtest.Const(client),
 			OverpassURL:  overpassURL,
 			ResourceType: resource.ByType(resource.TypeParking),
 			Source:       cmdutil.SourceAll,
@@ -109,7 +109,7 @@ func TestRunIngest_UsesConfiguredOverpass(t *testing.T) {
 
 	t.Run("configured", func(t *testing.T) {
 		var rec overpassRecorder
-		err := run(&rec, func() (string, error) { return customOverpass, nil })
+		err := run(&rec, cmdtest.Const(customOverpass))
 		if err != nil && !errors.Is(err, cmdutil.ErrNoResults) {
 			t.Fatalf("runIngest: %v", err)
 		}

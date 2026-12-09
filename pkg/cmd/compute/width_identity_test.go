@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
@@ -19,7 +18,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/units"
-	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
 
@@ -68,18 +67,10 @@ func widthFixture(_ context.Context, rt resource.Type) ([]db.Feature, error) {
 func computeEverything(t *testing.T, store *dbtest.MockStore) []string {
 	t.Helper()
 	ios, _, _, stderr := iostreams.Test()
-	f := &cmdutil.Factory{
-		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-		Config:      func() (*config.Config, error) { return testCfg, nil },
-	}
+	f := testFactory(ios, store, units.Metric)
 	for _, rt := range resource.All {
 		cmd := NewCmdCompute(f, rt, nil)
-		cmd.SilenceErrors, cmd.SilenceUsage = true, true
-		cmd.SetArgs([]string{})
-		if err := cmd.Execute(); err != nil {
+		if err := cmdtest.Run(cmd); err != nil {
 			t.Fatalf("%s compute: %v\nstderr:\n%s", rt.Type(), err, stderr.String())
 		}
 	}
@@ -198,17 +189,9 @@ func TestCompute_StoredWidthsReachBothPasses(t *testing.T) {
 			storeWidths(t, store, widths)
 		}
 		ios, _, _, stderr := iostreams.Test()
-		f := &cmdutil.Factory{
-			IOStreams:   ios,
-			UnitSystem:  func() units.System { return units.Metric },
-			CityDB:      func() (db.Store, error) { return store, nil },
-			CurrentCity: func() (*config.CityConfig, error) { return testCity, nil },
-			Config:      func() (*config.Config, error) { return testCfg, nil },
-		}
+		f := testFactory(ios, store, units.Metric)
 		cmd := NewCmdCompute(f, &resource.Pavement{}, nil)
-		cmd.SilenceErrors, cmd.SilenceUsage = true, true
-		cmd.SetArgs([]string{})
-		if err := cmd.Execute(); err != nil {
+		if err := cmdtest.Run(cmd); err != nil {
 			t.Fatalf("roads compute: %v\n%s", err, stderr.String())
 		}
 		if err := RunCombined(context.Background(), f, nil, nil); err != nil {

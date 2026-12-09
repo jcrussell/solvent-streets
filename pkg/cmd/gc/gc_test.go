@@ -12,18 +12,11 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
-
-func resolveCitiesFunc(cities []config.CityConfig) func() ([]config.CityConfig, error) {
-	return func() ([]config.CityConfig, error) { return cities, nil }
-}
-
-func rootDBFunc(root db.RootStorer) func() (db.RootStorer, error) {
-	return func() (db.RootStorer, error) { return root, nil }
-}
 
 // reportWithCounts builds a GCReport whose total is non-zero so the run
 // proceeds past the "nothing to collect" short-circuit.
@@ -32,24 +25,6 @@ func reportWithCounts() *db.GCReport {
 		StaleFeatures:    3,
 		OrphanRuns:       1,
 		OrphanRunResults: db.GCResultCounts{CityMetrics: 6, HexMetrics: 2},
-	}
-}
-
-// TestNewCmdGC_RunFInjection pins the test-injection seam.
-func TestNewCmdGC_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-	called := false
-	cmd := NewCmdGC(f, func(context.Context, *Options) error {
-		called = true
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Error("runF was not called")
 	}
 }
 
@@ -123,8 +98,8 @@ func TestRunGC_ArcGISOnlyKeepsOverpassByDefault(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 		Yes:           true,
 	}
 	if err := runGC(context.Background(), opts); err != nil {
@@ -173,8 +148,8 @@ func TestRunGC_RetainedCountFailureIsNotFatal(t *testing.T) {
 	ios, _, _, errOut := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 		Yes:           true,
 	}
 	if err := runGC(context.Background(), opts); err != nil {
@@ -217,8 +192,8 @@ func TestRunGC_SweepDisabledSourcesDropsOverpass(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:                   ios,
-		RootDB:               rootDBFunc(root),
-		ResolveCities:        resolveCitiesFunc(cities),
+		RootDB:               cmdtest.Const[db.RootStorer](root),
+		ResolveCities:        cmdtest.Const(cities),
 		Yes:                  true,
 		SweepDisabledSources: true,
 	}
@@ -260,8 +235,8 @@ func TestRunGC_ReportsRetainedOverpassRows(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 		DryRun:        true,
 	}
 	if err := runGC(context.Background(), opts); err != nil {
@@ -311,8 +286,8 @@ func TestRunGC_DryRunScansButDoesNotSweep(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 		DryRun:        true,
 	}
 	if err := runGC(context.Background(), opts); err != nil {
@@ -365,8 +340,8 @@ func TestRunGC_YesSweeps(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 		Yes:           true,
 	}
 	if err := runGC(context.Background(), opts); err != nil {
@@ -400,15 +375,15 @@ func TestRunGC_NoTTYWithoutYesIsFlagError(t *testing.T) {
 	ios, _, _, _ := iostreams.Test() // stdin TTY defaults to false
 	opts := &Options{
 		IO:            ios,
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 	}
 	err := runGC(context.Background(), opts)
 	if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
 		t.Fatalf("want *cmdutil.FlagError, got %T: %v", err, err)
 	}
-	var he *hint.ErrHint
-	if !errors.As(err, &he) || !strings.Contains(he.Hint, "--yes") {
+	he, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(he.Hint, "--yes") {
 		t.Errorf("expected --yes hint, got: %v", err)
 	}
 	if swept {
@@ -435,8 +410,8 @@ func TestRunGC_NothingToCollect(t *testing.T) {
 	opts := &Options{
 		IO:            ios,
 		Prompter:      &prompt.Stub{}, // zero confirms queued: a prompt would panic
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 	}
 	if err := runGC(context.Background(), opts); err != nil {
 		t.Fatal(err)
@@ -472,8 +447,8 @@ func TestRunGC_PromptCancelDoesNotSweep(t *testing.T) {
 	opts := &Options{
 		IO:            ios,
 		Prompter:      &prompt.Stub{Confirms: []bool{false}},
-		RootDB:        rootDBFunc(root),
-		ResolveCities: resolveCitiesFunc(cities),
+		RootDB:        cmdtest.Const[db.RootStorer](root),
+		ResolveCities: cmdtest.Const(cities),
 	}
 	err := runGC(context.Background(), opts)
 	if !errors.Is(err, cmdutil.ErrCancel) {
@@ -515,8 +490,8 @@ func TestRunGC_JSON(t *testing.T) {
 		rec := &rowRecorder{fields: gcFields.Names()}
 		opts := &Options{
 			IO:            ios,
-			RootDB:        rootDBFunc(root),
-			ResolveCities: resolveCitiesFunc(cities),
+			RootDB:        cmdtest.Const[db.RootStorer](root),
+			ResolveCities: cmdtest.Const(cities),
 			DryRun:        dryRun,
 			Yes:           true,
 			Exporter:      rec,
@@ -565,7 +540,7 @@ func TestRunGC_JSONSweepFailsPartway(t *testing.T) {
 	}
 	ios, _, _, _ := iostreams.Test()
 	rec := &rowRecorder{fields: gcFields.Names()}
-	opts := &Options{IO: ios, RootDB: rootDBFunc(root), ResolveCities: resolveCitiesFunc(cities), Yes: true, Exporter: rec}
+	opts := &Options{IO: ios, RootDB: cmdtest.Const[db.RootStorer](root), ResolveCities: cmdtest.Const(cities), Yes: true, Exporter: rec}
 	if err := runGC(context.Background(), opts); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the sweep failure", err)
 	}

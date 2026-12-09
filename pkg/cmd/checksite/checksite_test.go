@@ -16,8 +16,11 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/export/exporttest"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
+
+	"github.com/spf13/cobra"
 )
 
 // TestNewCmdCheckSite_RunFInjection pins the test-injection seam and the
@@ -25,17 +28,14 @@ import (
 func TestNewCmdCheckSite_RunFInjection(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{IOStreams: ios}
-	var gotDir string
-	cmd := NewCmdCheckSite(f, func(_ context.Context, o *Options) error {
-		gotDir = o.Dir
-		return nil
+	got, err := cmdtest.Capture(func(runF func(context.Context, *Options) error) *cobra.Command {
+		return NewCmdCheckSite(f, runF)
 	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
+	if err != nil || got == nil {
+		t.Fatalf("runF reached = %v, err = %v", got != nil, err)
 	}
-	if gotDir != "site" {
-		t.Errorf("default dir = %q, want %q", gotDir, "site")
+	if got.Dir != "site" {
+		t.Errorf("default dir = %q, want %q", got.Dir, "site")
 	}
 }
 
@@ -43,8 +43,8 @@ func TestCheckSite_MissingDir(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{IO: ios, Dir: filepath.Join(t.TempDir(), "nope"), Assets: testAssetsLoader(t)}
 	err := runCheckSite(context.Background(), opts)
-	var h *hint.ErrHint
-	if err == nil || !strings.Contains(err.Error(), opts.Dir) || !errors.As(err, &h) || !strings.Contains(h.Hint, "pvmt export") {
+	h, ok := errors.AsType[*hint.ErrHint](err)
+	if err == nil || !strings.Contains(err.Error(), opts.Dir) || !ok || !strings.Contains(h.Hint, "pvmt export") {
 		t.Fatalf("want an error naming the directory, hinting pvmt export, got %v", err)
 	}
 }
@@ -575,7 +575,7 @@ func testAssets(t *testing.T) *export.Assets {
 func testAssetsLoader(t *testing.T) func() (*export.Assets, error) {
 	t.Helper()
 	a := testAssets(t)
-	return func() (*export.Assets, error) { return a, nil }
+	return cmdtest.Const(a)
 }
 
 func writeFile(t *testing.T, path, content string) {
@@ -1102,9 +1102,7 @@ func TestCheckSite_JSON(t *testing.T) {
 		o.Assets = testAssetsLoader(t)
 		return runCheckSite(ctx, o)
 	})
-	cmd.SetArgs([]string{dir, "--json", "check,status,message"})
-	cmd.SilenceUsage, cmd.SilenceErrors = true, true
-	if err := cmd.Execute(); !errors.Is(err, cmdutil.ErrSilent) {
+	if err := cmdtest.Run(cmd, dir, "--json", "check,status,message"); !errors.Is(err, cmdutil.ErrSilent) {
 		t.Fatalf("err = %v, want ErrSilent for a failing site", err)
 	}
 	var rows []map[string]string

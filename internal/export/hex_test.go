@@ -7,7 +7,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -607,17 +606,8 @@ func TestBuildScenariosData_ScopeKeys(t *testing.T) {
 		t.Errorf("'all' key missing when city data exists; got %v", out)
 	}
 	if len(out) != 2 {
-		t.Errorf("scenarios.json keys = %v; want exactly city and all", scenarioKeys(out))
+		t.Errorf("scenarios.json keys = %v; want exactly city and all", slices.Sorted(maps.Keys(out)))
 	}
-}
-
-func scenarioKeys(m map[string]any) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // TestBuildScenariosData_AllOnlyKey: when only all-scope compute rows exist,
@@ -640,7 +630,7 @@ func TestBuildScenariosData_AllOnlyKey(t *testing.T) {
 		t.Errorf("'all' key missing; got %v", out)
 	}
 	if len(out) != 1 {
-		t.Errorf("scenarios.json keys = %v; want just all", scenarioKeys(out))
+		t.Errorf("scenarios.json keys = %v; want just all", slices.Sorted(maps.Keys(out)))
 	}
 }
 
@@ -711,7 +701,7 @@ func TestSharedClip_MatchesUnconditionalOverlay(t *testing.T) {
 	}
 
 	if len(gotAreas) != len(wantAreas) {
-		t.Fatalf("kept %d hexes %v; reference kept %d %v", len(gotAreas), keysOf(gotAreas), len(wantAreas), keysOf(wantAreas))
+		t.Fatalf("kept %d hexes %v; reference kept %d %v", len(gotAreas), slices.Sorted(maps.Keys(gotAreas)), len(wantAreas), slices.Sorted(maps.Keys(wantAreas)))
 	}
 	for id, want := range wantAreas {
 		got, ok := gotAreas[id]
@@ -737,15 +727,6 @@ func TestSharedClip_MatchesUnconditionalOverlay(t *testing.T) {
 			t.Errorf("expected hex %q to be dropped", id)
 		}
 	}
-}
-
-func keysOf(m map[string]float64) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // TestBuildHexGeoJSON_DefaultCoordinatePrecision pins the precision an export

@@ -20,6 +20,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/export"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/forecast"
@@ -74,9 +75,7 @@ func TestPipeline_ComputeForecastExport(t *testing.T) {
 	// against the same store.
 	for _, rt := range []resource.Source{&resource.Pavement{}, &resource.Parking{}} {
 		cmd := compute.NewCmdCompute(f, rt, nil)
-		cmd.SilenceErrors, cmd.SilenceUsage = true, true
-		cmd.SetArgs(nil)
-		if err := cmd.ExecuteContext(ctx); err != nil {
+		if err := cmdtest.RunContext(ctx, cmd); err != nil {
 			t.Fatalf("compute %s: %v", rt.Type(), err)
 		}
 	}
@@ -89,9 +88,7 @@ func TestPipeline_ComputeForecastExport(t *testing.T) {
 	// nothing, so it commits no snapshot.
 	before := len(listSnapshots(t, store))
 	fcmd := forecast.NewCmdForecast(f, nil)
-	fcmd.SilenceErrors, fcmd.SilenceUsage = true, true
-	fcmd.SetArgs([]string{"--scenarios=false"})
-	if err := fcmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, fcmd, "--scenarios=false"); err != nil {
 		t.Fatalf("forecast: %v", err)
 	}
 	if after := len(listSnapshots(t, store)); after != before {
@@ -103,9 +100,7 @@ func TestPipeline_ComputeForecastExport(t *testing.T) {
 
 	// export: reads everything, writes the static-site files.
 	ecmd := export.NewCmdExport(f, nil)
-	ecmd.SilenceErrors, ecmd.SilenceUsage = true, true
-	ecmd.SetArgs([]string{"--output", outDir, "--clean"})
-	if err := ecmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, ecmd, "--output", outDir, "--clean"); err != nil {
 		t.Fatalf("export: %v", err)
 	}
 
@@ -229,11 +224,11 @@ func factoryFor(cfg *config.Config, city *config.CityConfig, store db.Store, roo
 	ios, _, _, _ := iostreams.Test()
 	return &cmdutil.Factory{
 		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
+		UnitSystem:  cmdtest.Units(units.Metric),
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(city),
 		CityDB:      func() (db.Store, error) { return store.WithLatestCompute(cfg.CityHash(city)), nil },
-		RootDB:      func() (*db.RootStore, error) { return root, nil },
+		RootDB:      cmdtest.Const(root),
 		CityFlagSet: func() bool { return true },
 	}
 }
@@ -248,10 +243,8 @@ func snapshotsCreate(t *testing.T, ctx context.Context, f *cmdutil.Factory) {
 	all := *f
 	all.CityFlagSet = nil
 	cmd := snapshots.NewCmdSnapshots(&all)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
 	name := fmt.Sprintf("s%d", created.Add(1))
-	cmd.SetArgs([]string{"create", name})
-	if err := cmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, cmd, "create", name); err != nil {
 		t.Fatalf("snapshots create: %v\nstdout:\n%v\nstderr:\n%v", err, f.IOStreams.Out, f.IOStreams.ErrOut)
 	}
 }

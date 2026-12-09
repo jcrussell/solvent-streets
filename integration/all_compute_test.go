@@ -13,6 +13,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/all"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -42,9 +43,7 @@ func TestAllCompute_SharedGridMatchesStandalone(t *testing.T) {
 	iosA, _, _, errA := iostreams.Test()
 	fA := allComputeFactory(iosA, storeA)
 	allCmd := all.NewCmdAll(fA)
-	allCmd.SilenceErrors, allCmd.SilenceUsage = true, true
-	allCmd.SetArgs([]string{"compute"})
-	if err := allCmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, allCmd, "compute"); err != nil {
 		t.Fatalf("all compute: %v\nstderr:\n%s", err, errA.String())
 	}
 
@@ -53,9 +52,7 @@ func TestAllCompute_SharedGridMatchesStandalone(t *testing.T) {
 	iosB, _, _, errB := iostreams.Test()
 	fB := allComputeFactory(iosB, storeB)
 	rcmd := compute.NewCmdCompute(fB, &resource.Pavement{}, nil)
-	rcmd.SilenceErrors, rcmd.SilenceUsage = true, true
-	rcmd.SetArgs(nil)
-	if err := rcmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, rcmd); err != nil {
 		t.Fatalf("standalone roads compute: %v", err)
 	}
 
@@ -145,12 +142,12 @@ func allComputeFactory(ios *iostreams.IOStreams, store db.Store) *cmdutil.Factor
 func allFixtureFactory(ios *iostreams.IOStreams, root *db.RootStore, store db.Store, cfg *config.Config) *cmdutil.Factory {
 	city := cfg.Cities[0]
 	return &cmdutil.Factory{
-		RootDB:      func() (*db.RootStore, error) { return root, nil },
+		RootDB:      cmdtest.Const(root),
 		IOStreams:   ios,
-		UnitSystem:  func() units.System { return units.Metric },
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return &city, nil },
-		CityDB:      func() (db.Store, error) { return store, nil },
+		UnitSystem:  cmdtest.Units(units.Metric),
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(&city),
+		CityDB:      cmdtest.Const[db.Store](store),
 		CityFlagSet: func() bool { return true },
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/services"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/all"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/export"
 	servicescmd "github.com/jcrussell/solvent-streets/pkg/cmd/services"
@@ -49,7 +50,7 @@ func TestSnapshots_LatestComputeSwapsOnlyItsPart(t *testing.T) {
 	if snaps := listSnapshots(t, store); len(snaps) != 0 {
 		t.Fatalf("all compute created %d snapshots, want none: %+v", len(snaps), snaps)
 	}
-	first := latestOf(t, store)
+	first := latestRuns(t, t.Context(), store)
 	wantParts := []string{"combined", "parking", "roads", "service:fire", "sidewalks"}
 	if got := slices.Sorted(maps.Keys(first)); !slices.Equal(got, wantParts) {
 		t.Errorf("all compute parts = %v, want %v (no census part: the fixture has no blocks)", got, wantParts)
@@ -61,15 +62,13 @@ func TestSnapshots_LatestComputeSwapsOnlyItsPart(t *testing.T) {
 
 	// 2. A standalone roads recompute swaps roads only.
 	rcmd := compute.NewCmdCompute(f, &resource.Pavement{}, nil)
-	rcmd.SilenceErrors, rcmd.SilenceUsage = true, true
-	rcmd.SetArgs(nil)
-	if err := rcmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, rcmd); err != nil {
 		t.Fatalf("roads compute: %v\nstderr:\n%s", err, stderr.String())
 	}
 	if snaps := listSnapshots(t, store); len(snaps) != 0 {
 		t.Fatalf("roads compute created %d snapshots, want none", len(snaps))
 	}
-	second := latestOf(t, store)
+	second := latestRuns(t, t.Context(), store)
 	for part, run := range first {
 		swapped := part == "roads"
 		if swapped && second[part] == run {
@@ -94,7 +93,7 @@ func TestSnapshots_LatestComputeSwapsOnlyItsPart(t *testing.T) {
 	if !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("services compute with no stations = %v, want ErrNoResults", err)
 	}
-	third := latestOf(t, store)
+	third := latestRuns(t, t.Context(), store)
 	if _, ok := third["service:fire"]; ok {
 		t.Errorf("parts after losing every station = %v, want service:fire dropped", third)
 	}
@@ -187,9 +186,7 @@ func TestSnapshotsCreate_RefusesStale(t *testing.T) {
 		t.Fatal(err)
 	}
 	rcmd := compute.NewCmdCompute(f, &resource.Pavement{}, nil)
-	rcmd.SilenceErrors, rcmd.SilenceUsage = true, true
-	rcmd.SetArgs(nil)
-	if err := rcmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, rcmd); err != nil {
 		t.Fatalf("roads compute: %v\nstderr:\n%s", err, stderr.String())
 	}
 
@@ -198,9 +195,7 @@ func TestSnapshotsCreate_RefusesStale(t *testing.T) {
 	all := *f
 	all.CityFlagSet = nil // a snapshot covers every configured city
 	cmd := snapshots.NewCmdSnapshots(&all)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"create", "stale"})
-	err := cmd.ExecuteContext(ctx)
+	err := cmdtest.RunContext(ctx, cmd, "create", "stale")
 	out := stdout.String() + stderr.String()
 	// The refusal row ("<slug>: refused: <reasons>", which
 	// docs/troubleshooting.md shows) names the stale part, and the hint the
@@ -235,9 +230,7 @@ func addFixtureStation(t *testing.T, ctx context.Context, store db.Store, point 
 func runAllCompute(t *testing.T, ctx context.Context, f *cmdutil.Factory, stderr *bytes.Buffer) {
 	t.Helper()
 	cmd := all.NewCmdAll(f)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"compute"})
-	if err := cmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, cmd, "compute"); err != nil {
 		t.Fatalf("all compute: %v\nstderr:\n%s", err, stderr.String())
 	}
 }
@@ -248,9 +241,7 @@ func runExport(t *testing.T, ctx context.Context, f *cmdutil.Factory, stderr *by
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "site")
 	cmd := export.NewCmdExport(f, nil)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs(append([]string{"--output", dir}, flags...))
-	if err := cmd.ExecuteContext(ctx); err != nil {
+	if err := cmdtest.RunContext(ctx, cmd, append([]string{"--output", dir}, flags...)...); err != nil {
 		t.Fatalf("export: %v\nstderr:\n%s", err, stderr.String())
 	}
 	return dir
@@ -263,22 +254,6 @@ func readDataFile(t *testing.T, dir, name string) []byte {
 		t.Fatal(err)
 	}
 	return b
-}
-
-// latestOf is the store's latest compute (it is a WithLatestCompute view)
-// as part -> run.
-func latestOf(t *testing.T, store db.Store) map[string]int64 {
-	t.Helper()
-	cfg := allFixtureConfig()
-	latest, err := store.LatestCompute(context.Background(), cfg.CityHash(&cfg.Cities[0]))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]int64{}
-	for _, p := range latest {
-		out[p.Part] = p.RunID
-	}
-	return out
 }
 
 func listSnapshots(t *testing.T, store db.Store) []db.SnapshotCity {
@@ -352,9 +327,7 @@ func TestExport_SnapshotByName(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := export.NewCmdExport(&all, nil)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs([]string{"--output", dirNamed, "--clean", "--snapshot", first})
-	err = cmd.ExecuteContext(ctx)
+	err = cmdtest.RunContext(ctx, cmd, "--output", dirNamed, "--clean", "--snapshot", first)
 	if !errors.Is(err, exportpkg.ErrNoSnapshot) || !strings.Contains(err.Error(), "Other City") {
 		t.Fatalf("export of a snapshot missing a city: err = %v, want ErrNoSnapshot naming Other City", err)
 	}

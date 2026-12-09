@@ -18,6 +18,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/logs"
+	"github.com/jcrussell/solvent-streets/internal/offlinetest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/tui"
 	"github.com/jcrussell/solvent-streets/internal/units"
@@ -105,29 +106,24 @@ type reqCtxKey struct{}
 // (overpass off, no arcgis_url), so each per-resource ingest resolves an empty
 // source list, fetches nothing, and returns ErrNoResults — the fan-out
 // behavior under test, with no network involved.
-// roundTripFunc adapts a function to http.RoundTripper for offline tests.
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 func ingestFactory(ios *iostreams.IOStreams, store db.Store) *cmdutil.Factory {
 	city := cmdtest.NewTestCity()
 	cfg := cmdtest.NewTestConfig(city)
 	return &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(city),
+		Config:      cmdtest.Const(cfg),
 		// Offline: every request answers an empty Overpass result, so the
 		// facility step (which always uses Overpass) reaches ErrNoResults
 		// without touching the network.
 		HttpClient: func() (*http.Client, error) {
-			return &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Client{Transport: offlinetest.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
 					Body: io.NopCloser(strings.NewReader(`{"elements":[]}`))}, nil
 			})}, nil
 		},
-		UnitSystem: func() units.System { return units.Imperial },
+		UnitSystem: cmdtest.Units(units.Imperial),
 	}
 }
 
@@ -165,15 +161,12 @@ func TestAllIngest_InProcessFanOut(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(ingestFactory(ios, store))
-	cmd.SetArgs([]string{"ingest"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
 	ctx := context.WithValue(context.Background(), reqCtxKey{}, "req")
 	// Exit 3, not 0: every resource came back empty, so the city ingested
 	// nothing and a chained `ingest && compute && export` must not proceed.
 	// Same rule ForEachCity applies across cities, and same as what a bare
 	// `pvmt roads ingest` returns for this fixture.
-	if err := cmd.ExecuteContext(ctx); !errors.Is(err, cmdutil.ErrNoResults) {
+	if err := cmdtest.RunContext(ctx, cmd, "ingest"); !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("all ingest = %v, want ErrNoResults (every resource was empty)", err)
 	}
 	// forEachResource warns about a step that fails; an empty one is silent.
@@ -199,7 +192,7 @@ func TestAllIngest_InProcessFanOut(t *testing.T) {
 func TestAllIngest_ForceBypassesTheCache(t *testing.T) {
 	upstream := 0
 	hosts := map[string]int{} // upstream requests per host
-	inner := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	inner := offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		upstream++
 		hosts[r.URL.Host]++
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
@@ -213,12 +206,9 @@ func TestAllIngest_ForceBypassesTheCache(t *testing.T) {
 		t.Helper()
 		ios, _, _, _ := iostreams.Test()
 		f := ingestFactory(ios, store)
-		f.HttpClient = func() (*http.Client, error) { return client, nil }
+		f.HttpClient = cmdtest.Const(client)
 		cmd := NewCmdAll(f)
-		cmd.SetArgs(append([]string{"ingest"}, args...))
-		cmd.SilenceErrors = true
-		cmd.SilenceUsage = true
-		_ = cmd.ExecuteContext(context.Background())
+		_ = cmdtest.Run(cmd, append([]string{"ingest"}, args...)...)
 	}
 
 	run()
@@ -268,10 +258,7 @@ func TestAllIngest_BoundaryFailureSkipsCity(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(ingestFactory(ios, store))
-	cmd.SetArgs([]string{"ingest"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	if err := cmd.ExecuteContext(context.Background()); !errors.Is(err, wantErr) {
+	if err := cmdtest.Run(cmd, "ingest"); !errors.Is(err, wantErr) {
 		t.Fatalf("all ingest = %v, want the boundary failure", err)
 	}
 	if boundaryCalls != 1 {
@@ -300,12 +287,9 @@ func TestAllIngest_CanceledContextAborts(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(ingestFactory(ios, store))
-	cmd.SetArgs([]string{"ingest"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := cmd.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
+	if err := cmdtest.RunContext(ctx, cmd, "ingest"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("all ingest = %v, want context.Canceled", err)
 	}
 	if boundaryCalls != 0 {
@@ -338,10 +322,7 @@ func TestAllIngest_MidFanOutCancelAborts(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(ingestFactory(ios, store))
-	cmd.SetArgs([]string{"ingest"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	if err := cmd.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
+	if err := cmdtest.RunContext(ctx, cmd, "ingest"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("all ingest = %v, want context.Canceled", err)
 	}
 	if boundaryCalls != 1 {
@@ -375,10 +356,7 @@ func TestAllIngest_MidFanOutDeadlineAborts(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(ingestFactory(ios, store))
-	cmd.SetArgs([]string{"ingest"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	if err := cmd.ExecuteContext(ctx); !errors.Is(err, context.DeadlineExceeded) {
+	if err := cmdtest.RunContext(ctx, cmd, "ingest"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("all ingest = %v, want context.DeadlineExceeded", err)
 	}
 	if boundaryCalls != 1 {
@@ -437,11 +415,11 @@ func computeFactory(ios *iostreams.IOStreams, store db.Store) *cmdutil.Factory {
 	cfg := cmdtest.NewTestConfig(city)
 	return &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		Config:      func() (*config.Config, error) { return cfg, nil },
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(city),
+		Config:      cmdtest.Const(cfg),
 		HttpClient:  func() (*http.Client, error) { return &http.Client{}, nil },
-		UnitSystem:  func() units.System { return units.Metric },
+		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 }
 
@@ -498,11 +476,7 @@ func TestAllCompute_CombinedFailureIsFatal(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(computeFactory(ios, store))
-	cmd.SetArgs([]string{"compute"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-
-	err := cmd.ExecuteContext(context.Background())
+	err := cmdtest.Run(cmd, "compute")
 	if err == nil {
 		t.Fatalf("all compute = nil; want the combined-pass failure to be fatal (exit non-zero)")
 	}
@@ -531,7 +505,6 @@ func TestAllCompute_CombinedFailureIsFatal(t *testing.T) {
 func TestAllCompute_TUIInterruptAbortsCity(t *testing.T) {
 	ios, _, _, errOut := iostreams.Test()
 	var listed []resource.Type
-	commits := 0
 	store := combinedTestStore(func([]db.CityMetric) error {
 		t.Error("the combined pass ran after an interrupt")
 		return nil
@@ -540,24 +513,15 @@ func TestAllCompute_TUIInterruptAbortsCity(t *testing.T) {
 		listed = append(listed, rt)
 		return nil, tui.ErrInterrupted // the user hit ctrl+c in the first step's TUI
 	}
-	store.CommitLatestFunc = func(context.Context, string, map[string]int64) error {
-		commits++
-		return nil
-	}
-
 	cmd := NewCmdAll(computeFactory(ios, store))
-	cmd.SetArgs([]string{"compute"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-
-	if err := cmd.ExecuteContext(context.Background()); !errors.Is(err, context.Canceled) {
+	if err := cmdtest.Run(cmd, "compute"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("all compute = %v, want a cancellation", err)
 	}
 	if len(listed) != 1 {
 		t.Errorf("resource passes that read features = %v, want only the interrupted one", listed)
 	}
-	if commits != 0 {
-		t.Errorf("committed %d snapshot(s) after an interrupt, want 0", commits)
+	if n := len(store.Commits); n != 0 {
+		t.Errorf("committed %d snapshot(s) after an interrupt, want 0", n)
 	}
 	// A step that fails is warned about; an interrupt is not a failure.
 	if strings.Contains(errOut.String(), "warning: ") {
@@ -576,11 +540,7 @@ func TestAllCompute_SucceedsWhenCombinedSucceeds(t *testing.T) {
 	})
 
 	cmd := NewCmdAll(computeFactory(ios, store))
-	cmd.SetArgs([]string{"compute"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-
-	if err := cmd.ExecuteContext(context.Background()); err != nil {
+	if err := cmdtest.Run(cmd, "compute"); err != nil {
 		t.Fatalf("all compute = %v; want nil on a healthy run", err)
 	}
 	if combinedWrites == 0 {
@@ -627,11 +587,7 @@ func TestAllCompute_CombinedFailureNotMaskedByEmptyResources(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(computeFactory(ios, store))
-	cmd.SetArgs([]string{"compute"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-
-	err := cmd.ExecuteContext(context.Background())
+	err := cmdtest.Run(cmd, "compute")
 	if err == nil {
 		t.Fatalf("all compute = nil; the combined-pass failure must not be swallowed")
 	}
@@ -659,15 +615,12 @@ func TestAllIngest_FailuresFailTheRunWithRetryCommands(t *testing.T) {
 	city, _ := f.CurrentCity()
 	city.Overpass = true
 	f.HttpClient = func() (*http.Client, error) {
-		return &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Client{Transport: offlinetest.RoundTripFunc(func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("connection refused")
 		})}, nil
 	}
 	cmd := NewCmdAll(f)
-	cmd.SetArgs([]string{"ingest"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	err := cmd.ExecuteContext(context.Background())
+	err := cmdtest.Run(cmd, "ingest")
 	if err == nil || errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("all ingest = %v; want a failure", err)
 	}
@@ -722,10 +675,7 @@ func TestAllCompute_StepsRecordTheGridsBoundary(t *testing.T) {
 	}
 
 	cmd := NewCmdAll(computeFactory(ios, store))
-	cmd.SetArgs([]string{"compute"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	_ = cmd.ExecuteContext(context.Background())
+	_ = cmdtest.Run(cmd, "compute")
 
 	if len(recorded) < 2 {
 		t.Fatalf("runs created = %v, want the roads and combined runs at least", recorded)
@@ -742,7 +692,7 @@ func TestAllCompute_StepsRecordTheGridsBoundary(t *testing.T) {
 // HTTP cache: a repeat run is served from the cache entirely.
 func TestAllIngest_RebuildBoundaryReadsTheCache(t *testing.T) {
 	upstream := 0
-	inner := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	inner := offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		upstream++
 		body := `{"elements":[]}`
 		if r.URL.Hostname() == "nominatim.openstreetmap.org" {
@@ -761,12 +711,9 @@ func TestAllIngest_RebuildBoundaryReadsTheCache(t *testing.T) {
 		t.Helper()
 		ios, _, _, _ := iostreams.Test()
 		f := ingestFactory(ios, store)
-		f.HttpClient = func() (*http.Client, error) { return client, nil }
+		f.HttpClient = cmdtest.Const(client)
 		cmd := NewCmdAll(f)
-		cmd.SetArgs([]string{"ingest", "--rebuild-boundary"})
-		cmd.SilenceErrors = true
-		cmd.SilenceUsage = true
-		_ = cmd.ExecuteContext(context.Background())
+		_ = cmdtest.Run(cmd, "ingest", "--rebuild-boundary")
 	}
 
 	run()
@@ -790,17 +737,15 @@ func TestAllCompute_LogsNameTheCity(t *testing.T) {
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Alpha, CA"}}}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return &cfg.Cities[0], nil },
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 		CityFlagSet: func() bool { return false },
 		CityDB:      func() (db.Store, error) { return nil, errors.New("database down") },
 	}
 	var buf bytes.Buffer
 	ctx := logs.WithLogger(context.Background(), slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	cmd := NewCmdAll(f)
-	cmd.SetArgs([]string{"compute"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	_ = cmd.ExecuteContext(ctx)
+	_ = cmdtest.RunContext(ctx, cmd, "compute")
 	if !strings.Contains(buf.String(), "city=alpha-ca") {
 		t.Errorf("log records do not name the city:\n%s", buf.String())
 	}

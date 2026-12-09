@@ -15,6 +15,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/goldentest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/factory"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/root"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
@@ -130,12 +131,7 @@ func runStages(t *testing.T, ctx context.Context, s *e2eState) {
 		s.stdout.Reset()
 		s.stderr.Reset()
 		cmd := root.NewCmdRoot(s.factory)
-		cmd.SilenceErrors = true
-		cmd.SilenceUsage = true
-		cmd.SetOut(s.ios.Out)
-		cmd.SetErr(s.ios.ErrOut)
-		cmd.SetArgs(args)
-		if err := cmd.ExecuteContext(ctx); err != nil {
+		if err := cmdtest.RunContext(ctx, cmd, args...); err != nil {
 			if ctx.Err() != nil {
 				t.Fatalf("%s (%v): the %v e2e budget ran out; upstream (Overpass) is slow, not necessarily a code bug: %v\nstderr:\n%s",
 					stage, args, e2eBudget, err, s.stderr.String())

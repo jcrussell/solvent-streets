@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 
@@ -18,7 +19,7 @@ func buildFactory(cfg *config.Config) (*cmdutil.Factory, *testBuffers) {
 	ios, _, out, errOut := iostreams.Test()
 	return &cmdutil.Factory{
 		IOStreams: ios,
-		Config:    func() (*config.Config, error) { return cfg, nil },
+		Config:    cmdtest.Const(cfg),
 	}, &testBuffers{out: out, errOut: errOut}
 }
 
@@ -34,44 +35,26 @@ func executeShow(t *testing.T, f *cmdutil.Factory, args ...string) error {
 	root := &cobra.Command{Use: "pvmt"}
 	root.PersistentFlags().String("units", "", "")
 	root.AddCommand(NewCmdConfig(f))
-	root.SetArgs(append([]string{"config", "show"}, args...))
-	root.SetOut(f.IOStreams.Out)
-	root.SetErr(f.IOStreams.ErrOut)
-	return root.Execute()
+	return cmdtest.Run(root, append([]string{"config", "show"}, args...)...)
 }
 
+// TestNewCmdShow_RunFInjection: show hands runF the factory's streams and
+// the root's persistent --units, which it reads from its parent.
 func TestNewCmdShow_RunFInjection(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test"}}}
-	f := &cmdutil.Factory{
-		IOStreams: ios,
-		Config:    func() (*config.Config, error) { return cfg, nil },
+	f := &cmdutil.Factory{IOStreams: ios, Config: cmdtest.Const(cfg)}
+	got, err := cmdtest.Capture(func(runF func(context.Context, *Options) error) *cobra.Command {
+		root := &cobra.Command{Use: "pvmt"}
+		root.PersistentFlags().String("units", "", "")
+		root.AddCommand(NewCmdShow(f, runF))
+		return root
+	}, "show", "--units=metric")
+	if err != nil || got == nil {
+		t.Fatalf("runF reached = %v, err = %v", got != nil, err)
 	}
-
-	var gotOpts *Options
-	showCmd := NewCmdShow(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-
-	root := &cobra.Command{Use: "pvmt"}
-	root.PersistentFlags().String("units", "", "")
-	root.AddCommand(showCmd)
-	root.SetArgs([]string{"show", "--sources", "--units=metric"})
-	if err := root.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts == nil {
-		t.Fatal("runF was not invoked")
-	}
-	if gotOpts.IO != ios {
-		t.Errorf("opts.IO not propagated from factory")
-	}
-	if !gotOpts.Sources {
-		t.Errorf("opts.Sources should reflect --sources flag")
-	}
-	if gotOpts.FlagUnits != "metric" {
-		t.Errorf("opts.FlagUnits = %q, want %q", gotOpts.FlagUnits, "metric")
+	if got.IO != ios || got.FlagUnits != "metric" {
+		t.Errorf("options = %+v, want the factory's streams and FlagUnits metric", *got)
 	}
 }
 

@@ -31,17 +31,8 @@ type sqliteCity struct {
 func newSQLiteCity(t *testing.T, cfg *config.Config, name, boundary string) *sqliteCity {
 	t.Helper()
 	ctx := context.Background()
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
 	city := config.CityConfig{Name: name}
-	id, err := root.EnsureCity(ctx, city.Slug(), name, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	root, id, store := dbtest.OpenCity(t, city.Slug(), name, "test")
 	if boundary != "" {
 		if err := store.SaveBoundary(ctx, boundary, "test"); err != nil {
 			t.Fatal(err)

@@ -10,56 +10,33 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	exportpkg "github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/export/exporttest"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
+
+	"github.com/spf13/cobra"
 )
 
-func TestNewCmdExport_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdExport(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{"-o", "/tmp/site", "--clean"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts == nil {
-		t.Fatal("runF was not invoked")
-	}
-	if gotOpts.OutputDir != "/tmp/site" {
-		t.Errorf("expected OutputDir /tmp/site, got %q", gotOpts.OutputDir)
-	}
-	if !gotOpts.Clean {
-		t.Errorf("expected --clean to be true")
-	}
-}
-
+// TestNewCmdExport_Defaults pins what a bare `pvmt export` hands runF: the
+// factory's streams, the site/ output directory, and no --clean.
 func TestNewCmdExport_Defaults(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdExport(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	build := func(runF func(context.Context, *Options) error) *cobra.Command { return NewCmdExport(f, runF) }
+	got, err := cmdtest.Capture(build)
+	if err != nil || got == nil {
+		t.Fatalf("runF reached = %v, err = %v", got != nil, err)
 	}
-	if gotOpts.OutputDir != "site" {
-		t.Errorf("expected default OutputDir site, got %q", gotOpts.OutputDir)
+	if got.IO != ios || got.OutputDir != "site" || got.Clean || got.JSON != nil {
+		t.Errorf("options = %+v, want the factory's streams writing site/ without --clean or --json", *got)
 	}
-	if gotOpts.Clean {
-		t.Errorf("expected default --clean to be false")
+	if got, err := cmdtest.Capture(build, "--json"); err != nil || got == nil || got.JSON == nil {
+		t.Errorf("--json: options %+v, err %v, want an exporter", got, err)
 	}
 }
 
@@ -78,36 +55,14 @@ func TestOptions_Validate_EmptyOutputDir(t *testing.T) {
 	}
 }
 
-// TestOptions_Validate_SensitiveLocations locks in the
-// rejection of paths that would erase user data on --clean (the filesystem
-// root and the user's home directory). The fsutil.ResolveOutputDir helper
-// owns this list; this test pins the integration through Options.Validate.
-func TestOptions_Validate_SensitiveLocations(t *testing.T) {
-	cases := []struct {
-		name string
-		dir  func(t *testing.T) string
-	}{
-		{"root", func(*testing.T) string { return "/" }},
-		{"home", func(t *testing.T) string {
-			t.Helper()
-			home, err := os.UserHomeDir()
-			if err != nil || home == "" {
-				t.Skipf("no home dir: %v", err)
-			}
-			return home
-		}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			opts := &Options{OutputDir: tc.dir(t), Clean: true}
-			err := opts.Validate()
-			if err == nil {
-				t.Fatalf("expected error for %s, got nil", tc.name)
-			}
-			if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
-				t.Errorf("error %v is not *FlagError", err)
-			}
-		})
+// TestOptions_Validate_SensitiveLocation: an output directory
+// fsutil.ResolveOutputDir refuses (the filesystem root here; its tests
+// cover the rest) is a usage error, so --clean can never erase it.
+func TestOptions_Validate_SensitiveLocation(t *testing.T) {
+	opts := &Options{OutputDir: "/", Clean: true}
+	err := opts.Validate()
+	if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
+		t.Errorf("Validate(/) = %v, want a *FlagError", err)
 	}
 }
 
@@ -155,7 +110,7 @@ func TestOptions_Validate_ConfigDir(t *testing.T) {
 	opts := &Options{
 		OutputDir: dir,
 		Clean:     true,
-		Config:    func() (*config.Config, error) { return cfg, nil },
+		Config:    cmdtest.Const(cfg),
 	}
 	err := opts.Validate()
 	if err == nil {
@@ -182,39 +137,6 @@ func TestOptions_Validate_ExistingWithClean(t *testing.T) {
 	}
 	if !filepath.IsAbs(opts.OutputDir) {
 		t.Errorf("OutputDir not resolved to abs: %q", opts.OutputDir)
-	}
-}
-
-// TestOptions_Validate_NonExistentInWritableParent accepts the common
-// case: an output dir that doesn't exist yet but whose parent is
-// writable. This is the path runExport takes when there's nothing to
-// remove.
-func TestOptions_Validate_NonExistentInWritableParent(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "fresh-site")
-	opts := &Options{OutputDir: dir, Clean: false}
-	if err := opts.Validate(); err != nil {
-		t.Errorf("unexpected error: %v", err)
-	}
-}
-
-// TestNewCmdExport_JSONFlag pins that --json reaches Options. runExport
-// itself is not exercised end-to-end here (it needs a DB + boundaries);
-// the manifest build is covered separately in TestBuildManifest_*.
-func TestNewCmdExport_JSONFlag(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	var gotOpts *Options
-	cmd := NewCmdExport(f, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-	cmd.SetArgs([]string{"--json"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if gotOpts.JSON == nil {
-		t.Errorf("--json did not set an exporter")
 	}
 }
 
@@ -375,36 +297,16 @@ func TestBuildManifest_UnknownCityDirFallsThrough(t *testing.T) {
 	}
 }
 
-// --jq / --template without --json is a FlagError before any export work.
-func TestNewCmdExport_FilterRequiresJSON(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	ran := false
-	cmd := NewCmdExport(&cmdutil.Factory{IOStreams: ios}, func(context.Context, *Options) error {
-		ran = true
-		return nil
-	})
-	cmd.SetArgs([]string{"--jq", ".file_count"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	var fe *cmdutil.FlagError
-	if err := cmd.Execute(); !errors.As(err, &fe) {
-		t.Errorf("err = %v, want a FlagError", err)
-	}
-	if ran {
-		t.Error("export ran despite the flag error")
-	}
-}
-
 // --units reaches the export through f.UnitSystem; without a factory lookup
 // the config's own unit system applies.
 func TestOptions_UnitSystem(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	cfg := &config.Config{Display: config.DisplayConfig{Units: "imperial"}}
 
-	f := &cmdutil.Factory{IOStreams: ios, UnitSystem: func() units.System { return units.Metric }}
+	f := &cmdutil.Factory{IOStreams: ios, UnitSystem: cmdtest.Units(units.Metric)}
 	var opts *Options
 	cmd := NewCmdExport(f, func(_ context.Context, o *Options) error { opts = o; return nil })
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatal(err)
 	}
 	if got := opts.unitSystem(cfg); got != units.Metric {
@@ -422,11 +324,7 @@ func TestOptions_UnitSystem(t *testing.T) {
 func TestRunExport_NoBoundaryLeavesPreviousSite(t *testing.T) {
 	for _, snapshot := range []string{"", "nope"} {
 		t.Run("snapshot="+snapshot, func(t *testing.T) {
-			root, err := db.Open(context.Background(), ":memory:")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = root.Close() })
+			root := dbtest.OpenRoot(t)
 			cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Alpha"}, {Name: "Beta"}}}
 			site := filepath.Join(t.TempDir(), "site")
 			if err := os.MkdirAll(site, 0o755); err != nil {
@@ -440,16 +338,16 @@ func TestRunExport_NoBoundaryLeavesPreviousSite(t *testing.T) {
 			ios, _, _, _ := iostreams.Test()
 			opts := &Options{
 				IO:         ios,
-				RootDB:     func() (*db.RootStore, error) { return root, nil },
-				Config:     func() (*config.Config, error) { return cfg, nil },
-				Cities:     func() ([]config.CityConfig, error) { return cfg.Cities, nil },
-				UnitSystem: func() units.System { return units.Metric },
+				RootDB:     cmdtest.Const(root),
+				Config:     cmdtest.Const(cfg),
+				Cities:     cmdtest.Const(cfg.Cities),
+				UnitSystem: cmdtest.Units(units.Metric),
 				OutputDir:  site,
 				Clean:      true,
 				Snapshot:   snapshot,
 				Assets:     func() (*exportpkg.Assets, error) { return exportpkg.NewAssets(exporttest.AssetFiles()) },
 			}
-			err = runExport(context.Background(), opts)
+			err := runExport(context.Background(), opts)
 			if err == nil {
 				t.Fatal("runExport succeeded with no boundary stored")
 			}

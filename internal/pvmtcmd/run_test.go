@@ -3,12 +3,10 @@ package pvmtcmd
 import (
 	"bytes"
 	"context"
-	"io"
-	"log/slog"
 	"strings"
 	"testing"
 
-	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/root"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -18,14 +16,7 @@ import (
 
 func testFactory() (*cmdutil.Factory, *bytes.Buffer, *bytes.Buffer) {
 	ios, _, out, errOut := iostreams.Test()
-	return &cmdutil.Factory{
-		IOStreams: ios,
-		LogLevel:  new(slog.LevelVar),
-		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Config: func() (*config.Config, error) {
-			return &config.Config{Display: config.DisplayConfig{Units: "metric"}}, nil
-		},
-	}, out, errOut
+	return cmdtest.RootFactory(ios), out, errOut
 }
 
 // parentPaths lists the command path (minus the root) of every command that

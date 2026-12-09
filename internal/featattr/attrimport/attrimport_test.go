@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
@@ -75,11 +76,7 @@ func TestParse_Refusals(t *testing.T) {
 // and replacing them reports a change only when what is stored changes.
 func TestMatchedAndReplace(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := dbtest.OpenRoot(t)
 	_, store, err := db.CityStore(ctx, root, "testville", "Testville", "test")
 	if err != nil {
 		t.Fatal(err)

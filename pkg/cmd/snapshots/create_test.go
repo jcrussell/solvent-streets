@@ -15,6 +15,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -56,8 +57,8 @@ func createOpts(ios *iostreams.IOStreams, stores map[string]db.Store) *CreateOpt
 	}
 	return &CreateOptions{
 		IO:     ios,
-		RootDB: rootDBFunc(root),
-		Config: func() (*config.Config, error) { return cfg, nil },
+		RootDB: cmdtest.Const[db.RootStorer](root),
+		Config: cmdtest.Const(cfg),
 		Name:   "v1",
 	}
 }
@@ -96,8 +97,8 @@ func TestRunCreate_NothingComputedNeedsACompute(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
 	opts := createOpts(ios, map[string]db.Store{"alpha": &dbtest.MockStore{}, "beta": coherentCity("r1")})
 	err := runCreate(context.Background(), opts)
-	var h *hint.ErrHint
-	if !cmdutil.OnlyPrereqs(err) || !errors.As(err, &h) || h.Hint != "run 'pvmt --city alpha all compute' first" {
+	h, ok := errors.AsType[*hint.ErrHint](err)
+	if !cmdutil.OnlyPrereqs(err) || !ok || h.Hint != "run 'pvmt --city alpha all compute' first" {
 		t.Fatalf("err = %v, want a missing prerequisite naming alpha's compute", err)
 	}
 	// The row's reason is the store's sentinel, whatever it says.
@@ -127,7 +128,7 @@ func TestRunCreate_Created(t *testing.T) {
 		t.Fatal(err)
 	}
 	// One line on stdout, naming the snapshot and counting its 2 cities.
-	if got := stdout.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "v1") || !slices.Equal(numbersIn(got, "v1"), []string{"2"}) {
+	if got := stdout.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "v1") || !slices.Equal(cmdtest.NumbersIn(got, "v1"), []string{"2"}) {
 		t.Errorf("output = %q, want one line naming v1 and its 2 cities", got)
 	}
 }
@@ -142,8 +143,8 @@ func TestRunCreate_ExistingNameIsRefused(t *testing.T) {
 		return nil, fmt.Errorf("snapshot v1: %w", db.ErrSnapshotExists)
 	}
 	err := runCreate(context.Background(), opts)
-	var h *hint.ErrHint
-	if err == nil || !errors.As(err, &h) || !strings.Contains(h.Hint, "pvmt snapshots delete v1") {
+	h, ok := errors.AsType[*hint.ErrHint](err)
+	if err == nil || !ok || !strings.Contains(h.Hint, "pvmt snapshots delete v1") {
 		t.Errorf("err = %v, want one hinting `pvmt snapshots delete v1`", err)
 	}
 }
@@ -166,9 +167,7 @@ func TestCreate_RejectsCityAndBadNames(t *testing.T) {
 			f := &cmdutil.Factory{IOStreams: ios, CityFlagSet: func() bool { return c.citySet }}
 			ran := false
 			cmd := NewCmdCreate(f, func(context.Context, *CreateOptions) error { ran = true; return nil })
-			cmd.SetArgs(c.args)
-			cmd.SilenceErrors, cmd.SilenceUsage = true, true
-			if err := cmd.Execute(); err == nil || ran {
+			if err := cmdtest.Run(cmd, c.args...); err == nil || ran {
 				t.Errorf("err = %v, ran = %v; want a refusal before running", err, ran)
 			}
 		})
@@ -185,9 +184,7 @@ func TestCreate_JSON(t *testing.T) {
 		o.Exporter = opts.Exporter
 		return runCreate(ctx, o)
 	})
-	cmd.SetArgs([]string{"v1", "--json", "city,status,snapshot,hex_edge_m,reasons,hint"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	if err := cmd.Execute(); !cmdutil.OnlyPrereqs(err) {
+	if err := cmdtest.Run(cmd, "v1", "--json", "city,status,snapshot,hex_edge_m,reasons,hint"); !cmdutil.OnlyPrereqs(err) {
 		t.Fatalf("err = %v, want a missing prerequisite (alpha has nothing computed)", err)
 	}
 	var rows []map[string]any
@@ -208,8 +205,7 @@ func TestCreate_JSON(t *testing.T) {
 	// All coherent: one created row per city, naming the snapshot.
 	stdout.Reset()
 	stores["alpha"] = coherentCity("r1")
-	cmd.SetArgs([]string{"v1", "--json", "city,status,snapshot,hex_edge_m,reasons"})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd, "v1", "--json", "city,status,snapshot,hex_edge_m,reasons"); err != nil {
 		t.Fatal(err)
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &rows); err != nil {
@@ -228,18 +224,9 @@ func TestCreate_JSON(t *testing.T) {
 // roads re-ingest refuses the city, and nothing is written for it.
 func TestRunCreate_RealStore(t *testing.T) {
 	ctx := context.Background()
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
 	cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Alpha"}}}
 	city := &cfg.Cities[0]
-	id, err := root.EnsureCity(ctx, city.Slug(), city.Name, cfg.ConfigID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	root, _, store := dbtest.OpenCity(t, city.Slug(), city.Name, cfg.ConfigID)
 	if err := store.SaveBoundary(ctx, `{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}`, "nominatim"); err != nil {
 		t.Fatal(err)
 	}
@@ -273,8 +260,8 @@ func TestRunCreate_RealStore(t *testing.T) {
 		ios, _, stdout, stderr := iostreams.Test()
 		err := runCreate(ctx, &CreateOptions{
 			IO:     ios,
-			RootDB: func() (db.RootStorer, error) { return root, nil },
-			Config: func() (*config.Config, error) { return cfg, nil },
+			RootDB: cmdtest.Const[db.RootStorer](root),
+			Config: cmdtest.Const(cfg),
 			Name:   name,
 		})
 		// The refusal rows are on stdout and their hints on stderr.
@@ -282,13 +269,14 @@ func TestRunCreate_RealStore(t *testing.T) {
 	}
 	out, err := run("v1")
 	snaps, _ := store.ListSnapshots(ctx)
-	if err != nil || len(snaps) != 1 || snaps[0].Name != "v1" || !strings.Contains(out, "v1") || !slices.Equal(numbersIn(out, "v1"), []string{"1"}) {
+	if err != nil || len(snaps) != 1 || snaps[0].Name != "v1" || !strings.Contains(out, "v1") || !slices.Equal(cmdtest.NumbersIn(out, "v1"), []string{"1"}) {
 		t.Fatalf("coherent city: (%q, %v), snapshots %+v; want v1 created over 1 city", out, err, snaps)
 	}
 	// runCreate does not wrap db.ErrSnapshotExists, so the taken name is
 	// recognized by its hint's command, and by nothing new being stored.
-	var taken *hint.ErrHint
-	if _, err = run("v1"); !errors.As(err, &taken) || !strings.Contains(taken.Hint, "'pvmt snapshots delete v1'") {
+	_, err = run("v1")
+	taken, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || !strings.Contains(taken.Hint, "'pvmt snapshots delete v1'") {
 		t.Fatalf("second create of v1: err = %v, want a refusal hinting 'pvmt snapshots delete v1'", err)
 	}
 	// docs/troubleshooting.md ("Snapshot create is refused") quotes this

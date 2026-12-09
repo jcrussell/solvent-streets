@@ -1,34 +1,13 @@
 package version
 
 import (
-	"context"
 	"strings"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
-
-func TestNewCmdVersion_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-
-	called := false
-	cmd := NewCmdVersion(f, func(_ context.Context, opts *Options) error {
-		called = true
-		if opts.IO != ios {
-			t.Errorf("opts.IO not propagated from factory")
-		}
-		return nil
-	})
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !called {
-		t.Errorf("runF was not invoked")
-	}
-}
 
 // TestNewCmdVersion_DefaultPrintsVersion locks in Out/ErrOut routing
 // for a pure-data command: the version string is the command's DATA and
@@ -39,8 +18,7 @@ func TestNewCmdVersion_DefaultPrintsVersion(t *testing.T) {
 	f := &cmdutil.Factory{IOStreams: ios}
 
 	cmd := NewCmdVersion(f, nil)
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	out := stdout.String()

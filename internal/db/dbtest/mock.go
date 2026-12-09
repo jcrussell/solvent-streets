@@ -85,6 +85,9 @@ type MockStore struct {
 	// Attempts is what the default RecordIngestAttempts appends to.
 	Attempts []db.IngestAttempt
 
+	// Commits is every commit the default CommitLatest accepted, in order.
+	Commits []Commit
+
 	lastRunID    int64            // CreateRun's default id sequence
 	runProducers map[int64]string // CreateRun's default run id -> producer
 }
@@ -288,12 +291,35 @@ func (m *MockStore) DiscardRun(ctx context.Context, id int64) error {
 	return nil
 }
 
-// CommitLatest delegates to CommitLatestFunc, else accepts the commit.
+// Commit is one CommitLatest call: the config hash and the parts swapped in.
+type Commit struct {
+	Hash  string
+	Parts map[string]int64
+}
+
+// CommitLatest delegates to CommitLatestFunc, else accepts the commit and
+// records it in Commits.
 func (m *MockStore) CommitLatest(ctx context.Context, hash string, _ int, parts map[string]int64) error {
 	if m.CommitLatestFunc != nil {
 		return m.CommitLatestFunc(ctx, hash, parts)
 	}
+	m.Commits = append(m.Commits, Commit{Hash: hash, Parts: maps.Clone(parts)})
 	return nil
+}
+
+// CommittedParts is the parts of each recorded commit, in order.
+func (m *MockStore) CommittedParts() []map[string]int64 {
+	out := make([]map[string]int64, len(m.Commits))
+	for i, c := range m.Commits {
+		out[i] = c.Parts
+	}
+	return out
+}
+
+// RunProducers is the producer of every run the default CreateRun handed
+// out, by run id.
+func (m *MockStore) RunProducers() map[int64]string {
+	return maps.Clone(m.runProducers)
 }
 
 // LatestCompute delegates to LatestComputeFunc, else returns (nil, nil):

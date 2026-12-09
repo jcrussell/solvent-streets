@@ -135,8 +135,8 @@ func TestInputsValidate(t *testing.T) {
 				}
 				return
 			}
-			var ie *forecast.InputError
-			if !errors.As(err, &ie) {
+			ie, ok := errors.AsType[*forecast.InputError](err)
+			if !ok {
 				t.Fatalf("Validate = %v, want an *InputError for %s", err, tc.field)
 			}
 			if ie.Field != tc.field {

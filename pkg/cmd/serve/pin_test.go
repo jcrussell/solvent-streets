@@ -13,6 +13,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	exportpkg "github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 )
 
 // TestPinEntries: serve shows each city's newest snapshot whatever settings it
@@ -81,14 +82,14 @@ func TestPinEntries(t *testing.T) {
 	// latest compute the picker offers), one each for Draft and Empty City,
 	// none for Fresh City.
 	warned := map[string]int{}
-	for _, w := range warnings(got) {
+	for _, w := range cmdtest.WarningLines(got) {
 		for _, e := range entries {
 			if strings.Contains(w, e.City.Name) {
 				warned[e.City.Name]++
 			}
 		}
 	}
-	if want := map[string]int{"Stale City": 2, "Draft City": 1, "Empty City": 1}; !maps.Equal(warned, want) || len(warnings(got)) != 4 {
+	if want := map[string]int{"Stale City": 2, "Draft City": 1, "Empty City": 1}; !maps.Equal(warned, want) || len(cmdtest.WarningLines(got)) != 4 {
 		t.Errorf("warnings per city = %v, want %v; got:\n%s", warned, want, got)
 	}
 	// Stale City's first is export's settings warning for its newest
@@ -113,21 +114,10 @@ func TestPinEntries(t *testing.T) {
 	}
 }
 
-// warnings returns the "warning: ..." lines of a startup's stderr.
-func warnings(out string) []string {
-	var ws []string
-	for line := range strings.SplitSeq(out, "\n") {
-		if strings.HasPrefix(line, "warning: ") {
-			ws = append(ws, line)
-		}
-	}
-	return ws
-}
-
 // warningsNaming returns the warnings that name every one of subjects.
 func warningsNaming(out string, subjects ...string) []string {
 	var ws []string
-	for _, w := range warnings(out) {
+	for _, w := range cmdtest.WarningLines(out) {
 		if !slices.ContainsFunc(subjects, func(s string) bool { return !strings.Contains(w, s) }) {
 			ws = append(ws, w)
 		}
@@ -257,7 +247,7 @@ func TestPinNamed(t *testing.T) {
 	// ending docs/troubleshooting.md quotes for serve.
 	a := entries[0]
 	want := "warning: " + a.SnapshotSettingsWarning(&db.SnapshotCity{ID: 1, Name: "v1", ConfigHash: "0ld0ld0ld0ld0ld0"}) + "; serving it as created"
-	if got := warnings(out.String()); len(got) != 1 || got[0] != want {
+	if got := cmdtest.WarningLines(out.String()); len(got) != 1 || got[0] != want {
 		t.Errorf("warnings = %q, want only A City's other-settings warning %q", got, want)
 	}
 

@@ -105,8 +105,8 @@ func TestPinNewest_RefusesCitiesWithNoSnapshot(t *testing.T) {
 		entry("Unbounded", "", nil, nil),
 	}
 	err := PinNewest(ctx, entries, true, io.Discard)
-	var h *hint.ErrHint
-	if !errors.Is(err, ErrNoSnapshot) || !errors.As(err, &h) {
+	h, ok := errors.AsType[*hint.ErrHint](err)
+	if !errors.Is(err, ErrNoSnapshot) || !ok {
 		t.Fatalf("err = %v, want a hinted ErrNoSnapshot", err)
 	}
 	for _, want := range []string{

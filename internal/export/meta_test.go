@@ -89,7 +89,7 @@ func TestBuildMultiCityMeta_AggregatesAcrossEntries(t *testing.T) {
 	cityA := newMockEntryWithBoundary(map[resource.Type]results.Totals{
 		mtRoads:    {Area: 1000, Features: 10},
 		mtCombined: {Area: 800},
-	}, `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`)
+	}, boundaryGeoJSON)
 	cityA.City.Name = "City A"
 	cityA.Slug = "city-a"
 
@@ -156,7 +156,7 @@ func TestAggregatePerResourceStats_ReadErrorFails(t *testing.T) {
 // would leave its paved totals over a smaller area); a city with no stored
 // boundary is still left out.
 func TestRegionBoundary_ReadErrorFails(t *testing.T) {
-	square := `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	square := boundaryGeoJSON
 	ok := newMockEntryWithBoundary(nil, square)
 	none := newMockEntryWithBoundary(nil, "")
 	broken := newMockEntryWithBoundary(nil, square)
@@ -275,7 +275,7 @@ func TestBuildMultiCityMeta_MixedCombinedRollout(t *testing.T) {
 	cityA := newMockEntryWithBoundary(map[resource.Type]results.Totals{
 		mtRoads:    {Area: 1000},
 		mtCombined: {Area: 800},
-	}, `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`)
+	}, boundaryGeoJSON)
 	cityA.City.Name = "City A"
 	cityA.Slug = "city-a"
 

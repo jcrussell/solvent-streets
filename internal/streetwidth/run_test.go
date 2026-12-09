@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/fsutil"
 )
 
@@ -84,16 +85,7 @@ func (im *imagery) source() *Source {
 func testCity(t *testing.T, streets int) *db.RootStore {
 	t.Helper()
 	ctx := context.Background()
-	root, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	id, err := root.EnsureCity(ctx, "testville-ca", "Testville, CA", "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	root, _, store := dbtest.OpenCity(t, "testville-ca", "Testville, CA", "test")
 	if err := store.SaveBoundary(ctx, `{"type":"Polygon","coordinates":[[[-122.1,37.9],[-121.9,37.9],[-121.9,38.4],[-122.1,38.4],[-122.1,37.9]]]}`, "test"); err != nil {
 		t.Fatal(err)
 	}

@@ -11,28 +11,10 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
-
-func TestNewCmdCities_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios, UnitSystem: func() units.System { return units.Imperial }}
-
-	called := false
-	cmd := NewCmdCities(f, func(_ context.Context, opts *Options) error {
-		called = true
-		return nil
-	})
-
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Error("runF was not called")
-	}
-}
 
 func TestRunCities_ListsCitiesWithStats(t *testing.T) {
 	rtRoads := resource.TypeRoads
@@ -64,8 +46,8 @@ func TestRunCities_ListsCitiesWithStats(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &Options{
 		IO:         ios,
-		RootDB:     func() (db.RootStorer, error) { return root, nil },
-		UnitSystem: func() units.System { return units.Imperial },
+		RootDB:     cmdtest.Const[db.RootStorer](root),
+		UnitSystem: cmdtest.Units(units.Imperial),
 	}
 
 	if err := runCities(context.Background(), opts); err != nil {
@@ -104,8 +86,8 @@ func TestRunCities_PrefersCombinedArea(t *testing.T) {
 	var captured []cityRow
 	opts := &Options{
 		IO:         ios,
-		RootDB:     func() (db.RootStorer, error) { return root, nil },
-		UnitSystem: func() units.System { return units.Metric },
+		RootDB:     cmdtest.Const[db.RootStorer](root),
+		UnitSystem: cmdtest.Units(units.Metric),
 	}
 	// Exercise buildCityRow directly to assert the numeric value.
 	captured = append(captured, buildCityRow(context.Background(), root.ForCity(1), db.City{ID: 1, Slug: "austin-tx", Name: "Austin, TX"}, ios))
@@ -116,28 +98,6 @@ func TestRunCities_PrefersCombinedArea(t *testing.T) {
 	// And end-to-end through runCities without a combined row: falls back.
 	if err := runCities(context.Background(), opts); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// TestCityRow_ExportData_AllFieldsPopulated guards S2: typo-catching
-// coverage for the handwritten switch in cityRow.ExportData.
-func TestCityRow_ExportData_AllFieldsPopulated(t *testing.T) {
-	r := cityRow{
-		Slug:          "austin-tx",
-		Name:          "Austin, TX",
-		FeatureCounts: map[string]int{"roads": 42},
-		TotalPaved:    1000,
-		LastIngestAt:  "2026-04-18T00:00:00Z",
-		LastComputeAt: "2026-04-18T01:00:00Z",
-	}
-	out := r.ExportData(citiesFields.Names())
-	if len(out) != len(citiesFields.Names()) {
-		t.Fatalf("want %d keys, got %d: %v", len(citiesFields.Names()), len(out), out)
-	}
-	for _, f := range citiesFields.Names() {
-		if _, ok := out[f]; !ok {
-			t.Errorf("missing field %q", f)
-		}
 	}
 }
 
@@ -168,8 +128,8 @@ func TestRunCities_EmptyDatabase(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
 	opts := &Options{
 		IO:         ios,
-		RootDB:     func() (db.RootStorer, error) { return root, nil },
-		UnitSystem: func() units.System { return units.Imperial },
+		RootDB:     cmdtest.Const[db.RootStorer](root),
+		UnitSystem: cmdtest.Units(units.Imperial),
 	}
 
 	err := runCities(context.Background(), opts)

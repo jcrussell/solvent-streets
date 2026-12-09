@@ -23,10 +23,13 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 	ingestpkg "github.com/jcrussell/solvent-streets/internal/ingest"
+	"github.com/jcrussell/solvent-streets/internal/offlinetest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
+
+	"github.com/spf13/cobra"
 )
 
 var testCity = func() *config.CityConfig {
@@ -37,82 +40,40 @@ var testCity = func() *config.CityConfig {
 
 var testCfg = cmdtest.NewTestConfig(testCity)
 
+// squareBoundary is a stored boundary for the test city, a 0.1° square.
+const squareBoundary = `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+
 func testFactory(ios *iostreams.IOStreams) *cmdutil.Factory {
 	store := &dbtest.MockStore{}
-	return &cmdutil.Factory{
-		IOStreams: ios,
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-		CurrentCity: func() (*config.CityConfig, error) {
-			return testCity, nil
-		},
-		Config: func() (*config.Config, error) {
-			return testCfg, nil
-		},
-	}
+	return cmdtest.Factory(ios, store, testCity, testCfg)
 }
 
-func TestNewCmdIngest_DefaultFlags(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := testFactory(ios)
-	rt := &resource.Pavement{}
-
-	var gotOpts *Options
-	cmd := NewCmdIngest(f, rt, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if gotOpts.Source != "all" {
-		t.Errorf("expected default source 'all', got %q", gotOpts.Source)
-	}
-	if gotOpts.Force {
-		t.Error("expected default force=false")
-	}
-}
-
-func TestNewCmdIngest_SourceFlag(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := testFactory(ios)
-	rt := &resource.Pavement{}
-
-	var gotOpts *Options
-	cmd := NewCmdIngest(f, rt, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-
-	cmd.SetArgs([]string{"--source=overpass"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if gotOpts.Source != "overpass" {
-		t.Errorf("expected source 'overpass', got %q", gotOpts.Source)
-	}
-}
-
-func TestNewCmdIngest_ForceFlag(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := testFactory(ios)
-	rt := &resource.Pavement{}
-
-	var gotOpts *Options
-	cmd := NewCmdIngest(f, rt, func(_ context.Context, opts *Options) error {
-		gotOpts = opts
-		return nil
-	})
-
-	cmd.SetArgs([]string{"--force"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !gotOpts.Force {
-		t.Error("expected force=true")
+// TestNewCmdIngest_Flags pins what the command hands runF: pvmt's defaults
+// (every source, no --force), the resource it was built for, and the flags
+// --rebuild-boundary goes with: --dry-run (it changes the plan) and --force
+// (which implies it).
+func TestNewCmdIngest_Flags(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want func(*Options) bool
+	}{
+		{nil, func(o *Options) bool {
+			return o.Source == "all" && !o.Force && o.ResourceType.Type() == resource.TypeRoads
+		}},
+		{[]string{"--rebuild-boundary"}, func(o *Options) bool { return o.RebuildBoundary }},
+		{[]string{"--rebuild-boundary", "--dry-run"}, func(o *Options) bool { return o.RebuildBoundary && o.DryRun }},
+		{[]string{"--rebuild-boundary", "--force"}, func(o *Options) bool { return o.RebuildBoundary && o.Force }},
+	} {
+		ios, _, _, _ := iostreams.Test()
+		got, err := cmdtest.Capture(func(runF func(context.Context, *Options) error) *cobra.Command {
+			return NewCmdIngest(testFactory(ios), &resource.Pavement{}, runF)
+		}, tc.args...)
+		if err != nil || got == nil {
+			t.Fatalf("%v: runF reached = %v, err = %v", tc.args, got != nil, err)
+		}
+		if !tc.want(got) {
+			t.Errorf("%v: options = %+v", tc.args, *got)
+		}
 	}
 }
 
@@ -133,38 +94,12 @@ func TestNewCmdIngest_ForceAndDryRunMutuallyExclusive(t *testing.T) {
 		runECalled = true
 		return nil
 	})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	cmd.SetArgs([]string{"--force", "--dry-run"})
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd, "--force", "--dry-run")
 	if err == nil {
 		t.Fatal("expected --force and --dry-run to be mutually exclusive")
 	}
 	if runECalled {
 		t.Error("RunE must not run when cobra rejects the flag combination")
-	}
-}
-
-func TestNewCmdIngest_RunFInjection(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := testFactory(ios)
-	rt := &resource.Pavement{}
-
-	called := false
-	cmd := NewCmdIngest(f, rt, func(_ context.Context, opts *Options) error {
-		called = true
-		if opts.ResourceType.Type() != resource.TypeRoads {
-			t.Errorf("expected KindRoads, got %v", opts.ResourceType.Type())
-		}
-		return nil
-	})
-
-	cmd.SetArgs([]string{})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if !called {
-		t.Error("runF was not called")
 	}
 }
 
@@ -190,8 +125,8 @@ func TestRunResourceForCity_MatchesCommandDefaults(t *testing.T) {
 	}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(city),
 		Config:      func() (*config.Config, error) { return cmdtest.NewTestConfig(city), nil },
 		// force=false: the stored boundary is used, so nothing is fetched.
 		HttpClient: func() (*http.Client, error) { return &http.Client{Transport: failTransport{t}}, nil },
@@ -212,11 +147,6 @@ func TestRunResourceForCity_MatchesCommandDefaults(t *testing.T) {
 	}
 }
 
-// roundTripFunc adapts a function to http.RoundTripper for offline tests.
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 // fakeUpstream answers Nominatim with boundary and Overpass by query: the
 // roads query with roadsBody, every other query (water, parking, sidewalks,
 // facilities) with no elements. It counts the roads queries.
@@ -226,7 +156,7 @@ type fakeUpstream struct {
 }
 
 func (u *fakeUpstream) client() *http.Client {
-	return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	return &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		body := `{"elements":[]}`
 		switch {
 		case r.URL.Hostname() == "nominatim.openstreetmap.org":
@@ -281,8 +211,8 @@ func TestRunResourceWithBoundary_RoadsStepReusesBoundaryRoads(t *testing.T) {
 	store := boundaryStore(&saved, &upserts)
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(city),
 		HttpClient:  func() (*http.Client, error) { return up.client(), nil },
 	}
 	b, err := ResolveBoundaryForCity(context.Background(), f, false)
@@ -318,8 +248,8 @@ func TestRunIngest_ParkingOnFreshBoundarySavesRoads(t *testing.T) {
 	store := boundaryStore(&saved, &upserts)
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return up.client(), nil },
 		ResourceType: &resource.Parking{},
 		Source:       cmdutil.SourceAll,
@@ -371,8 +301,8 @@ func TestRunResourceForCity_UsesTheFactoryItIsGiven(t *testing.T) {
 	}
 	parent := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return parentStore, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return parentCity, nil },
+		CityDB:      cmdtest.Const[db.Store](parentStore),
+		CurrentCity: cmdtest.Const(parentCity),
 		Config:      func() (*config.Config, error) { return cmdtest.NewTestConfig(parentCity), nil },
 		HttpClient:  func() (*http.Client, error) { return &http.Client{}, nil },
 	}
@@ -389,8 +319,8 @@ func TestRunResourceForCity_UsesTheFactoryItIsGiven(t *testing.T) {
 		},
 	}
 	scoped := *parent
-	scoped.CurrentCity = func() (*config.CityConfig, error) { return scopedCity, nil }
-	scoped.CityDB = func() (db.Store, error) { return scopedStore, nil }
+	scoped.CurrentCity = cmdtest.Const(scopedCity)
+	scoped.CityDB = cmdtest.Const[db.Store](scopedStore)
 
 	if err := RunResourceForCity(context.Background(), &scoped, &resource.Pavement{}); !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("RunResourceForCity = %v, want ErrNoResults", err)
@@ -464,23 +394,14 @@ func TestNewCmdIngest_InvalidSource(t *testing.T) {
 		HttpClient: func() (*http.Client, error) {
 			return &http.Client{}, nil
 		},
-		CityDB: func() (db.Store, error) {
-			return store, nil
-		},
-		CurrentCity: func() (*config.CityConfig, error) {
-			return testCity, nil
-		},
-		Config: func() (*config.Config, error) {
-			return testCfg, nil
-		},
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(testCity),
+		Config:      cmdtest.Const(testCfg),
 	}
 	rt := &resource.Pavement{}
 
 	cmd := NewCmdIngest(f, rt, nil)
-	cmd.SetArgs([]string{"--source=bogus"})
-	cmd.SilenceErrors = true
-	cmd.SilenceUsage = true
-	err := cmd.Execute()
+	err := cmdtest.Run(cmd, "--source=bogus")
 	if err == nil {
 		t.Fatal("expected error for bogus source")
 	}
@@ -580,7 +501,7 @@ func resolveBoundaryHarness(t *testing.T) *Options {
 // the fetcher returned (with the "nominatim+osm-water" source tag if
 // a water polygon is present, "nominatim" otherwise).
 func TestResolveBoundary_NominatimWhenNoRelationID(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	boundary := squareBoundary
 
 	savedSource := ""
 	store := &dbtest.MockStore{
@@ -663,7 +584,7 @@ func TestResolveBoundary_RelationWhenIDSet(t *testing.T) {
 // the BoundaryRelationID branch addition must not have moved the
 // cache check.
 func TestResolveBoundary_CachedShortCircuitsBothFetchers(t *testing.T) {
-	cached := `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	cached := squareBoundary
 
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return cached, nil },
@@ -834,8 +755,8 @@ func TestResolveBoundary_RelationErrorHintsAreClassSpecific(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected error")
 			}
-			var he *hint.ErrHint
-			if !errors.As(err, &he) {
+			he, ok := errors.AsType[*hint.ErrHint](err)
+			if !ok {
 				t.Fatalf("expected *hint.ErrHint wrap, got %T: %v", err, err)
 			}
 			for _, want := range tc.wantHintHas {
@@ -949,7 +870,7 @@ func TestStripWaterFromBoundary_FetchErrorIsHard(t *testing.T) {
 // When the water fetch fails, no boundary is saved,
 // so the next ingest finds nothing cached and retries the fetch.
 func TestResolveBoundary_WaterFetchErrorSavesNothing(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	boundary := squareBoundary
 	saved := false
 	store := &dbtest.MockStore{
 		GetBoundaryFunc:  func(_ context.Context) (string, error) { return "", nil },
@@ -982,7 +903,7 @@ func TestResolveBoundary_WaterFetchErrorSavesNothing(t *testing.T) {
 // it must stay a plain cancellation without the "wait a few minutes and
 // re-run" hint.
 func TestResolveBoundary_CanceledWaterFetchHasNoOverloadHint(t *testing.T) {
-	boundary := `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	boundary := squareBoundary
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return "", nil },
 		SaveBoundaryFunc: func(_ context.Context, _, _ string) error {
@@ -1058,8 +979,8 @@ func TestResolveSources_DisabledSourceExplainsItself(t *testing.T) {
 			}
 			// The source is valid but disabled for this city, so the error
 			// carries the remedy, which an unknown --source value's does not.
-			var he *hint.ErrHint
-			if !errors.As(err, &he) {
+			he, ok := errors.AsType[*hint.ErrHint](err)
+			if !ok {
 				t.Fatalf("error = %q; want an ErrHint carrying the remedy", err)
 			}
 			if !strings.Contains(he.Hint, tc.wantHint) {
@@ -1146,10 +1067,7 @@ func TestNewCmdIngest_SourceTheResourceCannotUse(t *testing.T) {
 			t.Run(tc.name+" "+strings.Join(extra, " "), func(t *testing.T) {
 				ios, _, out, _ := iostreams.Test()
 				cmd := NewCmdIngest(untouchableFactory(t, ios), tc.rt, nil)
-				cmd.SilenceErrors = true
-				cmd.SilenceUsage = true
-				cmd.SetArgs(args)
-				err := cmd.Execute()
+				err := cmdtest.Run(cmd, args...)
 				if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
 					t.Fatalf("Execute(%v) = %T: %v, want a FlagError", args, err, err)
 				}
@@ -1184,8 +1102,7 @@ func TestNewCmdIngest_ValidSourcesPerResource(t *testing.T) {
 					got = opts.Source
 					return nil
 				})
-				cmd.SetArgs([]string{"--source", source})
-				if err := cmd.Execute(); err != nil {
+				if err := cmdtest.Run(cmd, "--source", source); err != nil {
 					t.Fatalf("--source %s: %v", source, err)
 				}
 				if got != cmdutil.Source(source) {
@@ -1263,16 +1180,7 @@ func TestRunIngest_SourceArcGISKeepsOverpassRows(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	root, err := db.Open(context.Background(), ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	id, err := root.EnsureCity(ctx, "test-city", "Test City", "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	_, _, store := dbtest.OpenCity(t, "test-city", "Test City", "test")
 	if err := store.SaveBoundary(ctx, noSourceBoundary, "nominatim"); err != nil {
 		t.Fatal(err)
 	}
@@ -1292,8 +1200,8 @@ func TestRunIngest_SourceArcGISKeepsOverpassRows(t *testing.T) {
 	ios, _, _, errBuf := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return srv.Client(), nil },
 		ResourceType: &resource.Pavement{},
 		Source:       cmdutil.SourceArcGIS,
@@ -1331,7 +1239,7 @@ func TestRunIngest_PartialSourceFailureSavesAndFails(t *testing.T) {
 		],"properties":{"exceededTransferLimit":false}}`))
 	}))
 	t.Cleanup(srv.Close)
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Hostname() == ingestpkg.DefaultOverpassHost {
 			return nil, errors.New("http2: timeout awaiting response headers")
 		}
@@ -1353,9 +1261,9 @@ func TestRunIngest_PartialSourceFailureSavesAndFails(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(ctx, &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
-		HttpClient:   func() (*http.Client, error) { return client, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
+		HttpClient:   cmdtest.Const(client),
 		ResourceType: &resource.Pavement{},
 		Source:       cmdutil.SourceAll,
 	})
@@ -1399,8 +1307,8 @@ func TestRunIngest_SaveFailureRecordsFailedAttempts(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(ctx, &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return srv.Client(), nil },
 		ResourceType: &resource.Pavement{},
 		Source:       cmdutil.SourceAll,
@@ -1425,7 +1333,7 @@ func TestRunIngest_PartialFailureWithEmptySurvivor(t *testing.T) {
 		_, _ = w.Write([]byte(`{"elements":[]}`))
 	}))
 	t.Cleanup(srv.Close)
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Hostname() != ingestpkg.DefaultOverpassHost {
 			return nil, errors.New("http2: timeout awaiting response headers")
 		}
@@ -1451,9 +1359,9 @@ func TestRunIngest_PartialFailureWithEmptySurvivor(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(ctx, &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
-		HttpClient:   func() (*http.Client, error) { return client, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
+		HttpClient:   cmdtest.Const(client),
 		ResourceType: &resource.Pavement{},
 		Source:       cmdutil.SourceAll,
 	})
@@ -1499,7 +1407,7 @@ func TestPrintDryRunPlan_BoundarySourceMatchesTheRealRun(t *testing.T) {
 		{"relation", &config.CityConfig{Name: "Albuquerque, NM", Overpass: true, BoundaryRelationID: 171262}},
 		{"nominatim", &config.CityConfig{Name: "Oakland, CA", Overpass: true}},
 	}
-	const boundary = `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	const boundary = squareBoundary
 	// What the plan and the progress call Nominatim, the by-name upstream.
 	nominatim := boundarySourceFor(&config.CityConfig{}).from
 	for _, tc := range cases {
@@ -1605,8 +1513,8 @@ func TestPrintDryRunPlan_DisabledSourceGivesTheRealRunsReason(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ios, _, _, _ := iostreams.Test()
 			_, err := resolveSources(&Options{Source: tc.source}, [4]float64{}, nil, tc.city.Overpass, tc.city.ArcGISURL, false, ios)
-			var he *hint.ErrHint
-			if !errors.As(err, &he) {
+			he, ok := errors.AsType[*hint.ErrHint](err)
+			if !ok {
 				t.Fatalf("resolveSources error = %v; want an ErrHint", err)
 			}
 			_, got := dryRunStreams(t, tc.city, tc.source, "cached")
@@ -1633,7 +1541,7 @@ func TestRunIngest_CensusOptOut(t *testing.T) {
 		err := runIngest(context.Background(), &Options{
 			IO:           ios,
 			CityDB:       func() (db.Store, error) { t.Fatal("store opened"); return nil, errors.New("unreachable") },
-			CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+			CurrentCity:  cmdtest.Const(city),
 			HttpClient:   func() (*http.Client, error) { t.Fatal("http client built"); return nil, errors.New("unreachable") },
 			ResourceType: &resource.CensusBlocks{},
 			Source:       cmdutil.SourceAll,
@@ -1661,14 +1569,14 @@ func TestRunIngest_DisabledSourceFailsBeforeBoundary(t *testing.T) {
 	}
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return &http.Client{}, nil },
 		ResourceType: &resource.Pavement{},
 		Source:       cmdutil.SourceOverpass,
 	})
-	var h *hint.ErrHint
-	if err == nil || !strings.Contains(err.Error(), city.Name) || !errors.As(err, &h) {
+	_, ok := errors.AsType[*hint.ErrHint](err)
+	if err == nil || !strings.Contains(err.Error(), city.Name) || !ok {
 		t.Fatalf("err = %v, want the disabled-source error naming the city, with a hint", err)
 	}
 }
@@ -1697,10 +1605,10 @@ func TestRunResourceForCity_FacilitiesFetchPaddedWithRoutingRoads(t *testing.T) 
 		{"type":"way","id":10,"nodes":[1,2],"tags":{"highway":"residential"}}]}`
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(city),
 		HttpClient: func() (*http.Client, error) {
-			return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 				if err := r.ParseForm(); err != nil {
 					return nil, err
 				}
@@ -1739,7 +1647,7 @@ func TestRunIngest_RoutingRoadsFetchTheRing(t *testing.T) {
 	for _, overpass := range []bool{true, false} {
 		t.Run(fmt.Sprintf("overpass=%v", overpass), func(t *testing.T) {
 			var query string
-			client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 				body, _ := io.ReadAll(r.Body)
 				form, _ := url.ParseQuery(string(body))
 				query = form.Get("data")
@@ -1757,9 +1665,9 @@ func TestRunIngest_RoutingRoadsFetchTheRing(t *testing.T) {
 			ios, _, _, _ := iostreams.Test()
 			err := runIngest(context.Background(), &Options{
 				IO:           ios,
-				CityDB:       func() (db.Store, error) { return store, nil },
-				CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
-				HttpClient:   func() (*http.Client, error) { return client, nil },
+				CityDB:       cmdtest.Const[db.Store](store),
+				CurrentCity:  cmdtest.Const(city),
+				HttpClient:   cmdtest.Const(client),
 				ResourceType: &resource.RoutingRoads{},
 				Source:       cmdutil.SourceAll,
 			})
@@ -1773,32 +1681,12 @@ func TestRunIngest_RoutingRoadsFetchTheRing(t *testing.T) {
 	}
 }
 
-func TestNewCmdIngest_RebuildBoundaryFlag(t *testing.T) {
-	// --rebuild-boundary goes with --dry-run (it changes the plan) and with
-	// --force (which implies it).
-	for _, args := range [][]string{{"--rebuild-boundary"}, {"--rebuild-boundary", "--dry-run"}, {"--rebuild-boundary", "--force"}} {
-		ios, _, _, _ := iostreams.Test()
-		var gotOpts *Options
-		cmd := NewCmdIngest(testFactory(ios), &resource.Pavement{}, func(_ context.Context, opts *Options) error {
-			gotOpts = opts
-			return nil
-		})
-		cmd.SetArgs(args)
-		if err := cmd.Execute(); err != nil {
-			t.Fatalf("%v: %v", args, err)
-		}
-		if !gotOpts.RebuildBoundary {
-			t.Errorf("%v: RebuildBoundary = false, want true", args)
-		}
-	}
-}
-
 // TestResolveBoundary_RebuildReResolvesStoredBoundary: --rebuild-boundary
 // re-resolves a boundary the store already holds, as --force does, but
 // without marking the context to bypass the HTTP cache, so the replay reads
 // the cached responses. With neither flag the stored boundary is reused.
 func TestResolveBoundary_RebuildReResolvesStoredBoundary(t *testing.T) {
-	stored := `{"type":"Polygon","coordinates":[[[-122.5,37.5],[-122.4,37.5],[-122.4,37.6],[-122.5,37.6],[-122.5,37.5]]]}`
+	stored := squareBoundary
 	for _, tc := range []struct {
 		flag    string
 		opts    Options
@@ -1870,7 +1758,7 @@ func TestPrintDryRunPlan_RebuildBoundary(t *testing.T) {
 // and every other request with an empty Overpass result, counting the
 // Nominatim requests.
 func nominatimAndEmptyOverpass(boundary string, nominatim *int) *http.Client {
-	return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	return &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		body := `{"elements":[]}`
 		if r.URL.Hostname() == "nominatim.openstreetmap.org" {
 			*nominatim++
@@ -1894,8 +1782,8 @@ func TestRunIngest_CompanionDoesNotRebuildBoundaryAgain(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(context.Background(), &Options{
 		IO:              ios,
-		CityDB:          func() (db.Store, error) { return store, nil },
-		CurrentCity:     func() (*config.CityConfig, error) { return city, nil },
+		CityDB:          cmdtest.Const[db.Store](store),
+		CurrentCity:     cmdtest.Const(city),
 		HttpClient:      func() (*http.Client, error) { return nominatimAndEmptyOverpass(noSourceBoundary, &nominatim), nil },
 		ResourceType:    &resource.Facility{Service: "fire", Selectors: []string{`["amenity"="fire_station"]`}},
 		Source:          cmdutil.SourceAll,
@@ -2058,8 +1946,8 @@ func TestResolveBoundary_RoadsFetchErrorSavesNothing(t *testing.T) {
 	if !errors.Is(err, ErrRoadsFetch) || !errors.Is(err, cmdutil.ErrAllSourcesFailed) {
 		t.Fatalf("err = %v, want ErrRoadsFetch wrapping the source failure", err)
 	}
-	var he *hint.ErrHint
-	if !errors.As(err, &he) || he.Hint == "" {
+	he, ok := errors.AsType[*hint.ErrHint](err)
+	if !ok || he.Hint == "" {
 		t.Errorf("err = %v, want it to carry the retry hint", err)
 	}
 	if b != nil {
@@ -2157,7 +2045,7 @@ func bridgedRiverCity() (boundary, waterBody string, osm, arcgis []db.Feature) {
 // ArcGIS-only city still gets road probes from ArcGIS.
 func TestFetchBoundary_ArcGISBridgesDoNotKeepTheRiver(t *testing.T) {
 	boundary, waterBody, osm, arcgis := bridgedRiverCity()
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
 			Body: io.NopCloser(strings.NewReader(waterBody)), Request: r}, nil
 	})}
@@ -2246,8 +2134,8 @@ func TestRunIngest_ParkingFailsOnBoundaryRoadsSaveFailure(t *testing.T) {
 	}
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return up.client(), nil },
 		ResourceType: &resource.Parking{},
 		Source:       cmdutil.SourceAll,
@@ -2385,7 +2273,7 @@ func TestFetchBoundary_CityOnALakeIslandIsNotASubtractFailure(t *testing.T) {
 	body := `{"elements":[{"type":"relation","id":88,"tags":{"natural":"water","type":"multipolygon"},"members":[` +
 		`{"type":"way","ref":1,"role":"outer","geometry":[{"lat":-5,"lon":-5},{"lat":-5,"lon":6},{"lat":6,"lon":6},{"lat":6,"lon":-5},{"lat":-5,"lon":-5}]},` +
 		`{"type":"way","ref":2,"role":"inner","geometry":[{"lat":-2,"lon":-2},{"lat":-2,"lon":3},{"lat":3,"lon":3},{"lat":3,"lon":-2},{"lat":-2,"lon":-2}]}]}]}`
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/json"}},
 			Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 	})}
@@ -2448,8 +2336,8 @@ func TestResolveBoundary_OverpassRoadsFailureIsHardEvenIfArcGISAnswered(t *testi
 	if !errors.Is(err, ErrRoadsFetch) || b != nil {
 		t.Fatalf("resolveBoundary = (%v, %v), want ErrRoadsFetch and no boundary", b, err)
 	}
-	var he *hint.ErrHint
-	if !errors.As(err, &he) || he.Hint == "" {
+	he, isHint := errors.AsType[*hint.ErrHint](err)
+	if !isHint || he.Hint == "" {
 		t.Errorf("err = %v, want it to carry the retry hint", err)
 	}
 	// The interior-point fallback warns when it runs (the water fetcher
@@ -2511,7 +2399,7 @@ func TestRunIngest_FacilityRunsCompanionDespiteBoundaryRoadsSaveFailure(t *testi
 	up := &fakeUpstream{boundary: noSourceBoundary, roadsBody: oneRoadInNoSourceBoundary}
 	inner := up.client().Transport
 	routing := 0
-	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == http.MethodPost {
 			raw, _ := io.ReadAll(r.Body)
 			if form, _ := url.ParseQuery(string(raw)); strings.Contains(form.Get("data"), "living_street") {
@@ -2531,9 +2419,9 @@ func TestRunIngest_FacilityRunsCompanionDespiteBoundaryRoadsSaveFailure(t *testi
 	}
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       func() (db.Store, error) { return store, nil },
-		CurrentCity:  func() (*config.CityConfig, error) { return city, nil },
-		HttpClient:   func() (*http.Client, error) { return client, nil },
+		CityDB:       cmdtest.Const[db.Store](store),
+		CurrentCity:  cmdtest.Const(city),
+		HttpClient:   cmdtest.Const(client),
 		ResourceType: &resource.Facility{Service: "fire", Selectors: []string{`["amenity"="fire_station"]`}},
 		Source:       cmdutil.SourceAll,
 	})
@@ -2556,18 +2444,16 @@ func TestIngest_DisabledSourceIsAUsageErrorUpFront(t *testing.T) {
 	}}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return &cfg.Cities[0], nil },
+		Config:      cmdtest.Const(cfg),
+		CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 		CityFlagSet: func() bool { return false },
 		CityDB:      func() (db.Store, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
 		HttpClient:  func() (*http.Client, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
 	}
 	cmd := NewCmdIngest(f, &resource.Pavement{}, nil)
-	cmd.SetArgs([]string{"--source", "arcgis"})
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	err := cmd.Execute()
-	var fe *cmdutil.FlagError
-	if !errors.As(err, &fe) || !strings.Contains(err.Error(), "Beta, CA") || strings.Contains(err.Error(), "Alpha, CA") {
+	err := cmdtest.Run(cmd, "--source", "arcgis")
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok || !strings.Contains(err.Error(), "Beta, CA") || strings.Contains(err.Error(), "Alpha, CA") {
 		t.Errorf("err = %v, want a usage error naming Beta, CA alone", err)
 	}
 }
@@ -2582,8 +2468,8 @@ func TestRunResourceForCity_DryRunContext(t *testing.T) {
 	store := &dbtest.MockStore{GetBoundaryFunc: func(context.Context) (string, error) { return "", nil }}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      func() (db.Store, error) { return store, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
+		CityDB:      cmdtest.Const[db.Store](store),
+		CurrentCity: cmdtest.Const(city),
 		HttpClient: func() (*http.Client, error) {
 			t.Error("a dry run built an HTTP client")
 			return &http.Client{Transport: failTransport{t}}, nil

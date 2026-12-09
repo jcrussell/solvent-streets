@@ -118,8 +118,8 @@ func TestLoadEmbeddedAssets(t *testing.T) {
 			if !errors.Is(err, ErrNoWasm) {
 				t.Fatalf("err = %v; want ErrNoWasm", err)
 			}
-			var he *hint.ErrHint
-			if !errors.As(err, &he) || he.Hint == "" {
+			he, ok := errors.AsType[*hint.ErrHint](err)
+			if !ok || he.Hint == "" {
 				t.Errorf("err = %v; want a remediation hint", err)
 			}
 		})

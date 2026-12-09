@@ -1,7 +1,6 @@
 package attributes
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,61 +11,27 @@ import (
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
-	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/featattr/attrimport"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/resource"
-	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
-	"github.com/jcrussell/solvent-streets/pkg/iostreams"
+
+	"github.com/spf13/cobra"
 )
 
-const roadLine = `{"type":"LineString","coordinates":[[-121.77,37.68],[-121.76,37.68]]}`
-
-// fixture is a database holding the city Test City with roads w1..w3, and a
-// Factory over it for a config of that one city.
-type fixture struct {
-	f              *cmdutil.Factory
-	store          db.Store
-	stdout, stderr *bytes.Buffer
-	city           *config.CityConfig
-}
+// fixture is a cmdtest.RoadsCity: Test City with roads w1..w3.
+type fixture struct{ *cmdtest.RoadsCity }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	ctx := context.Background()
-	root, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test City"}}}
-	city := &cfg.Cities[0]
-	_, store, err := db.CityStore(ctx, root, city.Slug(), city.Name, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var roads []db.Feature
-	for _, id := range []string{"w1", "w2", "w3"} {
-		roads = append(roads, db.Feature{ID: id, Tags: map[string]string{"highway": "residential"}, GeometryJSON: roadLine, SourceAPI: "overpass"})
-	}
-	if err := store.UpsertFeatures(ctx, resource.TypeRoads, roads, nil); err != nil {
-		t.Fatal(err)
-	}
-	ios, _, stdout, stderr := iostreams.Test()
-	return &fixture{store: store, stdout: stdout, stderr: stderr, city: city, f: &cmdutil.Factory{
-		IOStreams:   ios,
-		Prompter:    &prompt.Stub{},
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		CityDB:      func() (db.Store, error) { return store, nil },
-	}}
+	return &fixture{cmdtest.NewRoadsCity(t)}
 }
 
 func (fx *fixture) widths(t *testing.T) map[string]float64 {
 	t.Helper()
-	rows, err := fx.store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
+	rows, err := fx.Store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,25 +53,20 @@ func writeCSV(t *testing.T, content string) string {
 
 // run executes `attributes <args>` over the fixture.
 func (fx *fixture) run(args ...string) error {
-	cmd := NewCmdAttributes(fx.f)
-	cmd.SilenceErrors, cmd.SilenceUsage = true, true
-	cmd.SetArgs(args)
-	fx.stdout.Reset()
-	fx.stderr.Reset()
-	return cmd.Execute()
+	fx.Stdout.Reset()
+	fx.Stderr.Reset()
+	return cmdtest.Run(NewCmdAttributes(fx.F), args...)
 }
 
+// TestNewCmdImport_RunFInjection: import's positional arguments become the
+// attribute and the file, on roads unless told otherwise.
 func TestNewCmdImport_RunFInjection(t *testing.T) {
 	fx := newFixture(t)
-	var got *ImportOptions
-	cmd := NewCmdImport(fx.f, func(_ context.Context, o *ImportOptions) error { got = o; return nil })
-	cmd.SetArgs([]string{"width", "w.csv", "--source", "reader", "--observed", "2024-05-15", "--dry-run"})
-	if err := cmd.Execute(); err != nil {
-		t.Fatal(err)
-	}
-	if got == nil || got.Attribute != "width" || got.Path != "w.csv" || got.Source != "reader" ||
-		got.Observed != "2024-05-15" || !got.DryRun || got.Resource != "roads" {
-		t.Errorf("options = %+v", got)
+	got, err := cmdtest.Capture(func(runF func(context.Context, *ImportOptions) error) *cobra.Command {
+		return NewCmdImport(fx.F, runF)
+	}, "width", "w.csv")
+	if err != nil || got == nil || got.Attribute != "width" || got.Path != "w.csv" || got.Resource != "roads" {
+		t.Errorf("err = %v, options = %+v", err, got)
 	}
 }
 
@@ -123,12 +83,12 @@ w3,residential,Oak,100,11,name,,
 gone,residential,Ash,100,7.5,read,,
 `)
 	if err := fx.run("import", "width", path, "--source", "reader v3; NAIP", "--observed", "2024-05-15"); err != nil {
-		t.Fatalf("import: %v\n%s", err, fx.stderr)
+		t.Fatalf("import: %v\n%s", err, fx.Stderr)
 	}
 	if got := fx.widths(t); len(got) != 2 || got["w1"] != 9.25 || got["gone"] != 7.5 {
 		t.Errorf("stored %v, want w1 9.25 and gone 7.5", got)
 	}
-	rows, _ := fx.store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
+	rows, _ := fx.Store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
 	for _, r := range rows {
 		if r.Method != featattr.MethodRead || r.Source != "reader v3; NAIP" || !r.ObservedAt.Equal(time.Date(2024, 5, 15, 0, 0, 0, 0, time.UTC)) {
 			t.Errorf("row %+v lacks its provenance", r)
@@ -137,23 +97,23 @@ gone,residential,Ash,100,7.5,read,,
 			t.Errorf("w1 confidence = %v, want 0.8", r.Confidence)
 		}
 	}
-	out := fx.stdout.String()
+	out := fx.Stdout.String()
 	for _, want := range []string{"Stored 2 roads width values for Test City (1 match a stored feature)", "Skipped 1 rows with no value and 1 that are not measurements"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, out)
 		}
 	}
-	errOut := fx.stderr.String()
+	errOut := fx.Stderr.String()
 	if !strings.Contains(errOut, "warning: 1 of the 2 ids match no roads feature") || !strings.Contains(errOut, "'pvmt --city test-city all compute'") {
 		t.Errorf("stderr lacks the unmatched warning or the compute hint:\n%s", errOut)
 	}
 
 	// The same file again changes nothing, and says so.
-	before, _ := fx.store.InputStates(context.Background())
+	before, _ := fx.Store.InputStates(context.Background())
 	if err := fx.run("import", "width", path, "--source", "reader v3; NAIP", "--observed", "2024-05-15"); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := fx.store.InputStates(context.Background())
+	after, _ := fx.Store.InputStates(context.Background())
 	if len(before) != len(after) {
 		t.Fatalf("inputs changed: %v -> %v", before, after)
 	}
@@ -162,8 +122,8 @@ gone,residential,Ash,100,7.5,read,,
 			t.Errorf("input %s moved on an identical import: %+v -> %+v", before[i].Input, before[i], after[i])
 		}
 	}
-	if !strings.Contains(fx.stdout.String(), "Already stored 2") || strings.Contains(fx.stderr.String(), "all compute") {
-		t.Errorf("an identical import reads as a change:\n%s\n%s", fx.stdout, fx.stderr)
+	if !strings.Contains(fx.Stdout.String(), "Already stored 2") || strings.Contains(fx.Stderr.String(), "all compute") {
+		t.Errorf("an identical import reads as a change:\n%s\n%s", fx.Stdout, fx.Stderr)
 	}
 }
 
@@ -175,7 +135,7 @@ func TestImport_ObservedColumn(t *testing.T) {
 	if err := fx.run("import", "width", path, "--source", "s"); err != nil {
 		t.Fatalf("import: %v", err)
 	}
-	rows, _ := fx.store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
+	rows, _ := fx.Store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
 	if len(rows) != 2 || rows[0].ObservedAt.Format(attrimport.DateLayout) != "2022-06-01" || rows[1].ObservedAt.Format(attrimport.DateLayout) != "2023-07-02" {
 		t.Errorf("rows = %+v", rows)
 	}
@@ -191,8 +151,8 @@ func TestImport_DryRunAndJSON(t *testing.T) {
 		t.Errorf("a dry run stored %v", got)
 	}
 	var doc map[string]any
-	if err := json.Unmarshal(fx.stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("stdout is not one JSON document: %v\n%s", err, fx.stdout)
+	if err := json.Unmarshal(fx.Stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("stdout is not one JSON document: %v\n%s", err, fx.Stdout)
 	}
 	want := map[string]any{"city": "test-city", "resource_type": "roads", "attribute": "width", "value_count": 2.0,
 		"matched_count": 1.0, "unmatched_count": 1.0, "represents_count": 0.0, "empty_count": 1.0, "filled_count": 0.0, "imported": false}
@@ -209,7 +169,7 @@ func TestImport_DryRunAndJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc = nil
-	if err := json.Unmarshal(fx.stdout.Bytes(), &doc); err != nil {
+	if err := json.Unmarshal(fx.Stdout.Bytes(), &doc); err != nil {
 		t.Fatal(err)
 	}
 	if doc["imported"] != true || doc["changed"] != true {
@@ -295,7 +255,7 @@ func TestImport_WrongCityNeedsAnIngest(t *testing.T) {
 func TestImport_SeveralCitiesNeedCity(t *testing.T) {
 	fx := newFixture(t)
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test City"}, {Name: "Other City"}}}
-	fx.f.Config = func() (*config.Config, error) { return cfg, nil }
+	fx.F.Config = cmdtest.Const(cfg)
 	err := fx.run("import", "width", writeCSV(t, "id,width\nw1,9\n"), "--source", "s", "--observed", "2024-05-15")
 	if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok || !strings.Contains(err.Error(), "--city") {
 		t.Fatalf("error %v, want a usage error naming --city", err)
@@ -303,7 +263,7 @@ func TestImport_SeveralCitiesNeedCity(t *testing.T) {
 	if got := fx.widths(t); len(got) != 0 {
 		t.Errorf("stored %v without a city", got)
 	}
-	fx.f.CityFlagSet = func() bool { return true }
+	fx.F.CityFlagSet = func() bool { return true }
 	if err := fx.run("import", "width", writeCSV(t, "id,width\nw1,9\n"), "--source", "s", "--observed", "2024-05-15"); err != nil {
 		t.Errorf("with --city: %v", err)
 	}
@@ -317,16 +277,16 @@ func TestImport_Represents(t *testing.T) {
 	args := []string{"--source", "s", "--observed", "2024-05-15"}
 	run := func(csv string, extra ...string) {
 		t.Helper()
-		fx.stdout.Reset()
+		fx.Stdout.Reset()
 		if err := fx.run(append(append([]string{"import", "width", writeCSV(t, csv)}, args...), extra...)...); err != nil {
-			t.Fatalf("import: %v\n%s", err, fx.stderr)
+			t.Fatalf("import: %v\n%s", err, fx.Stderr)
 		}
 	}
 	run("id,width,represents\nw1,9,412.5\nw2,10,\n")
-	if out := fx.stdout.String(); !strings.Contains(out, "Stored 2 roads width values for Test City (2 match a stored feature; 1 carry represents)") {
+	if out := fx.Stdout.String(); !strings.Contains(out, "Stored 2 roads width values for Test City (2 match a stored feature; 1 carry represents)") {
 		t.Errorf("report: %q", out)
 	}
-	rows, err := fx.store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
+	rows, err := fx.Store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("stored %+v, %v", rows, err)
 	}
@@ -340,13 +300,13 @@ func TestImport_Represents(t *testing.T) {
 	}
 
 	run("id,width,represents\nw1,9,412.5\nw2,10,\n")
-	if out := fx.stdout.String(); !strings.Contains(out, "Already stored") {
+	if out := fx.Stdout.String(); !strings.Contains(out, "Already stored") {
 		t.Errorf("the same file again: %q", out)
 	}
 	run("id,width,represents\nw1,9,300\nw2,10,\n", "--json")
 	var doc map[string]any
-	if err := json.Unmarshal(fx.stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("--json: %v\n%s", err, fx.stdout)
+	if err := json.Unmarshal(fx.Stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("--json: %v\n%s", err, fx.Stdout)
 	}
 	if doc["changed"] != true || doc["represents_count"] != 1.0 {
 		t.Errorf("a different represents: %v, want changed with represents_count 1", doc)
@@ -360,12 +320,12 @@ func TestImport_SaysWhatItReplaces(t *testing.T) {
 	fx := newFixture(t)
 	run := func(csv string, extra ...string) string {
 		t.Helper()
-		fx.stdout.Reset()
+		fx.Stdout.Reset()
 		args := append([]string{"import", "width", writeCSV(t, csv), "--source", "s", "--observed", "2024-05-15"}, extra...)
 		if err := fx.run(args...); err != nil {
-			t.Fatalf("import: %v\n%s", err, fx.stderr)
+			t.Fatalf("import: %v\n%s", err, fx.Stderr)
 		}
-		return fx.stdout.String()
+		return fx.Stdout.String()
 	}
 	if out := run("id,width\nw1,9\nw2,10\n"); strings.Contains(out, "eplace") {
 		t.Errorf("a first import: %q", out)

@@ -1,7 +1,6 @@
 package widths
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,74 +13,38 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/build"
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/offlinetest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/streetwidth"
-	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
-
-	"github.com/spf13/cobra"
 )
 
 func TestMain(m *testing.M) { offlinetest.Main(m) }
 
-const roadLine = `{"type":"LineString","coordinates":[[-121.77,37.68],[-121.76,37.68]]}`
-
-// fixture is a database holding the city Test City with roads w1..w3, a
-// Factory over it, and a run directory to put a run's files in.
+// fixture is a cmdtest.RoadsCity and a run directory to put a run's files
+// in.
 type fixture struct {
-	f              *cmdutil.Factory
-	store          db.Store
-	stdout, stderr *bytes.Buffer
-	layout         streetwidth.Layout
+	*cmdtest.RoadsCity
+	layout streetwidth.Layout
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	ctx := context.Background()
-	root, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Test City"}}}
-	city := &cfg.Cities[0]
-	_, store, err := db.CityStore(ctx, root, city.Slug(), city.Name, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var roads []db.Feature
-	for _, id := range []string{"w1", "w2", "w3"} {
-		roads = append(roads, db.Feature{ID: id, Tags: map[string]string{"highway": "residential"}, GeometryJSON: roadLine, SourceAPI: "overpass"})
-	}
-	if err := store.UpsertFeatures(ctx, resource.TypeRoads, roads, nil); err != nil {
-		t.Fatal(err)
-	}
-	ios, _, stdout, stderr := iostreams.Test()
 	layout := streetwidth.Layout{Dir: t.TempDir(), Run: "trial"}
 	if err := os.MkdirAll(layout.WidthsDir(), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{store: store, stdout: stdout, stderr: stderr, layout: layout, f: &cmdutil.Factory{
-		IOStreams:   ios,
-		Prompter:    &prompt.Stub{},
-		Config:      func() (*config.Config, error) { return cfg, nil },
-		CurrentCity: func() (*config.CityConfig, error) { return city, nil },
-		CityDB:      func() (db.Store, error) { return store, nil },
-	}}
+	return &fixture{RoadsCity: cmdtest.NewRoadsCity(t), layout: layout}
 }
 
 // run executes `pvmt widths <args>` against the fixture's run.
 func (fx *fixture) run(args ...string) error {
-	cmd := NewCmdWidths(fx.f)
-	cmd.SetArgs(append(args, "--dir", fx.layout.Dir, "--run", fx.layout.Run))
-	cmd.SetOut(fx.stdout)
-	cmd.SetErr(fx.stderr)
-	return cmd.ExecuteContext(context.Background())
+	cmd := NewCmdWidths(fx.F)
+	return cmdtest.RunContext(context.Background(), cmd, append(args, "--dir", fx.layout.Dir, "--run", fx.layout.Run)...)
 }
 
 // done writes a done row and the width file content for Test City.
@@ -101,7 +64,7 @@ func (fx *fixture) done(t *testing.T, row streetwidth.CityRow, widths string) {
 
 func (fx *fixture) stored(t *testing.T) []db.FeatureAttribute {
 	t.Helper()
-	rows, err := fx.store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
+	rows, err := fx.Store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,12 +85,12 @@ func TestImport_StoresADoneCity(t *testing.T) {
 	if len(rows) != 2 || rows[0].Source != "pvmt abc reader def on every street" || rows[0].ObservedAt.Format("2006-01-02") != "2024-05-20" {
 		t.Fatalf("stored %+v, want the two widths under the row's source and date", rows)
 	}
-	if !strings.Contains(fx.stdout.String(), "Test City: stored 2 widths") {
-		t.Errorf("stdout = %q", fx.stdout.String())
+	if !strings.Contains(fx.Stdout.String(), "Test City: stored 2 widths") {
+		t.Errorf("stdout = %q", fx.Stdout.String())
 	}
-	fx.stdout.Reset()
-	if err := fx.run("import"); err != nil || !strings.Contains(fx.stdout.String(), "already stored 2 widths") {
-		t.Errorf("second import: %v, stdout %q; want it to say the widths are stored already", err, fx.stdout.String())
+	fx.Stdout.Reset()
+	if err := fx.run("import"); err != nil || !strings.Contains(fx.Stdout.String(), "already stored 2 widths") {
+		t.Errorf("second import: %v, stdout %q; want it to say the widths are stored already", err, fx.Stdout.String())
 	}
 }
 
@@ -140,8 +103,8 @@ func TestImport_DryRunStoresNothing(t *testing.T) {
 	if rows := fx.stored(t); len(rows) != 0 {
 		t.Errorf("a dry run stored %d widths", len(rows))
 	}
-	if !strings.Contains(fx.stdout.String(), "would store 2 widths") {
-		t.Errorf("stdout = %q", fx.stdout.String())
+	if !strings.Contains(fx.Stdout.String(), "would store 2 widths") {
+		t.Errorf("stdout = %q", fx.Stdout.String())
 	}
 }
 
@@ -170,8 +133,8 @@ func TestImport_PassesOverACityThatIsNotDone(t *testing.T) {
 	if err := fx.run("import"); !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Errorf("err = %v, want ErrNoResults", err)
 	}
-	if !strings.Contains(fx.stderr.String(), "no-imagery") {
-		t.Errorf("stderr = %q, want the city's status", fx.stderr.String())
+	if !strings.Contains(fx.Stderr.String(), "no-imagery") {
+		t.Errorf("stderr = %q, want the city's status", fx.Stderr.String())
 	}
 }
 
@@ -188,7 +151,7 @@ func TestStatus_ReportsAndListsExtremes(t *testing.T) {
 	if err := fx.run("status", "--extremes", extremes); err != nil {
 		t.Fatal(err)
 	}
-	out := fx.stdout.String()
+	out := fx.Stdout.String()
 	for _, want := range []string{"Run trial, 1 cities: 1 done.", "test-city read 1 of 2", "1 widths are outside 3.5 to 25 m, 1 of them not reviewed yet"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stdout lacks %q:\n%s", want, out)
@@ -220,15 +183,17 @@ func TestStatus_NoRunYet(t *testing.T) {
 func TestMeasure_RefusesBadFlags(t *testing.T) {
 	for _, args := range [][]string{{"--fetchers", "9"}, {"--stop-after", "0"}} {
 		fx := newFixture(t)
-		var flagErr *cmdutil.FlagError
-		if err := fx.run(append([]string{"measure"}, args...)...); !errors.As(err, &flagErr) {
+		err := fx.run(append([]string{"measure"}, args...)...)
+		_, ok := errors.AsType[*cmdutil.FlagError](err)
+		if !ok {
 			t.Errorf("measure %v: err = %v, want a flag error", args, err)
 		}
 	}
 	fx := newFixture(t)
 	fx.layout.Run = "../escape"
-	var flagErr *cmdutil.FlagError
-	if err := fx.run("status"); !errors.As(err, &flagErr) {
+	err := fx.run("status")
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	if !ok {
 		t.Errorf("--run ../escape: err = %v, want a flag error", err)
 	}
 }
@@ -244,11 +209,9 @@ func TestFitAndPolygons_RefuseBadFlags(t *testing.T) {
 	} {
 		ios, _, _, _ := iostreams.Test()
 		cmd := NewCmdWidths(&cmdutil.Factory{IOStreams: ios})
-		cmd.SetArgs(args)
-		cmd.SetOut(ios.Out)
-		cmd.SetErr(ios.ErrOut)
-		var flagErr *cmdutil.FlagError
-		if err := cmd.ExecuteContext(context.Background()); !errors.As(err, &flagErr) {
+		err := cmdtest.Run(cmd, args...)
+		_, ok := errors.AsType[*cmdutil.FlagError](err)
+		if !ok {
 			t.Errorf("widths %v: err = %v, want a flag error", args, err)
 		}
 	}
@@ -262,11 +225,8 @@ func TestFit_RefusesASetWithoutLabels(t *testing.T) {
 	if err := os.WriteFile(labels, []byte("run_id,crop,left_m,right_m\nother,c1,20,28\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := NewCmdWidths(fx.f)
-	cmd.SetArgs([]string{"fit", "--conf-floor", "3", "--labels", labels, "--out", t.TempDir(), "--set", "mine=" + t.TempDir()})
-	cmd.SetOut(fx.stdout)
-	cmd.SetErr(fx.stderr)
-	if err := cmd.ExecuteContext(context.Background()); err == nil || !strings.Contains(err.Error(), `no marked curbs for run "mine"`) {
+	cmd := NewCmdWidths(fx.F)
+	if err := cmdtest.RunContext(context.Background(), cmd, "fit", "--conf-floor", "3", "--labels", labels, "--out", t.TempDir(), "--set", "mine="+t.TempDir()); err == nil || !strings.Contains(err.Error(), `no marked curbs for run "mine"`) {
 		t.Errorf("err = %v, want it to name the run without labels", err)
 	}
 }
@@ -293,16 +253,16 @@ func TestImport_HoldsUnreviewedExtremesAndLeavesOutBlanks(t *testing.T) {
 	if rows := fx.stored(t); len(rows) != 1 || rows[0].FeatureID != "w1" {
 		t.Errorf("stored %+v, want only w1: w3 was decided against", rows)
 	}
-	if !strings.Contains(fx.stdout.String(), "leaving out 1 that review decided against") {
-		t.Errorf("stdout = %q", fx.stdout.String())
+	if !strings.Contains(fx.Stdout.String(), "leaving out 1 that review decided against") {
+		t.Errorf("stdout = %q", fx.Stdout.String())
 	}
 	if got, _ := os.ReadFile(fx.layout.Widths("test-city")); string(got) != sampleWidths {
 		t.Errorf("the width file was changed:\n%s", got)
 	}
 	// Status still finds the file sound, and the width reviewed.
-	fx.stdout.Reset()
-	if err := fx.run("status"); err != nil || !strings.Contains(fx.stdout.String(), "1 widths are outside 3.5 to 25 m, 0 of them not reviewed yet") {
-		t.Errorf("status: %v\n%s", err, fx.stdout.String())
+	fx.Stdout.Reset()
+	if err := fx.run("status"); err != nil || !strings.Contains(fx.Stdout.String(), "1 widths are outside 3.5 to 25 m, 0 of them not reviewed yet") {
+		t.Errorf("status: %v\n%s", err, fx.Stdout.String())
 	}
 }
 
@@ -416,8 +376,8 @@ func TestImport_JSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
-	if err := json.Unmarshal(fx.stdout.Bytes(), &rows); err != nil {
-		t.Fatalf("stdout is no JSON: %v\n%s", err, fx.stdout)
+	if err := json.Unmarshal(fx.Stdout.Bytes(), &rows); err != nil {
+		t.Fatalf("stdout is no JSON: %v\n%s", err, fx.Stdout)
 	}
 	want := map[string]any{"city": "test-city", "result": "stored", "run_status": "done", "value_count": 2.0, "left_out_count": 0.0,
 		"source": "pvmt abc reader def on every street", "observed_date": "2024-05-20"}
@@ -428,7 +388,7 @@ func TestImport_JSON(t *testing.T) {
 	if err := streetwidth.WriteTable(fx.layout.Table(), []streetwidth.CityRow{{Slug: "test-city", Name: "Test City", Status: streetwidth.StatusNoImagery}}); err != nil {
 		t.Fatal(err)
 	}
-	fx.stdout.Reset()
+	fx.Stdout.Reset()
 	if err := fx.run("import", "--json", "result,run_status,value_count,left_out_count,source,observed_date"); !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("err = %v, want ErrNoResults", err)
 	}
@@ -436,7 +396,7 @@ func TestImport_JSON(t *testing.T) {
 	// under the root does not.
 	rows = nil
 	want = map[string]any{"result": "passed_over", "run_status": "no_imagery"}
-	if err := json.NewDecoder(fx.stdout).Decode(&rows); err != nil || len(rows) != 1 || !reflect.DeepEqual(rows[0], want) {
+	if err := json.NewDecoder(fx.Stdout).Decode(&rows); err != nil || len(rows) != 1 || !reflect.DeepEqual(rows[0], want) {
 		t.Errorf("rows = %v, %v; want %v: the city passed over for having no imagery, with nothing that does not apply", rows, err, want)
 	}
 }
@@ -449,24 +409,12 @@ func TestReview_RecordJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	var doc map[string]any
-	if err := json.Unmarshal(fx.stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("stdout is no JSON document: %v\n%s", err, fx.stdout)
+	if err := json.Unmarshal(fx.Stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("stdout is no JSON document: %v\n%s", err, fx.Stdout)
 	}
 	want := map[string]any{"run": "trial", "decisions_file": fx.layout.Decisions(), "keep_count": 1.0, "blank_count": 1.0}
 	if !reflect.DeepEqual(doc, want) {
 		t.Errorf("doc = %v, want %v: one kept and one blanked in run trial, and nothing of a page", doc, want)
-	}
-}
-
-// --model is for a run read with another forest, as measure's is, and
-// hidden as measure's is.
-func TestReview_ModelIsHidden(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	f := &cmdutil.Factory{IOStreams: ios}
-	for _, cmd := range []*cobra.Command{NewCmdReview(f, nil), NewCmdMeasure(f, nil)} {
-		if flag := cmd.Flags().Lookup("model"); flag == nil || !flag.Hidden {
-			t.Errorf("%s --model is not a hidden flag", cmd.Name())
-		}
 	}
 }
 

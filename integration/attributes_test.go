@@ -12,6 +12,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/attributes"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/snapshots"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -43,9 +44,7 @@ func TestAttributes_ImportedWidthsFlowThroughComputeAndSnapshots(t *testing.T) {
 	}
 	attrs := func(args ...string) error {
 		cmd := attributes.NewCmdAttributes(f)
-		cmd.SilenceErrors, cmd.SilenceUsage = true, true
-		cmd.SetArgs(args)
-		return cmd.ExecuteContext(ctx)
+		return cmdtest.RunContext(ctx, cmd, args...)
 	}
 	refusedFor := func(when string) {
 		t.Helper()
@@ -54,9 +53,7 @@ func TestAttributes_ImportedWidthsFlowThroughComputeAndSnapshots(t *testing.T) {
 		all := *f
 		all.CityFlagSet = nil
 		cmd := snapshots.NewCmdSnapshots(&all)
-		cmd.SilenceErrors, cmd.SilenceUsage = true, true
-		cmd.SetArgs([]string{"create", "refused-" + when})
-		err := cmd.ExecuteContext(ctx)
+		err := cmdtest.RunContext(ctx, cmd, "create", "refused-"+when)
 		out := stdout.String() + stderr.String()
 		if !errors.Is(err, cmdutil.ErrSilent) || !strings.Contains(out, "roads width "+when) ||
 			!strings.Contains(out, "hint: run 'pvmt --city grid-city all compute'") {

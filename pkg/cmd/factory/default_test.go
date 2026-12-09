@@ -624,8 +624,8 @@ func TestConfigFactory_SilentWhenNothingToSay(t *testing.T) {
 // must get a working config, not a "no data source" validation error.
 func TestHintForConfigError_ExampleConfigLoads(t *testing.T) {
 	for _, sentinel := range []error{config.ErrConfigNotFound, config.ErrNoCities} {
-		var h *hint.ErrHint
-		if !errors.As(hintForConfigError(sentinel), &h) {
+		h, ok := errors.AsType[*hint.ErrHint](hintForConfigError(sentinel))
+		if !ok {
 			t.Fatalf("%v: no hint attached", sentinel)
 		}
 		_, example, ok := strings.Cut(h.Hint, "\n  [[cities]]")
@@ -703,8 +703,8 @@ func TestOverpassHeaderTimeout_NotRetried(t *testing.T) {
 	if err == nil {
 		t.Fatal("request succeeded; want a header timeout")
 	}
-	var ne net.Error
-	if !errors.As(err, &ne) || !ne.Timeout() {
+	ne, ok := errors.AsType[net.Error](err)
+	if !ok || !ne.Timeout() {
 		t.Errorf("err = %v; want it to still read as a net.Error timeout", err)
 	}
 	if got := attempts.Load(); got != 1 {

@@ -125,16 +125,7 @@ func TestLineIndex_FindsWhatAScanFinds(t *testing.T) {
 func gridCity(t *testing.T) *db.RootStore {
 	t.Helper()
 	ctx := context.Background()
-	root, err := db.Open(ctx, ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
-	id, err := root.EnsureCity(ctx, "gridville-ca", "Gridville, CA", "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := root.ForCity(id)
+	root, _, store := dbtest.OpenCity(t, "gridville-ca", "Gridville, CA", "test")
 	if err := store.SaveBoundary(ctx, `{"type":"Polygon","coordinates":[[[-122.1,37.9],[-121.9,37.9],[-121.9,38.1],[-122.1,38.1],[-122.1,37.9]]]}`, "test"); err != nil {
 		t.Fatal(err)
 	}
