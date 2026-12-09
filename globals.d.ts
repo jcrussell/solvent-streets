@@ -98,6 +98,7 @@ interface PvmtCommonAPI {
   fmtNum(n: number): string;
   fmtNum1(n: number): string;
   pct1(f: number): string;
+  share(f: number): string;
   compact(n: number, scale?: 'count' | 'money'): string;
   fmtMoney(n: number | null | undefined, opts?: { full?: boolean }): string;
   shownPCI(pci: number): number;
@@ -126,6 +127,7 @@ interface PvmtCommonAPI {
   loadWasm(): Promise<void>;
   roadsForecast(forecast: any): any;
   citedBudget(forecast: any): number;
+  scopeCohorts(seed: any, scope: string): any[];
   hexgridReadable(hexgrid: any, label: string): boolean;
   hexScope(props: any, scope: string): any;
 }

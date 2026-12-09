@@ -897,15 +897,13 @@
             // first choice, but `city_cohorts` is omitempty — fall back to the
             // all-scope cohorts so the headline isn't permanently "solvent" (and
             // the budget slider isn't inert) for cities lacking city-scope stats.
-            // Roads only: the board is road area, and the Financials insolvency
-            // year it must agree with is the roads forecast's. The seed's cohort
-            // lists also carry the parking and sidewalks classes, which billed
-            // the road budget for lots and sidewalks and put Play's insolvency a
-            // year early.
-            /** @param {any[]} list */
-            const roadCohorts = list => (list || []).filter(c => c.resource_type === 'roads');
-            const cityRoads = roadCohorts(seed.city_cohorts);
-            const macroCohorts = cityRoads.length ? cityRoads : roadCohorts(seed.cohorts);
+            // The city's roads, as the Financials headline prices them
+            // (PvmtCommon.scopeCohorts): the board is road area, and the
+            // insolvency year it must agree with is the roads forecast's. The
+            // seed's cohort lists also carry the parking and sidewalks
+            // classes, which billed the road budget for lots and sidewalks and
+            // put Play's insolvency a year early.
+            const macroCohorts = PvmtCommon.scopeCohorts(seed, 'city').filter(c => c.resource_type === 'roads');
             // Hoisted to module scope so reset() and the horizon buttons can
             // re-seed the game from the same config.
             gameConfig = {

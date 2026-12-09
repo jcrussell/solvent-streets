@@ -45,6 +45,20 @@ window.PvmtCommon = (function () {
         return (f * 100).toFixed(1) + '%';
     }
 
+    /**
+     * share is a fraction as a whole percentage that never rounds a part to
+     * nothing or to the whole: a share above 0 and below 1% reads "<1%", one
+     * above 99% and below all of it ">99%".
+     * @param {number} f
+     * @returns {string}
+     */
+    function share(f) {
+        const v = 100 * f;
+        if (v > 0 && v < 1) return '<1%';
+        if (v > 99 && v < 100) return '>99%';
+        return Math.round(v) + '%';
+    }
+
     // The compact scales, each unit largest first: the divisor, its suffix
     // and the decimals shown at that magnitude (of the value in that unit).
     // trim drops trailing zeros ("5" not "5.0").
@@ -454,6 +468,22 @@ window.PvmtCommon = (function () {
         return roads && roads.current_budget > 0 ? roads.current_budget : 0;
     }
 
+    /**
+     * scopeCohorts is a forecast seed's cohorts for a scope. 'all' is every
+     * jurisdiction's. 'city' is what the city maintains, which for a
+     * resource the city has no city-scope cohorts of is none of it. A city
+     * with no city-scope cohorts at all has only the all-jurisdiction view.
+     * This is the rule forecast.json and scenarios.json are built with (Go:
+     * buildResourceForecast, collectCohortSeeds).
+     * @param {any} seed
+     * @param {string} scope
+     * @returns {any[]}
+     */
+    function scopeCohorts(seed, scope) {
+        const city = (seed && seed.city_cohorts) || [];
+        return scope === 'all' || city.length === 0 ? (seed && seed.cohorts) || [] : city;
+    }
+
 
     /**
      * hexgridReadable reports whether hexgrid.geojson is in the format this
@@ -508,9 +538,13 @@ window.PvmtCommon = (function () {
     }
 
     return {
+        osmStyle: osmStyle,
+        storageGet: storageGet,
+        storageSet: storageSet,
         fmtNum: fmtNum,
         fmtNum1: fmtNum1,
         pct1: pct1,
+        share: share,
         compact: compact,
         fmtMoney: fmtMoney,
         shownPCI: shownPCI,
@@ -536,6 +570,7 @@ window.PvmtCommon = (function () {
         loadWasm: loadWasm,
         roadsForecast: roadsForecast,
         citedBudget: citedBudget,
+        scopeCohorts: scopeCohorts,
         hexgridReadable: hexgridReadable,
         hexScope: hexScope,
     };

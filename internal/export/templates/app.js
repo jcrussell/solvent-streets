@@ -5591,31 +5591,16 @@
             if (activeTab() === 'materials-tab') loadMaterials();
         }
 
-        // cohortType is a seed cohort's resource type, which the export emits on
-        // every CohortSeed so no page has to guess it from
-        // the class name.
-        /** @param {{resource_type: string}} c */
-        function cohortType(c) {
-            return c.resource_type;
-        }
-
         // seedCohortsFor is the seed's cohorts of one resource type for a
-        // scope. 'all' is every jurisdiction's. 'city' is what the city
-        // maintains of that resource, which is none of it when the city has
-        // city-scope cohorts but this resource does not. A city with no
-        // city-scope cohorts at all has only the all-jurisdiction view. This
-        // is the rule forecast.json and scenarios.json are built with (Go:
-        // buildResourceForecast, collectCohortSeeds).
+        // scope (PvmtCommon.scopeCohorts's rule).
         /** @param {string} type @param {string} scope */
         function seedCohortsFor(type, scope) {
-            const of = (/** @type {any[]} */ list) => (list || []).filter(c => cohortType(c) === type);
-            const city = FORECAST_SEED.city_cohorts || [];
-            return of(scope === 'all' || city.length === 0 ? FORECAST_SEED.cohorts : city);
+            return PvmtCommon.scopeCohorts(FORECAST_SEED, scope).filter(c => c.resource_type === type);
         }
 
         // seedTypes is the resource types the seed has cohorts for, in seed order.
         function seedTypes() {
-            return Array.from(new Set((FORECAST_SEED.cohorts || []).concat(FORECAST_SEED.city_cohorts || []).map(cohortType)));
+            return Array.from(new Set((FORECAST_SEED.cohorts || []).concat(FORECAST_SEED.city_cohorts || []).map(c => c.resource_type)));
         }
 
         function activeScopeName() {
@@ -5643,14 +5628,14 @@
         // slider's must say so (renderBudgetSlider).
         function sliderRoadsAreWider() {
             return activeScopeName() === 'all' &&
-                (FORECAST_SEED.city_cohorts || []).some(c => cohortType(c) === 'roads');
+                (FORECAST_SEED.city_cohorts || []).some(c => c.resource_type === 'roads');
         }
 
         // seedHasOtherTypes reports whether this city's seed covers more than
         // the forecast's streets, so scenarios.json's reference set (every
         // resource) must be re-simulated over the streets alone.
         function seedHasOtherTypes() {
-            return scopeSeedCohorts().some(c => !FORECAST_TYPES.includes(cohortType(c)));
+            return scopeSeedCohorts().some(c => !FORECAST_TYPES.includes(c.resource_type));
         }
 
         // referenceCache memoizes the re-simulated reference lines (see
@@ -5701,7 +5686,7 @@
             if (!exported || !wasmReady || !forecastSeedReady) return exported;
             const ref = referenceSettings();
             if (ref.seeded && !seedHasOtherTypes()) return exported;
-            const cohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(cohortType(c)));
+            const cohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
             if (cohorts.length === 0) return exported;
             const input = {
                 area: cohorts.reduce((sum, c) => sum + (c.area || 0), 0),
@@ -5837,7 +5822,7 @@
             // Simulate the streets only (the cohort filter computeLiveSolvency
             // applies for the headline). The bridge reads `area` only when
             // there are no cohorts (a fresh DB).
-            const seedCohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(cohortType(c)));
+            const seedCohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
 
             return {
                 area: area,
@@ -6745,7 +6730,7 @@
             m.cityRoadsSqM = 0;
             if (city.seed && city.seed.cohorts) {
                 city.seed.cohorts.forEach((c) => {
-                    if (cohortType(c) === 'roads') {
+                    if (c.resource_type === 'roads') {
                         m.cohorts[c.classification] = c.area;
                     }
                 });
@@ -6754,15 +6739,10 @@
                 m.cityPct = city.seed.city_maintained_area / city.seed.maintained_area * 100;
             }
 
-            // Blended decay (area-weighted) over the active scope's cohorts:
-            // city_cohorts under the city scope, the all-jurisdiction cohorts
-            // otherwise or when the city has none (seedCohortsFor's rule).
+            // Blended decay (area-weighted) over the active scope's cohorts
+            // (PvmtCommon.scopeCohorts's rule).
             m.blendedDecay = 0;
-            const decayCohorts = city.seed
-                ? ((currentScope === 'city' && city.seed.city_cohorts && city.seed.city_cohorts.length > 0)
-                    ? city.seed.city_cohorts
-                    : city.seed.cohorts)
-                : null;
+            const decayCohorts = city.seed ? PvmtCommon.scopeCohorts(city.seed, currentScope) : null;
             if (decayCohorts) {
                 let totalArea = 0, weightedDecay = 0;
                 decayCohorts.forEach((c) => {

@@ -331,3 +331,20 @@ test('toggle groups keep aria-pressed in step with the active button', async () 
   assert.ok(agree(rows), JSON.stringify(rows));
   assert.equal(play.doc.getElementById('pause-btn').getAttribute('aria-pressed'), 'true');
 });
+
+// One cohort-scope rule for the dashboard and Play: a city with city-scope
+// cohorts is priced on its own even for a resource it maintains none of, and
+// only a city with none at all falls back to every jurisdiction's.
+test('scopeCohorts: city scope falls back only when the city has no cohorts at all', () => {
+  const { win } = load({ page: 'play' });
+  const all = [{ resource_type: 'roads', area: 9 }, { resource_type: 'parking', area: 2 }];
+  const parkingOnly = [{ resource_type: 'parking', area: 1 }];
+  // Array.from: the page's arrays are another realm's, which deepEqual
+  // never matches.
+  const roads = (seed, scope) =>
+    Array.from(win.PvmtCommon.scopeCohorts(seed, scope).filter((c) => c.resource_type === 'roads'), (c) => c.area);
+  assert.deepEqual(roads({ cohorts: all, city_cohorts: parkingOnly }, 'city'), []);
+  assert.deepEqual(roads({ cohorts: all, city_cohorts: parkingOnly }, 'all'), [9]);
+  assert.deepEqual(roads({ cohorts: all }, 'city'), [9]);
+  assert.equal(win.PvmtCommon.scopeCohorts(null, 'city').length, 0);
+});
