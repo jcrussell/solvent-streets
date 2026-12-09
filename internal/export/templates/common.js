@@ -11,61 +11,9 @@ window.PvmtCommon = (function () {
     // Every figure is formatted in one locale, whatever the browser's.
     const LOCALE = 'en-US';
 
-    // Compact money units, largest first: the divisor, its suffix and the
-    // decimals shown at that magnitude.
-    const MONEY_UNITS = [
-        { div: 1e12, suffix: 'T', decimals: 2 },
-        { div: 1e9, suffix: 'B', decimals: 2 },
-        { div: 1e6, suffix: 'M', decimals: 1 },
-        { div: 1e3, suffix: 'K', decimals: 1 },
-    ];
-
     /** @param {number} abs a non-negative whole-dollar amount */
     function wholeDollars(abs) {
         return Math.round(abs).toLocaleString(LOCALE, { maximumFractionDigits: 0 });
-    }
-
-    /**
-     * fmtNum is a figure rounded to a whole number, thousands separated
-     * ("12,346").
-     * @param {number} n
-     * @returns {string}
-     */
-    function fmtNum(n) {
-        return Math.round(n).toLocaleString(LOCALE);
-    }
-
-    /**
-     * fmtNum1 is fmtNum to one decimal place ("12,345.7").
-     * @param {number} n
-     * @returns {string}
-     */
-    function fmtNum1(n) {
-        return n.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    }
-
-    /**
-     * pct1 is a fraction as a percentage to one decimal place (0.1234 is
-     * "12.3%").
-     * @param {number} f
-     * @returns {string}
-     */
-    function pct1(f) {
-        return (f * 100).toFixed(1) + '%';
-    }
-
-    /**
-     * share is a fraction as a whole percentage that never rounds a part to
-     * nothing or to the whole: a share above 0 and below 1% reads "<1%", one
-     * above 99% and below all of it ">99%".
-     * @param {number} f
-     * @returns {string}
-     */
-    function share(f) {
-        const v = 100 * f;
-        if (v > 0 && v < 1) return '<1%';
-        if (v > 99 && v < 100) return '>99%';
-        return Math.round(v) + '%';
     }
 
     // The compact scales, each unit largest first: the divisor, its suffix
@@ -108,16 +56,24 @@ window.PvmtCommon = (function () {
      * @param {'count' | 'money'} [scale]
      * @returns {string}
      */
-    function compactDollars(abs) {
-        for (let i = 0; i < MONEY_UNITS.length; i++) {
-            const u = MONEY_UNITS[i];
-            const lower = MONEY_UNITS[i + 1];
-            const lowerRoundsUp = lower
-                ? Number((abs / lower.div).toFixed(lower.decimals)) >= 1000
-                : Math.round(abs) >= 1000;
-            if (abs >= u.div || lowerRoundsUp) return (abs / u.div).toFixed(u.decimals) + u.suffix;
+    function compact(n, scale) {
+        const { trim, units } = COMPACT_SCALES[scale || 'count'];
+        const abs = Math.abs(n);
+        /** @param {CompactUnit} u */
+        const shown = (u) => {
+            const x = abs / u.div;
+            const d = u.decimals(x);
+            if (!trim) return x.toFixed(d);
+            const pow = Math.pow(10, d);
+            return String(Math.round(x * pow) / pow);
+        };
+        let i = 0;
+        for (; i < units.length - 1; i++) {
+            if (abs >= units[i].div || Number(shown(units[i + 1])) >= 1000) break;
         }
-        return wholeDollars(abs);
+        const body = shown(units[i]);
+        // A small negative that rounds to zero is not "-0".
+        return (n < 0 && Number(body) !== 0 ? '-' : '') + body + units[i].suffix;
     }
 
     /**
@@ -133,7 +89,7 @@ window.PvmtCommon = (function () {
     function fmtMoney(n, opts) {
         if (n == null || !Number.isFinite(n)) return '$0';
         const abs = Math.abs(n);
-        const body = opts && opts.full ? wholeDollars(abs) : compactDollars(abs);
+        const body = opts && opts.full ? wholeDollars(abs) : compact(abs, 'money');
         // A small negative that rounds to zero is not "-$0".
         const negative = n < 0 && body !== '0';
         return (negative ? '-' : '') + '$' + body;
@@ -523,13 +479,6 @@ window.PvmtCommon = (function () {
     }
 
     return {
-        osmStyle: osmStyle,
-        storageGet: storageGet,
-        storageSet: storageSet,
-        fmtNum: fmtNum,
-        fmtNum1: fmtNum1,
-        pct1: pct1,
-        share: share,
         compact: compact,
         fmtMoney: fmtMoney,
         shownPCI: shownPCI,

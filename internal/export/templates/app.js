@@ -1,10 +1,9 @@
         // Config injected by the template as window.PVMT_CONFIG (see
         // TemplateData.IndexConfigJSON in internal/export/meta.go).
         const PVMT_CONFIG = window.PVMT_CONFIG;
-        // Number and money formatting, the error banner and the JSON fetch
-        // wrapper are the shared ones from common.js, which the page loads
-        // before this script.
-        const { fmtNum, fmtNum1, pct1, share, compact, fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
+        // Money formatting, the error banner and the JSON fetch wrapper are the
+        // shared ones from common.js, which the page loads before this script.
+        const { compact, fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
 
         // Multi-city data prefix
         const { cityPrefix, slugOfPrefix } = PvmtCommon;
@@ -3079,28 +3078,16 @@
             return perSqM / toAreaVeryLarge(1);
         }
 
-        // compactNum renders a legend edge in at most ~3 characters of digits:
-        // 500, 5.4K, 22K, 1.2M. Band edges are fixed metric values, so after
-        // a unit conversion they are rarely round; full precision
-        // ("5,382 sq ft") made legends wider than the map.
-        function compactNum(v) {
-            const a = Math.abs(v);
-            const two = x => (Math.abs(x) < 10 ? String(Math.round(x * 10) / 10) : String(Math.round(x)));
-            if (a >= 1e6) return two(v / 1e6) + 'M';
-            if (a >= 1e3) return two(v / 1e3) + 'K';
-            return two(v);
-        }
-
         // fmtLegend renders a legend edge: compact counts and areas (area in
         // the viewer's unit, the unit itself only where withUnit asks so a row
         // of ranges names it once), everything else as fmtMetric does.
         /** @param {number} v @param {string} format @param {boolean} withUnit */
         function fmtLegend(v, format, withUnit) {
             if (format === 'area') {
-                return compactNum(toAreaBase(v)) + (withUnit ? ' ' + areaUnit() : '');
+                return compact(toAreaBase(v)) + (withUnit ? ' ' + areaUnit() : '');
             }
             if (format === 'density') {
-                return compactNum(densityInUnit(v)) + (withUnit ? ' / ' + areaVeryLargeUnit() : '');
+                return compact(densityInUnit(v)) + (withUnit ? ' / ' + areaVeryLargeUnit() : '');
             }
             // A width edge is a round number of meters; in feet it is rounded
             // to the whole foot, so a row of ranges reads "20–26", not
@@ -3111,10 +3098,10 @@
             }
             // A dollar edge is compacted like the count and area edges, so a
             // row of ranges stays narrow ("$2.5K–$5K").
-            if (format === 'usd') return '$' + compactNum(v);
+            if (format === 'usd') return '$' + compact(v);
             // A count reads in whole units: an apportioned 6.3 housing
             // units is "6", not "6.3"; large counts still compact ("1.2K").
-            if (format === 'int') return Math.abs(v) < 1000 ? Math.round(v).toLocaleString('en-US') : compactNum(v);
+            if (format === 'int') return Math.abs(v) < 1000 ? Math.round(v).toLocaleString('en-US') : compact(v);
             return fmtMetric(v, format);
         }
 

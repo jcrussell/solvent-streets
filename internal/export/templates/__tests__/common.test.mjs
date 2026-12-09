@@ -57,6 +57,37 @@ test('fmtMoney full: whole dollars with en-US separators at any size', () => {
   assert.equal(full(0), '$0');
 });
 
+// A legend edge just under a unit boundary rounds into the next unit, as a
+// dollar amount does: 999,960 is "1M", never "1000K".
+test('compact rolls over at a unit boundary, on both pages', () => {
+  const cases = [
+    [0, '0'],
+    [5.44, '5.4'],
+    [500, '500'],
+    [999.96, '1K'],
+    [5_382, '5.4K'],
+    [22_400, '22K'],
+    [999_499, '999K'],
+    [999_960, '1M'],
+    [1_234_567, '1.2M'],
+    [-5_382, '-5.4K'],
+    [-0.01, '0'],
+  ];
+  for (const page of PAGES) {
+    const { win } = load({ page });
+    for (const [n, want] of cases) {
+      assert.equal(win.PvmtCommon.compact(n), want, page + ': compact(' + n + ')');
+    }
+    assert.equal(win.PvmtCommon.compact(999_960, 'money'), '1.0M', page);
+  }
+});
+
+test('the index legend shows an edge just under a million as 1M', () => {
+  const { win } = load();
+  assert.equal(win.fmtLegend(999_960, 'int', false), '1M');
+  assert.equal(win.fmtLegend(999_960, 'usd', false), '$1M');
+});
+
 // The complaint behind the shared formatter: the same hold-steady budget read
 // "$12.3M" on Financials and "$12.35M" on Play.
 test('the hold-steady budget reads the same on Financials and on Play', async () => {
