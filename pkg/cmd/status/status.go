@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/coherence"
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -672,7 +671,7 @@ func printSnapshotHistory(ios *iostreams.IOStreams, snapshots []db.SnapshotCity,
 		if len(marks) > 0 {
 			mark = "  (" + strings.Join(marks, ", ") + ")"
 		}
-		fmt.Fprintf(ios.Out, "  %s  %s  (%s)  %d parts  %s%s\n", s.Name, s.CreatedAt.Format(time.RFC3339),
+		fmt.Fprintf(ios.Out, "  %s  %s  (%s)  %d parts  %s%s\n", s.Name, iostreams.Timestamp(s.CreatedAt),
 			iostreams.RelativeTime(s.CreatedAt), len(s.Parts), s.ConfigHash, mark)
 	}
 	if len(snapshots) > 5 {
