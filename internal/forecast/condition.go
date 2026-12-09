@@ -50,8 +50,8 @@ const (
 // spreads the bands again. That is why it is unexported — callers outside this
 // package build cohorts through SpreadCohorts or CohortsFromInputs, which apply
 // it exactly once, and collapse the per-band summaries with CollapseBands. It is
-// NOT applied inside Simulate or BuildCohorts, which several tests rely on
-// leaving cohorts un-expanded.
+// NOT applied inside Simulate, which several tests rely on leaving cohorts
+// un-expanded.
 func applyConditionSpread(cohorts []Cohort) []Cohort {
 	if len(cohorts) == 0 {
 		return cohorts

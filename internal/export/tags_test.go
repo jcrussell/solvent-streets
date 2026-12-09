@@ -423,3 +423,18 @@ func TestConfigJSON_EmitsTagDimensions(t *testing.T) {
 		t.Errorf("empty payload should carry tag_dimensions:[], got %s", js)
 	}
 }
+
+// GroupCitiesByTag (test helper) groups cities by their DEFAULT-dimension tags, the same
+// grouping GroupCitiesByDimension gives the default dimension: non-empty tags first, sorted ascending by label, with cities sorted
+// ascending by name within each group. A city with multiple tags appears in
+// every matching group (multi-membership). Cities with no default-dimension tag
+// are collected into a final group (Tag == "") rendered as ungrouped ("Other")
+// options. Tags in other dimensions ("state:CA") are ignored here; see
+// GroupCitiesByDimension for the per-dimension view. The input slice is not
+// mutated. Returns nil when cities is empty.
+func GroupCitiesByTag(cities []CityInfo) []CityGroup {
+	if len(cities) == 0 {
+		return nil
+	}
+	return groupCitiesInDimension(cities, config.DefaultTagDimension)
+}

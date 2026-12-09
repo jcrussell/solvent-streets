@@ -198,14 +198,6 @@ type DisplayConfig struct {
 	Units string `toml:"units"` // "metric" or "imperial" (default: "imperial")
 }
 
-// MinHexArea returns the effective top-level heatmap sliver threshold in
-// square meters: the configured value if positive, else DefaultMinHexArea.
-// Per-city callers want ResolvedMinHexArea.
-func (c *Config) MinHexArea() float64 {
-	v, _ := c.resolveMinHexArea()
-	return v
-}
-
 // ResolvedMinHexArea returns the heatmap sliver threshold for a city:
 // per-city override if set, else the top-level resolution. Mirrors
 // ResolvedHexEdge, to which it is coupled — the threshold is an area in the
@@ -515,18 +507,10 @@ type GridConfig struct {
 	// MinHexArea drops boundary-sliver hexes, in square meters, from the map,
 	// the stats and the play board (see DefaultMinHexArea). It sits beside
 	// HexEdgeM because the two are coupled: a threshold above a full hex's
-	// area drops every hex. Resolve via Config.MinHexArea(); a zero or unset
+	// area drops every hex. Resolve via Config.ResolvedMinHexArea; a zero or unset
 	// value falls back to the default, which is what most cities want.
 	// Negative values are rejected at config load.
 	MinHexArea float64 `toml:"min_hex_area"`
-}
-
-// HexEdge returns the top-level grid hex-edge length in meters.
-// Precedence: PVMT_HEX_EDGE_M env > Grid.HexEdgeM file > DefaultHexEdgeM.
-// An env value parseHexEdgeEnv refuses is ignored; EnvProblems reports it.
-func (c *Config) HexEdge() float64 {
-	v, _ := c.resolveHexEdge()
-	return v
 }
 
 // ResolvedHexEdge returns the hex edge for a city: per-city override if
@@ -864,7 +848,7 @@ func FindAndLoad(dir string) (*Config, error) {
 // Validate rejects a parsed Config that violates a shape invariant before
 // any consumer trusts its values. Errors are joined under ErrInvalidConfig
 // so the cmdutil boundary can wrap them in FlagError (exit code 2).
-// Note: hex-edge values of 0 are explicitly allowed; HexEdge() falls back
+// Note: hex-edge values of 0 are explicitly allowed; ResolvedHexEdge falls back
 // to DefaultHexEdgeM. Only negative values are rejected.
 func (c *Config) Validate() error {
 	return c.validate(true)
@@ -907,7 +891,7 @@ func (c *Config) validate(requireCities bool) error {
 	// grid can silently blank a metro that flattened a fine hex edge —
 	// greater-boston's 60 m Cambridge grid has ~9.4k m² hexes, and
 	// filterHexSlivers drops every one of them under a 20k parent threshold
-	// with no error from BuildHexGeoJSON. [display] and [export] carry no
+	// with no error from BuildHexGeoJSONOn. [display] and [export] carry no
 	// per-city layer and stay legal in an including file (examples/all relies
 	// on them).
 	//

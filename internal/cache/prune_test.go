@@ -493,13 +493,13 @@ func TestPrune_SweepsRealWriteFileResidue(t *testing.T) {
 // into "anything with .tmp- in it".
 func TestIsTempFile_RejectsForeignNames(t *testing.T) {
 	cases := map[string]bool{
-		key(1) + ".json.tmp-12345": true,
-		key(1) + ".meta.tmp-1":     true,
-		key(1) + ".json.tmp-":      false, // no random part
-		key(1) + ".json.tmp-abc":   false, // CreateTemp only emits digits
-		key(1) + bodyExt:           false, // a real entry half
-		"notes.tmp-12345":          false, // not an entry base
-		"short.json.tmp-12345":     false, // base is not a cache key
+		key(1) + bodyExt + ".tmp-12345":  true,
+		key(1) + ".meta.tmp-1":           true,
+		key(1) + bodyExt + ".tmp-":       false, // no random part
+		key(1) + bodyExt + ".tmp-abc":    false, // CreateTemp only emits digits
+		key(1) + bodyExt:                 false, // a real entry half
+		"notes.tmp-12345":                false, // not an entry base
+		"short" + bodyExt + ".tmp-12345": false, // base is not a cache key
 	}
 	for name, want := range cases {
 		if got := isTempFile(name); got != want {
@@ -774,34 +774,6 @@ func TestParseSize(t *testing.T) {
 				t.Errorf("ParseSize(%q) = %d, want %d", tc.in, got, tc.want)
 			}
 		})
-	}
-}
-
-// TestPrune_SweepsLegacyUncompressedBodies pins the upgrade half:
-// A pre-v0.5.0 <key>.json body is never read again, so
-// prune reclaims it (past the in-flight grace window) instead of skipping it
-// as a file it does not recognize, and leaves the gzip entry beside it alone.
-func TestPrune_SweepsLegacyUncompressedBodies(t *testing.T) {
-	dir := t.TempDir()
-	body, meta := writeEntry(t, dir, key(1), 100, time.Hour)
-	legacy := filepath.Join(dir, key(1)+legacyBodyExt)
-	writeFileAged(t, legacy, 300, 48*time.Hour)
-	legacyTemp := leftoverTempFile(t, dir, key(2)+legacyBodyExt, time.Hour)
-
-	report, err := Prune(context.Background(), dir, PruneOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []string{legacy, legacyTemp} {
-		if exists(t, p) {
-			t.Errorf("%s survived; legacy uncompressed files must be swept", filepath.Base(p))
-		}
-	}
-	if !exists(t, body) || !exists(t, meta) {
-		t.Error("the gzip entry sharing the legacy body's key was removed")
-	}
-	if report.OrphansRemoved != 2 || report.Skipped != 0 {
-		t.Errorf("OrphansRemoved=%d Skipped=%d; want 2/0", report.OrphansRemoved, report.Skipped)
 	}
 }
 

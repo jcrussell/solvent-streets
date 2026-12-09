@@ -1,14 +1,12 @@
-// Package prompt defines the narrow Prompter interface that destructive or
-// otherwise-interactive commands depend on. The interface is intentionally small (five methods) so swapping the live
-// implementation touches one file rather than every caller. The live impl
-// (live.go) is backed by charm.land/huh/v2, which shares the repo's
-// charm.land bubbletea/v2 dependency tree (huh v1.x would fork it onto
+// Package prompt defines the narrow Prompter interface that destructive
+// commands depend on to confirm. It holds only what a command calls today
+// (Confirm); add a method with its first caller. The live impl (live.go)
+// is backed by charm.land/huh/v2, which shares the repo's charm.land
+// bubbletea/v2 dependency tree (huh v1.x would fork it onto
 // github.com/charmbracelet). Consequences of the huh form that callers
 // accept: stdin EOF mid-prompt does not surface io.EOF (the form blocks
-// until ctx cancellation); the answered prompt is cleared from scrollback
-// when the form quits; and Input prefills the default as editable text
-// (typed input edits it rather than replacing it, and clearing the field
-// submits "").
+// until ctx cancellation), and the answered prompt is cleared from
+// scrollback when the form quits.
 package prompt
 
 import (
@@ -37,8 +35,4 @@ var ErrAborted = errors.New("prompt aborted")
 // caller sees ctx.Err() immediately.
 type Prompter interface {
 	Confirm(ctx context.Context, msg string, def bool) (bool, error)
-	Input(ctx context.Context, msg, def string) (string, error)
-	Password(ctx context.Context, msg string) (string, error)
-	Select(ctx context.Context, msg string, options []string) (int, error)
-	MultiSelect(ctx context.Context, msg string, options []string) ([]int, error)
 }

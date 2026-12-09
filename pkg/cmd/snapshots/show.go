@@ -107,7 +107,7 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
-	snap, err := lookupSnapshot(ctx, root, opts.Name)
+	snap, err := cmdutil.LookupSnapshot(ctx, root, opts.Name)
 	if err != nil {
 		return err
 	}

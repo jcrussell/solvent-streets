@@ -60,8 +60,8 @@ func fixtureStore(saved *[]db.HexMetric, commits *[]map[string]int64) *dbtest.Mo
 			return &db.Run{ID: next, Producer: producer, ConfigHash: hash}, nil
 		},
 		SaveHexMetricsFunc: func(_ context.Context, runID int64, rows []db.HexMetric) error {
-			if runs[runID] != Producer("fire") {
-				return fmt.Errorf("metrics saved under run %d (%q), want a %q run", runID, runs[runID], Producer("fire"))
+			if runs[runID] != db.ServiceProducer("fire") {
+				return fmt.Errorf("metrics saved under run %d (%q), want a %q run", runID, runs[runID], db.ServiceProducer("fire"))
 			}
 			for _, r := range rows {
 				r.RunID = runID
@@ -84,7 +84,7 @@ func fixtureStore(saved *[]db.HexMetric, commits *[]map[string]int64) *dbtest.Mo
 // committedOnlyFire reports whether commits is exactly one snapshot that
 // swaps in only the fire part, filled by runID.
 func committedOnlyFire(commits []map[string]int64, runID int64) bool {
-	return len(commits) == 1 && len(commits[0]) == 1 && commits[0][Producer("fire")] == runID
+	return len(commits) == 1 && len(commits[0]) == 1 && commits[0][db.ServiceProducer("fire")] == runID
 }
 
 func testFactory(store db.Store) *cmdutil.Factory {
@@ -130,7 +130,7 @@ func TestServicesCompute_StoresFireMetric(t *testing.T) {
 		t.Errorf("expected a spread of response times along the road, got min=max=%v", minV)
 	}
 	if !committedOnlyFire(commits, saved[0].RunID) {
-		t.Errorf("commits = %v, want one snapshot swapping in only %s = run %d", commits, Producer("fire"), saved[0].RunID)
+		t.Errorf("commits = %v, want one snapshot swapping in only %s = run %d", commits, db.ServiceProducer("fire"), saved[0].RunID)
 	}
 }
 
@@ -171,7 +171,7 @@ func TestServicesCompute_NoFacilitiesIsNoResults(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), cmdutil.ErrNoResults.Error()) {
 		t.Fatalf("expected ErrNoResults, got %v", err)
 	}
-	if len(commits) != 1 || len(commits[0]) != 1 || commits[0][Producer("fire")] != 0 {
+	if len(commits) != 1 || len(commits[0]) != 1 || commits[0][db.ServiceProducer("fire")] != 0 {
 		t.Errorf("commits = %v, want one dropping the fire part (service:fire: 0)", commits)
 	}
 	if len(saved) != 0 {
@@ -478,8 +478,8 @@ func TestServicesCompute_FreezesFacilitiesAndTurnout(t *testing.T) {
 			turnout = append(turnout, m)
 		}
 	}
-	if len(turnout) != 1 || turnout[0].Subject != Producer("fire") || turnout[0].Value != 200 || turnout[0].RunID != facilityRun {
-		t.Errorf("turnout rows = %+v, want one 200 s row for %s under run %d", turnout, Producer("fire"), facilityRun)
+	if len(turnout) != 1 || turnout[0].Subject != db.ServiceProducer("fire") || turnout[0].Value != 200 || turnout[0].RunID != facilityRun {
+		t.Errorf("turnout rows = %+v, want one 200 s row for %s under run %d", turnout, db.ServiceProducer("fire"), facilityRun)
 	}
 }
 

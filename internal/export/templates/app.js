@@ -2202,8 +2202,7 @@
                     if (cs[t] && cs[t].area > 0) total += cs[t].year1_need || 0;
                     continue;
                 }
-                const field = DERIVE_PROPS[prop];
-                for (const f of byType[t] || []) total += f.properties[field] || 0;
+                for (const f of byType[t] || []) total += f.properties[prop] || 0;
             }
             return total;
         }
@@ -2791,9 +2790,6 @@
             if (Object.hasOwn(hexMetrics, key)) return hexMetrics[key];
             return null;
         }
-        // DERIVE_PROPS maps a derivation's per-resource property onto the
-        // blended hex record buildBlendedHexFC accumulates.
-        const DERIVE_PROPS = { share: 'share', area: 'area', spaces: 'spaces', year1_need: 'year1_need' };
         // derivedInputPresent reports whether this city has data for a derived
         // metric's per-resource property: a coloring with nothing to show (no
         // parking spaces, no forecast cost) is not offered rather than
@@ -2844,7 +2840,7 @@
                 const v = m.values ? m.values[hid] : undefined;
                 return v == null ? null : v;
             }
-            const num = data[DERIVE_PROPS[m.derive.prop]] || 0;
+            const num = data[m.derive.prop] || 0;
             return m.derive.max ? Math.min(num, m.derive.max) : num;
         }
         function hexFillColor() {
@@ -3288,7 +3284,7 @@
                 for (const r of d > 0 ? PER_RESIDENT : []) {
                     if (!derivedInputPresent(r.prop)) continue;
                     let num = 0;
-                    for (const hid of inRegion) if (paved[hid]) num += paved[hid][DERIVE_PROPS[r.prop]] || 0;
+                    for (const hid of inRegion) if (paved[hid]) num += paved[hid][r.prop] || 0;
                     ratios += statRow(esc(r.label), fmtMetric(num / d, r.format));
                 }
                 if (ratios) html += '<div class="stat-card metric-card ratio-card"><h3>Per resident (region)</h3>' + ratios + '</div>';

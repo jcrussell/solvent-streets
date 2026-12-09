@@ -741,40 +741,8 @@ func TestCachingTransport_BodiesAreGzipped(t *testing.T) {
 	if raw, _ := io.ReadAll(zr); string(raw) != payload {
 		t.Errorf("decompressed body file = %q; want %q", raw, payload)
 	}
-	if _, err := os.Stat(filepath.Join(dir, k+legacyBodyExt)); !os.IsNotExist(err) {
-		t.Errorf("an uncompressed %s body was written beside the gzip one", legacyBodyExt)
-	}
 	if got := getBody(t, client, srv.URL+"/x"); got != payload {
 		t.Errorf("hit body = %q; want %q", got, payload)
-	}
-}
-
-// TestCachingTransport_LegacyBodyIsAMiss pins the dropped compatibility path:
-// a pre-v0.5.0 uncompressed <key>.json beside a valid meta is never served;
-// the key re-fetches and is rewritten in the gzip format.
-func TestCachingTransport_LegacyBodyIsAMiss(t *testing.T) {
-	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls++
-		_, _ = w.Write([]byte(`fresh`))
-	}))
-	t.Cleanup(srv.Close)
-	dir := t.TempDir()
-	ct := NewTransport(http.DefaultTransport, dir, time.Hour)
-	k := cacheKey(http.MethodGet, srv.URL+"/x", nil)
-	ct.writeCacheMeta(filepath.Join(dir, k+metaExt), entryMeta{StatusCode: http.StatusOK, Timestamp: time.Now(), URL: srv.URL + "/x"})
-	if err := os.WriteFile(filepath.Join(dir, k+legacyBodyExt), []byte(`stale legacy`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := getBody(t, &http.Client{Transport: ct}, srv.URL+"/x"); got != "fresh" {
-		t.Errorf("body = %q; want the upstream response, not the legacy entry", got)
-	}
-	if calls != 1 {
-		t.Errorf("upstream calls = %d; want 1 (a legacy entry is a miss)", calls)
-	}
-	if _, err := os.Stat(filepath.Join(dir, k+bodyExt)); err != nil {
-		t.Errorf("the re-fetch was not written as %s: %v", bodyExt, err)
 	}
 }
 

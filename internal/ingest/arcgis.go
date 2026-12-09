@@ -480,8 +480,8 @@ func (q *ArcGISQuery) confirmRepeatedPageIsComplete(ctx context.Context, client 
 // repeatedPageOutcome decides what a repeated page actually means, once the
 // layer's maxRecordCount is known.
 //
-// classifyArcGISPage cannot make this call on its own: `parsed > 0 &&
-// newUnique == 0` with no exceededTransferLimit is produced by TWO different
+// classifyArcGISPage cannot make this call on its own: `rawCount > 0 &&
+// newRaw == 0` with no exceededTransferLimit is produced by TWO different
 // servers, which must not be treated alike.
 //
 //   - (a) An offset-ignoring server whose layer genuinely fits in one response.
@@ -726,27 +726,6 @@ func arcgisErrorMessageFromEnvelope(e *arcgisErrorEnvelope) (string, bool) {
 		msg = fmt.Sprintf("%s (%s)", msg, e.Details[0])
 	}
 	return fmt.Sprintf("code %d: %s", e.Code, msg), true
-}
-
-// arcgisErrorMessage is the byte-level entry point retained for tests; it parses
-// then delegates to arcgisErrorMessageFromPage. A parse failure returns ok=false.
-func arcgisErrorMessage(body []byte) (string, bool) {
-	page, err := parseArcGISPage(body)
-	if err != nil {
-		return "", false
-	}
-	return arcgisErrorMessageFromPage(page)
-}
-
-// parseArcGISGeoJSON is the byte-level entry point retained for tests: one
-// page parsed with the default id field and mapped through the roads adapter.
-func parseArcGISGeoJSON(data []byte, resourceType resource.Type, baseIndex int) ([]db.Feature, int, error) {
-	page, err := parseArcGISPage(data)
-	if err != nil {
-		return nil, 0, err
-	}
-	rows, rawIDs := rowsFromArcGISPage(context.Background(), page, defaultOIDField, resource.SourceArcGIS, baseIndex)
-	return roadFeaturesFromRows(rows, resourceType), len(rawIDs), nil
 }
 
 // rowsFromArcGISPage builds rows from an already-parsed page, skipping rows

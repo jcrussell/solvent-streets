@@ -325,7 +325,7 @@ func TestParseWaterResponse_DropsRelationContainingLandProbe(t *testing.T) {
 // a probe that lies inside the polygon's OUTER ring but inside a
 // hole is geometrically NOT in the water polygon (the hole is a
 // non-water island), so the polygon must NOT be dropped. This pins
-// countPolygonLandProbeHits's hole exclusion.
+// landProbeIndex.PolygonHits's hole exclusion.
 func TestParseWaterResponse_RelationHoleContainingProbeKeepsPolygon(t *testing.T) {
 	// Outer at (0..10, 0..10) with a hole at (4..6, 4..6).
 	body := `{"elements":[{

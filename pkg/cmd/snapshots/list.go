@@ -62,10 +62,9 @@ func NewCmdList(f *cmdutil.Factory, runF func(context.Context, *ListOptions) err
 	}
 
 	cmd := &cobra.Command{
-		Use:     "list",
-		Aliases: []string{"ls"},
-		Args:    cobra.NoArgs,
-		Short:   "List snapshots",
+		Use:   "list",
+		Args:  cobra.NoArgs,
+		Short: "List snapshots",
 		Long: `List snapshots, newest first: each one's name, when it was created, how
 many cities it covers, and the compute epoch of the pvmt that created it.
 With --city, only the snapshots that cover that city.

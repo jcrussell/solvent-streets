@@ -93,7 +93,7 @@ func (w *calibrationWarnings) render(baseDir string) []string {
 }
 
 // relTo renders path relative to baseDir, falling back to the absolute path
-// when no relative form exists (different volumes on Windows).
+// when no relative form exists (one of the two is relative, the other not).
 func relTo(baseDir, path string) string {
 	if r, err := filepath.Rel(baseDir, path); err == nil {
 		return r

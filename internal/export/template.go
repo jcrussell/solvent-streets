@@ -118,11 +118,6 @@ func (r repoLinks) rewrite(link *ast.Link) {
 	link.SetAttributeString("rel", "noopener")
 }
 
-// TemplateFS returns the embedded template filesystem for use by the server.
-func TemplateFS() fs.ReadFileFS {
-	return templatesFS
-}
-
 // ParseIndexTemplate returns the parsed template tree for the index page,
 // including the about, theme, selectors and common partials that
 // index.html.tmpl references via {{template ...}}. Shared between the static exporter and the

@@ -610,21 +610,6 @@ func dimensionLabel(name string) string {
 	return strings.ToUpper(name[:1]) + name[1:]
 }
 
-// GroupCitiesByTag groups cities by their DEFAULT-dimension tags, the same
-// grouping GroupCitiesByDimension gives the default dimension: non-empty tags first, sorted ascending by label, with cities sorted
-// ascending by name within each group. A city with multiple tags appears in
-// every matching group (multi-membership). Cities with no default-dimension tag
-// are collected into a final group (Tag == "") rendered as ungrouped ("Other")
-// options. Tags in other dimensions ("state:CA") are ignored here; see
-// GroupCitiesByDimension for the per-dimension view. The input slice is not
-// mutated. Returns nil when cities is empty.
-func GroupCitiesByTag(cities []CityInfo) []CityGroup {
-	if len(cities) == 0 {
-		return nil
-	}
-	return groupCitiesInDimension(cities, config.DefaultTagDimension)
-}
-
 // groupCitiesInDimension groups cities by their tags in one dimension. Only
 // the default dimension collects an untagged group (last); for any other
 // dimension a city with no tag there is omitted.
@@ -700,18 +685,14 @@ func tagLess(dim, x, y string) bool {
 	return x < y
 }
 
-// BuildMeta builds metadata JSON for a city entry. snapshotID is the pinned
+// BuildMetaOn builds metadata JSON for a city entry over grid, the city's
+// DrawnGrid, which an export and the live server share with hexgrid.geojson
+// and hex-metrics.json. snapshotID is the pinned
 // snapshot the entry's Store was scoped to (<= 0: whatever the Store reads).
 // SnapshotDate is the date of the data, not today: the snapshot's created_at,
 // or for a latest compute its newest run's computed_at — a time-travel view of
 // a months-old snapshot must show when it was computed, not the render date
 // (which would freeze at first-request date in the lifetime cache).
-func BuildMeta(ctx context.Context, entry CityEntry, snapshotID int64) (MetaJSON, error) {
-	return BuildMetaOn(ctx, entry, snapshotID, NewDrawnGrid(ctx, entry, nil))
-}
-
-// BuildMetaOn is BuildMeta over grid, the city's DrawnGrid, which an export
-// and the live server share with hexgrid.geojson and hex-metrics.json.
 func BuildMetaOn(ctx context.Context, entry CityEntry, snapshotID int64, grid *DrawnGrid) (MetaJSON, error) {
 	bbox, lon, lat, err := entry.BBoxAndCenter(ctx)
 	if err != nil {

@@ -86,8 +86,7 @@ func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLa
 	}
 	// The fields are matched to ArcGIS's own names (error, features,
 	// exceededTransferLimit, attributes.Name, geometry.rings) by
-	// encoding/json's case-insensitive match; they carry no tags because a
-	// json tag in this repository names a key of pvmt's own output.
+	// encoding/json's case-insensitive match.
 	var answer struct {
 		Error *struct {
 			Message string

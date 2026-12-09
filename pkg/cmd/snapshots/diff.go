@@ -183,11 +183,11 @@ func runDiff(ctx context.Context, opts *DiffOptions) error {
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
 	}
-	a, err := lookupSnapshot(ctx, root, opts.A)
+	a, err := cmdutil.LookupSnapshot(ctx, root, opts.A)
 	if err != nil {
 		return err
 	}
-	b, err := lookupSnapshot(ctx, root, opts.B)
+	b, err := cmdutil.LookupSnapshot(ctx, root, opts.B)
 	if err != nil {
 		return err
 	}

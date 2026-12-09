@@ -328,15 +328,3 @@ func TestRunCreate_RealStore(t *testing.T) {
 		t.Errorf("after a settings change: (%q, %v), want the nothing-computed refusal with the stale-settings hint", out, err)
 	}
 }
-
-// TestSnapshots_VerbAliases: ls and rm still reach list and delete.
-func TestSnapshots_VerbAliases(t *testing.T) {
-	ios, _, _, _ := iostreams.Test()
-	group := NewCmdSnapshots(&cmdutil.Factory{IOStreams: ios})
-	for alias, want := range map[string]string{"ls": "list", "rm": "delete"} {
-		cmd, _, err := group.Find([]string{alias})
-		if err != nil || cmd.Name() != want {
-			t.Errorf("snapshots %s resolves to %v (%v), want %s", alias, cmd, err, want)
-		}
-	}
-}

@@ -12,7 +12,7 @@ func TestStitchRingsBidi_SnapsNearClosedGap(t *testing.T) {
 		{id: 1, coords: [][2]float64{{0, 0}, {1, 0}, {1, 1}, {0, 1}, {0, 0.0005}}},
 	}
 
-	// Exact closure (closeTol=0) drops the ring.
+	// Exact closure (stitchRings) drops the ring.
 	if rings, dropped := stitchRings(ways); len(rings) != 0 || len(dropped) != 1 {
 		t.Fatalf("exact: expected 0 rings / 1 dropped, got %d rings / %v dropped", len(rings), dropped)
 	}

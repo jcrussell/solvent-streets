@@ -240,7 +240,7 @@ func TestHexEdge_Precedence(t *testing.T) {
 	t.Run("env beats file", func(t *testing.T) {
 		t.Setenv("PVMT_HEX_EDGE_M", "250")
 		cfg := &Config{Grid: GridConfig{HexEdgeM: 100}}
-		if got := cfg.HexEdge(); got != 250 {
+		if got := cfg.ResolvedHexEdge(nil); got != 250 {
 			t.Errorf("HexEdge() = %v, want 250", got)
 		}
 	})
@@ -248,7 +248,7 @@ func TestHexEdge_Precedence(t *testing.T) {
 		os.Unsetenv("PVMT_HEX_EDGE_M")
 		t.Cleanup(func() { os.Unsetenv("PVMT_HEX_EDGE_M") })
 		cfg := &Config{Grid: GridConfig{HexEdgeM: 75}}
-		if got := cfg.HexEdge(); got != 75 {
+		if got := cfg.ResolvedHexEdge(nil); got != 75 {
 			t.Errorf("HexEdge() = %v, want 75", got)
 		}
 	})
@@ -256,21 +256,21 @@ func TestHexEdge_Precedence(t *testing.T) {
 		os.Unsetenv("PVMT_HEX_EDGE_M")
 		t.Cleanup(func() { os.Unsetenv("PVMT_HEX_EDGE_M") })
 		cfg := &Config{}
-		if got := cfg.HexEdge(); got != DefaultHexEdgeM {
+		if got := cfg.ResolvedHexEdge(nil); got != DefaultHexEdgeM {
 			t.Errorf("HexEdge() = %v, want %v", got, DefaultHexEdgeM)
 		}
 	})
 	t.Run("unparseable env falls through to file", func(t *testing.T) {
 		t.Setenv("PVMT_HEX_EDGE_M", "not-a-number")
 		cfg := &Config{Grid: GridConfig{HexEdgeM: 75}}
-		if got := cfg.HexEdge(); got != 75 {
+		if got := cfg.ResolvedHexEdge(nil); got != 75 {
 			t.Errorf("HexEdge() = %v, want 75", got)
 		}
 	})
 	t.Run("non-positive env falls through to file", func(t *testing.T) {
 		t.Setenv("PVMT_HEX_EDGE_M", "-5")
 		cfg := &Config{Grid: GridConfig{HexEdgeM: 75}}
-		if got := cfg.HexEdge(); got != 75 {
+		if got := cfg.ResolvedHexEdge(nil); got != 75 {
 			t.Errorf("HexEdge() = %v, want 75", got)
 		}
 	})

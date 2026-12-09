@@ -162,8 +162,6 @@ func NewCmdCompute(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 	}
 
 	cmd.Flags().BoolVar(&opts.MaintainedOnly, "maintained-only", false, "Print only the city-maintained results (--json still includes every jurisdiction)")
-	cmd.Flags().BoolVar(&opts.MaintainedOnly, "city-only", false, "Print only the city-maintained results")
-	_ = cmd.Flags().MarkDeprecated("city-only", "use --maintained-only")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields)
 
 	return cmd

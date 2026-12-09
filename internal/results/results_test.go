@@ -148,7 +148,7 @@ func TestPivot_NewerRunWins(t *testing.T) {
 		}
 		return int(a.RunID - b.RunID)
 	})
-	totals, cohorts := Pivot(rows)
+	totals, cohorts := pivot(rows)
 	if got := totals[roads]; got.Area != 200 || got.RunID != 2 {
 		t.Errorf("totals = %+v, want run 2's 200", got)
 	}

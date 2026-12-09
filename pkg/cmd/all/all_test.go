@@ -281,7 +281,7 @@ func TestAllIngest_BoundaryFailureSkipsCity(t *testing.T) {
 	if n := strings.Count(stderr, "warning:"); n != 1 {
 		t.Errorf("printed %d warnings, want 1:\n%s", n, stderr)
 	}
-	// stepHeader's "--- <step> ---" line opens every step that runs.
+	// runOptionalStep's "--- <step> ---" line opens every step that runs.
 	if strings.Contains(stderr, "--- ") {
 		t.Errorf("an ingest step ran after the boundary failed:\n%s", stderr)
 	}

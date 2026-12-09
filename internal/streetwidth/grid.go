@@ -67,11 +67,6 @@ func removeIfThere(path string) error {
 	return nil
 }
 
-// Add appends the profile of the crop named crop.
-func (w *GridWriter) Add(crop string, p Profile) error {
-	return w.addRecord(appendCells(nil, &p), indexRecord(crop, p))
-}
-
 // addRecord appends a profile as the grid keeps it: its cells
 // (appendCells) and its index row (indexRecord).
 func (w *GridWriter) addRecord(cells []byte, index []string) error {

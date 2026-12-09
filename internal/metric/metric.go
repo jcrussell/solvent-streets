@@ -25,7 +25,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 )
@@ -198,18 +197,6 @@ func Lookup(key string) (Def, bool) {
 	defer mu.RUnlock()
 	d, ok := catalog[key]
 	return d, ok
-}
-
-// All returns every declared Def sorted by key.
-func All() []Def {
-	mu.RLock()
-	defer mu.RUnlock()
-	out := make([]Def, 0, len(catalog))
-	for _, d := range catalog {
-		out = append(out, d)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
-	return out
 }
 
 // CheckCity returns an error unless key is declared and stored city-wide.

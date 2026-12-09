@@ -58,19 +58,3 @@ func TestPolygonCurbs(t *testing.T) {
 		t.Errorf("PolygonCurbs = %v, want %v", got, want)
 	}
 }
-
-func TestCropsByPlace(t *testing.T) {
-	from := []Sample{
-		{Crop: "c1", ID: "way:1", Lon: -71.1, Lat: 42.3},
-		{Crop: "c2", ID: "way:1", Lon: -71.2, Lat: 42.3},
-		{Crop: "c3", ID: "way:2", Lon: -71.1, Lat: 42.3}, // c1's place, another street
-	}
-	to := []Sample{
-		{Crop: "c07", ID: "way:1", Lon: -71.1, Lat: 42.3},
-		{Crop: "c08", ID: "way:2", Lon: -71.10000001, Lat: 42.3}, // the same to 7 places
-	}
-	want := map[string]string{"c1": "c07", "c3": "c08"}
-	if got := CropsByPlace(from, to); !reflect.DeepEqual(got, want) {
-		t.Errorf("CropsByPlace = %v, want %v", got, want)
-	}
-}

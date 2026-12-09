@@ -68,29 +68,6 @@ func ClassDecayRate(classification string, overrideDecayRate float64) float64 {
 	return rate
 }
 
-// BuildCohorts converts CohortInputs into Cohorts with appropriate decay rates.
-// If overrideDecayRate > 0, road cohorts scale their class-specific default by
-// the override (see ScaleRoadDecay); non-road cohorts (parking, sidewalks)
-// retain their class-specific defaults since they have different deterioration
-// characteristics.
-// Returns nil if inputs is empty (caller should create a single-cohort fallback).
-func BuildCohorts(inputs []CohortInput, initialPCI, overrideDecayRate float64) []Cohort {
-	if len(inputs) == 0 {
-		return nil
-	}
-
-	cohorts := make([]Cohort, len(inputs))
-	for i, in := range inputs {
-		cohorts[i] = Cohort{
-			Classification: in.Classification,
-			Area:           in.Area,
-			DecayRate:      ClassDecayRate(in.Classification, overrideDecayRate),
-			InitialPCI:     initialPCI,
-		}
-	}
-	return cohorts
-}
-
 // RawCohort is a cohort before the condition spread: a class, its area and its
 // already-resolved decay rate. It is what a seed or a single synthetic cohort
 // carries; SpreadCohorts turns it into the cohorts Simulate runs on.

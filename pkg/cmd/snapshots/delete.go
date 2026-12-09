@@ -54,9 +54,8 @@ func NewCmdDelete(f *cmdutil.Factory, runF func(context.Context, *DeleteOptions)
 	}
 
 	cmd := &cobra.Command{
-		Use:     "delete <name>",
-		Aliases: []string{"rm"},
-		Short:   "Delete a snapshot and the runs only it used",
+		Use:   "delete <name>",
+		Short: "Delete a snapshot and the runs only it used",
 		Long: `Delete a snapshot, every city in it, then every run it referenced that
 neither another snapshot nor a latest compute references, with all the
 result rows those runs wrote, in a single transaction. Runs another
@@ -110,7 +109,7 @@ func runDelete(ctx context.Context, opts *DeleteOptions) error {
 
 	// Look it up first, so the prompt can say what goes and a "no" leaves
 	// the database untouched.
-	snap, err := lookupSnapshot(ctx, root, opts.Name)
+	snap, err := cmdutil.LookupSnapshot(ctx, root, opts.Name)
 	if err != nil {
 		return err
 	}

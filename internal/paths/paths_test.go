@@ -158,17 +158,13 @@ func TestResolveRejectsRelativeHome(t *testing.T) {
 	}
 }
 
-// TestRequireAbs covers the enforcement the Windows branch depends on. It is
-// tested directly rather than through Resolve because that branch is
-// unreachable on the platforms CI runs -- and the bug it replaced was exactly
-// an unreachable no-op that looked like a guard: an IsAbs test on LocalAppData
-// fell through to os.UserCacheDir, which returns %LocalAppData% verbatim and
-// errors only when it is EMPTY, handing back the identical relative value.
+// TestRequireAbs covers requireAbs directly: a relative root is an error, an
+// absolute one passes through.
 func TestRequireAbs(t *testing.T) {
-	if _, err := requireAbs("$HOME", rootOf(filepath.Join(".local", "share"), nil)); err == nil {
+	if _, err := requireAbs(rootOf(filepath.Join(".local", "share"), nil)); err == nil {
 		t.Error("a relative root must be rejected, not passed through")
 	}
-	got, err := requireAbs("$HOME", rootOf(filepath.Join(t.TempDir(), "x"), nil))
+	got, err := requireAbs(rootOf(filepath.Join(t.TempDir(), "x"), nil))
 	if err != nil {
 		t.Errorf("an absolute root must pass: %v", err)
 	}
@@ -177,7 +173,7 @@ func TestRequireAbs(t *testing.T) {
 	}
 	// An upstream error wins over the absoluteness check.
 	sentinel := errors.New("boom")
-	if _, err := requireAbs("$HOME", rootOf("", sentinel)); !errors.Is(err, sentinel) {
+	if _, err := requireAbs(rootOf("", sentinel)); !errors.Is(err, sentinel) {
 		t.Errorf("err = %v, want the upstream error propagated", err)
 	}
 }

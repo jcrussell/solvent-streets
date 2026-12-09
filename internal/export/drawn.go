@@ -111,7 +111,7 @@ func NewDrawnGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) 
 	})
 	g.ids = sync.OnceValues(func() (map[string]bool, error) {
 		// hexgrid.geojson is written only when some resource has per-hex
-		// coverage (BuildHexGeoJSON); without it the map draws nothing.
+		// coverage (BuildHexGeoJSONOn); without it the map draws nothing.
 		hasGrid, err := hasHexGrid(ctx, entry)
 		if err != nil || !hasGrid {
 			return nil, err

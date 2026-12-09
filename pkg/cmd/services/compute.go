@@ -259,7 +259,7 @@ func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, 
 	in := &inputs{store: store, city: city, cfg: cfg, spec: services.Resolve(spec, cfg.ResolvedServices(city))}
 	// Digests first: an ingest landing after this makes the run stale, never
 	// falsely current.
-	if in.digests, err = db.ReadProducerInputs(ctx, store, Producer(in.spec.Name)); err != nil {
+	if in.digests, err = db.ReadProducerInputs(ctx, store, db.ServiceProducer(in.spec.Name)); err != nil {
 		return nil, err
 	}
 
@@ -315,7 +315,7 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 		// stations were removed stops publishing its old coverage.
 		notify.PhaseDone(phaseLoad, err)
 		return compute.WithDraft(ctx, opts.Draft, in.store, in.cfg, in.city, func(draft *db.Draft) error {
-			draft.Drop(Producer(in.spec.Name))
+			draft.Drop(db.ServiceProducer(in.spec.Name))
 			return err
 		})
 	}
@@ -330,9 +330,6 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 		return route(ctx, out, progress, errOut, notify, opts, in, draft)
 	})
 }
-
-// Producer is the snapshot part a service's coverage fills.
-func Producer(service string) string { return db.ServiceProducer(service) }
 
 // route builds the road graph, routes every hex to its nearest facility and
 // saves the result as the draft's run for the service.
@@ -372,7 +369,7 @@ func route(ctx context.Context, out, progress, errOut io.Writer, notify tui.Phas
 	notify.PhaseStart(phaseSave)
 	// The run is committed even when it reached nothing: an empty run hides
 	// the metric instead of leaving the previous run's coverage on the map.
-	runID, err := draft.NewRun(ctx, Producer(spec.Name), in.digests)
+	runID, err := draft.NewRun(ctx, db.ServiceProducer(spec.Name), in.digests)
 	if err != nil {
 		notify.PhaseDone(phaseSave, err)
 		return err
@@ -392,7 +389,7 @@ func route(ctx context.Context, out, progress, errOut io.Writer, notify tui.Phas
 		notify.PhaseDone(phaseSave, err)
 		return err
 	}
-	draft.Put(Producer(spec.Name), runID)
+	draft.Put(db.ServiceProducer(spec.Name), runID)
 	notify.PhaseDone(phaseSave, nil)
 
 	row := summarize(city.Slug(), spec, cov, len(facilities), runID)
@@ -426,7 +423,7 @@ func saveRunContext(ctx context.Context, store db.Store, runID int64, spec servi
 		return fmt.Errorf("save facilities: %w", err)
 	}
 	if err := store.SaveCityMetrics(ctx, runID, []db.CityMetric{
-		{Metric: metric.TurnoutS, Subject: Producer(spec.Name), Value: spec.TurnoutS},
+		{Metric: metric.TurnoutS, Subject: db.ServiceProducer(spec.Name), Value: spec.TurnoutS},
 	}); err != nil {
 		return fmt.Errorf("save turnout: %w", err)
 	}

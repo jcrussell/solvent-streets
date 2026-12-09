@@ -5,8 +5,6 @@
 package snapshots
 
 import (
-	"context"
-
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 
@@ -85,9 +83,4 @@ func snapshotNameArgs(n int) cobra.PositionalArgs {
 		}
 		return nil
 	}
-}
-
-// lookupSnapshot reads the snapshot named name (cmdutil.LookupSnapshot).
-func lookupSnapshot(ctx context.Context, root db.RootStorer, name string) (*db.Snapshot, error) {
-	return cmdutil.LookupSnapshot(ctx, root, name)
 }

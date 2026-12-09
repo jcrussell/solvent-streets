@@ -423,18 +423,6 @@ var _ RootStorer = (*RootStore)(nil)
 // FileName is the shared database's file name inside the data directory.
 const FileName = "pvmt.db"
 
-func DefaultPath() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	dir := filepath.Join(home, ".local", "share", "pvmt")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, FileName), nil
-}
-
 // createOwnerOnly creates the database file empty and owner-only (0o600)
 // when it does not exist, so SQLite, which gives its -wal and -shm files the
 // database file's mode, never creates any of them world-readable. An existing
@@ -458,23 +446,20 @@ func createOwnerOnly(path string) error {
 // (commitBusyBudget). A variable so a test can run it out quickly.
 var openBusyBudget = commitBusyBudget
 
-// Open opens (creating and migrating as needed) the database at path, or
-// at DefaultPath when path is "". ctx bounds the wait for another process
-// holding the write lock during migrate, so an interrupt stops it.
+// Open opens (creating and migrating as needed) the database at path, which
+// the caller resolves (the factory joins the data dir and FileName). ctx
+// bounds the wait for another process holding the write lock during
+// migrate, so an interrupt stops it.
 func Open(ctx context.Context, path string) (retStore *RootStore, retErr error) {
 	if path == "" {
-		var err error
-		path, err = DefaultPath()
-		if err != nil {
-			return nil, fmt.Errorf("default db path: %w", err)
-		}
+		return nil, errors.New("open sqlite: empty db path")
 	}
 	// The DSN is built by appending our pragma query string to the path.
 	// A path that already contains a '?' would corrupt that query string
 	// (the driver splits the DSN on the first '?'), silently dropping the
 	// busy_timeout/foreign_keys pragmas we rely on. Reject it rather
 	// than open a database with the wrong durability/integrity settings.
-	// ":memory:" and DefaultPath() never contain '?', so this is a no-op
+	// ":memory:" and a resolved data-dir path never contain '?', so this is a no-op
 	// for the supported paths.
 	if strings.Contains(path, "?") {
 		return nil, fmt.Errorf("open sqlite: db path must not contain '?': %q", path)

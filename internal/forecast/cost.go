@@ -199,26 +199,6 @@ func TierIndexForPCI(tiers []CostTier, pci float64) int {
 	return best
 }
 
-// TierForPCIIn returns the label of the tier whose PCI band contains pci, or
-// "" if none matches. Callers that want a label in a coverage gap use
-// TierIndexForPCI.
-func TierForPCIIn(tiers []CostTier, pci float64) string {
-	for _, t := range tiers {
-		if pci >= t.MinPCI && pci < t.MaxPCI {
-			return t.Label
-		}
-	}
-	return ""
-}
-
-// TierForPCI returns the default-schedule cost tier label for a given PCI value.
-func TierForPCI(pci float64) string {
-	if label := TierForPCIIn(DefaultCostTiers, pci); label != "" {
-		return label
-	}
-	return TierReconstruction
-}
-
 // TierForPCI returns the cost tier label for a PCI value using the projector's
 // configured tiers (falling back to DefaultCostTiers exactly as ProjectCost
 // does). Simulate labels a year at its shown blended PCI (ShownPCI); the

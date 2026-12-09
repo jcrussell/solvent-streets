@@ -160,17 +160,11 @@ func runTurnout(ctx context.Context, entry CityEntry, service string) (turnout f
 	return 0, false, nil
 }
 
-// BuildHexMetrics assembles hex-metrics.json for a city: the stored rows of
+// BuildHexMetricsOn assembles hex-metrics.json for a city: the stored rows of
 // the hexes hexgrid.geojson draws, and no others. Returns (nil, nil) when no
 // registered metric has rows there, or there is no grid (the file is
 // optional: see OptionalDataFileNames), and propagates real store errors so
 // the server's cache evicts rather than memoizing a blank file.
-func BuildHexMetrics(ctx context.Context, entry CityEntry) (*HexMetricsJSON, error) {
-	return BuildHexMetricsOn(ctx, entry, NewDrawnGrid(ctx, entry, nil))
-}
-
-// BuildHexMetricsOn is BuildHexMetrics over grid, the city's DrawnGrid,
-// shared with meta.json and hexgrid.geojson.
 func BuildHexMetricsOn(ctx context.Context, entry CityEntry, grid *DrawnGrid) (*HexMetricsJSON, error) {
 	out := &HexMetricsJSON{V: HexMetricsFileVersion, Metrics: map[string]MetricJSON{}}
 	for _, spec := range hexmetric.StoredSpecs() {
@@ -522,7 +516,7 @@ func roundMetric(v float64) float64 {
 }
 
 // hasHexGrid reports whether hexgrid.geojson will exist for the city: it is
-// written only when some resource has per-hex coverage (BuildHexGeoJSON). One
+// written only when some resource has per-hex coverage (BuildHexGeoJSONOn). One
 // existence query over every resource and scope, not a load of the rows.
 func hasHexGrid(ctx context.Context, entry CityEntry) (bool, error) {
 	types := resource.AllTypes(resource.ScopeAll, resource.ScopeCity)

@@ -5,7 +5,6 @@ import (
 	"context"
 	"math"
 	"slices"
-	"sync"
 
 	"github.com/peterstace/simplefeatures/geom"
 
@@ -39,18 +38,12 @@ type Facility struct {
 
 // Graph is a routable road network: vertices keyed by position, directed
 // edges weighted in seconds, the undirected segments those edges came from,
-// and spatial indexes over the segments for snapping and, on first use, over
-// the vertices for Nearest.
+// and a spatial index over the segments for snapping.
 type Graph struct {
 	proj geo.Projector
 	xs   []float64
 	ys   []float64
 	adj  [][]edge
-	// index is the vertex R-tree Nearest searches. Coverage snaps to
-	// segments (segIndex) and never reads it, so it is built only when
-	// Nearest is first called (indexOnce).
-	index     *geo.GeomIndex
-	indexOnce sync.Once
 	// segs are the road segments (one per consecutive vertex pair of a way)
 	// and segIndex their R-tree, so a point snaps to the nearest position
 	// along a road rather than to the nearest vertex.
@@ -342,29 +335,6 @@ func isMotorway(tags map[string]string) bool {
 
 // NodeCount is the number of vertices.
 func (g *Graph) NodeCount() int { return len(g.xs) }
-
-// Nearest returns the vertex closest to the projected point (x, y) within
-// maxDist meters, or false when none is that close.
-func (g *Graph) Nearest(x, y, maxDist float64) (int, bool) {
-	g.indexOnce.Do(func() {
-		pts := make([]geom.Geometry, len(g.xs))
-		for i := range g.xs {
-			pts[i] = geom.NewPoint(geom.Coordinates{X: g.xs[i], Y: g.ys[i]}).AsGeometry()
-		}
-		g.index = geo.NewGeomIndexFromGeoms(pts)
-	})
-	if g.index.Len() == 0 {
-		return 0, false
-	}
-	env := squareAround(x, y, maxDist)
-	best, bestD := -1, maxDist
-	for _, id := range g.index.SearchIDs(env) {
-		if d := math.Hypot(g.xs[id]-x, g.ys[id]-y); d <= bestD {
-			best, bestD = id, d
-		}
-	}
-	return best, best >= 0
-}
 
 // squareAround is the envelope of half-side d centered on (x, y): the R-tree
 // prefilter for a radius-d search.

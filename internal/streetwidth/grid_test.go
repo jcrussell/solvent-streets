@@ -10,6 +10,12 @@ import (
 	"testing"
 )
 
+// Add appends the profile of the crop named crop: the tests' way to write a
+// grid without running the sampling steps.
+func (w *GridWriter) Add(crop string, p Profile) error {
+	return w.addRecord(appendCells(nil, &p), indexRecord(crop, p))
+}
+
 func TestGrid_RoundTrip(t *testing.T) {
 	var a, b Profile
 	for tr := range ProfileTransects {

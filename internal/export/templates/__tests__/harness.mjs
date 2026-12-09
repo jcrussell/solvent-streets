@@ -1,4 +1,5 @@
-// Test harness for internal/export/templates/app.js.
+// Test harness for the pages' scripts (internal/export/templates: app.js,
+// game.js and the common.js and selectors.js they load).
 //
 // app.js is a plain top-level browser script (NOT an IIFE and NOT a module):
 // it is embedded verbatim into the Go binary via go:embed and shipped as-is,

@@ -7,9 +7,11 @@ import (
 
 func TestExponentialPCIForecaster(t *testing.T) {
 	f := &ExponentialPCIForecaster{DecayRate: 0.035}
-	result := f.Forecast(100.0, 20)
-	if len(result) != 20 {
-		t.Fatalf("expected 20 values, got %d", len(result))
+	result := make([]float64, 20)
+	pci := 100.0
+	for i := range result {
+		pci = f.decayOneStep(pci)
+		result[i] = pci
 	}
 	// Year 1: 100 * exp(-0.035) ~ 96.6
 	if math.Abs(result[0]-96.56) > 0.1 {
@@ -24,16 +26,6 @@ func TestExponentialPCIForecaster(t *testing.T) {
 		if result[i] >= result[i-1] {
 			t.Errorf("PCI should decrease: year %d (%f) >= year %d (%f)", i+1, result[i], i, result[i-1])
 		}
-	}
-}
-
-func TestExponentialPCIForecaster_NegativeYears(t *testing.T) {
-	// Negative years is clamped to 0 (house style: clamp-in-place) so
-	// make([]float64, years) can never panic on a negative length.
-	f := &ExponentialPCIForecaster{DecayRate: 0.035}
-	result := f.Forecast(100.0, -5)
-	if len(result) != 0 {
-		t.Errorf("negative years: expected empty result, got len %d", len(result))
 	}
 }
 

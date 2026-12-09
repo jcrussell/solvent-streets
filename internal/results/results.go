@@ -116,11 +116,11 @@ func HexCoverageRows(t resource.Type, cov []HexCoverage) []db.HexMetric {
 	return rows
 }
 
-// Pivot splits city metric rows into per-type totals and cohort splits.
+// pivot splits city metric rows into per-type totals and cohort splits.
 // Types missing from rows are absent from both maps. A snapshot holds one run
 // per part, so one run writes each subject; should two runs both write it,
 // the newer run wins. Cohorts keep the rows' order (by class).
-func Pivot(rows []db.CityMetric) (map[resource.Type]Totals, map[resource.Type][]Cohort) {
+func pivot(rows []db.CityMetric) (map[resource.Type]Totals, map[resource.Type][]Cohort) {
 	totals := map[resource.Type]Totals{}
 	cohorts := map[resource.Type][]Cohort{}
 	cohortRun := map[resource.Type]int64{}
@@ -191,7 +191,7 @@ func Load(ctx context.Context, s CityMetricLister, types []resource.Type) (map[r
 	if err != nil {
 		return nil, nil, err
 	}
-	totals, cohorts := Pivot(rows)
+	totals, cohorts := pivot(rows)
 	return totals, cohorts, nil
 }
 
@@ -418,7 +418,7 @@ func LoadRoadWidths(ctx context.Context, s CityMetricLister, t resource.Type) ([
 		known[f.metric] = true
 	}
 	// A snapshot holds one run per part; should two runs both write the
-	// subject, the newer one's rows are the summary, as in Pivot.
+	// subject, the newer one's rows are the summary, as in pivot.
 	var run int64
 	byClass := map[string]*RoadWidth{}
 	for _, m := range rows {

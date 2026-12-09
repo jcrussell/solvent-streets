@@ -137,18 +137,6 @@ type waterPolygon struct {
 	holes [][][2]float64
 }
 
-// parseWaterResponse parses one Overpass water response body and
-// assembles its GeoJSON. It is the single-response entry point exercised by
-// the parse-layer tests; fetchOSMWater splits the fetch and assembles via
-// assembleWaterGeoJSON.
-func parseWaterResponse(ctx context.Context, data []byte, bbox [4]float64, landProbes LandProbes) (string, error) {
-	elements, err := parseWaterElements(data)
-	if err != nil {
-		return "", err
-	}
-	return assembleWaterGeoJSON(ctx, elements, bbox, landProbes)
-}
-
 // assembleWaterGeoJSON builds the water MultiPolygon GeoJSON from a set of
 // raw Overpass elements against bbox: closed water ways, water relations,
 // and coastline ways closed along the bbox edges (see FetchOSMWater). This

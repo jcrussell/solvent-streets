@@ -61,34 +61,12 @@ type ExponentialPCIForecaster struct {
 	DecayRate float64 // k value, resolved through ResolveDecayRate
 }
 
-func (f *ExponentialPCIForecaster) Forecast(currentPCI float64, years int) []float64 {
-	k := ResolveDecayRate(f.DecayRate)
-	// Clamp negative years to 0 (house style: clamp-in-place, not error-return);
-	// make([]float64, years) panics on a negative length.
-	if years < 0 {
-		years = 0
-	}
-	result := make([]float64, years)
-	for i := range years {
-		t := float64(i + 1)
-		// NOTE: this file feeds the forecast WASM binary. math.Exp/Log/Lgamma
-		// can differ by ~1 ULP between the WASM and native builds, so any
-		// cross-build comparison of these outputs must use a tolerance, not
-		// exact equality.
-		pci := currentPCI * math.Exp(-k*t)
-		if pci < 0 {
-			pci = 0
-		}
-		result[i] = pci
-	}
-	return result
-}
-
-// decayOneStep returns the PCI after a single year of decay. It is the scalar,
-// allocation-free equivalent of Forecast(currentPCI, 1)[0] — Simulate's inner
-// loop calls it once per cohort per year, so avoiding the throwaway 1-element
-// slice matters. The k-resolution and clamp mirror Forecast exactly so the two
-// paths are numerically identical.
+// decayOneStep returns the PCI after a single year of decay. Simulate's inner
+// loop calls it once per cohort per year.
+//
+// NOTE: this file feeds the forecast WASM binary. math.Exp can differ by ~1
+// ULP between the WASM and native builds, so any cross-build comparison of
+// these outputs must use a tolerance, not exact equality.
 func (f *ExponentialPCIForecaster) decayOneStep(currentPCI float64) float64 {
 	k := ResolveDecayRate(f.DecayRate)
 	pci := currentPCI * math.Exp(-k)

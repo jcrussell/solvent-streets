@@ -43,7 +43,7 @@ func TestSimulate_CostTierLabelHonorsCustomTiers(t *testing.T) {
 			t.Errorf("year %d: CostTier %q is not from the configured tier set", y.Year, y.CostTier)
 		}
 		// Cross-check the label against the band the PCI actually falls in.
-		if want := TierForPCIIn(customTiers, y.PCI); want != "" && y.CostTier != want {
+		if want := customTiers[TierIndexForPCI(customTiers, ShownPCI(y.PCI))].Label; y.CostTier != want {
 			t.Errorf("year %d: PCI %.1f labeled %q, want %q", y.Year, y.PCI, y.CostTier, want)
 		}
 	}
@@ -423,55 +423,31 @@ func TestNormalizeClass(t *testing.T) {
 	}
 }
 
-func TestBuildCohorts_WithOverride(t *testing.T) {
-	stats := []CohortInput{
-		{Classification: "primary", Area: 50000},
-		{Classification: "residential", Area: 30000},
-	}
-
-	cohorts := BuildCohorts(stats, 85.0, 0.05)
-	if len(cohorts) != 2 {
-		t.Fatalf("expected 2 cohorts, got %d", len(cohorts))
-	}
-	// The override scales each class's default proportionally rather than
-	// flattening every class to one rate, so the per-class ordering is preserved.
-	for _, c := range cohorts {
-		want := ScaleRoadDecay(DefaultDecayRates[c.Classification], 0.05)
-		if c.DecayRate != want {
-			t.Errorf("cohort %s: expected scaled decay rate %f, got %f", c.Classification, want, c.DecayRate)
+// TestClassDecayRate_Override: the override scales each road class's default
+// proportionally (so per-class ordering survives), and non-road classes keep
+// their own rate. The decay table is keyed on the plural resource-type string
+// ("sidewalks"), matching what compute persists.
+func TestClassDecayRate_Override(t *testing.T) {
+	for _, tc := range []struct {
+		class    string
+		override float64
+		want     float64
+	}{
+		{"primary", 0, DefaultDecayRates["primary"]},
+		{"residential", 0, DefaultDecayRates["residential"]},
+		{"primary", 0.05, ScaleRoadDecay(DefaultDecayRates["primary"], 0.05)},
+		{"residential", 0.05, ScaleRoadDecay(DefaultDecayRates["residential"], 0.05)},
+		{"sidewalks", 0.05, DefaultDecayRates["sidewalks"]},
+	} {
+		if got := ClassDecayRate(tc.class, tc.override); got != tc.want {
+			t.Errorf("ClassDecayRate(%q, %v) = %f, want %f", tc.class, tc.override, got, tc.want)
 		}
-		if c.InitialPCI != 85.0 {
-			t.Errorf("cohort %s: expected initial PCI 85.0, got %f", c.Classification, c.InitialPCI)
-		}
 	}
-	// primary (higher class) must still decay slower than residential.
-	if cohorts[0].DecayRate >= cohorts[1].DecayRate {
-		t.Errorf("expected primary (%f) < residential (%f) after scaling", cohorts[0].DecayRate, cohorts[1].DecayRate)
+	if p, r := ClassDecayRate("primary", 0.05), ClassDecayRate("residential", 0.05); p >= r {
+		t.Errorf("primary (%f) should still decay slower than residential (%f) after scaling", p, r)
 	}
-}
-
-func TestBuildCohorts_WithoutOverride(t *testing.T) {
-	stats := []CohortInput{
-		{Classification: "primary", Area: 50000},
-		{Classification: "residential", Area: 30000},
-	}
-
-	cohorts := BuildCohorts(stats, 85.0, 0)
-	if len(cohorts) != 2 {
-		t.Fatalf("expected 2 cohorts, got %d", len(cohorts))
-	}
-	if cohorts[0].DecayRate != DefaultDecayRates["primary"] {
-		t.Errorf("primary: expected decay rate %f, got %f", DefaultDecayRates["primary"], cohorts[0].DecayRate)
-	}
-	if cohorts[1].DecayRate != DefaultDecayRates["residential"] {
-		t.Errorf("residential: expected decay rate %f, got %f", DefaultDecayRates["residential"], cohorts[1].DecayRate)
-	}
-}
-
-func TestBuildCohorts_Empty(t *testing.T) {
-	cohorts := BuildCohorts(nil, 85.0, 0)
-	if cohorts != nil {
-		t.Errorf("expected nil for empty stats, got %v", cohorts)
+	if got := CohortsFromInputs(nil, 85, 0); got != nil {
+		t.Errorf("CohortsFromInputs(nil) = %v, want nil", got)
 	}
 }
 
@@ -507,27 +483,6 @@ func TestIsRoadClass(t *testing.T) {
 		if IsRoadClass(c) {
 			t.Errorf("IsRoadClass(%q) = true, want false", c)
 		}
-	}
-}
-
-func TestBuildCohorts_MixedOverride(t *testing.T) {
-	stats := []CohortInput{
-		{Classification: "primary", Area: 50000},
-		{Classification: "sidewalks", Area: 10000},
-	}
-
-	cohorts := BuildCohorts(stats, 85.0, 0.05)
-	if len(cohorts) != 2 {
-		t.Fatalf("expected 2 cohorts, got %d", len(cohorts))
-	}
-	if want := ScaleRoadDecay(DefaultDecayRates["primary"], 0.05); cohorts[0].DecayRate != want {
-		t.Errorf("primary: expected scaled override rate %f, got %f", want, cohorts[0].DecayRate)
-	}
-	// The growth-rate override applies only to road classes, so sidewalks keep
-	// their class-specific rate. The decay table is keyed on the plural
-	// resource-type string ("sidewalks"), matching what compute persists.
-	if cohorts[1].DecayRate != DefaultDecayRates["sidewalks"] {
-		t.Errorf("sidewalks: expected class rate %f, got %f", DefaultDecayRates["sidewalks"], cohorts[1].DecayRate)
 	}
 }
 

@@ -29,7 +29,7 @@ type Paths struct {
 
 // Resolve returns the four user-scoped directories for the named tool,
 // each joined with toolName. State and Data roots can collide with Config
-// or Cache on macOS and Windows; when they do, the colliding directory is
+// or Cache on macOS; when they do, the colliding directory is
 // nested under a dedicated subdir so all four are always distinct.
 func Resolve(toolName string) (*Paths, error) {
 	if err := validateToolName(toolName); err != nil {
@@ -37,11 +37,11 @@ func Resolve(toolName string) (*Paths, error) {
 	}
 	// The stdlib resolvers reject a relative XDG_CONFIG_HOME/XDG_CACHE_HOME
 	// but join a relative $HOME verbatim, so they go through requireAbs too.
-	cfg, err := requireAbs(stdlibVar("%AppData%"), os.UserConfigDir)
+	cfg, err := requireAbs(os.UserConfigDir)
 	if err != nil {
 		return nil, err
 	}
-	cache, err := requireAbs(stdlibVar("%LocalAppData%"), os.UserCacheDir)
+	cache, err := requireAbs(os.UserCacheDir)
 	if err != nil {
 		return nil, err
 	}
@@ -123,40 +123,25 @@ func NarrowDir(p string) error {
 func (p *Paths) HTTPCacheDir() string { return filepath.Join(p.Cache, "http") }
 
 // requireAbs enforces the Paths doc contract ("all fields are absolute paths")
-// on a resolved root. It exists for the branches that have no spec-blessed
-// fallback to ignore a relative value into: Windows, where os.UserCacheDir
-// returns %LocalAppData% verbatim and errors only when that variable is empty,
-// and $HOME, which os.UserHomeDir returns verbatim on Unix under the same
-// rule. A relative value would otherwise flow through
-// untouched. It takes the stdlib resolver itself so it can wrap one directly,
-// and from, the variable the resolver reads, so the error names what to fix.
-func requireAbs(from string, resolve func() (string, error)) (string, error) {
+// on a resolved root. It exists for $HOME, which has no spec-blessed fallback
+// to ignore a relative value into: os.UserHomeDir returns it verbatim and
+// errors only when it is empty. A relative value would otherwise flow through
+// untouched. It takes the stdlib resolver itself so it can wrap one directly.
+func requireAbs(resolve func() (string, error)) (string, error) {
 	dir, err := resolve()
 	if err != nil {
 		return "", err
 	}
 	if !filepath.IsAbs(dir) {
-		return "", fmt.Errorf("paths: resolved root %q is not an absolute path; set %s to an absolute path", dir, from)
+		return "", fmt.Errorf("paths: resolved root %q is not an absolute path; set $HOME to an absolute path", dir)
 	}
 	return dir, nil
-}
-
-const goosWindows = "windows"
-
-// stdlibVar names the variable a relative os.UserConfigDir or os.UserCacheDir
-// result came from: windowsVar on Windows, else $HOME, since the stdlib
-// already rejects a relative XDG_CONFIG_HOME / XDG_CACHE_HOME itself.
-func stdlibVar(windowsVar string) string {
-	if runtime.GOOS == goosWindows {
-		return windowsVar
-	}
-	return "$HOME"
 }
 
 // homeJoin joins elem onto the user's home directory, refusing a relative
 // $HOME (see requireAbs).
 func homeJoin(elem ...string) (string, error) {
-	home, err := requireAbs("$HOME", os.UserHomeDir)
+	home, err := requireAbs(os.UserHomeDir)
 	if err != nil {
 		return "", err
 	}
@@ -175,17 +160,12 @@ func homeJoin(elem ...string) (string, error) {
 //     default. The XDG basedir spec says to IGNORE a relative value rather than
 //     error, which is what this does (the stdlib resolvers this otherwise
 //     mirrors error instead).
-//   - The Windows branch and the $HOME joins (darwin, and the Unix default)
-//     have no such fallback to ignore into: os.UserCacheDir returns
-//     %LocalAppData% verbatim and os.UserHomeDir returns $HOME verbatim, each
-//     erroring only when the variable is EMPTY, so an IsAbs test there would
-//     fall through to the identical relative value. They go through
-//     requireAbs, which errors -- the only honest option when there is
-//     nowhere to fall back to.
+//   - The $HOME joins (darwin, and the Unix default) have no such fallback
+//     to ignore into: os.UserHomeDir returns $HOME verbatim, erroring only
+//     when it is EMPTY, so an IsAbs test there would fall through to the
+//     identical relative value. They go through requireAbs, which errors --
+//     the only honest option when there is nowhere to fall back to.
 func stateRoot() (string, error) {
-	if runtime.GOOS == goosWindows {
-		return requireAbs("%LocalAppData%", os.UserCacheDir)
-	}
 	if runtime.GOOS == "darwin" {
 		return homeJoin("Library", "Application Support")
 	}
@@ -201,9 +181,6 @@ func stateRoot() (string, error) {
 // and handed to sql.Open, so a cwd-relative value silently forks the database
 // per working directory.
 func dataRoot() (string, error) {
-	if runtime.GOOS == goosWindows {
-		return requireAbs("%LocalAppData%", os.UserCacheDir)
-	}
 	if runtime.GOOS == "darwin" {
 		return homeJoin("Library", "Application Support")
 	}

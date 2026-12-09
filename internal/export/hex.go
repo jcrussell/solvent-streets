@@ -37,8 +37,10 @@ type hexAgg struct {
 	k float64
 }
 
-// BuildHexGeoJSON builds a single GeoJSON FeatureCollection covering both
-// scopes — one feature per hex, geometry emitted once. Each feature carries
+// BuildHexGeoJSONOn builds a single GeoJSON FeatureCollection covering both
+// scopes, drawn on grid, the city's DrawnGrid, which a caller shares with
+// meta.json and hex-metrics.json so the three build one grid between them:
+// one feature per hex, geometry emitted once. Each feature carries
 // "all" coverage keyed by resource name -> {"area" (m²), "share" (0..1 of the
 // hex covered)}, plus ONE OF:
 //
@@ -68,21 +70,14 @@ type hexAgg struct {
 // state), but propagates any real coverage-read DB error so callers can evict and retry
 // instead of caching a blank grid for the server's lifetime — mirroring
 // serveBoundaryGeoJSON's empty-vs-error split.
-func BuildHexGeoJSON(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) (map[string]any, error) {
-	return BuildHexGeoJSONOn(ctx, entry, NewDrawnGrid(ctx, entry, proj))
-}
-
-// BuildHexGeoJSONOn is BuildHexGeoJSON drawn on grid, the city's DrawnGrid,
-// which a caller shares with meta.json and hex-metrics.json so the three
-// build one grid between them.
 func BuildHexGeoJSONOn(ctx context.Context, entry CityEntry, grid *DrawnGrid) (map[string]any, error) {
 	return buildHexGeoJSONFromGrid(ctx, entry, grid.drawn)
 }
 
-// drawnHexesFunc defers a DrawnGrid build until BuildHexGeoJSON needs it.
+// drawnHexesFunc defers a DrawnGrid build until BuildHexGeoJSONOn needs it.
 type drawnHexesFunc func() (*drawnHexes, error)
 
-// buildHexGeoJSONFromGrid is BuildHexGeoJSON with the grid supplied as a thunk,
+// buildHexGeoJSONFromGrid is BuildHexGeoJSONOn with the grid supplied as a thunk,
 // forced only *after* the no-hex-stats early return below, so a city with no
 // hex stats never builds a grid.
 func buildHexGeoJSONFromGrid(ctx context.Context, entry CityEntry, grid drawnHexesFunc) (map[string]any, error) {
@@ -309,7 +304,7 @@ func sliverThresholdWarning(entry CityEntry, edge float64) string {
 // filterHexSlivers drops hexes whose geometry area is below minArea sqm.
 // Threshold lives in config.DisplayConfig.MinHexArea with a per-city
 // CityConfig.MinHexArea override (resolved via Config.ResolvedMinHexArea, which
-// pairs with the per-city hex edge); the filter sits in BuildHexGeoJSON rather
+// pairs with the per-city hex edge); the filter sits in BuildHexGeoJSONOn rather
 // than ComputeHexStats so paved_share's numerator/denominator scope matches.
 // Used after the boundary clip (cityHexGrid) to skip the visual misrepresentation
 // that a fully-covered sliver hex would produce on the heatmap.
@@ -326,7 +321,7 @@ func filterHexSlivers(hexes []geo.Hex, minArea float64) []geo.Hex {
 
 // cityHexGrid builds the boundary-clipped, sliver-filtered hex grid for entry:
 // the grid of the served hexgrid.geojson, which the map and the /play board
-// both draw (DrawnGrid). BuildHexGeoJSON forces it only after its
+// both draw (DrawnGrid). BuildHexGeoJSONOn forces it only after its
 // no-hex-stats early return, so a city with no hex stats pays for no
 // lattice+clip, and a cityHexGrid error there is "skip this file" rather
 // than "abort the export".

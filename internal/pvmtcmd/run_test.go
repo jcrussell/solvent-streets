@@ -92,7 +92,6 @@ func TestRun_HelpStillWorks(t *testing.T) {
 		{"help", "cache", "prune"},
 		// A leaf's positional argument is not a typo'd topic.
 		{"help", "snapshots", "delete", "5"},
-		{"help", "snapshots", "rm", "5"}, // the alias
 		{"--help"},
 		{"completion"},
 		{"completion", "--help"},

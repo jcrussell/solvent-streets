@@ -221,19 +221,14 @@ func firstHeaderValue(h map[string][]string, key string) string {
 // sha256 in hex. Bodies are compressed because upstream JSON shrinks about
 // sixfold and a large city's responses run to hundreds of MB uncompressed.
 //
-// legacyBodyExt is the uncompressed <key>.json body written before v0.5.0.
-// The transport never reads one (that key is a miss and is re-fetched into
-// the new format); prune recognizes it only to sweep it as residue.
-//
 // A request whose 200 response was over httpio.MaxResponseBodyBytes has,
 // instead of the pair, a <key>.toolarge marker (tooLargeMarker): it is
 // remembered as too large, like any entry, for the TTL.
 const (
-	bodyExt       = ".json.gz"
-	legacyBodyExt = ".json"
-	metaExt       = ".meta"
-	tooLargeExt   = ".toolarge"
-	keyLen        = sha256.Size * 2
+	bodyExt     = ".json.gz"
+	metaExt     = ".meta"
+	tooLargeExt = ".toolarge"
+	keyLen      = sha256.Size * 2
 )
 
 // tooLargeMarker is the content of a <key>.toolarge file.

@@ -104,7 +104,7 @@ func TestBuildGraph_OnewayBlocksReverse(t *testing.T) {
 	}
 }
 
-func TestBuildGraph_IslandUnreachableAndSnapRadius(t *testing.T) {
+func TestBuildGraph_IslandUnreachable(t *testing.T) {
 	p := testProj()
 	g := BuildGraph(context.Background(), []resource.Feature{
 		line(map[string]string{"highway": "residential"}, [2]float64{lonA, latA}, [2]float64{lonB, latB}),
@@ -115,14 +115,6 @@ func TestBuildGraph_IslandUnreachableAndSnapRadius(t *testing.T) {
 	dist, src := shortestFrom(g, []int{a})
 	if !math.IsInf(dist[c], 1) || src[c] != -1 {
 		t.Errorf("island must be unreachable: dist=%v src=%d", dist[c], src[c])
-	}
-	// Snap radius: 50 m north of A is within 300 m; 2 km north is not.
-	ax, ay := p.ToProjected(lonA, latA)
-	if n, ok := g.Nearest(ax, ay+50, HexSnapM); !ok || n != a {
-		t.Errorf("Nearest within radius = (%d, %v), want (%d, true)", n, ok, a)
-	}
-	if _, ok := g.Nearest(ax, ay+2000, HexSnapM); ok {
-		t.Error("a point 2 km from the network must not snap")
 	}
 }
 
@@ -569,10 +561,15 @@ func TestWithRoutingRoads(t *testing.T) {
 	}
 }
 
-// nearestLonLat is g.Nearest within 1 m of an unprojected position.
+// nearestLonLat is the vertex within 1 m of an unprojected position.
 func nearestLonLat(g *Graph, lon, lat float64) (int, bool) {
 	x, y := g.proj.ToProjected(lon, lat)
-	return g.Nearest(x, y, 1)
+	for i := range g.xs {
+		if math.Hypot(g.xs[i]-x, g.ys[i]-y) <= 1 {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // shortestFrom runs g.ShortestFromSeeds with every source vertex starting at

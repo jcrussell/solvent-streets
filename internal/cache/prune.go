@@ -74,7 +74,7 @@ func isTempFile(name string) bool {
 		return false
 	}
 	_, _, ok = splitEntryName(base)
-	return ok || isLegacyBody(base)
+	return ok
 }
 
 // PruneOptions configures a sweep. A zero MaxAge disables age pruning and
@@ -90,8 +90,8 @@ type PruneOptions struct {
 // counters describe what would have happened; nothing was written.
 type PruneReport struct {
 	// EntriesScanned counts distinct cache keys found (a `.json.gz`/`.meta`
-	// pair, or a `.toolarge` marker, is one entry), including orphans. Temp files and legacy `.json`
-	// bodies are not entries.
+	// pair, or a `.toolarge` marker, is one entry), including orphans. Temp
+	// files are not entries.
 	EntriesScanned int
 	// EntriesRemoved counts complete entries evicted by age or size.
 	EntriesRemoved int
@@ -420,7 +420,7 @@ func (s *cacheScan) add(de fs.DirEntry) {
 
 	name := de.Name()
 	file := cacheFile{path: filepath.Join(s.dir, name), size: info.Size(), mtime: info.ModTime()}
-	if isTempFile(name) || isLegacyBody(name) {
+	if isTempFile(name) {
 		s.temps = append(s.temps, &cacheEntry{
 			files: []cacheFile{file},
 			size:  file.size,
@@ -482,14 +482,6 @@ func splitEntryName(name string) (key, ext string, ok bool) {
 		return "", "", false
 	}
 	return key, ext, true
-}
-
-// isLegacyBody reports whether name is a pre-v0.5.0 uncompressed body
-// (`<key>.json`). The transport does not read these, so prune sweeps each
-// one as residue; without this an upgraded install would keep them forever,
-// since prune leaves names it does not recognize alone.
-func isLegacyBody(name string) bool {
-	return strings.HasSuffix(name, legacyBodyExt) && isCacheKey(strings.TrimSuffix(name, legacyBodyExt))
 }
 
 func isCacheKey(s string) bool {

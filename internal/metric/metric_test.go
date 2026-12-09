@@ -19,18 +19,6 @@ func unregisterOnCleanup(t *testing.T, keys ...string) {
 	})
 }
 
-// TestCatalog_LookupRoundTrip: the catalog is populated and Lookup finds what
-// All lists.
-func TestCatalog_LookupRoundTrip(t *testing.T) {
-	all := All()
-	if len(all) == 0 {
-		t.Fatal("the catalog is empty")
-	}
-	if got, ok := Lookup(all[0].Key); !ok || got != all[0] {
-		t.Errorf("Lookup(%q) = %+v, %v; want %+v", all[0].Key, got, ok, all[0])
-	}
-}
-
 func TestDefValidate_NamingRule(t *testing.T) {
 	ok := []Def{
 		{"paved_area", UnitSquareMeters, Both, "x"},

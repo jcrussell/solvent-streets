@@ -68,8 +68,9 @@ func TestJS(t *testing.T) {
 }
 
 // jsFixtureSnapshotID is the snapshot the fixture meta.json is dated from.
-// Non-zero on purpose: snapshotDate falls back to time.Now() for id <= 0, and a
-// fixture that changes daily is a fixture that can drift under a test.
+// Non-zero on purpose: dataStamp dates an unpinned view by the latest
+// compute or, with none, time.Now(), and a fixture that changes daily is a
+// fixture that can drift under a test.
 const jsFixtureSnapshotID = 1
 
 // jsFixtureBoundary is the city polygon BuildMeta derives bbox, center, area and

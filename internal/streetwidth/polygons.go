@@ -204,22 +204,3 @@ func PolygonStreets(samples []Sample) map[string]CropStreet {
 	}
 	return out
 }
-
-// CropsByPlace maps the crops of from to those of to at the same point of
-// the same street: the polygon curbs of one run's crops are another run's
-// where the city was drawn again and kept the point. Scoring a run's
-// readings against the polygon curbs, by street, joins the runs by it.
-func CropsByPlace(from, to []Sample) map[string]string {
-	place := func(s Sample) string { return fmt.Sprintf("%s|%.7f|%.7f", s.ID, s.Lon, s.Lat) }
-	crop := make(map[string]string, len(to))
-	for _, s := range to {
-		crop[place(s)] = s.Crop
-	}
-	out := make(map[string]string, len(from))
-	for _, s := range from {
-		if c, ok := crop[place(s)]; ok {
-			out[s.Crop] = c
-		}
-	}
-	return out
-}

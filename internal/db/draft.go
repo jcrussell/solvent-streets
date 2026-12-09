@@ -33,9 +33,6 @@ func NewDraft(store Store, configHash string, computeEpoch int) *Draft {
 	return &Draft{store: store, configHash: configHash, epoch: computeEpoch, parts: map[string]int64{}}
 }
 
-// ConfigHash is the hash the draft commits under.
-func (d *Draft) ConfigHash() string { return d.configHash }
-
 // NewRun creates a run for producer under the draft's hash, recording inputs,
 // the digests the producer read before reading its data (ReadProducerInputs).
 // The run stays invisible to every reader until Commit puts it in the latest
@@ -77,9 +74,6 @@ func (d *Draft) Put(producer string, runID int64) { d.parts[producer] = runID }
 // when the producer found nothing to work from (no features, no stations), so
 // results computed from inputs that are gone stop being published.
 func (d *Draft) Drop(producer string) { d.parts[producer] = 0 }
-
-// Parts returns a copy of the parts put (or dropped, as 0) so far.
-func (d *Draft) Parts() map[string]int64 { return maps.Clone(d.parts) }
 
 // Commit applies the draft's parts to the city's latest compute
 // (Store.CommitLatest). A draft that would not change it (no parts, or only

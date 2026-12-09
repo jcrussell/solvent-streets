@@ -40,6 +40,10 @@ until `pvmt --city <slug> all compute`. Readings are kept by road id, so
 import after an ingest, not before one; a compute warns of readings that
 match no road the city has now.
 
+Scripts that drive the CLI: `snapshots ls` and `snapshots rm` are gone; use
+`snapshots list` and `snapshots delete`. `PVMT_FORECAST_YEARS` is no longer
+read or warned about; set `PVMT_FORECAST_HORIZON_YEARS`.
+
 ## v0.5.0
 
 Do these steps in order. Fixing the config first fails in seconds, before
@@ -105,8 +109,7 @@ Computes no longer publish: export and serve publish each city's newest
 - **Reports on stdout.** `gc`, `cache prune`, `snapshots delete` and
   `snapshots prune` print their report on stdout and take `--json`.
 - **`pvmt status` reports every city**, each row starting with its slug.
-- **`--city-only` is `--maintained-only`** on `pvmt <resource> compute`; the
-  old name still works, with a deprecation notice.
+- **`--city-only` is `--maintained-only`** on `pvmt <resource> compute`.
 - **Log records** use the key `resource`, not `resource_type`.
 
 ### 4. Re-export and redeploy

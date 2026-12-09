@@ -215,7 +215,7 @@ func TestConfig_MinHexArea_FallsBackToDefault(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			c := &Config{Grid: GridConfig{MinHexArea: tc.set}}
-			if got := c.MinHexArea(); got != tc.want {
+			if got := c.ResolvedMinHexArea(nil); got != tc.want {
 				t.Errorf("MinHexArea() = %v; want %v", got, tc.want)
 			}
 		})
