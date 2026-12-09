@@ -173,6 +173,8 @@ window.PvmtCommon = (function () {
     // the pages' assume-present style; the few genuinely optional nodes keep
     // their own runtime `if (el)` guards, which stay correct even though the
     // type says non-null.
+    /** @param {string} id @returns {HTMLElement} */
+    function elementById(id) { return /** @type {HTMLElement} */ (document.getElementById(id)); }
     /** @param {string} id @returns {HTMLInputElement} */
     function inputById(id) { return /** @type {HTMLInputElement} */ (document.getElementById(id)); }
     /** @param {string} id @returns {HTMLSelectElement} */
@@ -538,6 +540,7 @@ window.PvmtCommon = (function () {
         eachPolygon: eachPolygon,
         ringsBounds: ringsBounds,
         fitPadding: fitPadding,
+        elementById: elementById,
         inputById: inputById,
         selectById: selectById,
         buttonById: buttonById,

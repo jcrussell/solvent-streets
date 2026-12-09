@@ -14,8 +14,7 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
-    "strict": false,
-    "noImplicitAny": false,
+    "strict": true,
     "types": []
   },
   "include": ["globals.d.ts"]

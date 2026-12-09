@@ -11,7 +11,7 @@
         // the live server injects the active city's slug (it re-renders per
         // ?city=<slug>); a static host leaves ActiveSlug empty, so the block below
         // resolves the city client-side from ?city= against the selector options.
-        let DATA_PREFIX = PVMT_CONFIG.data_prefix;
+        let DATA_PREFIX = /** @type {string} */ (PVMT_CONFIG.data_prefix);
         // Back-to-map target: absolute on the live server, relative on a static
         // host so navigation stays inside the exported tree wherever it is
         // mounted (e.g. a project subpath like /solvent-streets/).
@@ -31,7 +31,7 @@
         const { fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
 
         // Typed DOM accessors (common.js), as in app.js.
-        const { inputById, selectById, queryAll } = PvmtCommon;
+        const { elementById, inputById, selectById, queryAll } = PvmtCommon;
         const { roadsForecast, citedBudget, hexgridReadable, hexScope } = PvmtCommon;
 
         // City dropdown (multi-city only). Apply the ?tag= filters first (the
@@ -222,6 +222,7 @@
         // its condition. There is no manual tier selector, so this is fixed at 'auto'.
         const selectedTier = 'auto';
         let gameStatus = 'running';
+        /** @type {number | null} */
         let rafId = null;
         let lastFrameTs = 0;
         let tickAccumMs = 0;
@@ -229,8 +230,13 @@
         // it is NOT part of gameConfig and survives reset/horizon changes.
         let simSpeed = 1;
         // gameConfig is the last config handed to gameInit; reset()/horizon reuse
-        // it. lastState/peakBacklog feed the end-of-game summary.
-        let gameConfig = null;
+        // it. lastState/peakBacklog feed the end-of-game summary. gameConfig
+        // is null until boot builds it, but typed non-null: the start overlay
+        // and its projection only run once it exists, and the entry points
+        // that can run before then check it.
+        /** @type {PvmtGameConfig} */
+        let gameConfig = /** @type {PvmtGameConfig} */ (/** @type {unknown} */ (null));
+        /** @type {PvmtGameState | null} */
         let lastState = null;
         let peakBacklog = 0;
         // Paint-brush view state. The brush is always on: left-drag paints, so
@@ -239,12 +245,15 @@
         // treated at most once. panning/panLast track an in-progress right-drag pan.
         let brushSize = 24;
         let painting = false;
+        /** @type {Set<string> | null} */
         let brushStroke = null;
         let panning = false;
+        /** @type {maplibregl.Point | null} */
         let panLast = null;
 
         // applyState: O(changed) repaint via setFeatureState + HUD refresh.
         // Colors come entirely from Go's band output (see BAND_COLORS / paint).
+        /** @param {PvmtGameState | null} state */
         function applyState(state) {
             if (!state) return;
             lastState = state;
@@ -263,30 +272,31 @@
             }
         }
 
+        /** @param {PvmtGameState} state */
         function updateHUD(state) {
             if (state.deferred_backlog != null && state.deferred_backlog > peakBacklog) peakBacklog = state.deferred_backlog;
             const endless = !!(gameConfig && gameConfig.endless);
             const horizon = gameConfig ? gameConfig.horizon_years : FORECAST_DEFAULTS.horizon_years;
             const yr = state.year != null ? state.year.toFixed(1) : '0';
-            document.getElementById('hud-year').textContent =
+            elementById('hud-year').textContent =
                 endless ? (yr + ' (Endless)') : (yr + (horizon ? ' / ' + horizon : ''));
-            const treasuryEl = document.getElementById('hud-treasury');
+            const treasuryEl = elementById('hud-treasury');
             treasuryEl.textContent = fmtMoney(state.treasury);
             // Out of funds: can't afford the cheapest treatment anywhere (Go computes
             // this). Flag the treasury red and show the standing warning.
             const broke = !!state.out_of_funds;
             treasuryEl.classList.toggle('broke', broke);
-            document.getElementById('hud-funds-warn').style.display = broke ? 'block' : 'none';
-            document.getElementById('hud-pci').textContent =
+            elementById('hud-funds-warn').style.display = broke ? 'block' : 'none';
+            elementById('hud-pci').textContent =
                 state.network_pci != null ? String(shownPCI(state.network_pci)) : '—';
-            document.getElementById('hud-backlog').textContent = fmtMoney(state.deferred_backlog);
+            elementById('hud-backlog').textContent = fmtMoney(state.deferred_backlog);
         }
 
         /**
          * finalPCI is the end banner's whole-number PCI. After a PCI-floor loss
          * it is floored, not rounded: the network fell below the floor, and
          * 29.6 rounded to 30 would read as the floor itself.
-         * @param {any} s the final state
+         * @param {PvmtGameState} s the final state
          */
         function finalPCI(s) {
             return s.loss_reason === 'pci_floor' ? Math.floor(s.network_pci) : shownPCI(s.network_pci);
@@ -298,7 +308,7 @@
          * with a treasury still holding a year's budget (or with nothing ever
          * treated) is money left unspent, not a budget decay outran: the
          * treasury only pays for the roads the player treats.
-         * @param {any} s the final game state
+         * @param {PvmtGameState} s the final game state
          * @returns {{headline: string, sub: string}}
          */
         function lossText(s) {
@@ -323,19 +333,21 @@
             return { headline: 'Network insolvent.', sub: 'Deferred repairs outran the budget — game over.' };
         }
 
+        /** @param {string} status */
         function onStatusChange(status) {
             if (status === 'running') return;
             stopLoop();
-            const s = lastState || {};
+            const s = lastState || /** @type {PvmtGameState} */ ({});
             // The share of the board's road area that closed, as the
             // closures loss measures it.
             const gravelPct = 100 * (s.closed_share || 0);
             const won = status === 'won';
+            /** @param {string} k @param {string} v */
             const row = (k, v) => '<div class="row"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
             const text = won
                 ? { headline: 'You stayed solvent!', sub: 'The network held through the horizon.' }
                 : lossText(s);
-            const banner = document.getElementById('banner');
+            const banner = elementById('banner');
             banner.className = won ? 'won' : 'lost';
             banner.innerHTML =
                 '<div class="headline">' + text.headline + '</div>' +
@@ -352,7 +364,7 @@
                     '<button class="btn" type="button" id="play-again">Play again</button>' +
                     '<a class="btn map-link" href="' + mapHref + '">&larr; Map</a>' +
                 '</div>';
-            document.getElementById('play-again').addEventListener('click', showStartScreen);
+            elementById('play-again').addEventListener('click', showStartScreen);
         }
 
         // seedGame (re)initializes the engine from gameConfig (gameInit returns every
@@ -378,7 +390,7 @@
         }
 
         function clearBanner() {
-            const banner = document.getElementById('banner');
+            const banner = elementById('banner');
             banner.className = ''; banner.innerHTML = '';
         }
 
@@ -389,11 +401,12 @@
         // the board between games, and Play again re-seeds a 'running' engine
         // behind it, so painting checks this as well as the game status.
         let playing = false;
+        /** @param {boolean} inGame */
         function setInGameUI(inGame) {
             playing = inGame;
-            document.getElementById('start-overlay').style.display = inGame ? 'none' : 'block';
+            elementById('start-overlay').style.display = inGame ? 'none' : 'block';
             for (const id of ['hud', 'controls', 'legend'])
-                document.getElementById(id).style.display = inGame ? 'block' : 'none';
+                elementById(id).style.display = inGame ? 'block' : 'none';
         }
 
         // reset is the in-game Reset button: a fast same-horizon restart. Clears the
@@ -423,7 +436,7 @@
             stopLoop();
             clearBanner();
             setInGameUI(false);
-            document.getElementById('brush-cursor').style.display = 'none';
+            elementById('brush-cursor').style.display = 'none';
             if (gameConfig && gameStatus !== 'running') {
                 const fresh = callWasm('gameInit', JSON.stringify(gameConfig));
                 if (fresh) { peakBacklog = 0; applyState(fresh); }
@@ -431,6 +444,7 @@
         }
 
         // ---- Clock -----------------------------------------------------------
+        /** @param {number} ts */
         function frame(ts) {
             if (!lastFrameTs) lastFrameTs = ts;
             const elapsedMs = Math.min(ts - lastFrameTs, MAX_FRAME_MS);
@@ -460,6 +474,7 @@
         // setRate drives the segmented Pause/1×/2×/4× control: rate 0 pauses, any
         // other value sets the sim-speed multiplier and (re)starts the clock. The
         // four states are mutually exclusive, so exactly one button is highlighted.
+        /** @param {number} rate */
         function setRate(rate) {
             if (rate === 0) {
                 stopLoop();
@@ -475,13 +490,17 @@
         // boot, right-drag pans instead). Each move treats every hex under a screen
         // box of radius brushSize via one gameTreatBatch call; a per-stroke Set keeps
         // each hex treated at most once.
+        /** @param {maplibregl.Point} pt */
         function brushHexesAt(pt) {
             const r = brushSize;
+            /** @type {maplibregl.PointLike | [maplibregl.PointLike, maplibregl.PointLike]} */
             const box = (r <= 1) ? pt : [[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]];
             return map.queryRenderedFeatures(box, { layers: [HEX_FILL] }).map(f => f.id);
         }
+        /** @param {maplibregl.Point} pt */
         function brushPaint(pt) {
             if (!playing || gameStatus !== 'running' || !brushStroke) return;
+            /** @type {string[]} */
             const ids = [];
             for (const id of brushHexesAt(pt)) {
                 const key = String(id);
@@ -492,8 +511,9 @@
             if (state) applyState(state);
             if (state && state.treatment_count > 0 && !hintDismissed) dismissHint();
         }
+        /** @param {maplibregl.Point} pt */
         function brushCursorAt(pt) {
-            const cur = document.getElementById('brush-cursor');
+            const cur = elementById('brush-cursor');
             const rect = map.getCanvas().getBoundingClientRect();
             const d = Math.max(10, brushSize * 2);
             cur.style.width = d + 'px';
@@ -518,27 +538,27 @@
         let hintDismissed = hintSeen();
         function dismissHint() {
             hintDismissed = true;
-            document.getElementById('onboard-hint').hidden = true;
+            elementById('onboard-hint').hidden = true;
             PvmtCommon.storageSet(HINT_KEY, '1');
         }
         function wireHint() {
-            document.getElementById('onboard-text').textContent = TOUCH
+            elementById('onboard-text').textContent = TOUCH
                 ? 'Drag a finger over the roads to treat them; the treasury only pays for roads you treat. Pinch to zoom.'
                 : 'Drag over the roads to treat them; the treasury only pays for roads you treat. Right-drag to pan, scroll to zoom.';
-            document.getElementById('brush-hint').textContent = TOUCH
+            elementById('brush-hint').textContent = TOUCH
                 ? '(drag to treat, pinch to zoom)'
                 : '(left-drag to treat, right-drag to pan)';
-            document.getElementById('onboard-dismiss').addEventListener('click', dismissHint);
+            elementById('onboard-dismiss').addEventListener('click', dismissHint);
         }
         function showHint() {
-            document.getElementById('onboard-hint').hidden = hintDismissed;
+            elementById('onboard-hint').hidden = hintDismissed;
         }
 
         // wireControls binds the in-game controls (reset, speed, brush size). Called
         // from boot once gameConfig exists (reset mutates it).
         function wireControls() {
             wireHint();
-            document.getElementById('reset-btn').addEventListener('click', reset);
+            elementById('reset-btn').addEventListener('click', reset);
             // Segmented Pause/1×/2×/4× control.
             queryAll('#speed-buttons .btn').forEach(b =>
                 b.addEventListener('click', () => setRate(Number(b.dataset.speed))));
@@ -567,7 +587,7 @@
                 note.hidden = cited;
                 note.textContent = cited ? '' : 'No cited street budget is on file for this city, so the budget starts at what holding its streets steady would take.';
             }
-            const hwrap = document.getElementById('horizon-buttons');
+            const hwrap = elementById('horizon-buttons');
             offerHorizon(hwrap, gameConfig.horizon_years);
             const markActive = () => markPressed(queryAll('.btn', hwrap), b => {
                 const h = b.dataset.horizon;
@@ -589,7 +609,7 @@
             // gameConfig.annual_budget and refreshes the preview; there is no
             // in-game budget slider.
             const slider = inputById('start-budget-slider');
-            const out = document.getElementById('start-budget-value');
+            const out = elementById('start-budget-value');
             const max = Math.max(1, 2 * Math.max(defaultBudget, holdSteady || 0));
             slider.min = '0';
             slider.max = String(max);
@@ -604,7 +624,7 @@
             });
 
             refreshProjection(); // initial preview for the default budget + horizon
-            document.getElementById('start-btn').addEventListener('click', startGame);
+            elementById('start-btn').addEventListener('click', startGame);
         }
 
         /**
@@ -634,6 +654,7 @@
         // isn't serialized on every slider tick. The forecast is cohort-based and
         // hex-count-independent, so it is cheap; the short debounce just coalesces
         // rapid drags. No insolvency_year => solvent through the horizon.
+        /** @type {ReturnType<typeof setTimeout> | null} */
         let projectionTimer = null;
         // startHoldSteady is the roads hold-steady budget the start screen
         // measures a budget against (wireStartOverlay), 0 when unknown.
@@ -747,6 +768,7 @@
             //    carries no seed of its own: on a multi-city site the only one it
             //    could carry is the region's, whose cohorts sum every city and
             //    would price this city's budget against the whole region.
+            /** @type {[PvmtHexGrid | null, PvmtForecastEntry[] | null, PvmtForecastSeed | null]} */
             const [hexgrid, forecast, seed] = await Promise.all([
                 loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'hexgrid.geojson')),
                 loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'forecast.json')),
@@ -783,13 +805,13 @@
             //    for setFeatureState) and a single fill layer driven by Go bands.
             map.addSource(HEX_SOURCE, {
                 type: 'geojson',
-                data: { type: 'FeatureCollection', features },
+                data: /** @type {GeoJSON.FeatureCollection} */ ({ type: 'FeatureCollection', features }),
                 promoteId: 'id'
             });
             map.addLayer({
                 id: HEX_FILL, type: 'fill', source: HEX_SOURCE,
                 paint: {
-                    'fill-color': [
+                    'fill-color': /** @type {maplibregl.ExpressionSpecification} */ (/** @type {unknown} */ ([
                         'case',
                         ['==', ['feature-state', 'closed'], true], GRAVEL_COLOR,
                         // match arms built from BAND_COLORS so the paint rule
@@ -798,7 +820,7 @@
                             ...BAND_COLORS.flatMap((color, band) => [band, color]),
                             '#555c6a' // default before first paint
                         ]
-                    ],
+                    ])),
                     'fill-opacity': 0.72
                 }
             });
@@ -826,12 +848,16 @@
             // startStroke routes by button: right (2) begins a pan, left (0)/touch
             // begins a paint stroke (resetting the per-stroke dedupe Set). moveStroke
             // tracks the cursor ring and either pans by the pixel delta or paints.
+            /** @param {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} e */
             const startStroke = e => {
-                const btn = (e.originalEvent && typeof e.originalEvent.button === 'number') ? e.originalEvent.button : 0;
+                // A touch event has no button: Partial reads it as absent.
+                const btn = (e.originalEvent && typeof /** @type {Partial<MouseEvent>} */ (e.originalEvent).button === 'number')
+                    ? /** @type {MouseEvent} */ (e.originalEvent).button : 0;
                 if (btn === 2) { panning = true; panLast = e.point; return; }
                 if (btn !== 0) return; // ignore the middle button
                 painting = true; brushStroke = new Set(); brushPaint(e.point);
             };
+            /** @param {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} e */
             const moveStroke = e => {
                 brushCursorAt(e.point);
                 if (panning && panLast) {
@@ -852,7 +878,7 @@
             window.addEventListener('mouseup', endStroke);
             window.addEventListener('touchend', endStroke);
             window.addEventListener('touchcancel', endStroke);
-            map.getCanvas().addEventListener('mouseleave', () => { document.getElementById('brush-cursor').style.display = 'none'; });
+            map.getCanvas().addEventListener('mouseleave', () => { elementById('brush-cursor').style.display = 'none'; });
 
             // 5. Build the gameInit config from the city's seed fetched above, so
             //    cohorts/cost_tiers/initial_pci/years/treatment_cycle_years/
@@ -903,7 +929,7 @@
             wireControls();
             wireStartOverlay(startingBudget, pickHoldSteady(forecast), hasCitedBudget(forecast));
 
-            document.getElementById('loading').style.display = 'none';
+            elementById('loading').style.display = 'none';
             setInGameUI(false);
         }
 

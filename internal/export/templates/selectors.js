@@ -127,7 +127,7 @@ window.PvmtSelectors = (function () {
         const out = {};
         Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
             const sel = /** @type {HTMLSelectElement} */ (el);
-            if (sel.value) out[sel.dataset.dim] = sel.value;
+            if (sel.value) out[sel.dataset.dim || ''] = sel.value;
         });
         return out;
     }
@@ -141,7 +141,7 @@ window.PvmtSelectors = (function () {
     function writeFilters(selected, root) {
         Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
             const sel = /** @type {HTMLSelectElement} */ (el);
-            const want = selected[sel.dataset.dim] || '';
+            const want = selected[sel.dataset.dim || ''] || '';
             const known = Array.from(sel.options).some((o) => { return o.value === want; });
             sel.value = known ? want : '';
         });

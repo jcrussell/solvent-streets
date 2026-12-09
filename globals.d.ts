@@ -1,14 +1,18 @@
+/// <reference types="maplibre-gl" />
 // Ambient declarations for the globals the pages provide to app.js / game.js
-// before those scripts run: the maplibre + Chart.js CDN bundles, the Go WASM
-// runtime from wasm_exec.js, and the window.PVMT_CONFIG payload injected by the
-// template (see TemplateData.IndexConfigJSON / GameConfigJSON in
-// internal/export/meta.go). The CDN surfaces are `any` so tsc --checkJs focuses
-// on the extracted code's own correctness, not on modeling third-party APIs we
-// don't control; the boundaries we DO own (PVMT_CONFIG shape, the Go WASM
-// exports) are typed so their call sites get checked.
+// before those scripts run: the maplibre-gl and Chart.js bundles
+// (internal/export/libs.go), the Go WASM runtime from wasm_exec.js, and the
+// window.PVMT_CONFIG payload injected by the template (see
+// TemplateData.IndexConfigJSON / GameConfigJSON in internal/export/meta.go).
+// The two libraries are typed from their npm packages (package.json pins the
+// versions the pages load), so a library upgrade that changes an API the pages
+// call fails `npm run typecheck`.
 
-declare const maplibregl: any;
-declare const Chart: any;
+// maplibre-gl's types declare the `maplibregl` UMD global themselves
+// (`export as namespace`); Chart.js's UMD bundle sets `Chart`.
+declare const Chart: typeof import('chart.js').Chart;
+// The chart instance type, for annotations (the value above is the class).
+type Chart = import('chart.js').Chart;
 
 declare class Go {
   importObject: WebAssembly.Imports;
@@ -46,6 +50,9 @@ interface PvmtTagDimension {
   values: Array<{ tag: string; label: string }>;
 }
 
+// A per-resource hex property a derived metric sums (hexmetric.Prop*).
+type PvmtDeriveProp = 'share' | 'area' | 'spaces' | 'year1_need';
+
 // One "Color by" metric: an entry of hex-metrics.json's metrics map
 // (export.MetricJSON, a stored metric with values) or of PVMT_CONFIG.hex_metrics
 // (hexmetric.Spec, a derived metric the client computes; carries key/derive).
@@ -58,7 +65,7 @@ interface PvmtHexMetric {
   scale: { kind: string; transform: string; bands: number[] | null };
   group?: string;
   order?: number;
-  derive?: { op: string; prop: string; max?: number };
+  derive?: { op: string; prop: PvmtDeriveProp; max?: number };
   threshold_s?: number;
   values?: Record<string, number>;
   refs?: Record<string, number>;
@@ -101,6 +108,7 @@ interface PvmtCommonAPI {
   eachPolygon(features: any[] | null | undefined, fn: (rings: number[][][]) => void): void;
   ringsBounds(rings: Iterable<number[][]>): [[number, number], [number, number]] | null;
   fitPadding(mapEl: Element | null, overlayEls: (Element | null)[]): { top: number; right: number; bottom: number; left: number };
+  elementById(id: string): HTMLElement;
   inputById(id: string): HTMLInputElement;
   selectById(id: string): HTMLSelectElement;
   buttonById(id: string): HTMLButtonElement;
@@ -125,10 +133,12 @@ declare const PvmtCommon: PvmtCommonAPI;
 
 interface PvmtConfig {
   center: [number, number];
-  cities?: PvmtCity[];
+  cities: PvmtCity[]; // never null: citiesOrEmpty
   tag_dimensions?: PvmtTagDimension[];
   layer_colors?: any;
-  hex_metrics?: PvmtHexMetric[];
+  // index page only: the derived metrics (hexmetric.DerivedSpecs), each
+  // carrying its key.
+  hex_metrics?: Array<PvmtHexMetric & { key: string }>;
   unit_system?: string;
   data_prefix?: string;
   map_href?: string;
@@ -156,10 +166,388 @@ interface Window {
   PvmtCommon: PvmtCommonAPI;
   // Test seam for the play page's navigation (see game.js navigateTo).
   __pvmtNavigate?: (u: URL) => void;
-  _map?: any; // debug/resize handle to the live maplibre Map (app.js sets window._map = map)
+  _map?: maplibregl.Map; // debug/resize handle to the live maplibre Map (app.js sets window._map = map)
   simulateForecast?: WasmFn;
   gameInit?: WasmFn;
   gameTick?: WasmFn;
   gameTreatBatch?: WasmFn;
   gameProjectInsolvency?: WasmFn;
+}
+
+
+// ---- The data files the pages fetch -------------------------------------
+// Each interface below describes the fields app.js / game.js read from one
+// file under data/ (or the site root); the Go type named beside it is the
+// emitter, which carries the full shape.
+
+// One cost tier (forecast.CostTier): a PCI band and its treatment cost.
+interface PvmtCostTier {
+  min_pci: number;
+  max_pci: number;
+  cost_per_sqm: number;
+  label?: string;
+}
+
+// One forecast cohort (forecast.SeedCohort).
+interface PvmtSeedCohort {
+  resource_type: string;
+  classification: string;
+  area: number;
+  decay_rate: number;
+}
+
+// Material quantities (forecast.MaterialQuantities).
+interface PvmtMaterials {
+  mix_tonnes: number;
+  binder_tonnes: number;
+  oil_barrels: number;
+}
+
+// One material tier and what treating 1000 m² at it takes
+// (export.MaterialTierSeed).
+interface PvmtMaterialTier {
+  label: string;
+  min_pci: number;
+  max_pci: number;
+  mix_kg_per_sqm: number;
+  binder_share: number;
+  per_1000_sqm: PvmtMaterials;
+}
+
+// forecast_seed.json, and PVMT_CONFIG.forecast_seed (export.ForecastSeedJSON).
+interface PvmtForecastSeed {
+  initial_pci: number;
+  decay_rate: number;
+  growth_rate: number;
+  horizon_years: number;
+  treatment_cycle_years: number;
+  maintained_area: number;
+  city_maintained_area: number;
+  cost_tiers: PvmtCostTier[];
+  cost_multiplier: number;
+  material_tiers?: PvmtMaterialTier[];
+  barrels_per_ton_binder?: number;
+  cohorts?: PvmtSeedCohort[];
+  city_cohorts?: PvmtSeedCohort[];
+  asphalt_area_share: number;
+  city_asphalt_area_share: number;
+}
+
+// One year of a scenario (forecast.ScenarioYear).
+interface PvmtScenarioYear {
+  year: number;
+  pci: number;
+  area: number;
+  annual_need: number;
+  annual_spend: number;
+  deferred_backlog: number;
+  cost_tier: string;
+  materials?: PvmtMaterials;
+  materials_by_tier?: Array<{ tier: string; mix_tonnes: number }>;
+}
+
+// One cohort at the end of a scenario run (forecast.CohortSummary).
+interface PvmtCohortSummary {
+  classification: string;
+  end_pci: number;
+  area: number;
+  decay_rate: number;
+  total_spend: number;
+  deferred_backlog: number;
+}
+
+// One scenario run (forecast.ScenarioResult).
+interface PvmtScenarioResult {
+  scenario: {
+    name: string;
+    label: string;
+    annual_budget?: number;
+    full_funding?: boolean;
+    strategy: string;
+  };
+  years: PvmtScenarioYear[];
+  final_cohorts?: PvmtCohortSummary[];
+}
+
+// scenarios.json (export.BuildScenariosData): each scope's scenario runs;
+// "city" only for a city with a city-maintained view.
+interface PvmtScenarios {
+  city?: PvmtScenarioResult[];
+  all?: PvmtScenarioResult[];
+  [scope: string]: PvmtScenarioResult[] | undefined;
+}
+
+// The forecast simulator's output (bridge.Output): a run plus, on request,
+// its solvency metrics and the reference scenarios.
+interface PvmtSimOutput extends PvmtScenarioResult {
+  break_even_budget?: number;
+  tipping_point_year?: number;
+  scenarios?: PvmtScenarioResult[];
+}
+
+// A simulator run asked for its solvency metrics (solvency: true), which
+// always carries the hold-steady budget.
+interface PvmtSolvencyOutput extends PvmtSimOutput {
+  break_even_budget: number;
+}
+
+// One entry of forecast.json (export.ForecastExport). The solvency fields
+// are on the roads entry only.
+interface PvmtForecastEntry {
+  resource_type: string;
+  baseline: PvmtScenarioResult;
+  city_baseline?: PvmtScenarioResult;
+  scenarios: PvmtScenarioResult[];
+  tipping_point_year?: number;
+  break_even_budget?: number;
+  current_budget?: number;
+  funding_gap?: number;
+  roads_area?: number;
+  initial_pci_source?: string;
+}
+
+// One road class of a roads stat (export.StatClassJSON).
+interface PvmtStatClass {
+  class: string;
+  area: number;
+  length_m?: number;
+}
+
+// One kind of parking (export.ParkingKindJSON).
+interface PvmtParkingKind {
+  kind: string;
+  parking_lot_count: number;
+  parking_lot_area: number;
+  parking_spaces: number;
+}
+
+// What a city's parking is made of (export.ParkingJSON).
+interface PvmtParking {
+  parking_lot_count: number;
+  parking_spaces_tagged: number;
+  parking_lot_area_quantiles?: number[];
+  kinds: PvmtParkingKind[];
+}
+
+// One resource's totals in meta.json (export.StatJSON).
+interface PvmtStat {
+  resource_type: string;
+  color: string;
+  area: number;
+  parking_spaces?: number;
+  length_m?: number;
+  classes?: PvmtStatClass[];
+  parking?: PvmtParking;
+}
+
+// One width row of meta.json's widths (export.WidthClassJSON).
+interface PvmtWidthClass {
+  class?: string;
+  length_m: number;
+  mean_width_m: number;
+  tag_width_m: number;
+  read_m: number;
+  name_m: number;
+  near_m: number;
+  class_mean_m: number;
+  prior_m: number;
+  tags_m: number;
+  read_count?: number;
+  sample_count?: number;
+  harvest_count?: number;
+  read_quantiles_m?: number[];
+  harvest_quantiles_m?: number[];
+}
+
+// The width-error estimate (export.WidthUncertaintyJSON).
+interface PvmtWidthUncertainty {
+  basis: string;
+  area_error: number;
+  sampling_error?: number;
+  area_bias?: number;
+}
+
+// Where a city's road widths come from (export.WidthsJSON).
+interface PvmtWidths {
+  scope: string;
+  measured: boolean;
+  total: PvmtWidthClass;
+  classes: PvmtWidthClass[];
+  area_change: number;
+  readings?: { reading_count: number; sources: string[]; observed_from_date: string; observed_to_date: string };
+  uncertainty?: PvmtWidthUncertainty;
+}
+
+// When a city's results were computed and where its layers came from
+// (export.SourcesJSON).
+interface PvmtSources {
+  parts: Array<{ part: string; computed_date: string }>;
+  layers?: PvmtSourceLayer[];
+}
+
+// One layer a city's results were built from (export.SourceLayerJSON).
+interface PvmtSourceLayer {
+  layer: string;
+  source: string;
+  fetched_date?: string;
+  feature_count?: number;
+}
+
+// One metric's summary over the drawn hexes (export.MetricSummaryJSON).
+interface PvmtMetricSummary {
+  total?: number;
+  min: number;
+  median: number;
+  max: number;
+  point_count?: number;
+  point_label?: string;
+  outside_point_count?: number;
+  points_caveat?: string;
+  unreachable_count?: number;
+  threshold_s?: number;
+  within_threshold_share?: number;
+}
+
+// meta.json (export.MetaJSON).
+interface PvmtMeta {
+  name: string;
+  city?: string;
+  bbox: [number, number, number, number];
+  center: [number, number];
+  snapshot_date: string;
+  snapshot?: string;
+  latest_compute?: boolean;
+  stats: PvmtStat[];
+  city_area?: number;
+  total_paved?: number;
+  paved_share?: number;
+  city_stats?: PvmtStat[];
+  city_total_paved?: number;
+  city_paved_share?: number;
+  metrics?: Record<string, PvmtMetricSummary>;
+  missing_resources?: string[];
+  failing_sources?: Record<string, string[]>;
+  empty_sources?: Record<string, string[]>;
+  settings_toml?: string;
+  widths?: PvmtWidths;
+  sources?: PvmtSources;
+}
+
+// hex-metrics.json (export.HexMetricsJSON).
+interface PvmtHexMetricsFile {
+  v: number;
+  metrics: Record<string, PvmtHexMetric>;
+}
+
+// hex-cost-summary.json (export.BuildHexCostSummary): scope -> resource ->
+// the year-1 need and the area it covers.
+type PvmtHexCostSummary = Partial<Record<'city' | 'all', Record<string, { year1_need: number; area: number }>>>;
+
+// One resource's coverage of a hex (hexgrid.geojson): its area (m²), the
+// share of the hex it covers (0..1) and, for parking, its spaces.
+interface PvmtHexCoverage {
+  area: number;
+  share: number;
+  spaces?: number;
+}
+
+// One hexgrid.geojson feature's properties (export.BuildHexGeoJSONOn): the
+// hex id, each scope's coverage per resource ("city" elided as city_same when
+// equal to "all"), and k, its city-jurisdiction road decay rate.
+interface PvmtHexProps {
+  id: string;
+  all?: Record<string, PvmtHexCoverage>;
+  city?: Record<string, PvmtHexCoverage>;
+  city_same?: number;
+  k?: number;
+}
+
+// hexgrid.geojson (export.BuildHexGeoJSONOn).
+interface PvmtHexGrid extends GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, PvmtHexProps> {
+  v: number;
+}
+
+// ---- The play board's engine (internal/game) ----------------------------
+
+// The gameInit config (game.Config) game.js builds from the city's seed.
+interface PvmtGameConfig {
+  hexes: Array<{ id: string; roads_area: number; decay_rate: number }>;
+  initial_pci: number;
+  cost_tiers: PvmtCostTier[];
+  cost_multiplier: number;
+  annual_budget: number;
+  horizon_years: number;
+  endless: boolean;
+  treatment_cycle_years: number;
+  growth_rate: number;
+  cohorts: PvmtSeedCohort[];
+}
+
+// The engine's state after a call (the game package's stateOut): the HUD
+// fields plus the hexes whose band or closed state changed.
+interface PvmtGameState {
+  year: number;
+  treasury: number;
+  annual_budget: number;
+  network_pci: number;
+  deferred_backlog: number;
+  status: string;
+  loss_reason?: string;
+  out_of_funds: boolean;
+  total_spend: number;
+  treatment_count: number;
+  closed_share: number;
+  changed: Array<{ id: string; band: number; closed: boolean }>;
+}
+
+// compare.json (export.CompareJSON): each city's slice of the four data
+// files the Compare and Aggregate tabs read, each field shaped like (a
+// subset of) its file.
+interface PvmtCompareFile {
+  v: number;
+  cities: Array<{
+    slug: string;
+    meta?: PvmtMeta;
+    seed?: PvmtForecastSeed;
+    scenarios?: PvmtScenarios;
+    forecast?: PvmtForecastEntry[];
+  }>;
+}
+
+// One city's Compare/Aggregate inputs (app.js loadAllCityData), from
+// compare.json or the city's own files; null where a file is missing.
+interface PvmtCityData {
+  slug: string;
+  name: string;
+  meta: PvmtMeta | null;
+  scenarios: PvmtScenarios | null;
+  seed: PvmtForecastSeed | null;
+  forecast: PvmtForecastEntry[] | null;
+}
+
+// The forecast simulator's input (bridge.Input), as app.js sends it to the
+// WASM's simulateForecast export.
+interface PvmtSimInput {
+  area: number;
+  initial_pci: number;
+  decay_rate: number;
+  growth_rate: number;
+  horizon_years: number;
+  cost_tiers: PvmtCostTier[];
+  annual_budget: number;
+  strategy: string;
+  treatment_cycle_years: number;
+  cost_multiplier?: number;
+  cohorts?: PvmtSeedCohort[];
+  solvency?: boolean;
+  scenarios?: boolean;
+}
+
+// One entry of the live server's /api/snapshots (server.snapshotJSON): a
+// snapshot of the city, and whether the server pinned it.
+interface PvmtSnapshotInfo {
+  name: string;
+  created_at: string;
+  config_hash: string;
+  served?: boolean;
 }
