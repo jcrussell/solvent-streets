@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/jcrussell/solvent-streets/internal/forecast"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/jcrussell/solvent-streets/internal/units"
 )
 
@@ -46,7 +47,7 @@ func parseHexEdgeEnv(s string) (float64, string) {
 	switch {
 	case err != nil:
 		return 0, "is not a valid number"
-	case nonFinite(f):
+	case !stats.IsFinite(f):
 		return 0, "must be a finite number"
 	case f < MinHexEdgeM:
 		return 0, fmt.Sprintf("must be >= %g (hex count grows as 1/edge²)", MinHexEdgeM)
@@ -75,7 +76,7 @@ func parseInitialPCIEnv(s string) (float64, string) {
 	switch {
 	case err != nil:
 		return 0, "is not a valid number"
-	case nonFinite(f):
+	case !stats.IsFinite(f):
 		return 0, "must be a finite number"
 	case !validInitialPCI(f):
 		return 0, fmt.Sprintf("must be in (0, %g]", forecast.MaxPCI)

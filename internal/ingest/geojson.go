@@ -3,8 +3,10 @@ package ingest
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"strconv"
+
+	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // coordDecimals is the precision ingest writes coordinates at: 7 decimal
@@ -27,7 +29,7 @@ type coord [2]float64
 // MarshalJSON implements json.Marshaler.
 func (c coord) MarshalJSON() ([]byte, error) {
 	for _, v := range c {
-		if math.IsNaN(v) || math.IsInf(v, 0) {
+		if !stats.IsFinite(v) {
 			return nil, errNonFiniteCoord
 		}
 	}
@@ -66,15 +68,15 @@ func coordList(coords [][2]float64) []coord {
 }
 
 func coordToPointGeoJSON(c [2]float64) (string, error) {
-	return marshalGeometry(geomPoint, coord(c))
+	return marshalGeometry(geo.GeomPoint, coord(c))
 }
 
 func coordsToLineStringGeoJSON(coords [][2]float64) (string, error) {
-	return marshalGeometry(geomLineString, coordList(coords))
+	return marshalGeometry(geo.GeomLineString, coordList(coords))
 }
 
 func coordsToPolygonGeoJSON(coords [][2]float64) (string, error) {
-	return marshalGeometry(geomPolygon, [][]coord{coordList(coords)})
+	return marshalGeometry(geo.GeomPolygon, [][]coord{coordList(coords)})
 }
 
 // polysToMultiPolygonGeoJSON is one MultiPolygon of polys, each its outer
@@ -89,5 +91,5 @@ func polysToMultiPolygonGeoJSON(polys []waterPolygon) (string, error) {
 		}
 		out[i] = rings
 	}
-	return marshalGeometry(geomMultiPolygon, out)
+	return marshalGeometry(geo.GeomMultiPolygon, out)
 }

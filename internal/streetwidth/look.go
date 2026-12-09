@@ -3,6 +3,8 @@ package streetwidth
 import (
 	"math"
 	"slices"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // appendLook appends the street and look features (ReaderFeatures after the
@@ -103,7 +105,7 @@ func windowMeans(x []float64, lo, hi int) []float64 {
 	for k := range x {
 		buf = buf[:0]
 		for j := max(0, k+lo); j < min(len(x), k+hi+1); j++ {
-			if !math.IsNaN(x[j]) && !math.IsInf(x[j], 0) {
+			if stats.IsFinite(x[j]) {
 				buf = append(buf, x[j])
 			}
 		}

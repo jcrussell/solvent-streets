@@ -229,9 +229,9 @@ func SamplePoints(line [][2]float64, isJunction func([2]float64) bool, n int) ([
 		return nil, 0
 	}
 	w := newWalk(line)
-	at, lo, hi, ok := clearStretch(line, w.cum, isJunction)
+	at, lo, hi, ok := clearStretch(line, w.Cum, isJunction)
 	if !ok {
-		return nil, w.length()
+		return nil, w.Length()
 	}
 	var points []Point
 	for k := 0; len(points) < n && k < 2*n; k++ {
@@ -242,7 +242,7 @@ func SamplePoints(line [][2]float64, isJunction func([2]float64) bool, n int) ([
 		}
 		points = append(points, w.point(d))
 	}
-	return points, w.length()
+	return points, w.Length()
 }
 
 // AlongPoints returns places to measure at all along line (lon/lat degrees):
@@ -260,8 +260,8 @@ func AlongPoints(line [][2]float64, isJunction func([2]float64) bool, spacing fl
 		if i < len(line)-1 && !isJunction(line[i]) {
 			continue
 		}
-		from, to := prev+junctionClearMeters, w.cum[i]-junctionClearMeters
-		prev = w.cum[i]
+		from, to := prev+junctionClearMeters, w.Cum[i]-junctionClearMeters
+		prev = w.Cum[i]
 		if from > to {
 			continue
 		}
@@ -275,47 +275,28 @@ func AlongPoints(line [][2]float64, isJunction func([2]float64) bool, spacing fl
 	return points
 }
 
-// walk is a line in projected meters with the distance along it to each
-// vertex.
+// walk is a lon/lat line projected into the UTM zone of its first point, to
+// be walked in meters.
 type walk struct {
 	proj geo.Projector
-	xy   [][2]float64
-	cum  []float64
+	geo.Polyline
 }
 
 func newWalk(line [][2]float64) walk {
-	w := walk{proj: geo.NewUTMProjector(line[0][0], line[0][1]), xy: make([][2]float64, len(line)), cum: make([]float64, len(line))}
+	proj := geo.NewUTMProjector(line[0][0], line[0][1])
+	xy := make([][2]float64, len(line))
 	for i, p := range line {
-		w.xy[i][0], w.xy[i][1] = w.proj.ToProjected(p[0], p[1])
-		if i > 0 {
-			w.cum[i] = w.cum[i-1] + math.Hypot(w.xy[i][0]-w.xy[i-1][0], w.xy[i][1]-w.xy[i-1][1])
-		}
+		xy[i][0], xy[i][1] = proj.ToProjected(p[0], p[1])
 	}
-	return w
-}
-
-func (w walk) length() float64 { return w.cum[len(w.cum)-1] }
-
-// pos is the projected position d meters along the line.
-func (w walk) pos(d float64) (float64, float64) {
-	d = min(max(d, 0), w.length())
-	i := 1
-	for i < len(w.cum)-1 && w.cum[i] < d {
-		i++
-	}
-	t := 0.0
-	if seg := w.cum[i] - w.cum[i-1]; seg > 0 {
-		t = (d - w.cum[i-1]) / seg
-	}
-	return w.xy[i-1][0] + t*(w.xy[i][0]-w.xy[i-1][0]), w.xy[i-1][1] + t*(w.xy[i][1]-w.xy[i-1][1])
+	return walk{proj: proj, Polyline: geo.NewPolyline(xy)}
 }
 
 // point is the place d meters along the line, with the street's direction
 // taken across the ten meters around it.
 func (w walk) point(d float64) Point {
-	mx, my := w.pos(d)
-	ax, ay := w.pos(d - 5)
-	bx, by := w.pos(d + 5)
+	mx, my := w.At(d)
+	ax, ay := w.At(d - 5)
+	bx, by := w.At(d + 5)
 	var p Point
 	p.Bearing = math.Mod(math.Atan2(bx-ax, by-ay)*180/math.Pi+360, 360)
 	p.Lon, p.Lat = w.proj.FromProjected(mx, my)

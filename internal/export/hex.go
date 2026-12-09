@@ -13,6 +13,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // HexGridFileVersion is the "v" of hexgrid.geojson; the client refuses any
@@ -144,7 +145,7 @@ func round4(v float64) float64 { return geo.RoundTo(v, 4) }
 // caller error and is treated as 1 — otherwise the scaling collapses and the
 // overflow fallback would hand back the unrounded input, silently doing nothing.
 func roundSig(v float64, digits int) float64 {
-	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+	if v == 0 || !stats.IsFinite(v) {
 		return v
 	}
 	if digits < 1 {
@@ -152,7 +153,7 @@ func roundSig(v float64, digits int) float64 {
 	}
 	mag := math.Pow(10, float64(digits-1)-math.Floor(math.Log10(math.Abs(v))))
 	r := math.Round(v*mag) / mag
-	if r == 0 || math.IsNaN(r) || math.IsInf(r, 0) {
+	if r == 0 || !stats.IsFinite(r) {
 		return v
 	}
 	return r

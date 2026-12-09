@@ -309,7 +309,7 @@ func TestGeoJSONToProjectedGeometryDropped_MultiPolygon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if gtype != geomTypeMultiPolygon && gtype != geomTypePolygon {
+	if gtype != GeomMultiPolygon && gtype != GeomPolygon {
 		t.Errorf("expected MultiPolygon type, got %s", gtype)
 	}
 	if dropped != 1 {
@@ -337,7 +337,7 @@ func TestGeoJSONToProjectedGeometry_Polygon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gtype != geomTypePolygon {
+	if gtype != GeomPolygon {
 		t.Errorf("expected Polygon, got %s", gtype)
 	}
 	if g.Area() <= 0 {

@@ -125,3 +125,6 @@ func WeightedQuantiles(ws []Weighted, ps ...float64) []float64 {
 	}
 	return q
 }
+
+// IsFinite reports whether v is neither NaN nor an infinity.
+func IsFinite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }

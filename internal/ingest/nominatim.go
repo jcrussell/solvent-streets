@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 )
 
@@ -123,5 +124,5 @@ func isPolygonGeometry(raw json.RawMessage) bool {
 	if err := json.Unmarshal(raw, &t); err != nil {
 		return false
 	}
-	return t.Type == geomPolygon || t.Type == geomMultiPolygon
+	return t.Type == geo.GeomPolygon || t.Type == geo.GeomMultiPolygon
 }

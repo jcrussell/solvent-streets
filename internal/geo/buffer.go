@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/peterstace/simplefeatures/geom"
 )
 
@@ -25,7 +26,7 @@ func BufferLineString(coords [][2]float64, widthProjected float64) (geom.Geometr
 	// upstream to reject it (ParseFloat succeeds). geom.Buffer then returns a
 	// recovered JTS panic, "inconsistency in rightmost processing", in place of
 	// this function's own error text -- which already promised "finite".
-	if math.IsNaN(widthProjected) || math.IsInf(widthProjected, 0) || widthProjected <= 0 {
+	if !stats.IsFinite(widthProjected) || widthProjected <= 0 {
 		return geom.Geometry{}, fmt.Errorf("width must be positive and finite, got %v", widthProjected)
 	}
 	seq := coordsToSequence(coords)
@@ -222,7 +223,7 @@ func isLonLat(x, y float64) bool {
 // RoundTo rounds v to decimals decimal places. Zero and non-finite values
 // pass through.
 func RoundTo(v float64, decimals int) float64 {
-	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+	if v == 0 || !stats.IsFinite(v) {
 		return v
 	}
 	pow := math.Pow(10, float64(decimals))
@@ -266,49 +267,49 @@ func GeoJSONToProjectedGeometryDropped(gjson string, proj Projector) (geom.Geome
 	}
 
 	switch obj.Type {
-	case "LineString":
+	case GeomLineString:
 		g, err := buildProjectedLineString(obj.Coordinates, proj)
 		if err != nil {
 			return geom.Geometry{}, "", 0, err
 		}
 		return g, obj.Type, 0, nil
 
-	case "MultiLineString":
+	case GeomMultiLineString:
 		g, err := buildProjectedMultiLineString(obj.Coordinates, proj)
 		if err != nil {
 			return geom.Geometry{}, obj.Type, 0, err
 		}
 		return g, obj.Type, 0, nil
 
-	case "Polygon":
+	case GeomPolygon:
 		g, err := buildProjectedPolygon(obj.Coordinates, proj)
 		if err != nil {
 			return geom.Geometry{}, "", 0, err
 		}
 		return g, obj.Type, 0, nil
 
-	case "MultiPolygon":
+	case GeomMultiPolygon:
 		g, dropped, err := buildProjectedMultiPolygon(obj.Coordinates, proj)
 		if err != nil {
 			return geom.Geometry{}, obj.Type, dropped, err
 		}
 		return g, obj.Type, dropped, nil
 
-	case "GeometryCollection":
+	case GeomGeometryCollection:
 		g, dropped, err := buildProjectedGeometryCollection(gjson, proj)
 		if err != nil {
 			return geom.Geometry{}, obj.Type, dropped, err
 		}
 		return g, obj.Type, dropped, nil
 
-	case "Point":
+	case GeomPoint:
 		var c [2]float64
 		if err := json.Unmarshal(obj.Coordinates, &c); err != nil {
 			return geom.Geometry{}, "", 0, err
 		}
 		return projectedPoint(c, proj).AsGeometry(), obj.Type, 0, nil
 
-	case "MultiPoint":
+	case GeomMultiPoint:
 		var cs [][2]float64
 		if err := json.Unmarshal(obj.Coordinates, &cs); err != nil {
 			return geom.Geometry{}, "", 0, err

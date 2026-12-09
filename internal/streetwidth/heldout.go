@@ -8,6 +8,8 @@ import (
 	"math"
 	"slices"
 	"strconv"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // How good a forest is, from readings of crops it was not fitted on: a
@@ -187,10 +189,10 @@ func ScoreHeldOut(names []string, readings map[string][]HeldOut, floor float64, 
 		score.Marked, score.Read, score.Kept = score.Marked+s.Marked, score.Read+s.Read, score.Kept+s.Kept
 		score.Sets = append(score.Sets, s)
 	}
-	score.CropLean, score.CropOff = mean(cropDiff), meanAbs(cropDiff)
+	score.CropLean, score.CropOff = stats.Mean(cropDiff), meanAbs(cropDiff)
 	if score.Streets = len(streetRead); score.Streets > 0 {
 		d := differences(streetRead, streetMarked)
-		score.StreetLean, score.StreetOff = mean(d), meanAbs(d)
+		score.StreetLean, score.StreetOff = stats.Mean(d), meanAbs(d)
 		score.StreetR = correlation(streetRead, streetMarked)
 		score.Area, score.AreaSpread = areaRatio(streetRead, streetMarked, streetLength), stddev(areas)
 	}
@@ -232,17 +234,17 @@ func scoreSet(name string, held []HeldOut, floor float64, streets map[string]Cro
 			st.kept = append(st.kept, h.Reading.Width())
 		}
 	}
-	s.CropLean, s.CropOff = mean(diff), meanAbs(diff)
+	s.CropLean, s.CropOff = stats.Mean(diff), meanAbs(diff)
 	for _, id := range order {
 		st := byStreet[id]
 		if len(st.marks) < minStreetMarks || len(st.kept) == 0 {
 			continue
 		}
-		s.read, s.marked, s.length = append(s.read, median(st.kept)), append(s.marked, mean(st.marks)), append(s.length, st.length)
+		s.read, s.marked, s.length = append(s.read, median(st.kept)), append(s.marked, stats.Mean(st.marks)), append(s.length, st.length)
 	}
 	if s.Streets = len(s.read); s.Streets > 0 {
 		d := differences(s.read, s.marked)
-		s.StreetLean, s.StreetOff, s.Area = mean(d), meanAbs(d), areaRatio(s.read, s.marked, s.length)
+		s.StreetLean, s.StreetOff, s.Area = stats.Mean(d), meanAbs(d), areaRatio(s.read, s.marked, s.length)
 	}
 	return s, diff
 }
@@ -260,7 +262,7 @@ func meanAbs(v []float64) float64 {
 	for i, x := range v {
 		abs[i] = math.Abs(x)
 	}
-	return mean(abs)
+	return stats.Mean(abs)
 }
 
 func areaRatio(read, marked, length []float64) float64 {
@@ -272,7 +274,7 @@ func areaRatio(read, marked, length []float64) float64 {
 }
 
 func correlation(a, b []float64) float64 {
-	ma, mb := mean(a), mean(b)
+	ma, mb := stats.Mean(a), stats.Mean(b)
 	var ab, aa, bb float64
 	for i := range a {
 		ab += (a[i] - ma) * (b[i] - mb)

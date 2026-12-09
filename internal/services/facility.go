@@ -1,10 +1,10 @@
 package services
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
@@ -24,8 +24,8 @@ func ConfigFacilityID(service string, lon, lat float64) string {
 func Facilities(rows []resource.Feature, configured []config.FacilityConfig, service string) []Facility {
 	var out []Facility
 	for _, r := range rows {
-		if lon, lat, ok := pointLonLat(r.GeometryJSON); ok {
-			out = append(out, Facility{ID: r.ID, Name: r.Name, Lon: lon, Lat: lat, Source: "osm"})
+		if p, ok := geo.ParseLonLatPoint(r.GeometryJSON); ok {
+			out = append(out, Facility{ID: r.ID, Name: r.Name, Lon: p[0], Lat: p[1], Source: "osm"})
 		}
 	}
 	seen := map[string]bool{}
@@ -38,16 +38,4 @@ func Facilities(rows []resource.Feature, configured []config.FacilityConfig, ser
 		out = append(out, Facility{ID: id, Name: fc.Name, Lon: fc.Lon, Lat: fc.Lat, Source: "config"})
 	}
 	return out
-}
-
-// pointLonLat parses a GeoJSON Point geometry.
-func pointLonLat(gjson string) (lon, lat float64, ok bool) {
-	var pt struct {
-		Type        string     `json:"type"`
-		Coordinates [2]float64 `json:"coordinates"`
-	}
-	if err := json.Unmarshal([]byte(gjson), &pt); err != nil || pt.Type != "Point" {
-		return 0, 0, false
-	}
-	return pt.Coordinates[0], pt.Coordinates[1], true
 }

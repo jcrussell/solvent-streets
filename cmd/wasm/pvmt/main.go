@@ -14,11 +14,11 @@ package main
 
 import (
 	"encoding/json"
-	"math"
 	"syscall/js"
 
 	"github.com/jcrussell/solvent-streets/internal/forecast/bridge"
 	"github.com/jcrussell/solvent-streets/internal/game"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/jcrussell/solvent-streets/internal/wasmcall"
 )
 
@@ -80,7 +80,7 @@ func finiteNumberArg(args []js.Value) (float64, bool) {
 		return 0, false
 	}
 	f := args[0].Float()
-	if math.IsNaN(f) || math.IsInf(f, 0) {
+	if !stats.IsFinite(f) {
 		return 0, false
 	}
 	return f, true

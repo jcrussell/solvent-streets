@@ -20,6 +20,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // DateLayout is how the observed column gives a date.
@@ -218,7 +219,7 @@ func parseRow(def featattr.Def, source string, observed time.Time, id, value, me
 	if represents != "" {
 		// ParseFloat reads "inf" and "nan" as numbers.
 		a, err := strconv.ParseFloat(represents, 64)
-		if err != nil || math.IsNaN(a) || math.IsInf(a, 0) || a <= 0 {
+		if err != nil || !stats.IsFinite(a) || a <= 0 {
 			return row, rowValue, fmt.Errorf("represents %q is not a number above 0", represents)
 		}
 		row.Represents = &a

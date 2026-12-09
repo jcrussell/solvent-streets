@@ -81,7 +81,7 @@ func clipRingToBBox(ring [][2]float64, bbox [4]float64) ([][2]float64, bool) {
 		return nil, false
 	}
 	south, west, north, east := bbox[0], bbox[1], bbox[2], bbox[3]
-	minX, minY, maxX, maxY := ringBBox(ring)
+	minX, minY, maxX, maxY := geo.RingBBox(ring)
 	inside := minX >= west && maxX <= east && minY >= south && maxY <= north
 	disjoint := maxX < west || minX > east || maxY < south || minY > north
 	if inside || disjoint {
@@ -140,6 +140,6 @@ func disjointFromBBox(ring [][2]float64, bbox [4]float64) bool {
 	if len(ring) == 0 {
 		return true
 	}
-	minX, minY, maxX, maxY := ringBBox(ring)
+	minX, minY, maxX, maxY := geo.RingBBox(ring)
 	return maxX < bbox[1] || minX > bbox[3] || maxY < bbox[0] || minY > bbox[2]
 }

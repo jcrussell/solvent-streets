@@ -9,13 +9,6 @@ import (
 	"github.com/peterstace/simplefeatures/geom"
 )
 
-const (
-	GeomLineString      = "LineString"
-	GeomMultiLineString = "MultiLineString"
-	GeomPolygon         = "Polygon"
-	GeomMultiPolygon    = "MultiPolygon"
-)
-
 // Type is the value stored in the resource_type TEXT column. A bare Type
 // is the kind alone (e.g. "roads"); applying With(scope) appends a scope
 // suffix to produce a jurisdiction-scoped label like "roads:city". Both
@@ -217,7 +210,7 @@ type Feature struct {
 func cleanPolygonsPaired(ctx context.Context, features []Feature, proj geo.Projector) []BufferedFeature {
 	return geo.ParallelMap(ctx, features, func(_ int, f Feature) []BufferedFeature {
 		g, gtype, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, proj)
-		if err != nil || (gtype != GeomPolygon && gtype != GeomMultiPolygon) {
+		if err != nil || (gtype != geo.GeomPolygon && gtype != geo.GeomMultiPolygon) {
 			return nil
 		}
 		cleaned, ok := validatePolygonOK(g)
@@ -240,7 +233,7 @@ func cleanFeatureGeometry(f Feature, proj geo.Projector, inferWidth widthFunc) (
 	}
 
 	switch gtype {
-	case GeomLineString:
+	case geo.GeomLineString:
 		coords := extractLineCoords(g)
 		if len(coords) < 2 {
 			return geom.Geometry{}, false
@@ -250,9 +243,9 @@ func cleanFeatureGeometry(f Feature, proj geo.Projector, inferWidth widthFunc) (
 			return geom.Geometry{}, false
 		}
 		return validatePolygonOK(buffered)
-	case GeomMultiLineString:
+	case geo.GeomMultiLineString:
 		return bufferMultiLineCorridors(g, inferWidth(f))
-	case GeomPolygon, GeomMultiPolygon:
+	case geo.GeomPolygon, geo.GeomMultiPolygon:
 		// ValidatePolygon is a Buffer(0) clean that fixes both Polygon and
 		// MultiPolygon (e.g. parking relations); it rejects non-areal input,
 		// which only reaches here as dim-2 geometry via this branch.
@@ -293,7 +286,7 @@ func bufferMultiLineCorridors(g geom.Geometry, width float64) (geom.Geometry, bo
 	}
 	var parts []geom.Geometry
 	for i := range mls.NumLineStrings() {
-		coords := lineStringCoords(mls.LineStringN(i))
+		coords := geo.SequenceToCoords(mls.LineStringN(i).Coordinates())
 		if len(coords) < 2 {
 			continue
 		}
@@ -309,18 +302,6 @@ func bufferMultiLineCorridors(g geom.Geometry, width float64) (geom.Geometry, bo
 		return geom.Geometry{}, false
 	}
 	return validatePolygonOK(merged)
-}
-
-// lineStringCoords extracts the XY coordinates of a single LineString.
-func lineStringCoords(ls geom.LineString) [][2]float64 {
-	seq := ls.Coordinates()
-	n := seq.Length()
-	coords := make([][2]float64, n)
-	for i := range n {
-		c := seq.Get(i)
-		coords[i] = [2]float64{c.X, c.Y}
-	}
-	return coords
 }
 
 // bufferFeaturesPaired buffers every feature through cleanFeatureGeometry in

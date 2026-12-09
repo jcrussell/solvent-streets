@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // Strategy determines how maintenance budget is allocated. In JSON it is its
@@ -385,7 +387,7 @@ const EmitPCIDecimals = 2
 
 // EmittedPCI is pci at the precision the export writes it (EmitPCIDecimals).
 func EmittedPCI(pci float64) float64 {
-	if pci == 0 || math.IsNaN(pci) || math.IsInf(pci, 0) {
+	if pci == 0 || !stats.IsFinite(pci) {
 		return pci
 	}
 	pow := math.Pow(10, EmitPCIDecimals)

@@ -252,7 +252,7 @@ func validateConfig(cfg Config) error {
 	if len(cfg.CostTiers) == 0 {
 		return errors.New("game: cost_tiers must be non-empty")
 	}
-	if !finite(cfg.AnnualBudget) {
+	if !stats.IsFinite(cfg.AnnualBudget) {
 		return fmt.Errorf("game: annual_budget must be finite, got %g", cfg.AnnualBudget)
 	}
 	if err := cfg.forecastInputs(noDebt(cfg.AnnualBudget)).Validate(inputNames); err != nil {
@@ -271,10 +271,10 @@ func validateHexes(hexes []HexConfig) error {
 		if h.ID == "" {
 			return fmt.Errorf("game: hex %d has empty id", i)
 		}
-		if !finite(h.DecayRate) || h.DecayRate <= 0 {
+		if !stats.IsFinite(h.DecayRate) || h.DecayRate <= 0 {
 			return fmt.Errorf("game: hex %q has invalid decay_rate %g (want finite > 0)", h.ID, h.DecayRate)
 		}
-		if !finite(h.RoadsArea) || h.RoadsArea < 0 {
+		if !stats.IsFinite(h.RoadsArea) || h.RoadsArea < 0 {
 			return fmt.Errorf("game: hex %q has invalid roads_area %g (want finite >= 0)", h.ID, h.RoadsArea)
 		}
 		total += h.RoadsArea
@@ -415,7 +415,7 @@ func (g *Game) Tick(dt float64) {
 	// Reject non-finite or non-positive dt: a bare dt<=0 guard lets NaN and +Inf
 	// through (NaN<=0 and +Inf<=0 are both false), which would poison simYears,
 	// treasury, and every hex's PCI with NaN irrecoverably.
-	if !finite(dt) || dt <= 0 || g.status != statusRunning {
+	if !stats.IsFinite(dt) || dt <= 0 || g.status != statusRunning {
 		return
 	}
 	g.simYears += dt
@@ -839,8 +839,3 @@ func clampPCI(pci float64) float64 {
 	}
 	return pci
 }
-
-// finite reports whether f is a real number (not NaN or ±Inf). Used to reject
-// non-finite values at the JS->WASM trust boundary before they can poison sim
-// state (simYears, treasury, per-hex PCI) irrecoverably.
-func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }

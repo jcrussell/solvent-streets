@@ -303,7 +303,7 @@ func lineMiddle(p Profile) (float64, bool) {
 	if len(mid) == 0 || crossed < 16 {
 		return 0, false
 	}
-	return mean(mid), true
+	return stats.Mean(mid), true
 }
 
 // roadwaysBeside returns, for the left and the right of the line, how many
@@ -617,9 +617,6 @@ func (r *running) values() []float64 {
 
 // finite returns the values of v that are not NaN.
 func finite(v []float64) []float64 { return stats.AppendFinite(make([]float64, 0, len(v)), v) }
-
-// mean is the mean of v, NaN for none.
-func mean(v []float64) float64 { return stats.Mean(v) }
 
 // median is the median of v's values that are not NaN, NaN for none.
 func median(v []float64) float64 { return percentile(v, 50) }

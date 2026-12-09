@@ -145,5 +145,5 @@ func extractLineCoords(g geom.Geometry) [][2]float64 {
 	if !ok {
 		return nil
 	}
-	return lineStringCoords(ls)
+	return geo.SequenceToCoords(ls.Coordinates())
 }

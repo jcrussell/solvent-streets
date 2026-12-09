@@ -369,15 +369,15 @@ func LineMidpoint(f Feature, proj geo.Projector) (x, y, length float64, ok bool)
 	}
 	var parts [][][2]float64
 	switch gtype {
-	case GeomLineString:
+	case geo.GeomLineString:
 		parts = [][][2]float64{extractLineCoords(g)}
-	case GeomMultiLineString:
+	case geo.GeomMultiLineString:
 		mls, isMulti := g.AsMultiLineString()
 		if !isMulti {
 			return 0, 0, 0, false
 		}
 		for i := range mls.NumLineStrings() {
-			parts = append(parts, lineStringCoords(mls.LineStringN(i)))
+			parts = append(parts, geo.SequenceToCoords(mls.LineStringN(i).Coordinates()))
 		}
 	default:
 		return 0, 0, 0, false
@@ -387,31 +387,15 @@ func LineMidpoint(f Feature, proj geo.Projector) (x, y, length float64, ok bool)
 		if len(coords) < 2 {
 			continue
 		}
-		var l float64
-		for i := 1; i < len(coords); i++ {
-			l += math.Hypot(coords[i][0]-coords[i-1][0], coords[i][1]-coords[i-1][1])
-		}
+		line := geo.NewPolyline(coords)
+		l := line.Length()
 		length += l
 		if l > longest {
 			longest = l
-			x, y = alongLine(coords, l/2)
+			x, y = line.At(l / 2)
 		}
 	}
 	return x, y, length, longest >= 0
-}
-
-// alongLine is the point d meters along coords.
-func alongLine(coords [][2]float64, d float64) (x, y float64) {
-	for i := 1; i < len(coords); i++ {
-		seg := math.Hypot(coords[i][0]-coords[i-1][0], coords[i][1]-coords[i-1][1])
-		if d <= seg && seg > 0 {
-			t := d / seg
-			return coords[i-1][0] + t*(coords[i][0]-coords[i-1][0]), coords[i-1][1] + t*(coords[i][1]-coords[i-1][1])
-		}
-		d -= seg
-	}
-	last := coords[len(coords)-1]
-	return last[0], last[1]
 }
 
 // nearIndex finds the read roads near a point: a grid of fillNearM cells, so

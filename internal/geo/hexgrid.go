@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/peterstace/simplefeatures/geom"
 )
 
@@ -64,7 +65,7 @@ func HexGrid(minX, minY, maxX, maxY, edge float64) []Hex {
 	//
 	// +Inf is the reachable one. config rejects non-finite hex_edge_m at load,
 	// but HexGrid is exported, so keep the check here too.
-	if math.IsNaN(edge) || math.IsInf(edge, 0) || edge <= 0 || maxX <= minX || maxY <= minY {
+	if !stats.IsFinite(edge) || edge <= 0 || maxX <= minX || maxY <= minY {
 		return nil
 	}
 
@@ -279,7 +280,7 @@ func hexPartition(h Hex, idx *GeomIndex, labels []string, stronger func(a, b str
 		if len(fragments) == 0 {
 			continue
 		}
-		union, err := unionAll(append(fragments, claimed...))
+		union, err := UnionAll(append(fragments, claimed...))
 		if err != nil {
 			// A rare topology error. The group claims nothing in this hex,
 			// so say so: its area is missing from the hex and its totals.
@@ -394,7 +395,7 @@ func hexCoverageArea(h geom.Geometry, candidates []geom.Geometry) (float64, bool
 	if len(clipped) == 0 {
 		return 0, false
 	}
-	unioned, err := unionAll(clipped)
+	unioned, err := UnionAll(clipped)
 	if err != nil {
 		return 0, false
 	}
@@ -509,14 +510,6 @@ func allVertices(g geom.Geometry, f func(geom.XY) bool) bool {
 		}
 	}
 	return true
-}
-
-// unionAll unions one or more geometries; a single one is returned as is.
-func unionAll(geoms []geom.Geometry) (geom.Geometry, error) {
-	if len(geoms) == 1 {
-		return geoms[0], nil
-	}
-	return geom.UnionMany(geoms)
 }
 
 // clipHexToCandidates intersects a hex with candidate boundary fragments and

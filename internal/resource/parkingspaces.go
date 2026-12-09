@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/peterstace/simplefeatures/geom"
 )
 
@@ -51,7 +52,7 @@ func EstimateParkingSpaces(tags map[string]string, areaM2 float64) (float64, Spa
 	if n, ok := parsePositiveInt(tags["capacity"]); ok {
 		return float64(n), SpaceSourceCapacity
 	}
-	if areaM2 <= 0 || math.IsNaN(areaM2) || math.IsInf(areaM2, 0) {
+	if areaM2 <= 0 || !stats.IsFinite(areaM2) {
 		return 0, SpaceSourceNone
 	}
 	spaces := math.Floor(areaM2 / ParkingSpaceAreaM2)
@@ -140,7 +141,7 @@ func ParkingLots(buffered []BufferedFeature) []ParkingLot {
 		}
 		lot := ParkingLot{Kind: ParkingKind(b.Feature.Tags)}
 		lot.Spaces, lot.Source = EstimateParkingSpaces(b.Feature.Tags, area)
-		if lot.Kind != ParkingUnderground && area > 0 && !math.IsNaN(area) && !math.IsInf(area, 0) {
+		if lot.Kind != ParkingUnderground && area > 0 && stats.IsFinite(area) {
 			lot.Ground = area
 		}
 		lots[i] = lot

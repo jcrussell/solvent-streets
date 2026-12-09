@@ -4,6 +4,8 @@ import (
 	"math"
 	"sort"
 	"sync"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // Default cost tiers ($/sq m) based on PCI ranges.
@@ -140,7 +142,7 @@ type TieredCostProjector struct {
 // every dollar on the page into NaN, which renders as blank rather than wrong,
 // and is the harder failure to trace.
 func (p *TieredCostProjector) resolvedMultiplier() float64 {
-	if p.Multiplier <= 0 || math.IsNaN(p.Multiplier) || math.IsInf(p.Multiplier, 0) {
+	if p.Multiplier <= 0 || !stats.IsFinite(p.Multiplier) {
 		return 1
 	}
 	return p.Multiplier

@@ -352,13 +352,8 @@ func (g *Graph) snapCandidates(x, y, maxDist float64) []Snap {
 	var out []Snap
 	for _, id := range g.segIndex.SearchIDs(env) {
 		sg := g.segs[id]
-		ax, ay := g.xs[sg.a], g.ys[sg.a]
-		dx, dy := g.xs[sg.c]-ax, g.ys[sg.c]-ay
-		t := 0.0
-		if l2 := dx*dx + dy*dy; l2 > 0 {
-			t = math.Max(0, math.Min(1, ((x-ax)*dx+(y-ay)*dy)/l2))
-		}
-		if d := math.Hypot(ax+t*dx-x, ay+t*dy-y); d <= maxDist {
+		a, c := geom.XY{X: g.xs[sg.a], Y: g.ys[sg.a]}, geom.XY{X: g.xs[sg.c], Y: g.ys[sg.c]}
+		if t, d := geo.NearestOnSegment(a, c, geom.XY{X: x, Y: y}); d <= maxDist {
 			out = append(out, Snap{Seg: id, T: t, Dist: d})
 		}
 	}

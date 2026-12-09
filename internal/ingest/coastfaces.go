@@ -239,7 +239,7 @@ func faceAt(faces []coastFace, sub [][2]float64, side float64) int {
 	const off = 1e-7 // degrees, about a centimeter
 	p := [2]float64{(a[0]+b[0])/2 - side*off*dy/n, (a[1]+b[1])/2 + side*off*dx/n}
 	for i, f := range faces {
-		if lonLatContains(f.polys, p) {
+		if geo.PolygonsContain(f.polys, p) {
 			return i
 		}
 	}
@@ -269,25 +269,6 @@ func startOutside(chain [][2]float64, bbox [4]float64) [][2]float64 {
 		}
 	}
 	return chain
-}
-
-func lonLatContains(polys []geo.LonLatPolygon, p [2]float64) bool {
-	for _, poly := range polys {
-		if !pointInRing(p, poly[0]) {
-			continue
-		}
-		inHole := false
-		for _, h := range poly[1:] {
-			if pointInRing(p, h) {
-				inHole = true
-				break
-			}
-		}
-		if !inHole {
-			return true
-		}
-	}
-	return false
 }
 
 func facesArea(parts []waterPolygon) float64 {
@@ -336,14 +317,14 @@ func areaInBoundary(face, boundary []geo.LonLatPolygon) (float64, [2]float64, bo
 // lonLatKm2 approximates the area of lon/lat polygons in km², scaling each
 // ring by its latitude: enough for a warning threshold.
 func lonLatKm2(polys []geo.LonLatPolygon) float64 {
-	const kmPerDeg = 111.32
+	const kmPerDeg = geo.MetersPerDegreeEquator / 1000
 	var a float64
 	for _, p := range polys {
 		for i, r := range p {
 			if len(r) == 0 {
 				continue
 			}
-			_, minY, _, maxY := ringBBox(r)
+			_, minY, _, maxY := geo.RingBBox(r)
 			ra := math.Abs(ringSignedArea(r)) * kmPerDeg * kmPerDeg * math.Cos((minY+maxY)/2*math.Pi/180)
 			if i == 0 {
 				a += ra
@@ -360,13 +341,9 @@ func boundaryLonLat(gjson string) []geo.LonLatPolygon {
 	if gjson == "" {
 		return nil
 	}
-	polys, err := parsePolygons(gjson)
+	_, polys, err := geo.ParseLonLatPolygons(gjson)
 	if err != nil {
 		return nil
 	}
-	out := make([]geo.LonLatPolygon, len(polys))
-	for i, p := range polys {
-		out[i] = p
-	}
-	return out
+	return polys
 }

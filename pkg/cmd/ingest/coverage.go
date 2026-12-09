@@ -2,9 +2,9 @@ package ingest
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/geo"
@@ -48,10 +48,13 @@ func validateBoundaryAgainstRoads(boundaryGJSON string, roads []db.Feature) (flo
 	if len(roads) == 0 {
 		return 0, false
 	}
-	idx := indexBoundary(boundaryGJSON)
-	if len(idx) == 0 {
+	_, polys, err := geo.ParseLonLatPolygons(boundaryGJSON)
+	if err != nil || !slices.ContainsFunc(polys, func(p geo.LonLatPolygon) bool { return len(p) > 0 && len(p[0]) > 0 }) {
 		return 0, false
 	}
+	// Bbox-rejecting per polygon turns the worst-case O(probes × vertices)
+	// into O(probes_in_polygon_bbox × vertices) plus O(probes).
+	inBoundary := geo.NewPolygonsTester(polys)
 	var inside, total int
 	for _, r := range roads {
 		coord, ok := extractFirstCoord(r.GeometryJSON)
@@ -59,7 +62,7 @@ func validateBoundaryAgainstRoads(boundaryGJSON string, roads []db.Feature) (flo
 			continue
 		}
 		total++
-		if pointInIndexed(coord, idx) {
+		if inBoundary(coord) {
 			inside++
 		}
 	}
@@ -73,147 +76,11 @@ func validateBoundaryAgainstRoads(boundaryGJSON string, roads []db.Feature) (flo
 // LineString / Polygon / MultiLineString. Polygons return the
 // exterior ring's first vertex. Other types return ok=false.
 func extractFirstCoord(geometryJSON string) ([2]float64, bool) {
-	var obj struct {
-		Type        string          `json:"type"`
-		Coordinates json.RawMessage `json:"coordinates"`
-	}
-	if err := json.Unmarshal([]byte(geometryJSON), &obj); err != nil {
+	gtype, parts := geo.LonLatParts(geometryJSON)
+	if gtype == geo.GeomPoint || len(parts) == 0 || len(parts[0]) == 0 {
 		return [2]float64{}, false
 	}
-	switch obj.Type {
-	case "LineString":
-		var coords [][2]float64
-		if err := json.Unmarshal(obj.Coordinates, &coords); err != nil || len(coords) == 0 {
-			return [2]float64{}, false
-		}
-		return coords[0], true
-	case "Polygon":
-		var rings [][][2]float64
-		if err := json.Unmarshal(obj.Coordinates, &rings); err != nil || len(rings) == 0 || len(rings[0]) == 0 {
-			return [2]float64{}, false
-		}
-		return rings[0][0], true
-	case "MultiLineString":
-		var lines [][][2]float64
-		if err := json.Unmarshal(obj.Coordinates, &lines); err != nil || len(lines) == 0 || len(lines[0]) == 0 {
-			return [2]float64{}, false
-		}
-		return lines[0][0], true
-	}
-	return [2]float64{}, false
-}
-
-// bboxedPoly bundles a polygon's rings with its exterior-ring bbox so
-// the gate can skip pointInRing entirely for probes outside the bbox.
-// Bbox-rejecting per polygon turns the worst-case O(probes × vertices)
-// per polygon into O(probes_in_polygon_bbox × vertices) for tested
-// probes plus O(probes) for the bbox check itself.
-type bboxedPoly struct {
-	rings                  [][][2]float64
-	minX, minY, maxX, maxY float64
-}
-
-// indexBoundary parses a GeoJSON Polygon / MultiPolygon into a slice
-// of bbox-tagged polygons. Returns nil for any other shape or on
-// parse failure — callers treat nil as "can't run the gate."
-func indexBoundary(boundaryGJSON string) []bboxedPoly {
-	var raw struct {
-		Type        string          `json:"type"`
-		Coordinates json.RawMessage `json:"coordinates"`
-	}
-	if err := json.Unmarshal([]byte(boundaryGJSON), &raw); err != nil {
-		return nil
-	}
-	var polys [][][][2]float64
-	switch raw.Type {
-	case "Polygon":
-		var rings [][][2]float64
-		if err := json.Unmarshal(raw.Coordinates, &rings); err != nil {
-			return nil
-		}
-		polys = [][][][2]float64{rings}
-	case "MultiPolygon":
-		if err := json.Unmarshal(raw.Coordinates, &polys); err != nil {
-			return nil
-		}
-	default:
-		return nil
-	}
-	out := make([]bboxedPoly, 0, len(polys))
-	for _, rings := range polys {
-		if len(rings) == 0 || len(rings[0]) == 0 {
-			continue
-		}
-		minX, minY, maxX, maxY := ringBBox(rings[0])
-		out = append(out, bboxedPoly{rings: rings, minX: minX, minY: minY, maxX: maxX, maxY: maxY})
-	}
-	return out
-}
-
-func ringBBox(ring [][2]float64) (minX, minY, maxX, maxY float64) {
-	minX, maxX = ring[0][0], ring[0][0]
-	minY, maxY = ring[0][1], ring[0][1]
-	for _, c := range ring[1:] {
-		if c[0] < minX {
-			minX = c[0]
-		}
-		if c[0] > maxX {
-			maxX = c[0]
-		}
-		if c[1] < minY {
-			minY = c[1]
-		}
-		if c[1] > maxY {
-			maxY = c[1]
-		}
-	}
-	return
-}
-
-// pointInIndexed tests a (lon, lat) against an indexed boundary.
-// Inside means: inside the exterior ring of any sub-polygon AND not
-// inside any of that sub-polygon's interior rings.
-func pointInIndexed(p [2]float64, polys []bboxedPoly) bool {
-	for _, bp := range polys {
-		if p[0] < bp.minX || p[0] > bp.maxX || p[1] < bp.minY || p[1] > bp.maxY {
-			continue
-		}
-		if !pointInRing(p, bp.rings[0]) {
-			continue
-		}
-		inHole := false
-		for _, hole := range bp.rings[1:] {
-			if pointInRing(p, hole) {
-				inHole = true
-				break
-			}
-		}
-		if !inHole {
-			return true
-		}
-	}
-	return false
-}
-
-// pointInRing is a ray-cast point-in-polygon test. Ring is in lon/lat
-// (planar; point-in-polygon is topological so equal-area projection is
-// unnecessary). Mirrors internal/ingest/rings.go::pointInRing — copied
-// rather than imported so pkg/cmd/ingest does not depend on
-// internal/ingest's polygon machinery.
-func pointInRing(p [2]float64, ring [][2]float64) bool {
-	if len(ring) < 4 {
-		return false
-	}
-	x, y := p[0], p[1]
-	inside := false
-	for i, j := 0, len(ring)-1; i < len(ring); j, i = i, i+1 {
-		xi, yi := ring[i][0], ring[i][1]
-		xj, yj := ring[j][0], ring[j][1]
-		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {
-			inside = !inside
-		}
-	}
-	return inside
+	return parts[0][0], true
 }
 
 // describeGateFailure produces the hint text for ErrBoundaryInvertedVsRoads.

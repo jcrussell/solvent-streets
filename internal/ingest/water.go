@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -294,7 +295,7 @@ func coastlineIslands(chains [][][2]float64, bbox [4]float64) [][][2]float64 {
 func withIslands(ring [][2]float64, islands [][][2]float64) waterPolygon {
 	p := waterPolygon{outer: ring}
 	for _, isl := range islands {
-		if pointInRing(isl[0], ring) {
+		if geo.PointInRing(isl[0], ring) {
 			p.holes = append(p.holes, isl)
 		}
 	}
@@ -467,7 +468,7 @@ func relationToPolygons(ctx context.Context, e overpassElement, stitch func([]st
 		// any containing outer gives the right union, so first-match is
 		// sufficient.
 		for i, p := range polys {
-			if pointInRing(h[0], p.outer) {
+			if geo.PointInRing(h[0], p.outer) {
 				polys[i].holes = append(polys[i].holes, h)
 				break
 			}
@@ -731,27 +732,6 @@ func closeOpenSubChain(ctx context.Context, sub [][2]float64, bbox [4]float64, p
 		)
 		return nil, false
 	}
-}
-
-// ringBBox returns the axis-aligned envelope of ring. Single-pass O(V).
-func ringBBox(ring [][2]float64) (minX, minY, maxX, maxY float64) {
-	minX, maxX = ring[0][0], ring[0][0]
-	minY, maxY = ring[0][1], ring[0][1]
-	for _, p := range ring[1:] {
-		switch {
-		case p[0] < minX:
-			minX = p[0]
-		case p[0] > maxX:
-			maxX = p[0]
-		}
-		switch {
-		case p[1] < minY:
-			minY = p[1]
-		case p[1] > maxY:
-			maxY = p[1]
-		}
-	}
-	return minX, minY, maxX, maxY
 }
 
 // assembleClosedRing joins sub with the corner sequence and a closing

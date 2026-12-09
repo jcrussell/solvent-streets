@@ -40,6 +40,17 @@ func BoundaryArea(ctx context.Context, boundaryGJSON string) (float64, error) {
 // exact test. Rounding in a ray cast at projected coordinates is nanometers.
 const onBoundaryTol = 1e-3
 
+// NearestOnSegment returns where on the segment a→b the point nearest p
+// lies, as the fraction t in [0, 1] of the way from a, and its distance
+// from p. A zero-length segment is its point a.
+func NearestOnSegment(a, b, p geom.XY) (t, dist float64) {
+	dx, dy := b.X-a.X, b.Y-a.Y
+	if l2 := dx*dx + dy*dy; l2 > 0 {
+		t = math.Max(0, math.Min(1, ((p.X-a.X)*dx+(p.Y-a.Y)*dy)/l2))
+	}
+	return t, math.Hypot(p.X-(a.X+t*dx), p.Y-(a.Y+t*dy))
+}
+
 // nearSegment reports whether p is within tol of one of segs, the two-point
 // lines idx indexes.
 func nearSegment(p geom.Point, segs []geom.Geometry, idx *GeomIndex, tol float64) bool {
@@ -54,13 +65,7 @@ func nearSegment(p geom.Point, segs []geom.Geometry, idx *GeomIndex, tol float64
 			return true
 		}
 		seq := ls.Coordinates()
-		a, b := seq.GetXY(0), seq.GetXY(1)
-		dx, dy := b.X-a.X, b.Y-a.Y
-		t := 0.0
-		if l2 := dx*dx + dy*dy; l2 > 0 {
-			t = math.Max(0, math.Min(1, ((c.X-a.X)*dx+(c.Y-a.Y)*dy)/l2))
-		}
-		if math.Hypot(c.X-(a.X+t*dx), c.Y-(a.Y+t*dy)) <= tol {
+		if _, d := NearestOnSegment(seq.GetXY(0), seq.GetXY(1), c); d <= tol {
 			return true
 		}
 	}

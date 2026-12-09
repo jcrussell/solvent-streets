@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"slices"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // The bounds on forecast inputs. Every surface that accepts them checks them
@@ -197,7 +199,7 @@ func tierProblem(t CostTier) string {
 	switch {
 	case !(t.CostPerSqM > 0) || math.IsInf(t.CostPerSqM, 0):
 		return fmt.Sprintf("cost_per_sqm %g must be a positive finite number", t.CostPerSqM)
-	case !finite(t.MinPCI) || !finite(t.MaxPCI):
+	case !stats.IsFinite(t.MinPCI) || !stats.IsFinite(t.MaxPCI):
 		return fmt.Sprintf("pci band [%g, %g) must be finite", t.MinPCI, t.MaxPCI)
 	case t.MinPCI < 0 || t.MaxPCI > MaxTierPCI:
 		return fmt.Sprintf("pci band [%g, %g) out of range (0-%g)", t.MinPCI, t.MaxPCI, MaxTierPCI)
@@ -219,8 +221,6 @@ func cohortProblem(c RawCohort) string {
 	}
 	return ""
 }
-
-func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
 // between reports lo <= v <= hi; false for NaN.
 func between(v, lo, hi float64) bool { return v >= lo && v <= hi }

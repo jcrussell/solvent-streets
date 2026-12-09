@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
+	"github.com/jcrussell/solvent-streets/internal/geo"
 )
 
 // TestDrawCity_Total: a draw of a city's classes together takes the number
@@ -65,7 +67,7 @@ func TestDrawCity_Total(t *testing.T) {
 // scanNear is the line index's answer found by scanning every
 // carriageway's extent.
 func scanNear(kept []candidate, s Sample) [][][2]float64 {
-	dLat := nearMeters / 111_320.0
+	dLat := nearMeters / geo.MetersPerDegreeEquator
 	dLon := dLat / math.Cos(s.Lat*math.Pi/180)
 	var near [][][2]float64
 	for _, c := range kept {

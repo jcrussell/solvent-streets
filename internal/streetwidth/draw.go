@@ -367,7 +367,7 @@ func newLineIndex(kept []candidate) *lineIndex {
 // near returns the centerlines of the carriageways, other than s's own,
 // whose extent comes within nearMeters of s's point, in the city's order.
 func (ix *lineIndex) near(s Sample) [][][2]float64 {
-	dLat := nearMeters / 111_320.0
+	dLat := nearMeters / geo.MetersPerDegreeEquator
 	dLon := dLat / math.Cos(s.Lat*math.Pi/180)
 	hits := ix.index.SearchIDs(geom.NewEnvelope(geom.XY{X: s.Lon - dLon, Y: s.Lat - dLat}, geom.XY{X: s.Lon + dLon, Y: s.Lat + dLat}))
 	slices.Sort(hits)
@@ -391,11 +391,5 @@ func decodeLine(geoJSON string) [][2]float64 {
 	if !ok {
 		return nil
 	}
-	seq := ls.Coordinates()
-	line := make([][2]float64, seq.Length())
-	for i := range line {
-		xy := seq.GetXY(i)
-		line[i] = [2]float64{xy.X, xy.Y}
-	}
-	return line
+	return geo.SequenceToCoords(ls.Coordinates())
 }

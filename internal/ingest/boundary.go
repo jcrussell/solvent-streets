@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 
+	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
@@ -129,57 +129,27 @@ func fetchCityBoundaryFromRelation(ctx context.Context, client *http.Client, bas
 // with no way members or no geometry — those cases are handled
 // downstream by the stitching pipeline.
 func memberBBoxSpanDeg(members []overpassRelationMember) float64 {
-	minX, minY := math.Inf(1), math.Inf(1)
-	maxX, maxY := math.Inf(-1), math.Inf(-1)
+	e := geo.NewExtent()
 	for _, m := range members {
 		if m.Type != elementWay {
 			continue
 		}
 		for _, g := range m.Geometry {
-			if g.Lon < minX {
-				minX = g.Lon
-			}
-			if g.Lon > maxX {
-				maxX = g.Lon
-			}
-			if g.Lat < minY {
-				minY = g.Lat
-			}
-			if g.Lat > maxY {
-				maxY = g.Lat
-			}
+			e.Add(g.Lon, g.Lat)
 		}
 	}
-	if math.IsInf(minX, 1) {
-		return 0
-	}
-	return math.Max(maxX-minX, maxY-minY)
+	return e.MaxSpan()
 }
 
 // outerBBoxSpanDeg returns the larger of the lon/lat dimensions of
 // the bbox enclosing all outer rings, in degrees. Used as the input
 // to the boundaryRelationMaxSpanDeg footgun gate.
 func outerBBoxSpanDeg(polys []waterPolygon) float64 {
-	minX, minY := math.Inf(1), math.Inf(1)
-	maxX, maxY := math.Inf(-1), math.Inf(-1)
+	e := geo.NewExtent()
 	for _, p := range polys {
 		for _, c := range p.outer {
-			if c[0] < minX {
-				minX = c[0]
-			}
-			if c[0] > maxX {
-				maxX = c[0]
-			}
-			if c[1] < minY {
-				minY = c[1]
-			}
-			if c[1] > maxY {
-				maxY = c[1]
-			}
+			e.Add(c[0], c[1])
 		}
 	}
-	if math.IsInf(minX, 1) {
-		return 0
-	}
-	return math.Max(maxX-minX, maxY-minY)
+	return e.MaxSpan()
 }

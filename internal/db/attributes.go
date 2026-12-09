@@ -12,6 +12,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // FeatureAttribute is one stored value of one feature (feature_attributes):
@@ -95,7 +96,7 @@ func CheckFeatureAttributes(rt resource.Type, attribute string, rows []FeatureAt
 			return fmt.Errorf("feature %s: no observation time", r.FeatureID)
 		case r.Confidence != nil && (math.IsNaN(*r.Confidence) || *r.Confidence < 0 || *r.Confidence > 1):
 			return fmt.Errorf("feature %s: confidence %v is outside 0 to 1", r.FeatureID, *r.Confidence)
-		case r.Represents != nil && (math.IsNaN(*r.Represents) || math.IsInf(*r.Represents, 0) || *r.Represents <= 0):
+		case r.Represents != nil && (!stats.IsFinite(*r.Represents) || *r.Represents <= 0):
 			return fmt.Errorf("feature %s: represents %v is not a finite amount above 0", r.FeatureID, *r.Represents)
 		}
 		if err := featattr.Check(rt, attribute, r.Value); err != nil {

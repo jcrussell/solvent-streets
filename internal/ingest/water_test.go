@@ -896,25 +896,6 @@ func TestStitchRings_OpenChainDropped(t *testing.T) {
 	}
 }
 
-func TestPointInRing(t *testing.T) {
-	ring := [][2]float64{{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}}
-	cases := []struct {
-		p    [2]float64
-		want bool
-	}{
-		{[2]float64{5, 5}, true},
-		{[2]float64{-1, 5}, false},
-		{[2]float64{11, 5}, false},
-		{[2]float64{5, -1}, false},
-		{[2]float64{5, 11}, false},
-	}
-	for _, c := range cases {
-		if got := pointInRing(c.p, ring); got != c.want {
-			t.Errorf("pointInRing(%v) = %v, want %v", c.p, got, c.want)
-		}
-	}
-}
-
 func TestStitchCoastlineChains_PreservesDirection(t *testing.T) {
 	// Three ways meeting head-to-tail. Reversal is forbidden so they
 	// must already be oriented to chain forward.
@@ -2012,7 +1993,7 @@ func TestAssembleWater_NoSeaFaceOverTheMainland(t *testing.T) {
 	if len(parsed.Coordinates) != 1 || len(parsed.Coordinates[0]) != 2 {
 		t.Fatalf("water = %s; want one polygon, the sea east of the coast with the island as its hole", water)
 	}
-	if pointInRing([2]float64{0.3, 0.5}, parsed.Coordinates[0][0]) {
+	if geo.PointInRing([2]float64{0.3, 0.5}, parsed.Coordinates[0][0]) {
 		t.Errorf("the water %v claims the mainland", parsed.Coordinates[0][0])
 	}
 }

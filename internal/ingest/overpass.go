@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -42,13 +43,6 @@ func overpassURLOr(baseURL string) string {
 // stalled request would cost minutes before failing.
 // The margin covers transfer start; past it a dead server still fails.
 const OverpassHeaderTimeout = time.Duration(resource.OverpassTimeoutS+30) * time.Second
-
-const (
-	geomLineString   = "LineString"
-	geomPolygon      = "Polygon"
-	geomMultiPolygon = "MultiPolygon"
-	geomPoint        = "Point"
-)
 
 const (
 	elementNode     = "node"
@@ -305,16 +299,16 @@ func buildFeatureFromWay(e overpassElement, nodes map[int64][2]float64, resource
 		return db.Feature{}, false
 	}
 
-	geojsonType := geomLineString
+	geojsonType := geo.GeomLineString
 	if len(coords) >= 4 && coords[0] == coords[len(coords)-1] {
 		if e.Tags["highway"] == "" || e.Tags["area"] == "yes" {
-			geojsonType = geomPolygon
+			geojsonType = geo.GeomPolygon
 		}
 	}
 
 	var geojson string
 	var err error
-	if geojsonType == geomPolygon {
+	if geojsonType == geo.GeomPolygon {
 		geojson, err = coordsToPolygonGeoJSON(coords)
 	} else {
 		geojson, err = coordsToLineStringGeoJSON(coords)

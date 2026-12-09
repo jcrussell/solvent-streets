@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/geo"
 )
 
 // noisyRing is a closed CW ring of n vertices around (cx, cy): a circle of
@@ -46,7 +47,7 @@ func randomPoints(rng *rand.Rand, n int, minX, minY, maxX, maxY float64) [][2]fl
 func bruteRingHits(probes, ring [][2]float64) int {
 	hits := 0
 	for _, p := range probes {
-		if pointInRing(p, ring) {
+		if geo.PointInRing(p, ring) {
 			hits++
 		}
 	}
@@ -55,12 +56,12 @@ func bruteRingHits(probes, ring [][2]float64) int {
 
 // TestLandProbeIndex_HitsMatchPointInRing: the grid buckets and the edge
 // index change only how many points and edges are read, never the count:
-// RingHits and PolygonHits equal a plain pointInRing pass over every probe,
-// for probe counts on both sides of indexedRingMinProbes, including probes
+// RingHits and PolygonHits equal a plain geo.PointInRing pass over every probe,
+// for probe counts on both sides of geo.IndexedRingMinProbes, including probes
 // on ring vertices and on the probe-bbox edges.
 func TestLandProbeIndex_HitsMatchPointInRing(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
-	for _, n := range []int{1, 3, indexedRingMinProbes - 1, indexedRingMinProbes, 500, 20000} {
+	for _, n := range []int{1, 3, geo.IndexedRingMinProbes - 1, geo.IndexedRingMinProbes, 500, 20000} {
 		probes := randomPoints(rng, n, 0, 0, 1, 1)
 		idx := newLandProbeIndex(probes)
 		for trial := range 20 {
@@ -70,37 +71,18 @@ func TestLandProbeIndex_HitsMatchPointInRing(t *testing.T) {
 				ring = append(append([][2]float64{}, probes[:3]...), [2]float64{2, 2}, probes[0])
 			}
 			if got, want := idx.RingHits(ring), bruteRingHits(probes, ring); got != want {
-				t.Fatalf("n=%d trial=%d: RingHits = %d, pointInRing count = %d", n, trial, got, want)
+				t.Fatalf("n=%d trial=%d: RingHits = %d, PointInRing count = %d", n, trial, got, want)
 			}
 			hole := noisyRing(rng, ring[0][0], ring[0][1], 0.1, 50)
 			poly := waterPolygon{outer: ring, holes: [][][2]float64{hole}}
 			want := 0
 			for _, p := range probes {
-				if pointInRing(p, ring) && !pointInRing(p, hole) {
+				if geo.PointInRing(p, ring) && !geo.PointInRing(p, hole) {
 					want++
 				}
 			}
 			if got := idx.PolygonHits(poly); got != want {
 				t.Fatalf("n=%d trial=%d: PolygonHits = %d, want %d", n, trial, got, want)
-			}
-		}
-	}
-}
-
-// TestIndexedRing_ContainsMatchesPointInRing checks the edge index alone,
-// with points on band boundaries and outside the ring's latitude range.
-func TestIndexedRing_ContainsMatchesPointInRing(t *testing.T) {
-	rng := rand.New(rand.NewPCG(3, 4))
-	for _, ring := range [][][2]float64{noisyRing(rng, 0, 0, 1, 1000), coastRing(0, 0, 1, 1000)} {
-		ir := newIndexedRing(ring)
-		pts := randomPoints(rng, 20000, -1.2, -1.2, 1.2, 1.2)
-		for b := range len(ir.bands) + 1 {
-			pts = append(pts, [2]float64{0, ir.minY + float64(b)*ir.step})
-		}
-		pts = append(pts, ring[:50]...)
-		for _, p := range pts {
-			if got, want := ir.contains(p), pointInRing(p, ring); got != want {
-				t.Fatalf("contains(%v) = %v, pointInRing = %v", p, got, want)
 			}
 		}
 	}

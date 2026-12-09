@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/redact"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/jcrussell/solvent-streets/internal/units"
 )
 
@@ -314,18 +314,6 @@ type ForecastConfig struct {
 	// exactly what the [[include]] merge does.
 	growthRateSet bool
 }
-
-// nonFinite reports whether v is NaN or either infinity.
-//
-// It exists because TOML accepts the `nan` and `inf` float literals
-// (BurntSushi/toml v1.6.0, parse.go:509) and every comparison against NaN is
-// false, so a bare range check like `v < 0 || v > 100` admits NaN silently and
-// the value flows on into the forecast. Pair this with every float bound in
-// this package. The failure modes are not cosmetic: a NaN forecast knob makes
-// `pvmt forecast` print "Initial PCI: NaN" and every dollar column as NaN with
-// exit code 0, and a non-finite grid.hex_edge_m yields a silently empty hex
-// layer (see the geo.HexGrid guard).
-func nonFinite(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) }
 
 // forecastInputNames is what pvmt.toml calls the inputs forecast.Inputs
 // validates, where the key differs from the forecast package's name.
@@ -931,7 +919,7 @@ func (c *Config) validate(requireCities bool) error {
 	// all-NaN polygon whose envelope overlaps nothing, so the R-tree search
 	// returns no candidates and the city exports with an empty hex layer and no
 	// error anywhere. Reject it at load instead.
-	if nonFinite(c.Grid.HexEdgeM) || c.Grid.HexEdgeM < 0 {
+	if !stats.IsFinite(c.Grid.HexEdgeM) || c.Grid.HexEdgeM < 0 {
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("grid.hex_edge_m %g must be a non-negative finite number", c.Grid.HexEdgeM))
 	}
@@ -946,7 +934,7 @@ func (c *Config) validate(requireCities bool) error {
 	if err := c.validateIngestTables(); err != nil {
 		return err
 	}
-	if nonFinite(c.Grid.MinHexArea) || c.Grid.MinHexArea < 0 {
+	if !stats.IsFinite(c.Grid.MinHexArea) || c.Grid.MinHexArea < 0 {
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("grid.min_hex_area %g must be a non-negative finite number", c.Grid.MinHexArea))
 	}
@@ -977,7 +965,7 @@ func (c *Config) validate(requireCities bool) error {
 	// The upper bound is a typo guard: past a kilometer the "boundary" is no
 	// longer recognizable as the city, and nobody wants that on purpose.
 	const maxBoundarySimplifyM = 1000.0
-	if nonFinite(c.Export.BoundarySimplifyM) {
+	if !stats.IsFinite(c.Export.BoundarySimplifyM) {
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("export.boundary_simplify_m must be a finite number, got %g",
 				c.Export.BoundarySimplifyM))
@@ -1019,10 +1007,10 @@ func (c *Config) validateServices() error {
 			return errors.Join(ErrInvalidConfig, fmt.Errorf("services[%s] is listed twice", s.Name))
 		}
 		seen[s.Name] = true
-		if v := s.TurnoutS; v != nil && (nonFinite(*v) || *v < 0) {
+		if v := s.TurnoutS; v != nil && (!stats.IsFinite(*v) || *v < 0) {
 			return errors.Join(ErrInvalidConfig, fmt.Errorf("%s.turnout_s %g must be a non-negative finite number", serviceOverridePath(i, s), *v))
 		}
-		if v := s.TravelThresholdS; v != nil && (nonFinite(*v) || *v < 0) {
+		if v := s.TravelThresholdS; v != nil && (!stats.IsFinite(*v) || *v < 0) {
 			return errors.Join(ErrInvalidConfig, fmt.Errorf("%s.travel_threshold_s %g must be a non-negative finite number", serviceOverridePath(i, s), *v))
 		}
 	}
@@ -1039,7 +1027,7 @@ func validateFacilities(i int, city CityConfig) error {
 		if strings.TrimSpace(f.Service) == "" {
 			return errors.Join(ErrInvalidConfig, fmt.Errorf("%s.facilities[%d].service is required", CityPath(i, &city), j))
 		}
-		if nonFinite(f.Lat) || f.Lat < -90 || f.Lat > 90 || nonFinite(f.Lon) || f.Lon < -180 || f.Lon > 180 {
+		if !stats.IsFinite(f.Lat) || f.Lat < -90 || f.Lat > 90 || !stats.IsFinite(f.Lon) || f.Lon < -180 || f.Lon > 180 {
 			return errors.Join(ErrInvalidConfig, fmt.Errorf("%s.facilities[%d] (%s) lat/lon %g,%g out of range", CityPath(i, &city), j, f.Service, f.Lat, f.Lon))
 		}
 	}
@@ -1117,7 +1105,7 @@ func validateArcGISURL(at string, city CityConfig) error {
 // function's cognitive complexity in bounds.
 func validateCityFields(i int, city CityConfig) error {
 	at := CityPath(i, &city)
-	if nonFinite(city.HexEdgeM) || city.HexEdgeM < 0 {
+	if !stats.IsFinite(city.HexEdgeM) || city.HexEdgeM < 0 {
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("%s.hex_edge_m %g must be a non-negative finite number", at, city.HexEdgeM))
 	}
@@ -1131,7 +1119,7 @@ func validateCityFields(i int, city CityConfig) error {
 	// literal would fall through ResolvedMinHexArea's `> 0` guard to the
 	// top-level/default value with no diagnostic, silently discarding the
 	// threshold the author meant to set. 0 is allowed (means "inherit").
-	if nonFinite(city.MinHexArea) || city.MinHexArea < 0 {
+	if !stats.IsFinite(city.MinHexArea) || city.MinHexArea < 0 {
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("%s.min_hex_area %g must be a non-negative finite number", at, city.MinHexArea))
 	}

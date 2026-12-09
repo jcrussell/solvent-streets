@@ -66,13 +66,7 @@ func lonLatPolygons(g geom.Geometry) []LonLatPolygon {
 		}
 		var p LonLatPolygon
 		for _, ring := range poly.DumpRings() {
-			seq := ring.Coordinates()
-			r := make([][2]float64, seq.Length())
-			for i := range r {
-				xy := seq.GetXY(i)
-				r[i] = [2]float64{xy.X, xy.Y}
-			}
-			p = append(p, r)
+			p = append(p, SequenceToCoords(ring.Coordinates()))
 		}
 		out = append(out, p)
 	}

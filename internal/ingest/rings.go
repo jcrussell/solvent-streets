@@ -172,25 +172,6 @@ func isClosedRing(coords [][2]float64) bool {
 	return len(coords) >= 4 && coords[0] == coords[len(coords)-1]
 }
 
-// pointInRing returns true if p is strictly inside ring using ray casting.
-// The ring is in lon/lat order; that's fine because point-in-polygon is
-// topological — it does not require an equal-area projection.
-func pointInRing(p [2]float64, ring [][2]float64) bool {
-	if len(ring) < 4 {
-		return false
-	}
-	x, y := p[0], p[1]
-	inside := false
-	for i, j := 0, len(ring)-1; i < len(ring); j, i = i, i+1 {
-		xi, yi := ring[i][0], ring[i][1]
-		xj, yj := ring[j][0], ring[j][1]
-		if (yi > y) != (yj > y) && x < (xj-xi)*(y-yi)/(yj-yi)+xi {
-			inside = !inside
-		}
-	}
-	return inside
-}
-
 // ringSignedArea is geo.SignedRingArea for a ring in lon/lat coordinates
 // (x=lon east-positive, y=lat north-positive): positive = CCW, negative =
 // CW. A degenerate ring (fewer than 4 vertices, so not a closed ring) has

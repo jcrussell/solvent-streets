@@ -6,6 +6,29 @@ import (
 	"testing"
 )
 
+func TestRingBBox(t *testing.T) {
+	ring := [][2]float64{{1, 5}, {-2, 3}, {4, -1}, {0, 7}, {1, 5}}
+	minX, minY, maxX, maxY := RingBBox(ring)
+	if minX != -2 || minY != -1 || maxX != 4 || maxY != 7 {
+		t.Errorf("RingBBox = %v %v %v %v, want -2 -1 4 7", minX, minY, maxX, maxY)
+	}
+}
+
+func TestExtent_MaxSpan(t *testing.T) {
+	e := NewExtent()
+	if !e.Empty() || e.MaxSpan() != 0 {
+		t.Fatalf("new extent: Empty %v, MaxSpan %v, want true, 0", e.Empty(), e.MaxSpan())
+	}
+	e.Add(10, 20)
+	if e.Empty() || e.MaxSpan() != 0 {
+		t.Fatalf("one point: Empty %v, MaxSpan %v, want false, 0", e.Empty(), e.MaxSpan())
+	}
+	e.Add(13, 21)
+	if got := e.MaxSpan(); got != 3 {
+		t.Errorf("MaxSpan = %v, want 3", got)
+	}
+}
+
 func TestBBoxFromGeoJSON_Polygon(t *testing.T) {
 	gj := `{"type":"Polygon","coordinates":[[[-121.9,37.6],[-121.8,37.6],[-121.8,37.7],[-121.9,37.7],[-121.9,37.6]]]}`
 	bbox, err := BBoxFromGeoJSON(gj)

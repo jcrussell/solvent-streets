@@ -48,39 +48,25 @@ func SimplifyGeoJSONMeters(gjson string, proj *UTMProjector, tolMeters float64, 
 		return gjson, errors.New("simplify: nil projector")
 	}
 
-	var raw struct {
-		Type        string          `json:"type"`
-		Coordinates json.RawMessage `json:"coordinates"`
-	}
-	if err := json.Unmarshal([]byte(gjson), &raw); err != nil {
-		return gjson, fmt.Errorf("simplify: parse geometry: %w", err)
+	// Any other type (Feature, GeometryCollection, Point, an
+	// antimeridian-spanning shape a projector can't be derived for) renders
+	// today, so it is handed back untouched rather than failing the export or
+	// the request.
+	gtype, polys, err := ParseLonLatPolygons(gjson)
+	if err != nil {
+		return gjson, fmt.Errorf("simplify: %w", err)
 	}
 
 	var acc areaAccumulator
 	var out any
-
-	switch raw.Type {
-	case geomTypePolygon:
-		var rings [][][2]float64
-		if err := json.Unmarshal(raw.Coordinates, &rings); err != nil {
-			return gjson, fmt.Errorf("simplify: parse polygon coordinates: %w", err)
-		}
-		out = simplifyRings(rings, proj, tolMeters, decimals, &acc)
-	case geomTypeMultiPolygon:
-		var parts [][][][2]float64
-		if err := json.Unmarshal(raw.Coordinates, &parts); err != nil {
-			return gjson, fmt.Errorf("simplify: parse multipolygon coordinates: %w", err)
-		}
-		simplified := make([][][][2]float64, len(parts))
-		for i, rings := range parts {
+	if gtype == GeomPolygon {
+		out = simplifyRings(polys[0], proj, tolMeters, decimals, &acc)
+	} else {
+		simplified := make([][][][2]float64, len(polys))
+		for i, rings := range polys {
 			simplified[i] = simplifyRings(rings, proj, tolMeters, decimals, &acc)
 		}
 		out = simplified
-	default:
-		// Feature, GeometryCollection, Point, an antimeridian-spanning shape a
-		// projector can't be derived for — all of it renders today. Hand it
-		// back untouched rather than failing the export or the request.
-		return gjson, fmt.Errorf("simplify: unsupported geometry type %q, want Polygon or MultiPolygon", raw.Type)
 	}
 
 	if delta := acc.deltaFraction(); delta > maxAreaDeltaFraction {
@@ -88,7 +74,7 @@ func SimplifyGeoJSONMeters(gjson string, proj *UTMProjector, tolMeters float64, 
 			delta*100, tolMeters, maxAreaDeltaFraction*100)
 	}
 
-	encoded, err := json.Marshal(map[string]any{"type": raw.Type, "coordinates": out})
+	encoded, err := json.Marshal(map[string]any{"type": gtype, "coordinates": out})
 	if err != nil {
 		return gjson, fmt.Errorf("simplify: marshal geometry: %w", err)
 	}
@@ -131,7 +117,7 @@ func simplifyRing(ring [][2]float64, proj *UTMProjector, tolMeters float64, deci
 	// of the first); at 3 it would admit degenerate rings. Deleting the check
 	// is what loses rings — loosening it to 3 only lets in degenerate ones.
 	if seq := simplified.Coordinates(); seq.Length() >= 4 {
-		candidate = sequenceToCoords(seq)
+		candidate = SequenceToCoords(seq)
 	}
 
 	acc.addAfter(SignedRingArea(candidate))
@@ -182,7 +168,8 @@ func unprojectAndRound(coords [][2]float64, proj *UTMProjector, decimals int) []
 	return out
 }
 
-func sequenceToCoords(seq geom.Sequence) [][2]float64 {
+// SequenceToCoords returns the XY coordinates of seq as [x, y] pairs.
+func SequenceToCoords(seq geom.Sequence) [][2]float64 {
 	out := make([][2]float64, seq.Length())
 	for i := range out {
 		xy := seq.GetXY(i)
