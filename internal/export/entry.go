@@ -52,6 +52,12 @@ type CityEntry struct {
 // (LatestComputeEntry) rather than a snapshot.
 func (entry CityEntry) ReadsLatest() bool { return entry.readsLatest }
 
+// Forecast is the city's forecast settings: the top-level [forecast] with
+// its own overrides applied (config.Config.ResolvedForecast).
+func (entry CityEntry) Forecast() config.ForecastConfig {
+	return entry.Config.ResolvedForecast(&entry.City)
+}
+
 // WithSnapshot returns a copy of this CityEntry whose Store is pinned to
 // the given snapshot id. Snapshot-aware reads (compute results, hex stats,
 // cohorts, forecasts, and the boundary, which reads the one the snapshot
@@ -166,9 +172,9 @@ func PinNewest(ctx context.Context, entries []CityEntry, skipNoBoundary bool, wa
 // unpinned rather than refused when skipNoBoundary is set, as in PinNewest,
 // but a name no city has is refused whatever skipNoBoundary says.
 // It warns on warn about a city frozen under other settings than the current
-// ones (SnapshotSettingsWarning). An unknown name is an error naming
-// `pvmt snapshots list`.
-func PinSnapshot(ctx context.Context, entries []CityEntry, name string, skipNoBoundary bool, warn io.Writer) error {
+// ones (SnapshotSettingsWarning), as "<verb> it as created". An unknown name
+// is an error naming `pvmt snapshots list`.
+func PinSnapshot(ctx context.Context, entries []CityEntry, name string, skipNoBoundary bool, verb string, warn io.Writer) error {
 	snaps := make([]*db.SnapshotCity, len(entries))
 	var missing, all []string
 	covered := 0
@@ -203,7 +209,7 @@ func PinSnapshot(ctx context.Context, entries []CityEntry, name string, skipNoBo
 			continue
 		}
 		if w := entry.SnapshotSettingsWarning(snaps[i]); w != "" {
-			warnpkg.Fprintf(warn, "%s; exporting it as created", w)
+			warnpkg.Fprintf(warn, "%s; %s it as created", w, verb)
 		}
 		entries[i] = entry.WithSnapshot(snaps[i].ID, snaps[i].Name)
 	}

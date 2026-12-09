@@ -25,9 +25,9 @@ type Server struct {
 	host      string
 	port      int
 	ios       *iostreams.IOStreams
-	cache     sync.Map // key → *jsonThunk (sync.OnceValues wrapper); single-flight, never invalidated — restart server after data changes
-	forecasts sync.Map // city slug → *forecastThunk (sync.OnceValue wrapper); shared by serveForecastJSON and serveHexCostSummary
-	grids     sync.Map // "grid:<slug>:<snapshot>" → *export.DrawnGrid; shared by meta.json, hex-metrics.json, hexgrid.geojson and the pages (withDrawnGrid)
+	cache     onceCache[[]byte]                  // JSON bodies by cacheKey; never invalidated — restart server after data changes
+	forecasts onceCache[[]export.ForecastExport] // "<slug>:<snapshot>"; shared by the forecast files (serveCityFile)
+	grids     sync.Map                           // "grid:<slug>:<snapshot>" → *export.DrawnGrid; shared by meta.json, hex-metrics.json, hexgrid.geojson and the pages (withDrawnGrid)
 
 	// indexTemplate and gameTemplate lazily parse the (embedded, deterministic)
 	// page templates once for the server's lifetime. Templates do not depend
@@ -39,14 +39,14 @@ type Server struct {
 	// indexPages caches the fully rendered index HTML bytes under a single
 	// fixed key (the chosen city is deterministic, so one entry suffices —
 	// see renderIndex). Same lifetime-cache invariant; HTML, so it can't ride
-	// serveJSONCached (which marshals JSON). Value: *indexThunk.
-	indexPages sync.Map // "index" → *indexThunk (sync.OnceValues wrapper)
+	// serveJSONCached (which marshals JSON).
+	indexPages onceCache[[]byte]
 
 	// gamePages is the /play equivalent of indexPages: the rendered game HTML,
 	// cached the same way. Kept as a separate map (rather than reusing
 	// indexPages) because the game and index pages are distinct renders that
 	// would otherwise collide on the shared "index" key.
-	gamePages sync.Map // "game" → *indexThunk (sync.OnceValues wrapper)
+	gamePages onceCache[[]byte] // "game" and "game:<slug>"
 
 	// UnitSystem is the display unit system the pages open in ("metric" or
 	// "imperial"). Empty means the config's own.

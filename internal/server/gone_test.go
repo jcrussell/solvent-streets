@@ -111,8 +111,8 @@ func TestDataFile_PinnedSnapshotDeletedIs410(t *testing.T) {
 		}
 	}
 	// Only the meta.json built before the delete is cached: no 410 was kept.
-	srv.cache.Range(func(key, _ any) bool {
-		if key != cacheKey("meta", pinned.Slug, 0) {
+	srv.cache.m.Range(func(key, _ any) bool {
+		if key != cacheKey(export.MetaFileName, pinned.Slug, 0) {
 			t.Errorf("cache holds %v after the delete; a 410 must not be cached", key)
 		}
 		return true

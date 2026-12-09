@@ -116,22 +116,17 @@ func (s *sqliteStore) ListFeatures(ctx context.Context, resourceType resource.Ty
 // nil, is handed each feature with its tags and geometry as stored, for a
 // reader that names the rows by their stored bytes (RootStore.CityRoads).
 func listFeatures(ctx context.Context, d *sql.DB, cityID int64, resourceType resource.Type, stored func(f Feature, tags string, geometry []byte)) ([]Feature, error) {
-	rows, err := d.QueryContext(ctx, sqlListFeatures, cityID, resourceType)
-	if err != nil {
-		return nil, fmt.Errorf("query features: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
 	var features []Feature
-	for rows.Next() {
+	err := queryEach(ctx, d, "features", sqlListFeatures, []any{cityID, resourceType}, func(rows *sql.Rows) error {
 		var f Feature
 		var tagsJSON string
 		var geometry []byte
 		if err := rows.Scan(&f.ID, &f.ResourceType, &f.Name, &tagsJSON, &geometry, &f.SourceAPI, unixTime{&f.FetchedAt}); err != nil {
-			return nil, fmt.Errorf("scan feature: %w", err)
+			return fmt.Errorf("scan feature: %w", err)
 		}
+		var err error
 		if f.GeometryJSON, err = geometryGeoJSON(geometry); err != nil {
-			return nil, fmt.Errorf("feature %s: %w", f.ID, err)
+			return fmt.Errorf("feature %s: %w", f.ID, err)
 		}
 		if err := json.Unmarshal([]byte(tagsJSON), &f.Tags); err != nil {
 			// Surface the parse failure so a corrupt tags row is not
@@ -146,8 +141,12 @@ func listFeatures(ctx context.Context, d *sql.DB, cityID int64, resourceType res
 			stored(f, tagsJSON, geometry)
 		}
 		features = append(features, f)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return features, rows.Err()
+	return features, nil
 }
 
 // SaveBoundary stores the city's boundary and records its digest as the

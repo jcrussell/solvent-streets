@@ -35,7 +35,7 @@ func emitTestForecasts() []ForecastExport {
 
 // TestRoundForecastsForEmission_DoesNotMutateInput is the load-bearing property.
 // The server memoizes one []ForecastExport behind buildForecasts and hands the
-// SAME slice to both serveForecastJSON and serveHexCostSummary, and the static
+// SAME slice to both forecast.json and hex-cost-summary.json, and the static
 // export derives BuildHexCostSummary from the same value it writes. Rounding in
 // place would corrupt the hex cost summary's inputs and mutate shared cache
 // state under concurrent requests.

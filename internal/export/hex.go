@@ -223,7 +223,7 @@ func roadDecayRates(ctx context.Context, entry CityEntry) (map[string]float64, e
 	}
 	var override float64
 	if entry.Config != nil {
-		override = entry.Config.ResolvedForecast(&entry.City).DecayRate
+		override = entry.Forecast().DecayRate
 	}
 	out := make(map[string]float64, len(rows))
 	for _, r := range rows {

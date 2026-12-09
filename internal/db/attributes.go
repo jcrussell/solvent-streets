@@ -153,27 +153,21 @@ func (s *sqliteStore) ListFeatureAttributes(ctx context.Context, rt resource.Typ
 }
 
 func listAttributes(ctx context.Context, q queryer, cityID int64, rt resource.Type, attribute string) ([]FeatureAttribute, error) {
-	rows, err := q.QueryContext(ctx, sqlListAttributes, cityID, string(rt), attribute)
-	if err != nil {
-		return nil, fmt.Errorf("query %s %s: %w", rt, attribute, err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []FeatureAttribute
-	for rows.Next() {
-		var a FeatureAttribute
-		var represents, confidence sql.NullFloat64
-		if err := rows.Scan(&a.FeatureID, &a.Value, &represents, &a.Method, &a.Source, &confidence, unixTime{&a.ObservedAt}, unixTime{&a.ImportedAt}); err != nil {
-			return nil, fmt.Errorf("scan %s %s: %w", rt, attribute, err)
-		}
-		if represents.Valid {
-			a.Represents = &represents.Float64
-		}
-		if confidence.Valid {
-			a.Confidence = &confidence.Float64
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
+	return queryAll(ctx, q, fmt.Sprintf("%s %s", rt, attribute), sqlListAttributes, []any{cityID, string(rt), attribute},
+		func(rows *sql.Rows) (FeatureAttribute, error) {
+			var a FeatureAttribute
+			var represents, confidence sql.NullFloat64
+			if err := rows.Scan(&a.FeatureID, &a.Value, &represents, &a.Method, &a.Source, &confidence, unixTime{&a.ObservedAt}, unixTime{&a.ImportedAt}); err != nil {
+				return a, err
+			}
+			if represents.Valid {
+				a.Represents = &represents.Float64
+			}
+			if confidence.Valid {
+				a.Confidence = &confidence.Float64
+			}
+			return a, nil
+		})
 }
 
 // attributesDigest summarizes the stored values of one attribute. The digest

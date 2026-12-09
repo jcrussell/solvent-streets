@@ -144,20 +144,14 @@ func createSnapshot(ctx context.Context, tx *sql.Tx, name string, computeEpoch i
 
 // ListSnapshots returns every snapshot newest first. See RootStorer.
 func (r *RootStore) ListSnapshots(ctx context.Context) ([]Snapshot, error) {
-	rows, err := r.db.QueryContext(ctx, sqlListSnapshots)
-	if err != nil {
-		return nil, fmt.Errorf("list snapshots: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []Snapshot
-	for rows.Next() {
-		var s Snapshot
-		if err := rows.Scan(&s.ID, &s.Name, unixTime{&s.CreatedAt}, &s.ComputeEpoch, &s.CityCount); err != nil {
-			return nil, fmt.Errorf("scan snapshot: %w", err)
-		}
-		out = append(out, s)
-	}
-	return out, rows.Err()
+	return queryAll(ctx, r.db, "snapshots", sqlListSnapshots, nil, scanSnapshotRow)
+}
+
+// scanSnapshotRow scans one row of sqlListSnapshots.
+func scanSnapshotRow(rows *sql.Rows) (Snapshot, error) {
+	var s Snapshot
+	err := rows.Scan(&s.ID, &s.Name, unixTime{&s.CreatedAt}, &s.ComputeEpoch, &s.CityCount)
+	return s, err
 }
 
 // Snapshot returns the snapshot named name with its cities. See RootStorer.
@@ -231,18 +225,17 @@ func (r *RootStore) DeleteSnapshot(ctx context.Context, name string) (bool, erro
 
 // snapshotRuns returns the runs a snapshot's manifests hold, per city.
 func snapshotRuns(ctx context.Context, q queryer, snapshotID int64) (map[int64][]int64, error) {
-	rows, err := q.QueryContext(ctx, sqlSnapshotRuns, snapshotID)
-	if err != nil {
-		return nil, fmt.Errorf("query snapshot runs: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
 	out := map[int64][]int64{}
-	for rows.Next() {
+	err := queryEach(ctx, q, "snapshot runs", sqlSnapshotRuns, []any{snapshotID}, func(rows *sql.Rows) error {
 		var city, run int64
 		if err := rows.Scan(&city, &run); err != nil {
-			return nil, fmt.Errorf("scan snapshot run: %w", err)
+			return fmt.Errorf("scan snapshot run: %w", err)
 		}
 		out[city] = append(out[city], run)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return out, nil
 }

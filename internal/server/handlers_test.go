@@ -718,13 +718,13 @@ func TestBuildForecasts_DBErrorEvicts(t *testing.T) {
 	srv := New([]export.CityEntry{entry}, "127.0.0.1", 0, ios, testAssets(t))
 
 	w1 := httptest.NewRecorder()
-	srv.serveForecastJSON(w1, nil, entry, 0)
+	srv.dataFiles()[export.ForecastFileName](w1, nil, entry, 0)
 	if w1.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 on first call, got %d: %s", w1.Code, w1.Body.String())
 	}
 
 	w2 := httptest.NewRecorder()
-	srv.serveForecastJSON(w2, nil, entry, 0)
+	srv.dataFiles()[export.ForecastFileName](w2, nil, entry, 0)
 	if w2.Code != http.StatusOK {
 		t.Fatalf("expected 200 on retry, got %d: %s", w2.Code, w2.Body.String())
 	}
@@ -765,13 +765,13 @@ func TestServeHexGridGeoJSON_DBErrorEvicts(t *testing.T) {
 	srv := New([]export.CityEntry{entry}, "127.0.0.1", 0, ios, testAssets(t))
 
 	w1 := httptest.NewRecorder()
-	srv.serveHexGridGeoJSON(w1, nil, entry, 0)
+	srv.dataFiles()[export.HexGridFileName](w1, nil, entry, 0)
 	if w1.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 on first call, got %d: %s", w1.Code, w1.Body.String())
 	}
 
 	w2 := httptest.NewRecorder()
-	srv.serveHexGridGeoJSON(w2, nil, entry, 0)
+	srv.dataFiles()[export.HexGridFileName](w2, nil, entry, 0)
 	if w2.Code != http.StatusOK {
 		t.Fatalf("expected 200 on retry, got %d: %s", w2.Code, w2.Body.String())
 	}
@@ -802,13 +802,13 @@ func TestServeScenariosJSON_DBErrorEvicts(t *testing.T) {
 	srv := New([]export.CityEntry{entry}, "127.0.0.1", 0, ios, testAssets(t))
 
 	w1 := httptest.NewRecorder()
-	srv.serveScenariosJSON(w1, nil, entry, 0)
+	srv.dataFiles()[export.ScenariosFileName](w1, nil, entry, 0)
 	if w1.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 on first call, got %d: %s", w1.Code, w1.Body.String())
 	}
 
 	w2 := httptest.NewRecorder()
-	srv.serveScenariosJSON(w2, nil, entry, 0)
+	srv.dataFiles()[export.ScenariosFileName](w2, nil, entry, 0)
 	if w2.Code != http.StatusOK {
 		t.Fatalf("expected 200 on retry, got %d: %s", w2.Code, w2.Body.String())
 	}
@@ -834,7 +834,7 @@ func TestServeScenariosJSON_NoRowsIsEmpty(t *testing.T) {
 	srv := New([]export.CityEntry{entry}, "127.0.0.1", 0, ios, testAssets(t))
 
 	w := httptest.NewRecorder()
-	srv.serveScenariosJSON(w, nil, entry, 0)
+	srv.dataFiles()[export.ScenariosFileName](w, nil, entry, 0)
 	if w.Code != http.StatusOK {
 		t.Fatalf("no rows should yield an empty 200, got %d: %s", w.Code, w.Body.String())
 	}

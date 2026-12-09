@@ -153,7 +153,7 @@ func runExport(ctx context.Context, opts *Options) error {
 		return err
 	}
 
-	cfg, entries, err := opts.Site.Load(ctx, opts.Snapshot)
+	cfg, entries, err := cmdutil.LoadSite(ctx, opts.Config, opts.RootDB, opts.Cities, opts.Snapshot)
 	if err != nil {
 		return err
 	}

@@ -39,54 +39,45 @@ func (s *sqliteStore) LatestCompute(ctx context.Context, configHash string) ([]L
 }
 
 func latestCompute(ctx context.Context, q queryer, cityID int64, configHash string) ([]LatestPart, error) {
-	rows, err := q.QueryContext(ctx,
+	var out []LatestPart
+	err := queryEach(ctx, q, "latest compute",
 		`SELECT w.part, w.run_id, r.computed_at, i.input, i.digest
 		 FROM working_parts w
 		 JOIN runs r ON r.id = w.run_id
 		 LEFT JOIN run_inputs i ON i.run_id = w.run_id
 		 WHERE w.city_id = ? AND w.config_hash = ?
-		 ORDER BY w.part, i.input`, cityID, configHash)
+		 ORDER BY w.part, i.input`, []any{cityID, configHash}, func(rows *sql.Rows) error {
+			var (
+				p             LatestPart
+				input, digest sql.NullString
+			)
+			if err := rows.Scan(&p.Part, &p.RunID, unixTime{&p.ComputedAt}, &input, &digest); err != nil {
+				return fmt.Errorf("scan latest compute: %w", err)
+			}
+			if len(out) == 0 || out[len(out)-1].Part != p.Part {
+				p.Inputs = map[string]string{}
+				out = append(out, p)
+			}
+			if input.Valid {
+				out[len(out)-1].Inputs[input.String] = digest.String
+			}
+			return nil
+		})
 	if err != nil {
-		return nil, fmt.Errorf("query latest compute: %w", err)
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []LatestPart
-	for rows.Next() {
-		var (
-			p             LatestPart
-			input, digest sql.NullString
-		)
-		if err := rows.Scan(&p.Part, &p.RunID, unixTime{&p.ComputedAt}, &input, &digest); err != nil {
-			return nil, fmt.Errorf("scan latest compute: %w", err)
-		}
-		if len(out) == 0 || out[len(out)-1].Part != p.Part {
-			p.Inputs = map[string]string{}
-			out = append(out, p)
-		}
-		if input.Valid {
-			out[len(out)-1].Inputs[input.String] = digest.String
-		}
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // inputStates reads every city_inputs row of the city, ordered by input.
 func inputStates(ctx context.Context, q queryer, cityID int64) ([]InputState, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT input, digest, ingested_at FROM city_inputs WHERE city_id = ? ORDER BY input`, cityID)
-	if err != nil {
-		return nil, fmt.Errorf("query inputs: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []InputState
-	for rows.Next() {
-		var st InputState
-		if err := rows.Scan(&st.Input, &st.Digest, unixTime{&st.IngestedAt}); err != nil {
-			return nil, fmt.Errorf("scan input: %w", err)
-		}
-		out = append(out, st)
-	}
-	return out, rows.Err()
+	return queryAll(ctx, q, "inputs",
+		`SELECT input, digest, ingested_at FROM city_inputs WHERE city_id = ? ORDER BY input`, []any{cityID},
+		func(rows *sql.Rows) (InputState, error) {
+			var st InputState
+			err := rows.Scan(&st.Input, &st.Digest, unixTime{&st.IngestedAt})
+			return st, err
+		})
 }
 
 // freezeCity is one city of CreateSnapshot inside its transaction: it reads

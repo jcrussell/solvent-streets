@@ -171,8 +171,8 @@ func regionBBox(ctx context.Context, entries []CityEntry) ([4]float64, bool, err
 // regional ForecastSeedJSON. MaintainedArea and CityMaintainedArea sum each
 // entry's maintained areas (maintainedAreas).
 // Cohort areas are summed across cities for each (resource_type, classification)
-// pair — cross-resource collisions stay as separate cohorts to match the
-// single-city collectCohortSeeds shape.
+// pair — cross-resource collisions stay as separate cohorts, as in a single
+// city's seed.
 func BuildMultiCityForecastSeed(ctx context.Context, fc *config.ForecastConfig, entries []CityEntry) (template.JS, error) {
 	var areas scenarioAreas
 	for _, entry := range entries {
@@ -183,12 +183,8 @@ func BuildMultiCityForecastSeed(ctx context.Context, fc *config.ForecastConfig, 
 		areas.allArea += a.allArea
 		areas.cityArea += a.cityArea
 	}
-	var cohorts cohortSet
-	var err error
-	if cohorts.All, cohorts.AllAsphaltShare, err = mergeCohortSeeds(ctx, entries, fc, false); err != nil {
-		return "", err
-	}
-	if cohorts.City, cohorts.CityAsphaltShare, err = mergeCohortSeeds(ctx, entries, fc, true); err != nil {
+	cohorts, err := cohortsFor(ctx, entries, fc)
+	if err != nil {
 		return "", err
 	}
 	return marshalForecastSeed(fc, areas, cohorts)
@@ -197,9 +193,8 @@ func BuildMultiCityForecastSeed(ctx context.Context, fc *config.ForecastConfig, 
 // mergeCohortSeeds collects cohort stats across entries and sums areas for
 // the same (resource_type, classification, decay rate). cityScope=true reads ":city"
 // cohort rows. Cross-resource collisions (e.g. roads "default" vs parking
-// "default") stay as separate cohorts — matching collectCohortSeeds' single-
-// city shape, where each cohort row of rt appears verbatim and a
-// classification can recur across resources.
+// "default") stay as separate cohorts: a classification can recur across
+// resources. collectCohortSeeds is this over one entry.
 func mergeCohortSeeds(ctx context.Context, entries []CityEntry, fc *config.ForecastConfig, cityScope bool) ([]CohortSeed, float64, error) {
 	// DecayRate is part of the key: a city whose [cities.forecast] (or whose
 	// included file's [forecast]) sets its own decay_rate keeps its cohorts
@@ -215,9 +210,8 @@ func mergeCohortSeeds(ctx context.Context, entries []CityEntry, fc *config.Forec
 		Seed  CohortSeed
 	}
 	buckets := make(map[key]*bucket)
-	// Asphalt-vs-total cohort area for this scope, summed across every entry —
-	// same basis and same purpose as the single-city split in
-	// collectCohortSeeds. A region's sidewalk share is not the average of its
+	// Asphalt-vs-total cohort area for this scope, summed across every entry,
+	// on the cohort-area basis collectCohortSeeds explains. A region's sidewalk share is not the average of its
 	// cities' shares, so it has to be accumulated here rather than blended.
 	var split areaSplit
 	nextOrder := 0
@@ -278,5 +272,5 @@ func entryDecayRate(entry CityEntry, fc *config.ForecastConfig) float64 {
 	if entry.Config == nil {
 		return fc.DecayRate
 	}
-	return entry.Config.ResolvedForecast(&entry.City).DecayRate
+	return entry.Forecast().DecayRate
 }

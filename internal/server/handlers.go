@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -45,12 +44,6 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	w.Write(page)
 }
 
-// indexThunk wraps a sync.OnceValues thunk so s.indexPages stores
-// pointer-comparable values (see jsonThunk).
-type indexThunk struct {
-	once func() ([]byte, error)
-}
-
 // renderIndex returns the rendered index HTML, building it at most once for
 // the server's lifetime. The render pipeline — firstRenderableCity (which
 // picks the first city whose buildIndexData succeeds), s.indexTemplate (the
@@ -59,8 +52,7 @@ type indexThunk struct {
 // the data is immutable, so the first successful render is the canonical page.
 //
 // HTML can't ride serveJSONCached (that marshals JSON and sets
-// application/json), so this uses a parallel sync.OnceValues against
-// s.indexPages. A single fixed key suffices because the chosen slug is
+// application/json), so this caches the page in s.indexPages. A single fixed key suffices because the chosen slug is
 // deterministic; storing under the chosen slug after the fact would still
 // collapse to one entry. Errors and panics evict so the next request retries
 // rather than serving a stale failure — only a successful render is cached, so
@@ -80,9 +72,8 @@ func (s *Server) renderIndex() ([]byte, error) {
 
 // renderCachedPage is the shared engine behind renderIndex and renderGame: it
 // renders the chosen template against the resolver's TemplateData and caches the
-// resulting bytes under key in pages, single-flighting via sync.OnceValues and
-// evicting on error/panic so a failed render isn't locked in for the server's
-// lifetime. pages, parse, and resolve are the only things that differ between
+// resulting bytes under key in pages (onceCache: single-flight, evicted on
+// error or panic). pages, parse, and resolve are the only things that differ between
 // the index and game pages.
 //
 // resolve picks the city (and its TemplateData) the page renders against; it is
@@ -90,37 +81,14 @@ func (s *Server) renderIndex() ([]byte, error) {
 // and the game's per-?city= render (a chosen entry with firstRenderableCity
 // fallback). It runs against context.Background() — the first arriver's build
 // outlives their request and is shared.
-func (s *Server) renderCachedPage(key string, pages *sync.Map, parse func() (*template.Template, error), resolve func(context.Context) (export.CityEntry, export.TemplateData, error)) ([]byte, error) {
-	var entry *indexThunk
-	if v, ok := pages.Load(key); ok {
-		entry = v.(*indexThunk) //nolint:forcetypeassert // type invariant: only render sites Store *indexThunk here
-	} else {
-		fresh := &indexThunk{once: sync.OnceValues(func() ([]byte, error) {
-			_, td, err := resolve(context.Background())
-			if err != nil {
-				return nil, err
-			}
-			return export.RenderPage(parse, td)
-		})}
-		actual, _ := pages.LoadOrStore(key, fresh)
-		entry = actual.(*indexThunk) //nolint:forcetypeassert // type invariant: only render sites Store *indexThunk here
-	}
-
-	// Evict on panic and re-raise (see serveJSONCached) so a panicking render
-	// doesn't poison the key forever.
-	defer func() {
-		if r := recover(); r != nil {
-			pages.CompareAndDelete(key, entry)
-			panic(r)
+func (s *Server) renderCachedPage(key string, pages *onceCache[[]byte], parse func() (*template.Template, error), resolve func(context.Context) (export.CityEntry, export.TemplateData, error)) ([]byte, error) {
+	return pages.get(key, func() ([]byte, error) {
+		_, td, err := resolve(context.Background())
+		if err != nil {
+			return nil, err
 		}
-	}()
-
-	page, err := entry.once()
-	if err != nil {
-		pages.CompareAndDelete(key, entry)
-		return nil, err
-	}
-	return page, nil
+		return export.RenderPage(parse, td)
+	})
 }
 
 // handleGame serves the /play game page. Unlike handleIndex (which renders one
@@ -233,7 +201,7 @@ func (s *Server) firstRenderableCity(ctx context.Context) (export.CityEntry, exp
 func (s *Server) buildIndexData(ctx context.Context, entry export.CityEntry) (export.TemplateData, error) {
 	// The pages always render the pinned view; other snapshots, and the
 	// latest compute, are served via /data/meta.json?snapshot=<name>|latest
-	// (serveMetaJSON). The pinned view's drawn grid is the one its
+	// (meta.json). The pinned view's drawn grid is the one its
 	// /data/meta.json, hexgrid.geojson and hex-metrics.json share.
 	type page struct {
 		meta export.MetaJSON
@@ -445,18 +413,14 @@ func (s *Server) serveDataFile(w http.ResponseWriter, r *http.Request, file stri
 type dataFileHandler func(w http.ResponseWriter, r *http.Request, entry export.CityEntry, snapshotID int64)
 
 // dataFiles routes every per-city data file a static export can write
-// (export.AllDataFileNames) to the handler that builds the same document.
+// (export.AllDataFileNames) to the handler that builds the same document:
+// export.CityFiles through serveCityFile, and the boundary.
 func (s *Server) dataFiles() map[string]dataFileHandler {
-	return map[string]dataFileHandler{
-		export.MetaFileName:           s.serveMetaJSON,
-		export.HexGridFileName:        s.serveHexGridGeoJSON,
-		export.ScenariosFileName:      s.serveScenariosJSON,
-		export.ForecastFileName:       s.serveForecastJSON,
-		export.ForecastSeedFileName:   s.serveForecastSeed,
-		export.HexCostSummaryFileName: s.serveHexCostSummary,
-		export.BoundaryFileName:       s.serveBoundaryGeoJSON,
-		export.HexMetricsFileName:     s.serveHexMetrics,
+	files := map[string]dataFileHandler{export.BoundaryFileName: s.serveBoundaryGeoJSON}
+	for _, f := range export.CityFiles {
+		files[f.Name] = s.serveCityFile(f)
 	}
+	return files
 }
 
 // latestSnapshot is the snapshot id parseSnapshotParam returns for
@@ -508,20 +472,8 @@ func cacheKey(kind, slug string, snapshotID int64) string {
 	return fmt.Sprintf("%s:%s:%d", kind, slug, snapshotID)
 }
 
-// jsonThunk wraps a sync.OnceValues thunk so s.cache stores pointer-comparable
-// values — sync.Map.CompareAndDelete uses == internally, which panics on
-// uncomparable types like raw function values.
-type jsonThunk struct {
-	once func() ([]byte, error)
-}
-
-// forecastThunk is the equivalent wrapper for s.forecasts. See jsonThunk.
-type forecastThunk struct {
-	once func() ([]export.ForecastExport, error)
-}
-
 // serveJSONCached runs build at most once per key — concurrent first callers
-// single-flight via sync.OnceValues against s.cache. Build closures must use
+// single-flight on s.cache (onceCache). Build closures must use
 // context.Background(), not the request context: the first arriver's build
 // outlives their request, and any later arriver waiting on the OnceValues
 // thunk gets that same result. Tying the build to a request ctx would let
@@ -532,40 +484,20 @@ type forecastThunk struct {
 // server's lifetime ("never invalidated" — restart for fresh data); errors
 // and panics are evicted so the next request retries.
 func (s *Server) serveJSONCached(w http.ResponseWriter, key string, build func() (any, error)) {
-	var entry *jsonThunk
-	if v, ok := s.cache.Load(key); ok {
-		entry = v.(*jsonThunk) //nolint:forcetypeassert // type invariant: only this site Stores into s.cache
-	} else {
-		fresh := &jsonThunk{once: sync.OnceValues(func() ([]byte, error) {
-			v, err := build()
-			if err != nil {
-				return nil, err
-			}
-			return json.Marshal(v)
-		})}
-		actual, _ := s.cache.LoadOrStore(key, fresh)
-		entry = actual.(*jsonThunk) //nolint:forcetypeassert // type invariant: only this site Stores into s.cache
-	}
-
-	// sync.OnceValues re-panics on every call after the first panic, so a
-	// panicking build would otherwise poison this key forever. Evict on
-	// panic and re-raise so recoveryMiddleware logs and writes the 500.
-	defer func() {
-		if r := recover(); r != nil {
-			s.cache.CompareAndDelete(key, entry)
-			panic(r)
+	data, err := s.cache.get(key, func() ([]byte, error) {
+		v, err := build()
+		if err != nil {
+			return nil, err
 		}
-	}()
-
-	data, err := entry.once()
+		return json.Marshal(v)
+	})
 	if err != nil {
-		s.cache.CompareAndDelete(key, entry)
 		s.httpErr(w, err, http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.Write(data)
+	w.Write(data) //nolint:gosec // G705: data is json.Marshal output served as application/json, not HTML.
 }
 
 // withDrawnGrid runs build on the city's drawn hex grid for snapshotID
@@ -581,99 +513,39 @@ func (s *Server) serveJSONCached(w http.ResponseWriter, key string, build func()
 // Like serveJSONCached builds, the grid runs under context.Background(): the
 // first arriver's build is shared and outlives their request.
 func (s *Server) withDrawnGrid(entry export.CityEntry, snapshotID int64, build func(*export.DrawnGrid) (any, error)) (any, error) {
-	key := cacheKey("grid", entry.Slug, snapshotID)
-	var grid *export.DrawnGrid
-	if v, ok := s.grids.Load(key); ok {
-		grid = v.(*export.DrawnGrid) //nolint:forcetypeassert // type invariant: only this site Stores into s.grids
-	} else {
-		actual, _ := s.grids.LoadOrStore(key, export.NewDrawnGrid(context.Background(), entry, nil))
-		grid = actual.(*export.DrawnGrid) //nolint:forcetypeassert // type invariant: only this site Stores into s.grids
+	return evictOnFailure(&s.grids, cacheKey("grid", entry.Slug, snapshotID),
+		func() *export.DrawnGrid { return export.NewDrawnGrid(context.Background(), entry, nil) },
+		build)
+}
+
+// serveCityFile serves f as the export would write it, or, for a city with
+// no such file, the empty document f.Build returns, which the page reads the
+// same as the export's missing file. Grid files share the city's drawn grid
+// (withDrawnGrid); the forecast files share one forecast build
+// (buildForecasts). Builds run under context.Background() (serveJSONCached).
+func (s *Server) serveCityFile(f export.CityFile) dataFileHandler {
+	return func(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
+		s.serveJSONCached(w, cacheKey(f.Name, entry.Slug, snapshotID), func() (any, error) {
+			build := func(grid *export.DrawnGrid) (any, error) {
+				src := export.CitySource{
+					Entry:      entry,
+					SnapshotID: snapshotID,
+					Grid:       grid,
+					Forecasts:  func() ([]export.ForecastExport, error) { return s.buildForecasts(entry, snapshotID) },
+				}
+				doc, _, err := f.Build(context.Background(), src)
+				return doc, err
+			}
+			if f.UsesGrid {
+				return s.withDrawnGrid(entry, snapshotID, build)
+			}
+			return build(nil)
+		})
 	}
-	defer func() {
-		if r := recover(); r != nil {
-			s.grids.CompareAndDelete(key, grid)
-			panic(r)
-		}
-	}()
-	v, err := build(grid)
-	if err != nil {
-		s.grids.CompareAndDelete(key, grid)
-		return nil, err
-	}
-	return v, nil
-}
-
-func (s *Server) serveMetaJSON(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("meta", entry.Slug, snapshotID), func() (any, error) {
-		return s.withDrawnGrid(entry, snapshotID, func(grid *export.DrawnGrid) (any, error) {
-			return export.BuildMetaOn(context.Background(), entry, snapshotID, grid)
-		})
-	})
-}
-
-// serveHexGridGeoJSON serves the single multi-scope hex grid at
-// /data/hexgrid.geojson — one feature per hex with nested
-// {all, city|city_same} coverage. A city with no rows returns an empty
-// FeatureCollection; features with NEITHER city key tell the client to hide the
-// scope toggle.
-func (s *Server) serveHexGridGeoJSON(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("hexgrid", entry.Slug, snapshotID), func() (any, error) {
-		return s.withDrawnGrid(entry, snapshotID, func(grid *export.DrawnGrid) (any, error) {
-			// BuildHexGeoJSONOn distinguishes "no hex stats" (nil, nil — cache
-			// the empty FC) from a real DB error (nil, err — surface so
-			// serveJSONCached evicts and the next request retries instead of
-			// locking in a blank hex grid for the server's lifetime), mirroring
-			// serveBoundaryGeoJSON. The grid derives its projector from the
-			// boundary, as the static export does.
-			fc, err := export.BuildHexGeoJSONOn(context.Background(), entry, grid)
-			if err != nil {
-				return nil, err
-			}
-			if fc == nil {
-				fc = export.EmptyHexGrid()
-			}
-			return fc, nil
-		})
-	})
-}
-
-// serveHexMetrics serves the optional per-hex metrics file. A city with no
-// metric rows gets an empty, versioned document (the static export writes no
-// file and the client treats a 404 the same way); a real store error
-// propagates so serveJSONCached evicts and retries.
-func (s *Server) serveHexMetrics(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("hexmetrics", entry.Slug, snapshotID), func() (any, error) {
-		return s.withDrawnGrid(entry, snapshotID, func(grid *export.DrawnGrid) (any, error) {
-			hm, err := export.BuildHexMetricsOn(context.Background(), entry, grid)
-			if err != nil {
-				return nil, err
-			}
-			if hm == nil {
-				return export.EmptyHexMetrics(), nil
-			}
-			return hm, nil
-		})
-	})
-}
-
-func (s *Server) serveScenariosJSON(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("scenarios", entry.Slug, snapshotID), func() (any, error) {
-		fc := entry.Config.ResolvedForecast(&entry.City)
-		// BuildScenariosData returns real DB errors, so serveJSONCached evicts
-		// and the next request retries instead of locking in a zero-area
-		// payload for the server's lifetime; nothing computed is just empty.
-		data, err := export.BuildScenariosData(context.Background(), entry, &fc)
-		if err != nil {
-			return nil, err
-		}
-		// Same emission-time rounding the static export applies, so served and
-		// exported bytes stay identical.
-		return export.RoundScenariosForEmission(data), nil
-	})
 }
 
 // buildForecasts returns the per-city forecast list, single-flighted via
-// sync.OnceValues and shared by serveForecastJSON and serveHexCostSummary.
+// sync.OnceValues and shared by forecast.json, hex-cost-summary.json and scenarios.json.
 // See serveJSONCached for why builds run against context.Background().
 //
 // An error here evicts the thunk so the next request retries — sync.OnceValues
@@ -684,56 +556,8 @@ func (s *Server) serveScenariosJSON(w http.ResponseWriter, _ *http.Request, entr
 // eviction is intentional so the next request rebuilds both layers instead
 // of one rebuilding atop a cached panic in the other.
 func (s *Server) buildForecasts(entry export.CityEntry, snapshotID int64) ([]export.ForecastExport, error) {
-	key := fmt.Sprintf("%s:%d", entry.Slug, snapshotID)
-	var ft *forecastThunk
-	if v, ok := s.forecasts.Load(key); ok {
-		ft = v.(*forecastThunk) //nolint:forcetypeassert // type invariant: only this site Stores into s.forecasts
-	} else {
-		fresh := &forecastThunk{once: sync.OnceValues(func() ([]export.ForecastExport, error) {
-			fc := entry.Config.ResolvedForecast(&entry.City)
-			return export.BuildForecastsForCity(context.Background(), entry, &fc, export.ConvertCostTiers(&fc))
-		})}
-		actual, _ := s.forecasts.LoadOrStore(key, fresh)
-		ft = actual.(*forecastThunk) //nolint:forcetypeassert // type invariant: only this site Stores into s.forecasts
-	}
-
-	// Match serveJSONCached's panic-evict semantics so a panicking forecast
-	// build doesn't permanently poison the city's forecast cache.
-	defer func() {
-		if r := recover(); r != nil {
-			s.forecasts.CompareAndDelete(key, ft)
-			panic(r)
-		}
-	}()
-	forecasts, err := ft.once()
-	if err != nil {
-		s.forecasts.CompareAndDelete(key, ft)
-		return nil, err
-	}
-	return forecasts, nil
-}
-
-func (s *Server) serveForecastJSON(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("forecast", entry.Slug, snapshotID), func() (any, error) {
-		forecasts, err := s.buildForecasts(entry, snapshotID)
-		if err != nil {
-			return nil, err
-		}
-		// Round for emission only, and on a copy — buildForecasts memoizes this
-		// slice and serveHexCostSummary derives from the same cached value, so
-		// rounding in place would both mutate shared state and feed the hex cost
-		// summary rounded input. Mirrors exportScenariosForCity.
-		return export.RoundForecastsForEmission(forecasts), nil
-	})
-}
-
-func (s *Server) serveHexCostSummary(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("hexcost", entry.Slug, snapshotID), func() (any, error) {
-		forecasts, err := s.buildForecasts(entry, snapshotID)
-		if err != nil {
-			return nil, err
-		}
-		return export.BuildHexCostSummary(forecasts), nil
+	return s.forecasts.get(fmt.Sprintf("%s:%d", entry.Slug, snapshotID), func() ([]export.ForecastExport, error) {
+		return export.CityForecasts(context.Background(), entry)
 	})
 }
 
@@ -814,17 +638,6 @@ func boundaryCacheKey(entry export.CityEntry) (string, error) {
 		id = snap.BoundaryDigest
 	}
 	return "boundary:" + entry.Slug + ":" + id, nil
-}
-
-func (s *Server) serveForecastSeed(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("seed", entry.Slug, snapshotID), func() (any, error) {
-		fc := entry.Config.ResolvedForecast(&entry.City)
-		seed, err := export.BuildForecastSeed(context.Background(), &fc, entry.Store)
-		if err != nil {
-			return nil, err
-		}
-		return json.RawMessage(seed), nil
-	})
 }
 
 // snapshotJSON is one entry of /api/snapshots: the city in a snapshot, and

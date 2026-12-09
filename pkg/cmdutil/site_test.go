@@ -9,21 +9,20 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 )
 
-// TestSiteLoad_UnknownSnapshotIsAUsageError: a --snapshot name no snapshot
+// TestLoadSite_UnknownSnapshotIsAUsageError: a --snapshot name no snapshot
 // has is refused with the shared unknown-snapshot usage error (exit 2)
 // before any city is read, for export and serve alike.
-func TestSiteLoad_UnknownSnapshotIsAUsageError(t *testing.T) {
+func TestLoadSite_UnknownSnapshotIsAUsageError(t *testing.T) {
 	root := dbtest.OpenRoot(t)
 	cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Alpha, CA"}}}
-	site := Site{
-		Config: func() (*config.Config, error) { return cfg, nil },
-		RootDB: func() (*db.RootStore, error) { return root, nil },
-		Cities: func() ([]config.CityConfig, error) {
+	_, _, err := LoadSite(t.Context(),
+		func() (*config.Config, error) { return cfg, nil },
+		func() (*db.RootStore, error) { return root, nil },
+		func() ([]config.CityConfig, error) {
 			t.Fatal("cities read before the snapshot was checked")
 			return nil, nil
 		},
-	}
-	_, _, err := site.Load(t.Context(), "nope")
+		"nope")
 	var fe *FlagError
 	if !errors.As(err, &fe) || err.Error() != `no snapshot named "nope"` {
 		t.Errorf("err = %v, want the unknown-snapshot usage error", err)

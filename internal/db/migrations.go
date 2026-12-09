@@ -354,18 +354,8 @@ func SnapshotNames(ctx context.Context, path string) ([]string, error) {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	defer func() { _ = d.Close() }()
-	rows, err := d.QueryContext(ctx, sqlListSnapshots)
-	if err != nil {
-		return nil, fmt.Errorf("list snapshots: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var s Snapshot
-		if err := rows.Scan(&s.ID, &s.Name, unixTime{&s.CreatedAt}, &s.ComputeEpoch, &s.CityCount); err != nil {
-			return nil, fmt.Errorf("scan snapshot: %w", err)
-		}
-		out = append(out, s.Name)
-	}
-	return out, rows.Err()
+	return queryAll(ctx, d, "snapshots", sqlListSnapshots, nil, func(rows *sql.Rows) (string, error) {
+		s, err := scanSnapshotRow(rows)
+		return s.Name, err
+	})
 }

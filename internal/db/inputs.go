@@ -140,20 +140,11 @@ func (s *sqliteStore) InputDigests(ctx context.Context, inputs ...string) (map[s
 	}
 	args := append([]any{s.cityID}, anyArgs(inputs)...)
 	// placeholders is only "?,?,..."; every name is a bound parameter.
-	q := `SELECT input, digest FROM city_inputs WHERE city_id = ? AND input IN (` + placeholders(len(inputs)) + `)` //nolint:gosec // placeholders only; values are bound
-	rows, err := s.db.QueryContext(ctx, q, args...)
-	if err != nil {
-		return nil, fmt.Errorf("query input digests: %w", err)
+	q := `SELECT input, digest FROM city_inputs WHERE city_id = ? AND input IN (` + placeholders(len(inputs)) + `)`
+	if err := queryInto(ctx, s.db, "input digests", q, args, out); err != nil {
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var in, digest string
-		if err := rows.Scan(&in, &digest); err != nil {
-			return nil, fmt.Errorf("scan input digest: %w", err)
-		}
-		out[in] = digest
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // digestWriter hashes a sequence of fields unambiguously: each field is
@@ -280,21 +271,13 @@ func sqlStaleFeatureTypes(where string) string {
 // stale-features filter, sorted, so GCSweep can refresh exactly their digests
 // after deleting those rows.
 func staleFeatureTypes(ctx context.Context, tx *sql.Tx, where string, args []any) ([]string, error) {
-	rows, err := tx.QueryContext(ctx, sqlStaleFeatureTypes(where), args...)
-	if err != nil {
-		return nil, fmt.Errorf("query stale feature types: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
+	out, err := queryAll(ctx, tx, "stale feature types", sqlStaleFeatureTypes(where), args, func(rows *sql.Rows) (string, error) {
 		var t string
-		if err := rows.Scan(&t); err != nil {
-			return nil, fmt.Errorf("scan stale feature type: %w", err)
-		}
-		out = append(out, t)
-	}
+		err := rows.Scan(&t)
+		return t, err
+	})
 	slices.Sort(out)
-	return out, rows.Err()
+	return out, err
 }
 
 // freezeBoundary returns the id of the snapshot_boundaries row holding this

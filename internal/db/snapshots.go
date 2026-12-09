@@ -152,6 +152,57 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
+// queryAll runs query on q and scans every row with scan, wrapping a query or
+// scan failure with what (a noun for the rows). No rows returns (nil, nil).
+func queryAll[T any](ctx context.Context, q queryer, what, query string, args []any, scan func(*sql.Rows) (T, error)) ([]T, error) {
+	var out []T
+	err := queryEach(ctx, q, what, query, args, func(rows *sql.Rows) error {
+		row, err := scan(rows)
+		if err != nil {
+			return fmt.Errorf("scan %s: %w", what, err)
+		}
+		out = append(out, row)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// queryEach runs query on q and calls each on every row in turn, stopping at
+// the first error each returns. A query failure is wrapped with what (a noun
+// for the rows); each wraps its own.
+func queryEach(ctx context.Context, q queryer, what, query string, args []any, each func(*sql.Rows) error) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("query %s: %w", what, err)
+	}
+	defer func() { _ = rows.Close() }() // read-only cursor; rows.Err is checked below
+	for rows.Next() {
+		if err := each(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+// queryInto runs query on q and sets into[key] = value for each (key, value)
+// row, wrapping a query or scan failure with what (a noun for the rows).
+func queryInto[K comparable, V any](ctx context.Context, q queryer, what, query string, args []any, into map[K]V) error {
+	return queryEach(ctx, q, what, query, args, func(rows *sql.Rows) error {
+		var (
+			k K
+			v V
+		)
+		if err := rows.Scan(&k, &v); err != nil {
+			return fmt.Errorf("scan %s: %w", what, err)
+		}
+		into[k] = v
+		return nil
+	})
+}
+
 // The statements that resolve a city's snapshot. Each names the city and
 // seeks a key: snapshot_cities' primary key or idx_snapshot_cities_city,
 // snapshot_parts' primary key (TestQueryPlan_SnapshotStatements).
@@ -199,20 +250,10 @@ func snapshotParts(ctx context.Context, q queryer, cityID, snapshotID int64) (ma
 	if snapshotID == 0 {
 		return parts, nil
 	}
-	rows, err := q.QueryContext(ctx, sqlSnapshotParts, snapshotID, cityID)
-	if err != nil {
-		return nil, fmt.Errorf("query snapshot parts: %w", err)
+	if err := queryInto(ctx, q, "snapshot parts", sqlSnapshotParts, []any{snapshotID, cityID}, parts); err != nil {
+		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var part string
-		var run int64
-		if err := rows.Scan(&part, &run); err != nil {
-			return nil, fmt.Errorf("scan snapshot part: %w", err)
-		}
-		parts[part] = run
-	}
-	return parts, rows.Err()
+	return parts, nil
 }
 
 // applyParts applies parts to base in place: a run id of 0 removes the
@@ -423,22 +464,12 @@ func (s *sqliteStore) commitLatest(ctx context.Context, configHash string, compu
 // workingParts returns the city's latest compute for configHash as part ->
 // run id (empty when nothing is computed under it).
 func workingParts(ctx context.Context, q queryer, cityID int64, configHash string) (map[string]int64, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT part, run_id FROM working_parts WHERE city_id = ? AND config_hash = ?`, cityID, configHash)
-	if err != nil {
-		return nil, fmt.Errorf("query latest compute: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
 	parts := map[string]int64{}
-	for rows.Next() {
-		var part string
-		var run int64
-		if err := rows.Scan(&part, &run); err != nil {
-			return nil, fmt.Errorf("scan latest compute part: %w", err)
-		}
-		parts[part] = run
+	if err := queryInto(ctx, q, "latest compute parts",
+		`SELECT part, run_id FROM working_parts WHERE city_id = ? AND config_hash = ?`, []any{cityID, configHash}, parts); err != nil {
+		return nil, err
 	}
-	return parts, rows.Err()
+	return parts, nil
 }
 
 // insertSnapshotCity records req's city in snapshot snapshotID with manifest
@@ -536,14 +567,8 @@ func listSnapshotCities(ctx context.Context, q queryer, where viewFilter, order 
 		LEFT JOIN runs r ON r.id = p.run_id
 		WHERE ` + where.sql + `
 		ORDER BY ` + string(order) + `, p.part`
-	rows, err := q.QueryContext(ctx, query, where.args...)
-	if err != nil {
-		return nil, fmt.Errorf("query snapshots: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
 	var out []SnapshotCity
-	for rows.Next() {
+	err := queryEach(ctx, q, "snapshots", query, where.args, func(rows *sql.Rows) error {
 		var (
 			snap       SnapshotCity
 			part       sql.NullString
@@ -552,7 +577,7 @@ func listSnapshotCities(ctx context.Context, q queryer, where viewFilter, order 
 		)
 		if err := rows.Scan(&snap.ID, &snap.Name, unixTime{&snap.CreatedAt}, &snap.ComputeEpoch, &snap.CityID, &snap.CitySlug,
 			&snap.ConfigHash, &snap.HexEdgeM, &snap.BoundaryDigest, &part, &runID, unixTime{&computedAt}); err != nil {
-			return nil, fmt.Errorf("scan snapshot: %w", err)
+			return fmt.Errorf("scan snapshot: %w", err)
 		}
 		if n := len(out); n == 0 || out[n-1].ID != snap.ID || out[n-1].CityID != snap.CityID {
 			out = append(out, snap)
@@ -561,8 +586,12 @@ func listSnapshotCities(ctx context.Context, q queryer, where viewFilter, order 
 			last := &out[len(out)-1]
 			last.Parts = append(last.Parts, SnapshotPart{Part: part.String, RunID: runID.Int64, ComputedAt: computedAt})
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // ViewSnapshot returns the snapshot this view reads. See the Store interface.
@@ -601,12 +630,7 @@ func fillPartInputs(ctx context.Context, q queryer, parts []SnapshotPart) error 
 	}
 	// placeholders is only "?,?,..."; every run id is a bound parameter.
 	query := `SELECT run_id, input, digest FROM run_inputs WHERE run_id IN (` + placeholders(len(parts)) + `)`
-	rows, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return fmt.Errorf("query snapshot run inputs: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
+	err := queryEach(ctx, q, "snapshot run inputs", query, args, func(rows *sql.Rows) error {
 		var (
 			run           int64
 			input, digest string
@@ -615,8 +639,9 @@ func fillPartInputs(ctx context.Context, q queryer, parts []SnapshotPart) error 
 			return fmt.Errorf("scan snapshot run input: %w", err)
 		}
 		byRun[run][input] = digest
-	}
-	if err := rows.Err(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return err
 	}
 	for i := range parts {
@@ -694,26 +719,14 @@ func ownedRuns(ctx context.Context, q queryer, cityID int64, runIDs []int64) ([]
 		return nil, nil
 	}
 	args := append([]any{cityID}, runArgs(runIDs)...)
-	rows, err := q.QueryContext(ctx, `SELECT id FROM runs WHERE city_id = ? AND id IN (`+placeholders(len(runIDs))+`) ORDER BY id`, args...)
-	if err != nil {
-		return nil, fmt.Errorf("query runs: %w", err)
-	}
-	return scanIDs(rows, "run")
+	return queryAll(ctx, q, "runs", `SELECT id FROM runs WHERE city_id = ? AND id IN (`+placeholders(len(runIDs))+`) ORDER BY id`, args, scanID)
 }
 
-// scanIDs reads and closes rows of one integer id column, wrapping a scan
-// failure with what (a noun for the ids).
-func scanIDs(rows *sql.Rows, what string) ([]int64, error) {
-	defer func() { _ = rows.Close() }()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan %s: %w", what, err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+// scanID scans a row of one integer id column.
+func scanID(rows *sql.Rows) (int64, error) {
+	var id int64
+	err := rows.Scan(&id)
+	return id, err
 }
 
 // runArgs converts run ids to bind arguments.
@@ -731,15 +744,11 @@ func runArgs(ids []int64) []any {
 // (see sqlSupersededParts) and holds nothing.
 func orphanRuns(ctx context.Context, q queryer, cityID int64, computeEpoch int) ([]int64, error) {
 	cutoff := unixSeconds(time.Now().Add(-OrphanRunGrace))
-	rows, err := q.QueryContext(ctx,
+	return queryAll(ctx, q, "orphan runs",
 		`SELECT id FROM runs WHERE city_id = ? AND computed_at < ?
 		   AND id NOT IN (SELECT run_id FROM snapshot_parts)
 		   AND id NOT IN (SELECT run_id FROM working_parts WHERE compute_epoch >= ?) ORDER BY id`,
-		cityID, cutoff, computeEpoch)
-	if err != nil {
-		return nil, fmt.Errorf("query orphan runs: %w", err)
-	}
-	return scanIDs(rows, "orphan run")
+		[]any{cityID, cutoff, computeEpoch}, scanID)
 }
 
 // sqlSupersededParts is the filter, bound as (city_id, compute_epoch), for a

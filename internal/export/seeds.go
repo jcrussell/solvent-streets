@@ -9,8 +9,6 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/forecast"
-	"github.com/jcrussell/solvent-streets/internal/resource"
-	"github.com/jcrussell/solvent-streets/internal/results"
 )
 
 // CohortSeed holds per-cohort data for interactive controls.
@@ -206,39 +204,22 @@ func (a *areaSplit) add(area float64, asphalt bool) {
 // footprint are deduped union geometry — a different basis — and a share
 // taken from those would leave a residual error in the Materials figures.
 func collectCohortSeeds(ctx context.Context, store db.Store, fc *config.ForecastConfig) (cohortSet, error) {
+	// One city is a region of one: a lone entry with no config of its own
+	// (so fc's decay rate) sums nothing, since a store holds each (type,
+	// class) once.
+	return cohortsFor(ctx, []CityEntry{{Store: store}}, fc)
+}
+
+// cohortsFor is both scopes' cohort seeds and asphalt shares across entries
+// (mergeCohortSeeds).
+func cohortsFor(ctx context.Context, entries []CityEntry, fc *config.ForecastConfig) (cohortSet, error) {
 	var out cohortSet
-	var allSplit, citySplit areaSplit
-	for _, rt := range resource.All {
-		t := rt.Type()
-		asphalt := rt.AsphaltSurfaced()
-		stats, err := results.LoadCohorts(ctx, store, t)
-		if err != nil {
-			return cohortSet{}, fmt.Errorf("list cohort stats for %s: %w", t, err)
-		}
-		for _, st := range stats {
-			allSplit.add(st.Area, asphalt)
-			out.All = append(out.All, CohortSeed{
-				ResourceType:   string(t),
-				Classification: st.Class,
-				Area:           st.Area,
-				DecayRate:      forecast.ClassDecayRate(st.Class, fc.DecayRate),
-			})
-		}
-		cityStats, err := results.LoadCohorts(ctx, store, t.With(resource.ScopeCity))
-		if err != nil {
-			return cohortSet{}, fmt.Errorf("list cohort stats for %s: %w", t.With(resource.ScopeCity), err)
-		}
-		for _, st := range cityStats {
-			citySplit.add(st.Area, asphalt)
-			out.City = append(out.City, CohortSeed{
-				ResourceType:   string(t),
-				Classification: st.Class,
-				Area:           st.Area,
-				DecayRate:      forecast.ClassDecayRate(st.Class, fc.DecayRate),
-			})
-		}
+	var err error
+	if out.All, out.AllAsphaltShare, err = mergeCohortSeeds(ctx, entries, fc, false); err != nil {
+		return cohortSet{}, err
 	}
-	out.AllAsphaltShare = allSplit.share()
-	out.CityAsphaltShare = citySplit.share()
+	if out.City, out.CityAsphaltShare, err = mergeCohortSeeds(ctx, entries, fc, true); err != nil {
+		return cohortSet{}, err
+	}
 	return out, nil
 }

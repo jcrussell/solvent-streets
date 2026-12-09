@@ -808,7 +808,7 @@ type stamp struct {
 // up in ListSnapshots (the snapshot-unaware list, which a WithSnapshot-scoped
 // store still exposes); an id that resolved elsewhere but is absent from the
 // list is a transient inconsistency (error) rather than a silent fallback to
-// today, so serveMetaJSON's cache evicts and retries. Otherwise the snapshot
+// today, so the server's cache evicts and retries. Otherwise the snapshot
 // the store reads (ViewSnapshot) gives its created_at, and a latest compute
 // its newest run's computed_at. Only a store that reads neither (an
 // uncomputed city) reports today.
@@ -887,7 +887,7 @@ func ingestGaps(ctx context.Context, entry CityEntry, missing []string) (failure
 func addPavementStats(ctx context.Context, entry CityEntry, meta *MetaJSON) error {
 	totals, err := results.LoadTotals(ctx, entry.Store, resource.AllTypes(resource.ScopeAll))
 	if err != nil {
-		// A real DB failure is propagated so serveMetaJSON's cache evicts
+		// A real DB failure is propagated so the server's cache evicts
 		// and retries instead of memoizing a partial meta for the
 		// server's lifetime.
 		return fmt.Errorf("latest compute results: %w", err)

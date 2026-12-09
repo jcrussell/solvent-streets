@@ -392,7 +392,7 @@ type scenarioAreas struct {
 func maintainedAreas(ctx context.Context, store results.CityMetricLister) (scenarioAreas, error) {
 	latestByType, err := results.LoadTotals(ctx, store, resource.AllTypes(resource.ScopeAll, resource.ScopeCity))
 	if err != nil {
-		// A real DB failure is propagated so serveScenariosJSON's cache
+		// A real DB failure is propagated so the server's cache
 		// evicts and retries instead of locking in a zero-area payload for
 		// the server's lifetime. Nothing computed yet is just an empty map.
 		return scenarioAreas{}, fmt.Errorf("latest compute results: %w", err)

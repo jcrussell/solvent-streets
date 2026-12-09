@@ -99,24 +99,11 @@ func runServe(ctx context.Context, opts *Options) error {
 		return err
 	}
 
-	cfg, err := opts.Config()
-	if err != nil {
-		return err
-	}
-
-	rootDB, err := opts.RootDB()
-	if err != nil {
-		return fmt.Errorf("database: %w", err)
-	}
-
-	_, entries, err := opts.Site.Load(ctx, opts.Snapshot)
+	_, entries, err := cmdutil.LoadSite(ctx, opts.Config, opts.RootDB, opts.Cities, opts.Snapshot)
 	if err != nil {
 		return err
 	}
 	if opts.Snapshot != "" {
-		if _, err := cmdutil.LookupSnapshot(ctx, rootDB, opts.Snapshot); err != nil {
-			return err
-		}
 		err = pinNamed(ctx, entries, opts.Snapshot, opts.IO.ErrOut)
 	} else {
 		err = pinEntries(ctx, entries, opts.IO.ErrOut)
@@ -259,19 +246,7 @@ func pinNamed(ctx context.Context, entries []exportpkg.CityEntry, name string, e
 		}
 		entries[i] = read
 	}
-	if err := exportpkg.PinSnapshot(ctx, entries, name, false, io.Discard); err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		snap, err := entry.Store.ViewSnapshot(ctx)
-		if err != nil {
-			return fmt.Errorf("snapshot %q for %s: %w", name, entry.City.Name, err)
-		}
-		if w := entry.SnapshotSettingsWarning(snap); w != "" {
-			warn.Fprintf(errOut, "%s; serving it as created", w)
-		}
-	}
-	return nil
+	return exportpkg.PinSnapshot(ctx, entries, name, false, "serving", errOut)
 }
 
 // warnStaleLatest warns when a part of entry's latest compute read inputs

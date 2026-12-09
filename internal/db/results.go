@@ -29,20 +29,8 @@ func listView[T any](ctx context.Context, s *sqliteStore, what, selectClause str
 	if err != nil || !ok {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, q, args...)
+	out, err := queryAll(ctx, s.db, what, q, args, scan)
 	if err != nil {
-		return nil, fmt.Errorf("query %ss: %w", what, err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []T
-	for rows.Next() {
-		row, err := scan(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan %s: %w", what, err)
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	if err := s.checkPin(ctx, s.db); err != nil {
@@ -97,7 +85,7 @@ func (s *sqliteStore) SaveCityMetrics(ctx context.Context, runID int64, rows []C
 // ListCityMetrics returns every measure over subjects in the resolved
 // snapshot. Result rows carry no timestamp; ComputedAt is the run's.
 func (s *sqliteStore) ListCityMetrics(ctx context.Context, subjects []string) ([]CityMetric, error) {
-	return listView(ctx, s, "city metric",
+	return listView(ctx, s, "city metrics",
 		`SELECT metric, subject, class, value, city_metrics.run_id, runs.computed_at
 		 FROM city_metrics JOIN runs ON runs.id = city_metrics.run_id`,
 		in("subject", subjects), ` ORDER BY subject, class, metric, city_metrics.run_id`,
@@ -132,7 +120,7 @@ func (s *sqliteStore) SaveHexMetrics(ctx context.Context, runID int64, rows []He
 // ListHexMetrics returns one metric's rows over subject in the resolved
 // snapshot, ordered by hex id.
 func (s *sqliteStore) ListHexMetrics(ctx context.Context, metric, subject string) ([]HexMetric, error) {
-	return listView(ctx, s, "hex metric",
+	return listView(ctx, s, "hex metrics",
 		`SELECT hex_id, metric, subject, value, ref, hex_metrics.run_id, runs.computed_at
 		 FROM hex_metrics JOIN runs ON runs.id = hex_metrics.run_id`,
 		and(eq("metric", metric), eq("subject", subject)), ` ORDER BY hex_id, hex_metrics.run_id`,
@@ -178,7 +166,7 @@ func (s *sqliteStore) SaveRunFacilities(ctx context.Context, runID int64, facili
 // ListRunFacilities returns the facilities of the resolved snapshot's run for
 // producer, ordered by id.
 func (s *sqliteStore) ListRunFacilities(ctx context.Context, producer string) ([]RunFacility, error) {
-	return listView(ctx, s, "run facility",
+	return listView(ctx, s, "run facilities",
 		`SELECT facility_id, name, source, lon, lat FROM run_facilities`,
 		viewFilter{sql: `run_id IN (SELECT id FROM runs WHERE producer = ?)`, args: []any{producer}},
 		` ORDER BY facility_id`,

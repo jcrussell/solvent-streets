@@ -578,21 +578,12 @@ func (r *RootStore) EnsureCity(ctx context.Context, slug, name, configID string)
 
 // ListCities returns all cities in the database.
 func (r *RootStore) ListCities(ctx context.Context) ([]City, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, slug, name FROM cities ORDER BY name`)
-	if err != nil {
-		return nil, fmt.Errorf("list cities: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	var cities []City
-	for rows.Next() {
-		var c City
-		if err := rows.Scan(&c.ID, &c.Slug, &c.Name); err != nil {
-			return nil, fmt.Errorf("scan city: %w", err)
-		}
-		cities = append(cities, c)
-	}
-	return cities, rows.Err()
+	return queryAll(ctx, r.db, "cities", `SELECT id, slug, name FROM cities ORDER BY name`, nil,
+		func(rows *sql.Rows) (City, error) {
+			var c City
+			err := rows.Scan(&c.ID, &c.Slug, &c.Name)
+			return c, err
+		})
 }
 
 // ForCity returns a city-scoped Store. The returned store shares the
@@ -631,31 +622,16 @@ const cityRoadsType = resource.TypeRoads
 // wrapping ErrNoStoredRoads, and so is one that more than one config's city
 // holds roads under.
 func (r *RootStore) CityRoads(ctx context.Context, slug string) (CityRoads, error) {
-	// The city first, then its roads by the table's key: joined in one
-	// query, SQLite reads every city's features to find one city's.
-	ids, err := r.cityIDsWithSlug(ctx, slug)
+	var out CityRoads
+	cityID, err := r.cityWithRoads(ctx, slug, func(id int64) (bool, error) {
+		roads, digest, err := r.cityRoads(ctx, id)
+		if len(roads) > 0 {
+			out.Roads, out.Digest = roads, digest
+		}
+		return len(roads) > 0, err
+	})
 	if err != nil {
 		return CityRoads{}, err
-	}
-	var out CityRoads
-	var cityID int64
-	held := 0
-	for _, id := range ids {
-		roads, digest, err := r.cityRoads(ctx, id)
-		if err != nil {
-			return CityRoads{}, err
-		}
-		if len(roads) > 0 {
-			out.Roads, out.Digest, cityID = roads, digest, id
-			held++
-		}
-	}
-	switch held {
-	case 0:
-		return CityRoads{}, fmt.Errorf("city %q: %w", slug, ErrNoStoredRoads)
-	case 1:
-	default:
-		return CityRoads{}, fmt.Errorf("city %q: %d cities are stored under that slug", slug, held)
 	}
 	if err := r.db.QueryRowContext(ctx,
 		`SELECT geometry_json FROM city_boundaries WHERE city_id = ?`, cityID).Scan(&out.Boundary); err != nil {
@@ -667,20 +643,7 @@ func (r *RootStore) CityRoads(ctx context.Context, slug string) (CityRoads, erro
 // cityIDsWithSlug are the ids of the cities stored under slug: one for each
 // config that has such a city.
 func (r *RootStore) cityIDsWithSlug(ctx context.Context, slug string) ([]int64, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id FROM cities WHERE slug = ? ORDER BY id`, slug)
-	if err != nil {
-		return nil, fmt.Errorf("query: %w", err)
-	}
-	defer func() { _ = rows.Close() }() // best-effort close; rows.Err is checked below
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return queryAll(ctx, r.db, "city ids", `SELECT id FROM cities WHERE slug = ? ORDER BY id`, []any{slug}, scanID)
 }
 
 // cityRoads reads the stored roads of one city in id order, and their
@@ -699,29 +662,47 @@ func (r *RootStore) cityRoads(ctx context.Context, cityID int64) ([]Feature, str
 // CityRoadsDigest is CityRoads(ctx, slug).Digest, read without decoding the
 // roads, with the same errors.
 func (r *RootStore) CityRoadsDigest(ctx context.Context, slug string) (string, error) {
-	ids, err := r.cityIDsWithSlug(ctx, slug)
-	if err != nil {
-		return "", err
-	}
 	var digest string
-	held := 0
-	for _, id := range ids {
+	_, err := r.cityWithRoads(ctx, slug, func(id int64) (bool, error) {
 		raw, err := r.storedRoads(ctx, id)
-		if err != nil {
-			return "", err
-		}
 		if len(raw) > 0 {
 			digest = roadsDigest(raw)
+		}
+		return len(raw) > 0, err
+	})
+	return digest, err
+}
+
+// cityWithRoads finds the one city stored under slug that holds roads: it
+// calls read on each such city's id, which reports whether the city holds
+// any, and returns the id of the one that does. No city with roads is an
+// error wrapping ErrNoStoredRoads, and so is more than one.
+func (r *RootStore) cityWithRoads(ctx context.Context, slug string, read func(cityID int64) (bool, error)) (int64, error) {
+	// The city first, then its roads by the table's key: joined in one
+	// query, SQLite reads every city's features to find one city's.
+	ids, err := r.cityIDsWithSlug(ctx, slug)
+	if err != nil {
+		return 0, err
+	}
+	var cityID int64
+	held := 0
+	for _, id := range ids {
+		has, err := read(id)
+		if err != nil {
+			return 0, err
+		}
+		if has {
+			cityID = id
 			held++
 		}
 	}
 	switch held {
 	case 0:
-		return "", fmt.Errorf("city %q: %w", slug, ErrNoStoredRoads)
+		return 0, fmt.Errorf("city %q: %w", slug, ErrNoStoredRoads)
 	case 1:
-		return digest, nil
+		return cityID, nil
 	default:
-		return "", fmt.Errorf("city %q: %d cities are stored under that slug", slug, held)
+		return 0, fmt.Errorf("city %q: %d cities are stored under that slug", slug, held)
 	}
 }
 
@@ -733,21 +714,13 @@ type storedRoad struct {
 
 // storedRoads reads one city's roads as stored, undecoded.
 func (r *RootStore) storedRoads(ctx context.Context, cityID int64) ([]storedRoad, error) {
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT source_api, id, tags, geometry FROM features WHERE city_id = ? AND resource_type = ?`, cityID, cityRoadsType)
-	if err != nil {
-		return nil, fmt.Errorf("query roads: %w", err)
-	}
-	defer func() { _ = rows.Close() }() // best-effort close; rows.Err is checked below
-	var raw []storedRoad
-	for rows.Next() {
-		var row storedRoad
-		if err := rows.Scan(&row.source, &row.id, &row.tags, &row.geometry); err != nil {
-			return nil, fmt.Errorf("scan road: %w", err)
-		}
-		raw = append(raw, row)
-	}
-	return raw, rows.Err()
+	return queryAll(ctx, r.db, "roads",
+		`SELECT source_api, id, tags, geometry FROM features WHERE city_id = ? AND resource_type = ?`, []any{cityID, cityRoadsType},
+		func(rows *sql.Rows) (storedRoad, error) {
+			var row storedRoad
+			err := rows.Scan(&row.source, &row.id, &row.tags, &row.geometry)
+			return row, err
+		})
 }
 
 // roadsDigest is CityRoads.Digest over raw, in any order.
