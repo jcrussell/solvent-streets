@@ -191,7 +191,7 @@ func TestBuildMeta_MetricSummaries(t *testing.T) {
 	if !ok {
 		t.Fatalf("meta.metrics = %v", meta.Metrics)
 	}
-	if s.HexCount != 3 || s.Min != 300 || s.Max != 9000 || s.Median != 420 || s.PointCount != 2 || s.Format != "minutes" {
+	if s.HexCount != 3 || s.Min != 300 || s.Max != 9000 || s.Median != 420 || s.PointCount != 2 {
 		t.Errorf("summary = %+v; the pavement-free hex (9000) is painted and must count", s)
 	}
 	if s.ThresholdS != 320 || s.WithinThresholdShare == nil || *s.WithinThresholdShare != 0.3333 {

@@ -119,7 +119,7 @@ test('the solvency headline stays on the city\'s data and a line follows the cos
   // The headline leaves the condition path to the first tile, which runs
   // from Initial PCI to the PCI of the run the tiles show, at the horizon.
   const tile = (id) => Number(doc.getElementById(id).textContent);
-  assert.equal(tile('hl-start-pci'), Number(win.inputById('pci-slider').value));
+  assert.equal(tile('hl-start-pci'), Number(win.PvmtCommon.inputById('pci-slider').value));
   assert.ok(tile('hl-end-pci') < tile('hl-start-pci'), 'fixture: the default run decays');
   assert.match(doc.getElementById('hl-pci-sub').textContent,
     new RegExp('\\b' + (win.forecastYearOne() + win.financialsHorizon() - 1) + '\\b'));

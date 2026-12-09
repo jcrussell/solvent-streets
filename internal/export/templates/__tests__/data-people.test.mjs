@@ -6,12 +6,12 @@ import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
-const summary = (label, total) => ({ label, unit: 'count', format: 'int', group: 'people', total, min: 0, median: 1, max: 2 });
+const summary = (total) => ({ total, min: 0, median: 1, max: 2 });
 // census gives the fixture city 10,000 residents in 4,000 homes, and its
 // roads a length in both scopes.
 const census = {
   ...metaJSON,
-  metrics: { ...metaJSON.metrics, population: summary('Population', 10000), housing_units: summary('Housing units', 4000) },
+  metrics: { ...metaJSON.metrics, population: summary(10000), housing_units: summary(4000) },
   stats: metaJSON.stats.map(s => s.resource_type === 'roads' ? { ...s, length_m: 150000 } : s),
   city_stats: metaJSON.city_stats.map(s => s.resource_type === 'roads' ? { ...s, length_m: 90000 } : s),
 };

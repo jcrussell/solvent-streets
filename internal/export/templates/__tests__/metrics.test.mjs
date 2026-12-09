@@ -47,10 +47,10 @@ const data = {
 
 // fireRows reads the fire metric's stats card as its [label, value] rows, in
 // order, and its caveat. A metric card carries no key: it is the one titled
-// with the label its meta.json summary gives it.
-/** @param {any} h @param {any} [meta] */
-function fireRows(h, meta = metaJSON) {
-  const card = h.$$('#stats .metric-card').find((c) => c.querySelector('h3').textContent === meta.metrics.fire_response_s.label);
+// with the label hex-metrics.json gives the metric.
+/** @param {any} h */
+function fireRows(h) {
+  const card = h.$$('#stats .metric-card').find((c) => c.querySelector('h3').textContent === fire.label);
   assert.ok(card, 'no metric card rendered from meta.metrics');
   return {
     rows: Array.from(card.querySelectorAll('.stat-row:not(.stat-note)'), (r) => ({
@@ -94,8 +94,8 @@ test('the Color-by selector lists the available derived metrics plus each stored
   assert.equal(rows.length, 5);
   const [, , median, range, points] = rows;
   assert.equal(median.value, '8:20', 'median must render in m:ss');
-  assert.equal(median.value, win.fmtMetric(s.median, s.format));
-  assert.equal(range.value, win.fmtLegend(s.min, s.format, false) + ' – ' + win.fmtLegend(s.max, s.format, true));
+  assert.equal(median.value, win.fmtMetric(s.median, fire.format));
+  assert.equal(range.value, win.fmtLegend(s.min, fire.format, false) + ' – ' + win.fmtLegend(s.max, fire.format, true));
   // The points row is named as the summary names its points, and counts them;
   // the fixture station is inside the city, so nothing is set apart.
   assert.equal(points.label, s.point_label);
@@ -117,11 +117,8 @@ test('the stations row counts outside stations, and an incomplete list carries t
       fire_response_s: { ...fireSummary, point_count: 3, outside_point_count: 3, points_caveat: caveat },
     },
   };
-  const h = load({ data: { ...data, 'meta.json': flagged } });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
-  const { rows, caveat: shown } = fireRows(h, flagged);
+  const h = await openCity({ data: { ...data, 'meta.json': flagged } });
+  const { rows, caveat: shown } = fireRows(h);
   const points = rows.at(-1);
   assert.equal(points.label, fireSummary.point_label);
   // Three stations, and the three of them outside: both counts, told apart.

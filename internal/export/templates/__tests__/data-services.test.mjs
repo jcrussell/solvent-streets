@@ -3,15 +3,14 @@
 // is on show only for a city with such a metric.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
-import { fullData, metaJSON } from './fixtures.mjs';
+import { openCity } from './harness.mjs';
+import { fullData, metaJSON, readFixture } from './fixtures.mjs';
 
-async function open(meta = metaJSON, query = '?city=alpha-ca&tab=data&view=services') {
-  const page = load({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  return page;
+// The exporter's hex-metrics.json, which titles each service's section.
+const metricsFile = readFixture('hex-metrics.json');
+
+function open(meta = metaJSON, query = '?city=alpha-ca&tab=data&view=services') {
+  return openCity({ data: { ...fullData, 'meta.json': meta, 'hex-metrics.json': metricsFile }, url: 'https://example.test/index.html' + query });
 }
 const fire = metaJSON.metrics.fire_response_s;
 const withFire = (over) => ({ ...metaJSON, metrics: { ...metaJSON.metrics, fire_response_s: { ...fire, ...over } } });
@@ -27,7 +26,7 @@ test('the fixture city\'s fire coverage: one hex of three within the threshold, 
   assert.equal($('#data-view-services').hidden, false);
   const sec = $('#data-view-services section.service');
   assert.equal(sec.dataset.metric, 'fire_response_s');
-  assert.equal(sec.querySelector('h3').textContent, fire.label);
+  assert.equal(sec.querySelector('h3').textContent, metricsFile.metrics.fire_response_s.label);
   const limit = win.minSecText(fire.threshold_s);
   const share = Math.round(100 * fire.within_threshold_share) + '%';
   const t = tiles(sec);

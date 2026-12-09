@@ -69,16 +69,17 @@ interface PvmtHexMetric {
 // script); the shared tag-filter + city-select logic both pages call.
 interface PvmtSelectorsAPI {
   normalizeTag(tag: string): string;
-  dimensionOf(tag: string): string;
   parseTags(params: URLSearchParams, dims: PvmtTagDimension[] | undefined): Record<string, string>;
   urlTags(selected: Record<string, string>, dims: PvmtTagDimension[] | undefined): string[];
   matches(cityTags: string[] | undefined, selected: Record<string, string>): boolean;
+  filtersShowing(city: { tags?: string[] } | null | undefined, selected: Record<string, string>): Record<string, string>;
   filterCities<T extends { tags?: string[] }>(cities: T[], selected: Record<string, string>): T[];
   readFilters(root?: ParentNode): Record<string, string>;
   writeFilters(selected: Record<string, string>, root?: ParentNode): void;
   sameFilters(a: Record<string, string>, b: Record<string, string>): boolean;
   rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, selected: Record<string, string>, prefer?: string): string;
   byName(a: PvmtCity, b: PvmtCity): number;
+  linkQuery(city: string | null, selected: Record<string, string>, dims: PvmtTagDimension[] | undefined): string;
 }
 declare const PvmtSelectors: PvmtSelectorsAPI;
 
@@ -86,14 +87,39 @@ declare const PvmtSelectors: PvmtSelectorsAPI;
 // the money formatter, error banner, JSON fetch and WASM plumbing both pages
 // share.
 interface PvmtCommonAPI {
+  fmtNum(n: number): string;
+  fmtNum1(n: number): string;
+  pct1(f: number): string;
+  share(f: number): string;
+  compact(n: number, scale?: 'count' | 'money'): string;
   fmtMoney(n: number | null | undefined, opts?: { full?: boolean }): string;
   shownPCI(pci: number): number;
   markPressed(buttons: Iterable<HTMLElement>, isOn: (b: HTMLElement) => boolean): void;
+  cityPrefix(slug: string): string;
+  slugOfPrefix(prefix: string): string;
+  dataURL(prefix: string, file: string, snapshot?: string): string;
+  eachPolygon(features: any[] | null | undefined, fn: (rings: number[][][]) => void): void;
+  ringsBounds(rings: Iterable<number[][]>): [[number, number], [number, number]] | null;
+  fitPadding(mapEl: Element | null, overlayEls: (Element | null)[]): { top: number; right: number; bottom: number; left: number };
+  inputById(id: string): HTMLInputElement;
+  selectById(id: string): HTMLSelectElement;
+  buttonById(id: string): HTMLButtonElement;
+  canvasById(id: string): HTMLCanvasElement;
+  queryEl(sel: string, root?: ParentNode): HTMLElement;
+  queryInput(sel: string, root?: ParentNode): HTMLInputElement;
+  queryAll(sel: string, root?: ParentNode): HTMLElement[];
   showError(label: string, detail?: string): void;
   errorText(err: unknown): string;
   loadJSON(url: string, opts?: { silent404?: boolean }): Promise<any>;
   callWasm(fnName: string, args: any[], label?: string): any;
+  osmStyle(): any;
+  storageGet(key: string): string | null;
+  storageSet(key: string, value: string): void;
   loadWasm(): Promise<void>;
+  roadsForecast(forecast: any): any;
+  citedBudget(forecast: any): number;
+  hexgridReadable(hexgrid: any, label: string): boolean;
+  hexScope(props: any, scope: string): any;
 }
 declare const PvmtCommon: PvmtCommonAPI;
 

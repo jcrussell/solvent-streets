@@ -38,8 +38,6 @@ test('normalizeTag prefixes bare labels with the default dimension', () => {
   const { S } = loadSelectors();
   assert.equal(S.normalizeTag('Bay Area'), 'group:Bay Area');
   assert.equal(S.normalizeTag('state:CA'), 'state:CA');
-  assert.equal(S.dimensionOf('Bay Area'), 'group');
-  assert.equal(S.dimensionOf('state:CA'), 'state');
 });
 
 test('parseTags accepts dim:value ?tag= values and ignores unknown or unprefixed ones', () => {
@@ -61,6 +59,14 @@ test('urlTags serializes in dimension order using the normalized form', () => {
   const { S } = loadSelectors();
   assert.deepEqual(plain(S.urlTags({ state: 'state:CA', group: 'Bay Area' }, dims)), ['group:Bay Area', 'state:CA']);
   assert.deepEqual(plain(S.urlTags({}, dims)), []);
+});
+
+test('linkQuery carries the city and filters to the other page', () => {
+  const { S } = loadSelectors();
+  assert.equal(S.linkQuery('oakland-ca', { state: 'state:CA', group: 'Bay Area' }, dims),
+    '?city=oakland-ca&tag=group%3ABay+Area&tag=state%3ACA');
+  assert.equal(S.linkQuery(null, { state: 'state:TX' }, dims), '?tag=state%3ATX');
+  assert.equal(S.linkQuery('', {}, dims), '');
 });
 
 test('matches ANDs across dimensions', () => {

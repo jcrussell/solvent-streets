@@ -26,12 +26,6 @@ window.PvmtSelectors = (function () {
         return tag.indexOf(':') === -1 ? DEFAULT_DIM + ':' + tag : tag;
     }
 
-    /** @param {string} tag */
-    function dimensionOf(tag) {
-        const t = normalizeTag(tag);
-        return t.slice(0, t.indexOf(':'));
-    }
-
     /**
      * parseTags reads every ?tag= param into a {dim: configTag} map, keeping
      * only "dim:value" values that exist in dims — an unknown or unprefixed
@@ -46,14 +40,14 @@ window.PvmtSelectors = (function () {
     function parseTags(params, dims) {
         /** @type {Record<string, string>} */
         const out = {};
-        params.getAll('tag').forEach(function (want) {
+        params.getAll('tag').forEach((want) => {
             if (want.indexOf(':') === -1) {
                 console.warn('Ignoring ?tag=' + want + ': expected dimension:value, e.g. ?tag=' + normalizeTag(want));
                 return;
             }
             let known = false;
-            (dims || []).forEach(function (d) {
-                d.values.forEach(function (v) {
+            (dims || []).forEach((d) => {
+                d.values.forEach((v) => {
                     if (normalizeTag(v.tag) !== want) return;
                     known = true;
                     // A dimension with one value renders no (visible) filter,
@@ -81,10 +75,22 @@ window.PvmtSelectors = (function () {
     function urlTags(selected, dims) {
         /** @type {string[]} */
         const out = [];
-        (dims || []).forEach(function (d) {
+        (dims || []).forEach((d) => {
             if (selected[d.name]) out.push(normalizeTag(selected[d.name]));
         });
         return out;
+    }
+
+    /**
+     * filtersShowing is selected, or no filters when they would hide city (a
+     * deep-linked ?city=, or null for none): a link to a city always lands on
+     * it.
+     * @param {{tags?: string[]} | null | undefined} city
+     * @param {Record<string, string>} selected
+     * @returns {Record<string, string>}
+     */
+    function filtersShowing(city, selected) {
+        return city && !matches(city.tags, selected) ? {} : selected;
     }
 
     /**
@@ -95,7 +101,7 @@ window.PvmtSelectors = (function () {
      */
     function matches(cityTags, selected) {
         const tags = (cityTags || []).map(normalizeTag);
-        return Object.keys(selected).every(function (dim) {
+        return Object.keys(selected).every((dim) => {
             return tags.indexOf(normalizeTag(selected[dim])) !== -1;
         });
     }
@@ -107,7 +113,7 @@ window.PvmtSelectors = (function () {
      * @returns {T[]}
      */
     function filterCities(cities, selected) {
-        return cities.filter(function (c) { return matches(c.tags, selected); });
+        return cities.filter((c) => { return matches(c.tags, selected); });
     }
 
     /**
@@ -119,7 +125,7 @@ window.PvmtSelectors = (function () {
     function readFilters(root) {
         /** @type {Record<string, string>} */
         const out = {};
-        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach(function (el) {
+        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
             const sel = /** @type {HTMLSelectElement} */ (el);
             if (sel.value) out[sel.dataset.dim] = sel.value;
         });
@@ -133,10 +139,10 @@ window.PvmtSelectors = (function () {
      * @param {ParentNode} [root]
      */
     function writeFilters(selected, root) {
-        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach(function (el) {
+        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
             const sel = /** @type {HTMLSelectElement} */ (el);
             const want = selected[sel.dataset.dim] || '';
-            const known = Array.from(sel.options).some(function (o) { return o.value === want; });
+            const known = Array.from(sel.options).some((o) => { return o.value === want; });
             sel.value = known ? want : '';
         });
     }
@@ -153,18 +159,18 @@ window.PvmtSelectors = (function () {
      * @param {ParentNode} [root]
      */
     function narrowFilters(cities, selected, root) {
-        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach(function (el) {
+        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
             const sel = /** @type {HTMLSelectElement} */ (el);
             const dim = sel.dataset.dim || '';
             /** @type {Record<string, string>} */
             const others = {};
-            Object.keys(selected).forEach(function (k) { if (k !== dim && selected[k]) others[k] = selected[k]; });
+            Object.keys(selected).forEach((k) => { if (k !== dim && selected[k]) others[k] = selected[k]; });
             /** @type {Set<string>} */
             const reachable = new Set();
-            filterCities(cities, others).forEach(function (c) {
-                (c.tags || []).forEach(function (t) { reachable.add(normalizeTag(t)); });
+            filterCities(cities, others).forEach((c) => {
+                (c.tags || []).forEach((t) => { reachable.add(normalizeTag(t)); });
             });
-            Array.from(sel.options).forEach(function (o) {
+            Array.from(sel.options).forEach((o) => {
                 if (!o.value) return; // "Any ..." always stays
                 const off = !reachable.has(normalizeTag(o.value)) && o.value !== sel.value;
                 o.disabled = off;
@@ -179,10 +185,10 @@ window.PvmtSelectors = (function () {
      * @param {Record<string, string>} b
      */
     function sameFilters(a, b) {
-        const ka = Object.keys(a).filter(function (k) { return a[k]; });
-        const kb = Object.keys(b).filter(function (k) { return b[k]; });
+        const ka = Object.keys(a).filter((k) => { return a[k]; });
+        const kb = Object.keys(b).filter((k) => { return b[k]; });
         if (ka.length !== kb.length) return false;
-        return ka.every(function (k) { return b[k] && normalizeTag(a[k]) === normalizeTag(b[k]); });
+        return ka.every((k) => { return b[k] && normalizeTag(a[k]) === normalizeTag(b[k]); });
     }
 
     /**
@@ -259,21 +265,21 @@ window.PvmtSelectors = (function () {
         const groupDim = dims && dims.length > 0 && dims[0].name === DEFAULT_DIM ? dims[0] : null;
         const grouped = new Set();
         if (groupDim) {
-            groupDim.values.forEach(function (v) {
-                const members = visible.filter(function (c) {
+            groupDim.values.forEach((v) => {
+                const members = visible.filter((c) => {
                     return (c.tags || []).indexOf(v.tag) !== -1;
                 }).sort(byName);
                 if (members.length === 0) return;
                 const og = doc.createElement('optgroup');
                 og.label = v.label;
-                members.forEach(function (c) { og.appendChild(makeOption(c)); grouped.add(c.slug); });
+                members.forEach((c) => { og.appendChild(makeOption(c)); grouped.add(c.slug); });
                 sel.appendChild(og);
             });
         }
-        visible.filter(function (c) { return !grouped.has(c.slug); }).sort(byName).forEach(function (c) {
+        visible.filter((c) => { return !grouped.has(c.slug); }).sort(byName).forEach((c) => {
             sel.appendChild(makeOption(c));
         });
-        const keep = visible.some(function (c) { return c.slug === prev; }) ? prev : sel.options[0].value;
+        const keep = visible.some((c) => { return c.slug === prev; }) ? prev : sel.options[0].value;
         sel.value = keep;
         // Mark the landed-on option (the first, for a city listed under
         // several groups) as the partial marks the one the page opens on.
@@ -281,17 +287,35 @@ window.PvmtSelectors = (function () {
         return keep;
     }
 
+    /**
+     * linkQuery is the query string a link to the other page carries so it
+     * opens on the same selection: "?city=<slug>&tag=dim:value…", or '' when
+     * there is neither a city nor a filter.
+     * @param {string | null} city
+     * @param {Record<string, string>} selected
+     * @param {PvmtTagDimension[] | undefined} dims
+     * @returns {string}
+     */
+    function linkQuery(city, selected, dims) {
+        const p = new URLSearchParams();
+        if (city) p.set('city', city);
+        urlTags(selected || {}, dims).forEach((t) => { p.append('tag', t); });
+        const qs = p.toString();
+        return qs ? '?' + qs : '';
+    }
+
     return {
         normalizeTag: normalizeTag,
-        dimensionOf: dimensionOf,
         parseTags: parseTags,
         urlTags: urlTags,
         matches: matches,
+        filtersShowing: filtersShowing,
         filterCities: filterCities,
         readFilters: readFilters,
         writeFilters: writeFilters,
         sameFilters: sameFilters,
         rebuildCitySelect: rebuildCitySelect,
         byName: byName,
+        linkQuery: linkQuery,
     };
 })();

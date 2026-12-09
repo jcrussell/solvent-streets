@@ -385,12 +385,10 @@ test('the region shows the city panel\'s cards: summary, each resource, each met
   const roads = cardValues(h, 'roads');
   assert.equal(roads.length, 3, 'roads have no parking spaces to list');
   assert.equal(roads.at(-1), '$15.0K');
-  // A metric card is titled as the city's card for the metric is (the
-  // meta.json summary's label, else the metric's own) and ends with the
-  // median and the range per hex: the median of 205 s and 300 s.
-  const fireTitle = metaJSON.metrics.fire_response_s.label;
-  assert.notEqual(fireTitle, fire.label, 'fixture: the summary and the metrics file label fire alike');
-  assert.equal(cardValues(h, fireTitle).at(-2), '4:13');
+  // A metric card is titled as the city's card for the metric is, by the
+  // metric's own label, and ends with the median and the range per hex: the
+  // median of 205 s and 300 s.
+  assert.equal(cardValues(h, fire.label).at(-2), '4:13');
   assert.equal(cardValues(h, population.label).at(-2), '66');
 });
 

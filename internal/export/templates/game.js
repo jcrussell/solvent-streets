@@ -21,29 +21,18 @@
         // of the same selection — the reverse of the dashboard's Play link
         // (syncPlayLink in app.js). syncMapLinks keeps both in step.
         let mapHref = MAP_HREF;
-        /** @param {string} slug @param {string[]} tags dimension:value pairs */
-        function syncMapLinks(slug, tags) {
-            const p = new URLSearchParams();
-            if (slug) p.set('city', slug);
-            tags.forEach(t => p.append('tag', t));
-            const qs = p.toString();
-            mapHref = MAP_HREF + (qs ? '?' + qs : '');
+        /** @param {string} slug @param {Record<string, string>} selected */
+        function syncMapLinks(slug, selected) {
+            mapHref = MAP_HREF + PvmtSelectors.linkQuery(slug, selected, PVMT_CONFIG.tag_dimensions);
             for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', mapHref);
         }
         // Money formatting, the error banner and the JSON fetch wrapper are the
         // shared ones from common.js, which the page loads before this script.
         const { fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
 
-        // Typed DOM accessors — same pattern as app.js: one audited type-assertion
-        // each so the call sites below read straight (el.value / el.dataset / …)
-        // under tsc --checkJs instead of casting inline. Non-null by design; the
-        // few optional nodes keep their own runtime `if (el)` guards.
-        /** @param {string} id @returns {HTMLInputElement} */
-        function inputById(id) { return /** @type {HTMLInputElement} */ (document.getElementById(id)); }
-        /** @param {string} id @returns {HTMLSelectElement} */
-        function selectById(id) { return /** @type {HTMLSelectElement} */ (document.getElementById(id)); }
-        /** @param {string} sel @param {ParentNode} [root] @returns {HTMLElement[]} */
-        function queryAll(sel, root) { return /** @type {HTMLElement[]} */ (Array.from((root || document).querySelectorAll(sel))); }
+        // Typed DOM accessors (common.js), as in app.js.
+        const { inputById, selectById, queryAll } = PvmtCommon;
+        const { roadsForecast, citedBudget, hexgridReadable, hexScope } = PvmtCommon;
 
         // City dropdown (multi-city only). Apply the ?tag= filters first (the
         // shared PvmtSelectors logic from selectors.js rebuilds the selector to
@@ -71,16 +60,14 @@
                 const dims = PVMT_CONFIG.tag_dimensions;
                 const params = new URLSearchParams(location.search);
                 const want = params.get('city');
-                let filters = PvmtSelectors.parseTags(params, dims);
-                const linked = want ? cities.find(c => c.slug === want) : null;
-                if (linked && !PvmtSelectors.matches(linked.tags, filters)) filters = {};
+                const filters = PvmtSelectors.filtersShowing(want ? cities.find(c => c.slug === want) : null, PvmtSelectors.parseTags(params, dims));
                 PvmtSelectors.writeFilters(filters);
                 // On the live server the page was rendered FOR one city: its
                 // data prefix, HUD title and seed are baked in. Keep that city
                 // selected through the rebuild; if the filters (or an unknown
                 // ?city=) leave the dropdown on a different city, the only
                 // consistent state is a re-render, so navigate to it.
-                const served = DATA_PREFIX.startsWith('cities/') ? DATA_PREFIX.slice('cities/'.length, -1) : '';
+                const served = PvmtCommon.slugOfPrefix(DATA_PREFIX);
                 // Keep a KNOWN ?city= selected through the rebuild; an unknown one
                 // defers to the served city (or the first option on a static host).
                 const prefer = (want && cities.some(c => c.slug === want)) ? want : (served || sel.value);
@@ -104,18 +91,16 @@
                     else u.searchParams.delete('city');
                     return u;
                 };
-                /** @param {string} slug @param {Record<string, string>} selected */
-                const syncLinks = (slug, selected) => syncMapLinks(slug, PvmtSelectors.urlTags(selected, dims));
                 const valid = new Set(Array.from(sel.options).map(o => o.value));
                 if (served) {
                     if (sel.value && sel.value !== served) navigateTo(urlFor(sel.value, filters));
                 } else if (want && valid.has(want)) {
-                    DATA_PREFIX = 'cities/' + want + '/';
+                    DATA_PREFIX = PvmtCommon.cityPrefix(want);
                     sel.value = want;
                 } else if (!DATA_PREFIX && sel.value) {
                     // Static multi-city with no valid ?city=: default to the first
                     // option (a multi-city export has no root data/ dir).
-                    DATA_PREFIX = 'cities/' + sel.value + '/';
+                    DATA_PREFIX = PvmtCommon.cityPrefix(sel.value);
                 }
                 // The heading names the city the board shows; on a static host
                 // that can be a ?city= other than the one the page was built
@@ -123,7 +108,7 @@
                 const heading = document.getElementById('hud-city');
                 const shown = sel.selectedOptions[0];
                 if (heading && shown && shown.value) heading.textContent = shown.textContent;
-                syncLinks(sel.value, filters);
+                syncMapLinks(sel.value, filters);
                 sel.addEventListener('change', () => {
                     if (!sel.value) return;
                     navigateTo(urlFor(sel.value, PvmtSelectors.readFilters()));
@@ -136,7 +121,7 @@
                             ? PvmtSelectors.rebuildCitySelect(sel, cities, dims, selected, before)
                             : before;
                         syncNoMatch();
-                        syncLinks(picked, selected);
+                        syncMapLinks(picked, selected);
                         if (picked && picked !== before) navigateTo(urlFor(picked, selected));
                         // An empty match names no city, so a reload lands on the
                         // same empty state rather than a ?city= that would win
@@ -189,11 +174,7 @@
         // ---- Map setup -------------------------------------------------------
         const map = new maplibregl.Map({
             container: 'map',
-            style: {
-                version: 8,
-                sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' } },
-                layers: [{ id: 'osm', type: 'raster', source: 'osm', minzoom: 0, maxzoom: 19 }]
-            },
+            style: PvmtCommon.osmStyle(),
             center: CENTER,
             zoom: 13
         });
@@ -210,9 +191,7 @@
 
         // ---- Board framing -----------------------------------------------------
         // boardBounds is the board's [[west, south], [east, north]] extent, set
-        // at boot; fitBoard frames it. The extent is a loop over every vertex,
-        // not Math.min(...all), which overflows the call stack on a large
-        // city's board (Houston's holds over 100k vertices).
+        // at boot; fitBoard frames it.
         /** @type {[[number, number], [number, number]] | null} */
         let boardBounds = null;
         /**
@@ -220,61 +199,19 @@
          * @returns {[[number, number], [number, number]] | null}
          */
         function boardExtent(features) {
-            let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
-            /** @param {number[][]} ring */
-            const addRing = ring => {
-                for (const c of ring) {
-                    if (c[0] < west) west = c[0];
-                    if (c[0] > east) east = c[0];
-                    if (c[1] < south) south = c[1];
-                    if (c[1] > north) north = c[1];
-                }
-            };
-            for (const f of features) {
-                const g = f.geometry;
-                if (!g) continue;
-                if (g.type === 'Polygon') g.coordinates.forEach(addRing);
-                else if (g.type === 'MultiPolygon') g.coordinates.forEach(/** @param {number[][][]} poly */ poly => poly.forEach(addRing));
-            }
-            return west <= east ? [[west, south], [east, north]] : null;
+            /** @type {number[][][]} */
+            const rings = [];
+            PvmtCommon.eachPolygon(features, poly => { for (const ring of poly) rings.push(ring); });
+            return PvmtCommon.ringsBounds(rings);
         }
 
         // boardFitPadding is the padding a fit to the board uses: the HUD and
         // the bottom dock's panels float over the map (on a phone the HUD is a
         // strip across the top and the dock one across the bottom), so each
-        // panel pads the side it covers by how far it reaches in from it. A
-        // panel near a corner hugs whichever side costs the smaller strip of
-        // map, as the dashboard's mapFitPadding does. A hidden panel has no
-        // box, and a padding that would leave too little map falls back to
-        // the plain one, since MapLibre refuses a fit that cannot be made.
-        const FIT_PAD = 40;
-        const FIT_MIN_VIEW = 120;
+        // pads the side it covers (PvmtCommon.fitPadding).
         function boardFitPadding() {
-            const pad = { top: FIT_PAD, right: FIT_PAD, bottom: FIT_PAD, left: FIT_PAD };
-            const mapEl = document.getElementById('map');
-            if (!mapEl) return pad;
-            const m = mapEl.getBoundingClientRect();
-            if (!m.width || !m.height) return pad;
-            const out = { ...pad };
-            for (const id of ['hud', 'controls', 'legend']) {
-                const el = document.getElementById(id);
-                if (!el) continue;
-                const p = el.getBoundingClientRect();
-                if (!p.width || !p.height) continue;
-                const top = (p.top + p.bottom) / 2 < m.top + m.height / 2;
-                const left = (p.left + p.right) / 2 < m.left + m.width / 2;
-                const vertical = Math.max(0, top ? p.bottom - m.top : m.bottom - p.top);
-                const horizontal = Math.max(0, left ? p.right - m.left : m.right - p.left);
-                if (vertical * m.width <= horizontal * m.height) {
-                    const side = top ? 'top' : 'bottom';
-                    out[side] = Math.max(out[side], Math.round(vertical) + FIT_PAD);
-                } else {
-                    const side = left ? 'left' : 'right';
-                    out[side] = Math.max(out[side], Math.round(horizontal) + FIT_PAD);
-                }
-            }
-            if (m.width - out.left - out.right < FIT_MIN_VIEW || m.height - out.top - out.bottom < FIT_MIN_VIEW) return pad;
-            return out;
+            return PvmtCommon.fitPadding(document.getElementById('map'),
+                ['hud', 'controls', 'legend'].map(id => document.getElementById(id)));
         }
         function fitBoard() {
             if (boardBounds) map.fitBounds(boardBounds, { padding: boardFitPadding() });
@@ -576,13 +513,13 @@
         const HINT_KEY = 'pvmtPlayHintSeen';
         const TOUCH = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
         function hintSeen() {
-            try { return localStorage.getItem(HINT_KEY) === '1'; } catch (e) { return false; }
+            return PvmtCommon.storageGet(HINT_KEY) === '1';
         }
         let hintDismissed = hintSeen();
         function dismissHint() {
             hintDismissed = true;
             document.getElementById('onboard-hint').hidden = true;
-            try { localStorage.setItem(HINT_KEY, '1'); } catch (e) { /* storage disabled */ }
+            PvmtCommon.storageSet(HINT_KEY, '1');
         }
         function wireHint() {
             document.getElementById('onboard-text').textContent = TOUCH
@@ -752,8 +689,7 @@
          * @returns {number}
          */
         function pickHoldSteady(forecast) {
-            if (!Array.isArray(forecast)) return 0;
-            const roads = forecast.find(f => f.resource_type === 'roads');
+            const roads = roadsForecast(forecast);
             return (roads && roads.break_even_budget > 0) ? roads.break_even_budget : 0;
         }
 
@@ -766,8 +702,7 @@
          * @returns {number}
          */
         function pickStartingBudget(forecast) {
-            if (hasCitedBudget(forecast)) return forecast.find(f => f.resource_type === 'roads').current_budget;
-            return pickHoldSteady(forecast);
+            return citedBudget(forecast) || pickHoldSteady(forecast);
         }
 
         /**
@@ -777,13 +712,9 @@
          * @returns {boolean}
          */
         function hasCitedBudget(forecast) {
-            const roads = Array.isArray(forecast) ? forecast.find(f => f.resource_type === 'roads') : null;
-            return !!roads && roads.current_budget > 0;
+            return citedBudget(forecast) > 0;
         }
 
-        // HEXGRID_VERSION is the hexgrid.geojson "v" this page reads
-        // (export.HexGridFileVersion, injected); app.js gates on the same value.
-        const HEXGRID_VERSION = PVMT_CONFIG.hexgrid_version;
         /**
          * playHex reads one hexgrid feature's properties as a board hex
          * {id, roads_area, decay_rate}, or null when it is not on the board. A
@@ -795,7 +726,7 @@
          */
         function playHex(props) {
             if (!props || props.id == null || !(props.k > 0)) return null;
-            const city = props.city_same ? props.all : props.city;
+            const city = hexScope(props, 'city');
             const roads = city && city.roads;
             if (!roads || !(roads.area >= 0)) return null;
             return { id: props.id, roads_area: roads.area, decay_rate: props.k };
@@ -817,9 +748,9 @@
             //    could carry is the region's, whose cohorts sum every city and
             //    would price this city's budget against the whole region.
             const [hexgrid, forecast, seed] = await Promise.all([
-                loadJSON(DATA_PREFIX + 'data/hexgrid.geojson'),
-                loadJSON(DATA_PREFIX + 'data/forecast.json'),
-                loadJSON(DATA_PREFIX + 'data/forecast_seed.json')
+                loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'hexgrid.geojson')),
+                loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'forecast.json')),
+                loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'forecast_seed.json'))
             ]);
             if (!hexgrid || !hexgrid.features) {
                 showError('board data', 'missing hexgrid');
@@ -830,11 +761,7 @@
             if (!seed) return;
             // Same format gate as the map (app.js): a hexgrid of another shape
             // would read as an empty or wrong board with no error anywhere.
-            if (hexgrid.v !== HEXGRID_VERSION) {
-                showError('board data', 'unsupported hexgrid format (expected v' + HEXGRID_VERSION +
-                    ') — re-export this site with a current pvmt');
-                return;
-            }
+            if (!hexgridReadable(hexgrid, 'board data')) return;
 
             // 2. The board is the hexgrid's city-jurisdiction road hexes: those
             //    carrying k (their decay rate). Road area is the map's own

@@ -26,11 +26,87 @@ window.PvmtCommon = (function () {
     }
 
     /**
-     * compactDollars renders a non-negative amount at its magnitude:
-     * trillions and billions to two decimals, millions and thousands to one, and whole
-     * dollars below $1,000. An amount that would round up to 1000 of a unit
-     * is shown in the next unit ($999,960 is "$1.0M", not "$1000.0K").
-     * @param {number} abs
+     * fmtNum is a figure rounded to a whole number, thousands separated
+     * ("12,346").
+     * @param {number} n
+     * @returns {string}
+     */
+    function fmtNum(n) {
+        return Math.round(n).toLocaleString(LOCALE);
+    }
+
+    /**
+     * fmtNum1 is fmtNum to one decimal place ("12,345.7").
+     * @param {number} n
+     * @returns {string}
+     */
+    function fmtNum1(n) {
+        return n.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+
+    /**
+     * pct1 is a fraction as a percentage to one decimal place (0.1234 is
+     * "12.3%").
+     * @param {number} f
+     * @returns {string}
+     */
+    function pct1(f) {
+        return (f * 100).toFixed(1) + '%';
+    }
+
+    /**
+     * share is a fraction as a whole percentage that never rounds a part to
+     * nothing or to the whole: a share above 0 and below 1% reads "<1%", one
+     * above 99% and below all of it ">99%".
+     * @param {number} f
+     * @returns {string}
+     */
+    function share(f) {
+        const v = 100 * f;
+        if (v > 0 && v < 1) return '<1%';
+        if (v > 99 && v < 100) return '>99%';
+        return Math.round(v) + '%';
+    }
+
+    // The compact scales, each unit largest first: the divisor, its suffix
+    // and the decimals shown at that magnitude (of the value in that unit).
+    // trim drops trailing zeros ("5" not "5.0").
+    /** @typedef {{ div: number, suffix: string, decimals: (x: number) => number }} CompactUnit */
+    /** @type {Record<string, { trim: boolean, units: CompactUnit[] }>} */
+    const COMPACT_SCALES = {
+        // Money: trillions and billions to two decimals, millions and
+        // thousands to one, whole dollars below $1,000.
+        money: {
+            trim: false,
+            units: [
+                { div: 1e12, suffix: 'T', decimals: () => 2 },
+                { div: 1e9, suffix: 'B', decimals: () => 2 },
+                { div: 1e6, suffix: 'M', decimals: () => 1 },
+                { div: 1e3, suffix: 'K', decimals: () => 1 },
+                { div: 1, suffix: '', decimals: () => 0 },
+            ],
+        },
+        // Counts (legend edges): at most ~3 digits, one decimal under 10:
+        // 500, 5.4K, 22K, 1.2M.
+        count: {
+            trim: true,
+            units: [
+                { div: 1e6, suffix: 'M', decimals: x => (x < 10 ? 1 : 0) },
+                { div: 1e3, suffix: 'K', decimals: x => (x < 10 ? 1 : 0) },
+                { div: 1, suffix: '', decimals: x => (x < 10 ? 1 : 0) },
+            ],
+        },
+    };
+
+    /**
+     * compact renders n at its magnitude on a scale ('count' by default, or
+     * 'money', which gives the body of a compact dollar amount: "1.25B",
+     * "12.3M", "789"). An amount that would round up to 1000 of a unit is
+     * shown in the next unit (999,960 is "1.0M" on the money scale and "1M"
+     * on the count scale, never "1000K").
+     * @param {number} n
+     * @param {'count' | 'money'} [scale]
+     * @returns {string}
      */
     function compactDollars(abs) {
         for (let i = 0; i < MONEY_UNITS.length; i++) {
@@ -91,6 +167,144 @@ window.PvmtCommon = (function () {
         }
     }
 
+    // Typed DOM accessors: one audited type-assertion each so the pages' call
+    // sites read straight (el.value / el.dataset / …) under tsc --checkJs
+    // instead of casting inline at every lookup. Non-null by design, matching
+    // the pages' assume-present style; the few genuinely optional nodes keep
+    // their own runtime `if (el)` guards, which stay correct even though the
+    // type says non-null.
+    /** @param {string} id @returns {HTMLInputElement} */
+    function inputById(id) { return /** @type {HTMLInputElement} */ (document.getElementById(id)); }
+    /** @param {string} id @returns {HTMLSelectElement} */
+    function selectById(id) { return /** @type {HTMLSelectElement} */ (document.getElementById(id)); }
+    /** @param {string} id @returns {HTMLButtonElement} */
+    function buttonById(id) { return /** @type {HTMLButtonElement} */ (document.getElementById(id)); }
+    /** @param {string} id @returns {HTMLCanvasElement} */
+    function canvasById(id) { return /** @type {HTMLCanvasElement} */ (document.getElementById(id)); }
+    /** @param {string} sel @param {ParentNode} [root] @returns {HTMLElement} */
+    function queryEl(sel, root) { return /** @type {HTMLElement} */ ((root || document).querySelector(sel)); }
+    /** @param {string} sel @param {ParentNode} [root] @returns {HTMLInputElement} */
+    function queryInput(sel, root) { return /** @type {HTMLInputElement} */ ((root || document).querySelector(sel)); }
+    /** @param {string} sel @param {ParentNode} [root] @returns {HTMLElement[]} */
+    function queryAll(sel, root) { return /** @type {HTMLElement[]} */ (Array.from((root || document).querySelectorAll(sel))); }
+
+    // The site's data layout, mirroring internal/export/layout.go: a city's
+    // files sit under its data prefix ("cities/<slug>/" on a multi-city site,
+    // "" on a single-city one), in data/.
+    const CITIES_DIR = 'cities/';
+
+    /**
+     * cityPrefix is the data prefix of a multi-city site's city
+     * (CityDataPrefix on the Go side).
+     * @param {string} slug
+     * @returns {string}
+     */
+    function cityPrefix(slug) {
+        return CITIES_DIR + slug + '/';
+    }
+
+    /**
+     * slugOfPrefix is the city slug a data prefix names, '' for a
+     * single-city site's empty prefix.
+     * @param {string} prefix
+     * @returns {string}
+     */
+    function slugOfPrefix(prefix) {
+        return prefix.startsWith(CITIES_DIR) ? prefix.slice(CITIES_DIR.length, -1) : '';
+    }
+
+    /**
+     * dataURL is the URL of one of a city's data files, asking for the
+     * named snapshot's copy when snapshot is non-empty.
+     * @param {string} prefix the city's data prefix
+     * @param {string} file
+     * @param {string} [snapshot]
+     * @returns {string}
+     */
+    function dataURL(prefix, file, snapshot) {
+        return prefix + 'data/' + file + (snapshot ? '?snapshot=' + encodeURIComponent(snapshot) : '');
+    }
+
+    /**
+     * eachPolygon calls fn with the rings (outer first) of every polygon in a
+     * GeoJSON feature list: a Polygon is one, a MultiPolygon each of its
+     * parts. Features with no or another geometry are skipped.
+     * @param {any[] | null | undefined} features
+     * @param {(rings: number[][][]) => void} fn
+     */
+    function eachPolygon(features, fn) {
+        for (const f of features || []) {
+            const g = f && f.geometry;
+            if (!g) continue;
+            if (g.type === 'Polygon') fn(g.coordinates);
+            else if (g.type === 'MultiPolygon') for (const poly of g.coordinates) fn(poly);
+        }
+    }
+
+    /**
+     * ringsBounds is the [[west, south], [east, north]] box of every vertex
+     * of rings, or null when there is none. It is a loop, not
+     * Math.min(...all), which overflows the call stack on a large city
+     * (Houston's board holds over 100k vertices).
+     * @param {Iterable<number[][]>} rings
+     * @returns {[[number, number], [number, number]] | null}
+     */
+    function ringsBounds(rings) {
+        let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+        for (const ring of rings) {
+            for (const c of ring) {
+                if (c[0] < west) west = c[0];
+                if (c[0] > east) east = c[0];
+                if (c[1] < south) south = c[1];
+                if (c[1] > north) north = c[1];
+            }
+        }
+        return west <= east ? [[west, south], [east, north]] : null;
+    }
+
+    // The plain padding a map fit uses, and the least map (px, each way) a
+    // padded fit must leave.
+    const FIT_PAD = 40;
+    const FIT_MIN_VIEW = 120;
+
+    /**
+     * fitPadding is the padding a map fit uses when panels float over the
+     * map: each overlay pads the side it covers by how far it reaches in
+     * from it, so the fitted shape is not drawn under a panel. An overlay
+     * near a corner hugs whichever side costs the smaller strip of map. A
+     * missing or hidden overlay (no box) pads nothing, and a padding that
+     * would leave too little map falls back to the plain one, since MapLibre
+     * refuses a fit that cannot be made.
+     * @param {Element | null} mapEl
+     * @param {(Element | null)[]} overlayEls
+     * @returns {{ top: number, right: number, bottom: number, left: number }}
+     */
+    function fitPadding(mapEl, overlayEls) {
+        const pad = { top: FIT_PAD, right: FIT_PAD, bottom: FIT_PAD, left: FIT_PAD };
+        if (!mapEl) return pad;
+        const m = mapEl.getBoundingClientRect();
+        if (!m.width || !m.height) return pad;
+        const out = { ...pad };
+        for (const el of overlayEls) {
+            if (!el) continue;
+            const p = el.getBoundingClientRect();
+            if (!p.width || !p.height) continue;
+            const top = (p.top + p.bottom) / 2 < m.top + m.height / 2;
+            const left = (p.left + p.right) / 2 < m.left + m.width / 2;
+            const vertical = Math.max(0, top ? p.bottom - m.top : m.bottom - p.top);
+            const horizontal = Math.max(0, left ? p.right - m.left : m.right - p.left);
+            if (vertical * m.width <= horizontal * m.height) {
+                const side = top ? 'top' : 'bottom';
+                out[side] = Math.max(out[side], Math.round(vertical) + FIT_PAD);
+            } else {
+                const side = left ? 'left' : 'right';
+                out[side] = Math.max(out[side], Math.round(horizontal) + FIT_PAD);
+            }
+        }
+        if (m.width - out.left - out.right < FIT_MIN_VIEW || m.height - out.top - out.bottom < FIT_MIN_VIEW) return pad;
+        return out;
+    }
+
     /**
      * showError reports a failure where the reader can see it: one line in
      * the page's error banner (the error_banner partial), which it reveals,
@@ -115,7 +329,7 @@ window.PvmtCommon = (function () {
     {
         const banner = document.getElementById('error-banner');
         const dismiss = document.getElementById('error-banner-dismiss');
-        if (banner && dismiss) dismiss.addEventListener('click', function () { banner.hidden = true; });
+        if (banner && dismiss) dismiss.addEventListener('click', () => { banner.hidden = true; });
     }
 
     /** @param {unknown} err */
@@ -198,7 +412,7 @@ window.PvmtCommon = (function () {
      */
     function goRuntime() {
         if (typeof Go !== 'undefined') return Promise.resolve();
-        return new Promise(function (resolve, reject) {
+        return new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = 'wasm_exec.js';
             script.onload = function () { resolve(); };
@@ -231,14 +445,114 @@ window.PvmtCommon = (function () {
         return wasmBoot;
     }
 
+
+    /**
+     * roadsForecast is forecast.json's roads entry, null when there is no
+     * forecast or no roads in it.
+     * @param {any} forecast
+     * @returns {any}
+     */
+    function roadsForecast(forecast) {
+        return (Array.isArray(forecast) && forecast.find(f => f.resource_type === 'roads')) || null;
+    }
+
+    /**
+     * citedBudget is the city's cited annual street budget, which forecast.json
+     * carries on the roads entry only; 0 when it has none.
+     * @param {any} forecast
+     * @returns {number}
+     */
+    function citedBudget(forecast) {
+        const roads = roadsForecast(forecast);
+        return roads && roads.current_budget > 0 ? roads.current_budget : 0;
+    }
+
+
+    /**
+     * hexgridReadable reports whether hexgrid.geojson is in the format this
+     * page reads (export.HexGridFileVersion, injected as
+     * PVMT_CONFIG.hexgrid_version), and shows the error banner, naming
+     * label, when it is not. Misreading a changed property shape fails
+     * silently (a plausible wrong map or board), so both pages refuse it.
+     * @param {any} hexgrid
+     * @param {string} label
+     * @returns {boolean}
+     */
+    function hexgridReadable(hexgrid, label) {
+        const want = window.PVMT_CONFIG.hexgrid_version;
+        if (hexgrid.v === want) return true;
+        showError(label, 'unsupported hexgrid format (expected v' + want + ') — re-export this site with a current pvmt');
+        return false;
+    }
+
+    /**
+     * hexScope is one hexgrid feature's per-resource coverage in scope ("all"
+     * or "city"). A hex whose city coverage equals its every-owner coverage
+     * is written once, as "all" with city_same set.
+     * @param {any} props
+     * @param {string} scope
+     * @returns {any}
+     */
+    function hexScope(props, scope) {
+        return scope === 'city' && props.city_same ? props.all : props[scope];
+    }
+
+    // osmStyle is the MapLibre style both pages draw on: OpenStreetMap's
+    // raster tiles, with their attribution.
+    /** @returns {any} */
+    function osmStyle() {
+        return {
+            version: 8,
+            sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' } },
+            layers: [{ id: 'osm', type: 'raster', source: 'osm', minzoom: 0, maxzoom: 19 }]
+        };
+    }
+
+    // storageGet and storageSet read and write localStorage, which throws
+    // when storage is disabled (private browsing): a read then finds nothing
+    // and a write is dropped.
+    /** @param {string} key @returns {string | null} */
+    function storageGet(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    /** @param {string} key @param {string} value */
+    function storageSet(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) { /* storage disabled */ }
+    }
+
     return {
+        osmStyle: osmStyle,
+        storageGet: storageGet,
+        storageSet: storageSet,
+        fmtNum: fmtNum,
+        fmtNum1: fmtNum1,
+        pct1: pct1,
+        share: share,
+        compact: compact,
         fmtMoney: fmtMoney,
         shownPCI: shownPCI,
         markPressed: markPressed,
+        cityPrefix: cityPrefix,
+        slugOfPrefix: slugOfPrefix,
+        dataURL: dataURL,
+        eachPolygon: eachPolygon,
+        ringsBounds: ringsBounds,
+        fitPadding: fitPadding,
+        inputById: inputById,
+        selectById: selectById,
+        buttonById: buttonById,
+        canvasById: canvasById,
+        queryEl: queryEl,
+        queryInput: queryInput,
+        queryAll: queryAll,
         showError: showError,
         errorText: errorText,
         loadJSON: loadJSON,
         callWasm: callWasm,
         loadWasm: loadWasm,
+        roadsForecast: roadsForecast,
+        citedBudget: citedBudget,
+        hexgridReadable: hexgridReadable,
+        hexScope: hexScope,
     };
 })();

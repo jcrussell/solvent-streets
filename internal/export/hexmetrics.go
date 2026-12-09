@@ -65,15 +65,10 @@ type MetricPointJSON struct {
 
 // MetricSummaryJSON is the per-metric summary meta.json carries for the stats
 // card: computed over the stored rows of the hexes the map draws (DrawnGrid),
-// the same rows hex-metrics.json carries.
+// the same rows hex-metrics.json carries. The metric's title, unit, format
+// and place among the cards are hex-metrics.json's (MetricJSON), not
+// repeated here.
 type MetricSummaryJSON struct {
-	Label  string `json:"label"`
-	Unit   string `json:"unit"`
-	Format string `json:"format"`
-	// Group and Order place the card among the stats panel's metric cards
-	// (hexmetric.Spec).
-	Group string `json:"group"`
-	Order int    `json:"order"`
 	// HexCount is the drawn hexes with a value. Not emitted: the page shows
 	// the median and range, not the count.
 	HexCount int `json:"-"`
@@ -483,7 +478,6 @@ func summarizeMetric(spec hexmetric.Spec, rows []db.HexMetric, unreachable int, 
 	}
 	sort.Float64s(vals)
 	sum := MetricSummaryJSON{
-		Label: spec.Label, Unit: spec.Unit, Format: spec.Format, Group: spec.Group, Order: spec.Order,
 		HexCount: len(vals), Min: roundMetric(vals[0]), Median: roundMetric(stats.Median(vals)), Max: roundMetric(vals[len(vals)-1]),
 		PointCount: len(refs),
 	}

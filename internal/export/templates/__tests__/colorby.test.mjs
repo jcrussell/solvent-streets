@@ -150,13 +150,20 @@ test('a stored metric paints pavement-free hexes too', async () => {
 
 test('metric cards lead with a total for additive counts and never list hexes reached', async () => {
   const meta = { ...metaJSON, metrics: {
-    population: { label: 'Population', unit: '', format: 'int', min: 2, median: 50, max: 80, total: 132 },
-    population_density: { label: 'Population density', unit: '1/m2', format: 'density', min: 0.00007, median: 0.0019, max: 0.003 },
+    population: { min: 2, median: 50, max: 80, total: 132 },
+    population_density: { min: 0.00007, median: 0.0019, max: 0.003 },
   } };
-  const h = await loadGrid({ 'meta.json': meta });
-  // A metric card carries no key: it is found by the label its meta entry gives it.
+  const densitySpec = {
+    label: 'Population density', unit: '1/m2', format: 'density', source: 'test',
+    scale: { kind: 'sequential', transform: 'linear', bands: [0.001, 0.002] },
+    values: { 'hex:0:0': 0.0019, 'hex:0:1': 0.00007, 'hex:0:2': 0.003 },
+  };
+  const specs = { population, population_density: densitySpec };
+  const h = await loadGrid({ 'meta.json': meta, 'hex-metrics.json': hexMetricsFile(specs) });
+  // A metric card carries no key: it is found by the label hex-metrics.json
+  // gives its metric.
   const values = (key) => Array.from(h.$$('#stats .metric-card')
-    .find((c) => c.querySelector('h3').textContent === meta.metrics[key].label)
+    .find((c) => c.querySelector('h3').textContent === specs[key].label)
     .querySelectorAll('.stat-row .stat-value'), (v) => v.textContent);
   // Population: total, median, range. Density: median and range only, as a
   // density has no meaningful sum. Neither has a row counting hexes.

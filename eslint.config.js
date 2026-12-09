@@ -31,6 +31,11 @@ export default [
       // function args or caught-error bindings, which are common and low-signal.
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
       eqeqeq: ['error', 'smart'],
+      // A binding never reassigned is const, and a callback an arrow unless
+      // it needs its own this. no-var stays off: app.js's top-level state
+      // must be var (see the comment over compareLoaded).
+      'prefer-const': 'error',
+      'prefer-arrow-callback': 'error',
     },
     // no-use-before-define is deliberately NOT enabled: this code legitimately
     // references init-block `let`s (FORECAST_SEED, wasmReady, currentCharts) from

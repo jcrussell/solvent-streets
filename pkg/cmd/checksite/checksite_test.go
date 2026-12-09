@@ -918,7 +918,7 @@ func TestCheckSite_MissingRootFileFails(t *testing.T) {
 func writeCoverageMeta(t *testing.T, path string, pop float64, areas map[string]float64) {
 	t.Helper()
 	m := export.MetaJSON{Name: "Demo", PavedShare: 0.2, TotalPaved: 20000, CityArea: 100000,
-		Metrics: map[string]export.MetricSummaryJSON{"population": {Label: "Population", Total: &pop}}}
+		Metrics: map[string]export.MetricSummaryJSON{"population": {Total: &pop}}}
 	for _, rt := range []string{"roads", "parking", "sidewalks"} {
 		if a, ok := areas[rt]; ok {
 			m.Stats = append(m.Stats, export.StatJSON{ResourceType: rt, Area: a})
