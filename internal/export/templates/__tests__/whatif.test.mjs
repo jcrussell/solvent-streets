@@ -40,7 +40,7 @@ const budgetAt = (dollars) => String(Math.round(1000 * dollars / 30_000_000));
 /** The interactive lines of the PCI chart, by label, as their first value. */
 function pciLines(win) {
   // The live chart: each render draws new ones.
-  const chart = win.__charts.filter((c) => c.options?.scales?.y?.max === 100).at(-1);
+  const chart = win.__charts.filter((c) => c.ctx.canvas.closest('[data-chart="pci"]')).at(-1);
   const want = [win.eval('TODAY_LINE'), win.eval('WHATIF_LINE')];
   return Object.fromEntries(chart.data.datasets.filter((d) => want.includes(d.label)).map((d) => [d.label, d.data[0]]));
 }

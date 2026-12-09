@@ -47,7 +47,8 @@ test('the forecast covers streets only, and draws streets-only reference lines',
   assert.ok(ref, 'streets-only needs re-simulated reference lines');
   assert.deepEqual(types(ref.cohorts), ['roads']);
   assert.equal(ref.initial_pci, seedJSON.initial_pci, 'reference lines must use the seeded settings');
-  const pci = win.__charts.find((c) => c.data.datasets.some((d) => d.label === 'baseline'));
+  const pci = win.__charts.filter((c) => c.ctx.canvas.closest('[data-chart="pci"]'))
+    .find((c) => c.data.datasets.some((d) => d.label === 'baseline'));
   assert.ok(pci, 'the charts did not draw the re-simulated reference set');
 
   assert.equal($('#budget-share').textContent, '', 'the headline\'s streets need no note');

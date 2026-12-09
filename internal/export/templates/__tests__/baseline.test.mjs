@@ -42,8 +42,8 @@ test('Financials reads the same baseline from the same set', async () => {
   await h.flush();
   // The backlog chart's baseline line is the do-nothing run, wherever the
   // set lists it.
-  const backlog = h.win.__charts.find((c) => c.data?.datasets?.some((d) => d.fill === true));
-  assert.ok(backlog, 'no backlog chart with a filled baseline');
+  const backlog = h.keyedChart('backlog');
+  assert.ok(backlog, 'no backlog chart');
   const line = backlog.data.datasets.find((d) => d.fill === true);
   assert.equal(line.label, baseline.scenario.label);
   assert.deepEqual(Array.from(line.data), baseline.years.map((y) => y.deferred_backlog));

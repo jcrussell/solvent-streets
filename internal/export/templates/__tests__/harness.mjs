@@ -343,11 +343,22 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
     // element matching) the CSS selector, oldest first. Charts are found by
     // where the page drew them, never by their titles or dataset labels.
     chartsOn: (sel) => win.__charts.filter((c) => c.ctx && c.ctx.canvas && c.ctx.canvas.closest(sel)),
+    // keyedChart is the latest chart drawn on the canvas keyed data-chart=key
+    // (the Financials charts: pci, backlog, spending, tier).
+    keyedChart: (key) => win.__charts.filter((c) => c.ctx && c.ctx.canvas && c.ctx.canvas.closest(`[data-chart="${key}"]`)).at(-1),
     // fireMap runs the handlers the page registered on the map for event.
     fireMap: (event) => { for (const fn of win.__mapHandlers.get(event) || []) fn({}); },
     // flush lets pending microtasks (loadJSON chains) settle.
     flush: async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); },
   };
+}
+
+// served is the rendered fixture page `file` (e.g. 'index.html') as the Go
+// template produced it: parsed with no script run, so neither the inline
+// PVMT_CONFIG nor any page script has touched it.
+/** @param {string} file */
+export function served(file) {
+  return new JSDOM(readFileSync(join(fixtureDir(), file), 'utf8')).window.document;
 }
 
 // withSimulator boots a page with the simulator up: load(opts), let the

@@ -216,6 +216,24 @@ test('the custom scenario, not the baseline, has the last word on the tiles', as
     'headline tiles were not written by the custom scenario');
 });
 
+// Each Financials chart is kept for the interactive lines under its own key.
+// Kept by position instead, a scenario set with no funded scenario skipped
+// Cumulative Spending and filed the tier bar chart as the spending chart,
+// which then had what-if lines drawn into it.
+test('with no funded scenario the tier chart is still the tier chart', async () => {
+  const { win, get, flush, chartsOn } = await ready();
+  win.selectTab('financials-tab');
+  await flush();
+  const scope = get('currentScope');
+  const unfunded = win.financialScenarios(scope).filter((s) => !s.scenario.full_funding);
+  win.renderFinancials(unfunded, scope);
+  const refs = get('chartRefs');
+  assert.equal(refs.spending, null, 'a chart was filed as Cumulative Spending without one drawn');
+  assert.equal(refs.tier.config.type, 'bar');
+  assert.equal(chartsOn('[data-chart="tier"]').at(-1), refs.tier);
+  assert.equal(chartsOn('[data-chart="pci"]').at(-1), refs.pci);
+});
+
 // The four Financials charts are created without the
 // entry animation, because the interactive series is pushed with
 // update('none') right after creation and that froze the other series

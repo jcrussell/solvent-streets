@@ -54,11 +54,10 @@ test('the PCI badge follows the whole number it shows', async () => {
 
 // The PCI chart's tooltip shows the same whole number, not the raw value.
 test('the PCI Over Time tooltip shows a whole-number PCI', async () => {
-  const { win, flush } = await page();
+  const { win, flush, keyedChart } = await page();
   win.selectTab('financials-tab');
   await flush();
-  // The PCI chart is the one whose axis ends at 100.
-  const chart = win.__charts.find((c) => c.options?.scales?.y?.max === 100);
+  const chart = keyedChart('pci');
   assert.ok(chart, 'no PCI chart rendered');
   const label = chart.options.plugins.tooltip.callbacks.label;
   assert.equal(label({ dataset: { label: 'Do nothing' }, parsed: { y: 69.497 } }), 'Do nothing: 70');

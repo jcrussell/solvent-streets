@@ -91,7 +91,7 @@ test('Financials and Materials plot whatever scenarios the set describes', async
       s.scenario.label = 'Plan ' + i;
     });
   }
-  const { win, $$, flush } = load({ data: { ...fullData, 'scenarios.json': scenarios } });
+  const { win, $$, flush, keyedChart } = load({ data: { ...fullData, 'scenarios.json': scenarios } });
   await flush(12);
   win.selectTab('financials-tab');
   await flush();
@@ -106,12 +106,11 @@ test('Financials and Materials plot whatever scenarios the set describes', async
   assert.ok(bounds.length === 2 && bounds.length < all.length, 'fixture lacks partial funding levels');
   // The interactive lines (today's budget, the what-if) are not reference runs.
   const interactive = [win.eval('TODAY_LINE'), win.eval('WHATIF_LINE')];
-  const pci = win.__charts.find((c) => c.options?.scales?.y?.max === 100);
+  const pci = keyedChart('pci');
   assert.deepEqual(pci.data.datasets.map((d) => d.label).filter((l) => !interactive.includes(l)), bounds);
   // Cumulative Spending leaves the baseline out.
-  const spending = win.__charts.filter((c) => c.config.type === 'line' && c !== pci)
-    .find((c) => !c.data.datasets.some((d) => d.label === bounds[0]));
-  assert.ok(spending, 'no chart drew the funded scenarios without the baseline');
+  const spending = keyedChart('spending');
+  assert.ok(spending, 'no Cumulative Spending chart');
   assert.deepEqual(spending.data.datasets.map((d) => d.label).filter((l) => !interactive.includes(l)), bounds.slice(1));
 
   win.__charts.length = 0;

@@ -4076,11 +4076,6 @@
         /** @type {Chart[]} */
         const currentCharts = [];
 
-        // Declared as a reassignable `let` (not a function declaration) so the
-        // chart-ref-capturing wrapper installed further down — see
-        // _origRenderFinancials — is legal to both ESLint (no-func-assign) and
-        // tsc --checkJs (TS2630). Callers run only after this point, so there is
-        // no temporal-dead-zone hazard (same reason no-use-before-define is off).
         // The Financials charts are drawn without the entry animation. The
         // interactive lines (today's budget, the what-if) are added right after each chart is
         // built and pushed with update('none'), which would leave the other
@@ -4090,53 +4085,10 @@
         // its final position from the first frame.
         const FINANCIAL_CHART_ANIMATION = false;
 
-        // LINE_BASE is what every forecast line shares: a smoothed stroke with
-        // no fill and no point markers.
-        const LINE_BASE = { backgroundColor: 'transparent', tension: 0.3, pointRadius: 0 };
-
-        // moneyAxis is a chart axis in dollars, titled title.
-        /** @param {string} title */
-        function moneyAxis(title) {
-            return { title: { display: true, text: title }, ticks: { callback: (/** @type {any} */ v) => fmtMoney(Number(v)) } };
-        }
-
-        // destroyCharts destroys every chart in charts and empties it.
-        /** @param {Chart[]} charts */
-        function destroyCharts(charts) {
-            charts.forEach(c => c.destroy());
-            charts.length = 0;
-        }
-
-        // lineOptions is a scenario line chart's options: the lines compared
-        // year by year in one tooltip, y as given, legend below.
-        /**
-         * @param {any} y @param {(ctx: any) => string} label
-         * @returns {import('chart.js').ChartOptions<'line'>}
-         */
-        function lineOptions(y, label) {
-            return { responsive: true, interaction: { mode: 'index', intersect: false }, scales: { y: y }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: label } } } };
-        }
-
-        // financialLineOptions is lineOptions for a Financials chart, which
-        // does not animate (see FINANCIAL_CHART_ANIMATION).
-        /**
-         * @param {any} y @param {(ctx: any) => string} label
-         * @returns {import('chart.js').ChartOptions<'line'>}
-         */
-        function financialLineOptions(y, label) {
-            return { ...lineOptions(y, label), animation: FINANCIAL_CHART_ANIMATION };
-        }
-
-        // moneyLineOptions is financialLineOptions over a dollar axis.
-        function moneyLineOptions() {
-            return financialLineOptions(moneyAxis('Dollars ($)'), ctx => ctx.dataset.label + ': ' + fmtMoney(ctx.parsed.y));
-        }
-
         // renderFinancials draws the Financials charts for scenarios, each kept
         // under its key in chartRefs for the interactive lines, then re-applies
         // the what-if when one is active, unless the caller is about to do it
         // itself (see deferCustomScenario).
-        /** @param {PvmtScenarioResult[] | null | undefined} scenarios @param {string} scope */
         function renderFinancials(scenarios, scope) {
             chartRefs = { pci: null, backlog: null, spending: null, tier: null };
             drawnReference = scenarios;
@@ -4146,7 +4098,6 @@
             }
         }
 
-        /** @param {PvmtScenarioResult[] | null | undefined} scenarios @param {string} scope */
         function drawFinancialCharts(scenarios, scope) {
             if (!scenarios || scenarios.length === 0) {
                 elementById('charts').innerHTML = '';
@@ -4162,11 +4113,10 @@
             const chartsDiv = elementById('charts');
             chartsDiv.innerHTML = '';
             // addChart draws one chart in its own card, kept as chartRefs[key].
-            /** @param {keyof ChartRefs} key @param {string} title @param {import('chart.js').ChartConfiguration<'line'> | import('chart.js').ChartConfiguration<'bar'>} config */
             const addChart = (key, title, config) => {
                 const card = makeChartCard(title, key);
                 chartsDiv.appendChild(card);
-                const chart = new Chart(/** @type {CanvasRenderingContext2D} */ (/** @type {HTMLCanvasElement} */ (card.querySelector('canvas')).getContext('2d')), /** @type {import('chart.js').ChartConfiguration} */ (config));
+                const chart = new Chart(card.querySelector('canvas').getContext('2d'), config);
                 currentCharts.push(chart);
                 chartRefs[key] = chart;
             };
@@ -4177,10 +4127,7 @@
 
             // 1. PCI over time
             if (fundingScenarios.length > 0) {
-                const card = makeChartCard('PCI Over Time');
-                chartsDiv.appendChild(card);
-                const ctx = card.querySelector('canvas').getContext('2d');
-                currentCharts.push(new Chart(ctx, {
+                addChart('pci', 'PCI Over Time', {
                     type: 'line',
                     data: {
                         labels: fundingScenarios[0].years.map(y => 'Year ' + y.year),
@@ -4191,16 +4138,13 @@
                             borderColor: scenarioColor(s)
                         }))
                     },
-                    options: financialLineOptions({ min: 0, max: 100, title: { display: true, text: 'PCI' } }, pciTooltipLabel)
+                    options: { responsive: true, animation: FINANCIAL_CHART_ANIMATION, interaction: { mode: 'index', intersect: false }, scales: { y: { min: 0, max: 100, title: { display: true, text: 'PCI' } } }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: pciTooltipLabel } } } }
                 });
             }
 
             // 2. Deferred backlog growth
             if (fundingScenarios.length > 0) {
-                const card = makeChartCard('Deferred Maintenance Backlog');
-                chartsDiv.appendChild(card);
-                const ctx = card.querySelector('canvas').getContext('2d');
-                currentCharts.push(new Chart(ctx, {
+                addChart('backlog', 'Deferred Maintenance Backlog', {
                     type: 'line',
                     data: {
                         labels: fundingScenarios[0].years.map(y => 'Year ' + y.year),
@@ -4214,16 +4158,13 @@
                         }))
                     },
                     options: { responsive: true, animation: FINANCIAL_CHART_ANIMATION, interaction: { mode: 'index', intersect: false }, scales: { y: { title: { display: true, text: 'Dollars ($)' }, ticks: { callback: v => fmtMoney(Number(v)) } } }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmtMoney(ctx.parsed.y) } } } }
-                }));
+                });
             }
 
             // 3. Cumulative cost (exclude baseline)
             const fundedScenarios = fundingScenarios.filter(s => s !== baseline);
             if (fundedScenarios.length > 0) {
-                const card = makeChartCard('Cumulative Spending');
-                chartsDiv.appendChild(card);
-                const ctx = card.querySelector('canvas').getContext('2d');
-                currentCharts.push(new Chart(ctx, {
+                addChart('spending', 'Cumulative Spending', {
                     type: 'line',
                     data: {
                         labels: fundedScenarios[0].years.map(y => 'Year ' + y.year),
@@ -4238,16 +4179,13 @@
                         })
                     },
                     options: { responsive: true, animation: FINANCIAL_CHART_ANIMATION, interaction: { mode: 'index', intersect: false }, scales: { y: { title: { display: true, text: 'Dollars ($)' }, ticks: { callback: v => fmtMoney(Number(v)) } } }, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmtMoney(ctx.parsed.y) } } } }
-                }));
+                });
             }
 
             // 4. Annual cost by tier (baseline)
             if (baseline) {
-                const card = makeChartCard('Annual Treatment Need by Condition Tier');
-                chartsDiv.appendChild(card);
-                const ctx = card.querySelector('canvas').getContext('2d');
                 const bgColors = baseline.years.map(y => tierColor(y.cost_tier));
-                currentCharts.push(new Chart(ctx, {
+                addChart('tier', 'Annual Treatment Need by Condition Tier', {
                     type: 'bar',
                     data: {
                         labels: baseline.years.map(y => 'Year ' + y.year),
@@ -4270,7 +4208,7 @@
                             }
                         }
                     }
-                }));
+                });
             }
         }
 
@@ -4439,8 +4377,8 @@
             const scenarios = financialScenarios(currentScope);
             if (!scenarios || scenarios.length === 0) return;
             applyHorizonLabels();
-            // Either branch below settles the cohort table itself, so the
-            // wrapper must not simulate on the way through. When the WASM branch
+            // Either branch below settles the cohort table itself, so
+            // renderFinancials must not simulate on the way through. When the WASM branch
             // is not taken the sim would be wrong anyway — that is what
             // forecastSeedReady guards.
             deferCustomScenario = true;
@@ -5315,12 +5253,11 @@
 
         // makeChartCard is a chart's card: its title and canvas, the canvas
         // keyed data-chart=key when given, so a test can find the chart.
-        /** @param {string} title @param {string} [key] */
         function makeChartCard(title, key) {
             const div = document.createElement('div');
             div.className = 'chart-card';
-            const safeTitle = String(title).replace(/"/g, '&quot;');
-            div.innerHTML = '<h3>' + title + '</h3><canvas role="img" aria-label="' + safeTitle + ' chart"></canvas>';
+            const keyAttr = key ? ' data-chart="' + esc(key) + '"' : '';
+            div.innerHTML = '<h3>' + esc(title) + '</h3><canvas role="img" aria-label="' + esc(title) + ' chart"' + keyAttr + '></canvas>';
             return div;
         }
 
@@ -5335,8 +5272,6 @@
         loadFinancials();
 
         let wasmReady = false;
-        /** @typedef {{pci: Chart | null, backlog: Chart | null, spending: Chart | null, tier: Chart | null}} ChartRefs */
-        /** @type {ChartRefs} */
         let chartRefs = { pci: null, backlog: null, spending: null, tier: null };
         let customActive = false;
         // Set by a caller that will run runCustomScenario() itself immediately
@@ -6311,27 +6246,6 @@
             chart.update('none');
         }
 
-        // Override renderFinancials to capture chart refs. renderFinancials is a
-        // reassignable `let` (see its declaration) so this wrap needs no
-        // suppression on either the ESLint or the tsc side.
-        const _origRenderFinancials = renderFinancials;
-        renderFinancials = function(scenarios, scope) {
-            chartRefs = { pci: null, backlog: null, spending: null, tier: null };
-            drawnReference = scenarios;
-            _origRenderFinancials(scenarios, scope);
-
-            // Capture chart refs from currentCharts (order: pci, backlog, spending, tier)
-            if (currentCharts.length >= 1) chartRefs.pci = currentCharts[0];
-            if (currentCharts.length >= 2) chartRefs.backlog = currentCharts[1];
-            if (currentCharts.length >= 3) chartRefs.spending = currentCharts[2];
-            if (currentCharts.length >= 4) chartRefs.tier = currentCharts[3];
-
-            // Re-apply custom scenario if active, unless the caller is about to
-            // do it itself (see deferCustomScenario).
-            if (customActive && wasmReady && !deferCustomScenario) {
-                runCustomScenario();
-            }
-        };
 
         // Control event bindings. Each listener is bound to its own slider, so it
         // closes over the typed element rather than narrowing e.target.
