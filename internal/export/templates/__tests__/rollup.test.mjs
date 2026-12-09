@@ -4,7 +4,7 @@
 // 404 falls back to the per-city files without an error banner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, pageConfig } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 const withRollup = { ...fullData, 'compare.json': readFixture('compare.json') };
@@ -55,7 +55,7 @@ test('a missing compare.json falls back quietly', async () => {
 // PVMT_CONFIG); a rollup of another format falls back to the per-city files.
 test('a compare.json of another format falls back to the per-city files', async () => {
   const rollup = readFixture('compare.json');
-  assert.equal(rollup.v, load({ data: {} }).win.PVMT_CONFIG.compare_version, 'the fixture rollup is at the page config version');
+  assert.equal(rollup.v, pageConfig().compare_version, 'the fixture rollup is at the page config version');
   const h = await render({ ...fullData, 'compare.json': { ...rollup, v: rollup.v + 1 } }, 'compare-tab');
   assert.equal(perCityFiles(h.fetches()).length, 8, 'an unknown rollup format must not be read');
 });

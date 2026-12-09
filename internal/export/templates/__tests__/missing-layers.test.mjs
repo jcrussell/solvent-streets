@@ -4,7 +4,7 @@
 // (and out of their awards), and the Infrastructure Index leaves it unranked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, boardWith } from './harness.mjs';
+import { load, openCity, boardWith } from './harness.mjs';
 import { metaJSON, fullData } from './fixtures.mjs';
 
 const noSidewalks = {
@@ -25,10 +25,7 @@ const slugs = (root, sel) => Array.from(root.querySelectorAll(sel), (n) => n.get
 // resource type rt (a card is titled with its type), plus the window.
 /** @param {any} meta @param {string} rt */
 async function panel(meta, rt) {
-  const { win, $$, flush } = load({ data: { ...fullData, 'meta.json': meta } });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { win, $$ } = await openCity({ data: { ...fullData, 'meta.json': meta } });
   const cards = $$('#stats .stat-card').filter((c) => {
     const h = c.querySelector('h3');
     return h && h.textContent === rt;

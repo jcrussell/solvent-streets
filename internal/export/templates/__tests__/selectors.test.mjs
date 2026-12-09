@@ -8,14 +8,10 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { plain } from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SELECTORS_JS = readFileSync(join(HERE, '..', 'selectors.js'), 'utf8');
-
-// Objects and arrays built inside the jsdom window belong to that realm, so
-// strict deep-equality (which compares prototypes) rejects them; round-trip
-// through JSON to compare structure only.
-const plain = (v) => JSON.parse(JSON.stringify(v));
 
 function loadSelectors(html = '<body></body>') {
   const dom = new JSDOM(`<!doctype html><html>${html}</html>`, { runScripts: 'outside-only' });

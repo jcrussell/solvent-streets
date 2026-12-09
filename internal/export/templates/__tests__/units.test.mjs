@@ -4,7 +4,7 @@
 // cover it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, openCity, hexFC } from './harness.mjs';
 
 const META = {
   name: 'Alpha', city_area: 40_000_000,
@@ -33,19 +33,8 @@ test('toggle switches both the numbers and their labels', async () => {
 });
 
 test('the Color-by legend follows a units switch', async () => {
-  const grid = {
-    type: 'FeatureCollection',
-    v: 6,
-    features: [{
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
-      properties: { id: 'hex:0:0', all: { roads: { area: 1000, share: 0.4 } }, city_same: 1 },
-    }],
-  };
-  const { win, $$, flush } = load({ data: { ...data, 'hexgrid.geojson': grid } });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const grid = hexFC([{ all: { roads: { area: 1000, share: 0.4 } }, city_same: 1 }]);
+  const { win, $$ } = await openCity({ data: { ...data, 'hexgrid.geojson': grid } });
   win.selectHexMetric('maintained_area');
   const labels = () => $$('#legend .legend-labels span').map((s) => s.textContent);
   assert.equal(labels().at(-1), '> 86K sq ft');
@@ -61,13 +50,16 @@ test('choice persists to localStorage and seeds from it on reload', async () => 
   first.win.selectUnits('metric');
   assert.equal(first.win.localStorage.getItem('pvmtUnits'), 'metric');
 
-  // A fresh window with the same storage must come up metric, not fall back to
-  // PVMT_CONFIG.unit_system (which the fixture pins to imperial).
-  const second = load({ data });
-  second.win.localStorage.setItem('pvmtUnits', 'metric');
-  const third = load({ data });
-  third.win.localStorage.setItem('pvmtUnits', 'metric');
-  assert.equal(third.win.localStorage.getItem('pvmtUnits'), 'metric');
+  // A fresh window holding that storage before the page script runs must come
+  // up metric, not fall back to PVMT_CONFIG.unit_system (which the fixture
+  // pins to imperial).
+  const second = load({ data, before: (win) => win.localStorage.setItem('pvmtUnits', 'metric') });
+  await second.flush();
+  assert.equal(second.win.PVMT_CONFIG.unit_system, 'imperial');
+  second.win.renderCityStats(META);
+  const stats = second.$('#stats').textContent;
+  assert.match(stats, /\bha\b/, 'the stored metric choice did not seed the page');
+  assert.doesNotMatch(stats, /acres/, 'the page fell back to the config default');
 });
 
 test('initial value seeds from PVMT_CONFIG.unit_system when storage is empty', async () => {

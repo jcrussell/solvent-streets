@@ -2,10 +2,8 @@
 // back/forward.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, params, plain, cityOptions } from './harness.mjs';
 import { fullData, hexgridJSON, scenariosJSON } from './fixtures.mjs';
-
-const params = (win) => new URLSearchParams(win.location.search);
 
 test('selecting a city writes it to the URL', async () => {
   const { win, flush } = load({ data: fullData });
@@ -59,12 +57,7 @@ for (const tab of ['map', 'city-select', 'stats', 'a"]b']) {
   });
 }
 
-// Objects built inside the jsdom window belong to that realm; compare by
-// structure only.
-const plain = (v) => JSON.parse(JSON.stringify(v));
 const filter = ($, dim) => $('select.tag-filter[data-dim="' + dim + '"]');
-// Distinct slugs in selector order (a multi-tag city appears under each of its groups).
-const cityOptions = ($) => Array.from(new Set(Array.from($('#city-select').querySelectorAll('option')).map((o) => o.value)));
 
 test('tag filters round-trip through the URL on every tab', async () => {
   const { win, $, flush } = load({ data: fullData });
@@ -100,7 +93,7 @@ test('a ?tag= in the default dimension narrows the selector', async () => {
 
   assert.deepEqual(plain(win.selectedTags), { group: 'Metro' });
   assert.equal(filter($, 'group').value, 'Metro');
-  assert.deepEqual(cityOptions($), ['alpha-ca', 'beta-ca'], 'Gamma (no Metro tag) must be filtered out');
+  assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca'], 'Gamma (no Metro tag) must be filtered out');
   assert.ok($('#city-select option[value="alpha-ca"]').dataset.bbox, 'rebuilt options must keep data-bbox for selectCity');
 });
 
@@ -115,7 +108,7 @@ test('without ?city=, the data in view follows the selector default, not CITIES[
   });
   await flush();
 
-  assert.deepEqual(cityOptions($), ['gamma-or'], 'the filter should leave only Gamma');
+  assert.deepEqual(cityOptions($('#city-select')), ['gamma-or'], 'the filter should leave only Gamma');
   assert.equal($('#city-select').value, 'gamma-or');
   assert.equal(win.DATA_PREFIX, 'cities/gamma-or/', 'the data prefix must follow the shown city');
 });
@@ -208,7 +201,7 @@ test('back/forward restores the filter set', async () => {
   assert.deepEqual(params(win).getAll('tag'), ['group:Metro']);
   assert.deepEqual(plain(win.selectedTags), { group: 'Metro' }, 'going back did not restore the filter');
   assert.equal(filter($, 'group').value, 'Metro', 'the select did not follow the restored filter');
-  assert.deepEqual(cityOptions($), ['alpha-ca', 'beta-ca'], 'the selector was not rebuilt for the restored filter');
+  assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca'], 'the selector was not rebuilt for the restored filter');
 });
 
 test('back/forward restores prior state', async () => {

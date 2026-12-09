@@ -4,20 +4,15 @@
 // forecast the reader set up; the city's own seed needs no URL.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { withSimulator, params } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 const BASE = 'https://example.test/index.html?tab=financials';
 
-async function ready(query = '') {
-  const h = load({ data: fullData, url: BASE + query });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready(query = '') {
+  return withSimulator({ data: fullData, url: BASE + query });
 }
 
-const params = (win) => new URLSearchParams(win.location.search);
 const MODEL_KEYS = ['strategy', 'pci', 'cost', 'tiers'];
 const modelParams = (win) => MODEL_KEYS.map((k) => params(win).get(k));
 
@@ -118,10 +113,7 @@ test('the settings are written on the Financials tab only', async () => {
 });
 
 test('settings linked on another tab are not applied, as that tab never writes them', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=map&pci=' + PCI + '&cost=' + COST + '&budget=1000' });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
+  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=map&pci=' + PCI + '&cost=' + COST + '&budget=1000' });
   assert.equal(params(h.win).get('budget'), null);
   h.win.selectTab('financials-tab');
   await h.flush();

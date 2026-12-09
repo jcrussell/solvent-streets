@@ -3,7 +3,7 @@
 // kept rendering — the exact class of failure eslint and tsc cannot see.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, hexFC } from './harness.mjs';
 import { metaJSON } from './fixtures.mjs';
 
 // Four per-feature property shapes exist in a hexgrid file, and all four have
@@ -13,24 +13,9 @@ import { metaJSON } from './fixtures.mjs';
 //   all only       -> the hex has no city-scope rows at all
 //   id only        -> a grid hex with no pavement rows: geometry for
 //                     stored metrics, nothing for the pavement colorings
-function hexFC(features) {
-  return {
-    type: 'FeatureCollection',
-    v: 6,
-    features: features.map((props, i) => ({
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
-      properties: { id: `hex:0:${i}`, ...props },
-    })),
-  };
-}
 
-async function loadHexes(hexgrid) {
-  const h = load({ data: { 'meta.json': metaJSON, 'hexgrid.geojson': hexgrid } });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
-  return h;
+function loadHexes(hexgrid) {
+  return openCity({ data: { 'meta.json': metaJSON, 'hexgrid.geojson': hexgrid } });
 }
 
 test('all three per-feature scope shapes roll up correctly', async () => {

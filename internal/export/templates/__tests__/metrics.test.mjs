@@ -5,11 +5,8 @@
 // the Map tab, and falls back to coverage when the city lacks the metric.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, plain, params, hexFC, hexMetricsFile } from './harness.mjs';
 import { metaJSON, fullData, readFixture } from './fixtures.mjs';
-
-const plain = (v) => JSON.parse(JSON.stringify(v));
-const params = (win) => new URLSearchParams(win.location.search);
 
 // REAL exporter output (BuildHexMetrics / BuildMeta over the harness fixture,
 // see js_harness_test.go), not hand-written: rename a json tag on the Go side
@@ -22,18 +19,6 @@ const [h0, h1] = Object.keys(fire.values).sort((a, b) => fire.values[a] - fire.v
 const h2 = 'hex:unreached';
 const hexIDs = [h0, h1, h2];
 
-function hexFC(features) {
-  return {
-    type: 'FeatureCollection',
-    v: 6,
-    features: features.map((props, i) => ({
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
-      properties: { id: hexIDs[i], ...props },
-    })),
-  };
-}
-
 const data = {
   ...fullData,
   'meta.json': metaJSON,
@@ -41,7 +26,7 @@ const data = {
     { all: { roads: { area: 100, share: 0.1 } }, city_same: 1 },
     { all: { roads: { area: 100, share: 0.1 } }, city_same: 1 },
     { all: { roads: { area: 100, share: 0.1 } }, city_same: 1 }, // no metric value
-  ]),
+  ], hexIDs),
   'hex-metrics.json': metricsFile,
 };
 
@@ -61,12 +46,8 @@ function fireRows(h) {
   };
 }
 
-async function loadWithMetrics(url) {
-  const h = load({ data, url });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
-  return h;
+function loadWithMetrics(url) {
+  return openCity({ data, url });
 }
 
 test('the Color-by selector lists the available derived metrics plus each stored metric, and the stats card summarizes it', async () => {
@@ -204,10 +185,7 @@ test('?metric= rides the URL only on the Map tab and restores on load', async ()
 
 test('a city without the requested metric falls back to coverage, leaves it off the selector, and drops ?metric=', async () => {
   const noMetrics = { ...fullData, 'meta.json': { ...metaJSON, metrics: undefined } };
-  const h = load({ data: noMetrics, url: 'https://example.test/index.html?metric=fire_response_s' });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
+  const h = await openCity({ data: noMetrics, url: 'https://example.test/index.html?metric=fire_response_s' });
   assert.equal(h.get('hexMetric'), 'maintained_share');
   // The derived pavement colorings exist for every city, so the selector
   // shows whenever more than one is available, and never offers the absent
@@ -259,7 +237,7 @@ test('Back across a city change restores the metric for the returned-to city', a
   // The fetch stub reads `data` live: hide the metrics file while the second
   // city loads so it lacks the metric, then restore it before going Back.
   const saved = data['hex-metrics.json'];
-  data['hex-metrics.json'] = { v: 2, metrics: {} };
+  data['hex-metrics.json'] = hexMetricsFile({});
   h.win.selectCity('beta-ca');
   await h.flush();
   assert.equal(h.get('hexMetric'), 'maintained_share', 'the city without the metric falls back');

@@ -60,9 +60,10 @@ test('a unit toggle on the open Materials tab re-renders it, and back again', as
 // the ticks print the value as it is. The do-nothing line is named for what
 // it plots: the material the decaying network would need.
 test('the Materials mass charts plot display units, ticks unconverted', async () => {
-  const { win, flush } = load({ data: fullData });
+  const h = load({ data: fullData });
+  const { win, flush } = h;
   await flush();
-  const mixChart = () => win.__charts.filter((c) => c.config.type === 'line').at(-2);
+  const mixChart = () => h.keyedChart('mix');
 
   win.selectUnits('metric');
   win.selectTab('materials-tab');

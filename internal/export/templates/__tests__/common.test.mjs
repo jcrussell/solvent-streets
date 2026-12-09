@@ -4,7 +4,7 @@
 // run it inside both rendered pages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, withSimulator } from './harness.mjs';
 import { fullData, forecastJSON, seedJSON, hexgridJSON } from './fixtures.mjs';
 
 const PAGES = ['index', 'play'];
@@ -172,10 +172,7 @@ test('callWasm unwraps the result and reports an error envelope, a throw or a mi
 });
 
 test('the dashboard reports a simulator error under one name', async () => {
-  const h = load({ data: fullData, simulate: () => ({ error: 'bad tiers' }) });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
+  const h = await withSimulator({ data: fullData, simulate: () => ({ error: 'bad tiers' }) });
   // Every report of the simulator's error reads the same: one name for it,
   // whichever code path ran the simulation.
   const reports = h.$$('#error-banner-list li').map((li) => li.textContent).filter((l) => l.includes('bad tiers'));

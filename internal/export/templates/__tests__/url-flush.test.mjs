@@ -4,26 +4,19 @@
 // after letting go of the slider.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { withSimulator, params, slide } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
-async function ready() {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=financials' });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready() {
+  return withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=financials' });
 }
-const pciParam = (win) => new URLSearchParams(win.location.search).get('pci');
+const pciParam = (win) => params(win).get('pci');
 
-// drag sets the PCI slider to a value it does not already hold and fires the
-// input events a drag fires, without the release.
+// drag moves the PCI slider to a value it does not already hold, without the
+// release.
 function drag(win) {
-  const el = win.document.querySelector('#pci-slider');
-  const v = String(Number(el.value) === 60 ? 61 : 60);
-  el.value = v;
-  el.dispatchEvent(new win.Event('input', { bubbles: true }));
-  return { el, v };
+  const v = String(Number(win.document.querySelector('#pci-slider').value) === 60 ? 61 : 60);
+  return { el: slide(win, '#pci-slider', v), v };
 }
 
 test('leaving the page inside the debounce window writes the last edit', async () => {

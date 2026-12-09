@@ -350,6 +350,37 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
   };
 }
 
+// withSimulator boots a page with the simulator up: load(opts), let the
+// boot-time loads settle, then call onWasmReady() as the page's own WASM boot
+// would once pvmt.wasm runs (it sets wasmReady, reveals the forecast controls
+// and runs the first simulation), and settle again. It resolves to load's
+// return.
+/** @param {Parameters<typeof load>[0]} [opts] */
+export async function withSimulator(opts) {
+  const h = load(opts);
+  await h.flush();
+  h.win.onWasmReady();
+  await h.flush();
+  return h;
+}
+
+// openCity boots a page and loads its city: load(opts), let the boot-time
+// loads settle, then await loadCityData() and settle again. With `units`
+// ('metric' or 'imperial') it then selects that unit system, as the units
+// toggle would. It resolves to load's return.
+/** @param {Parameters<typeof load>[0] & { units?: string }} [opts] */
+export async function openCity({ units, ...opts } = {}) {
+  const h = load(opts);
+  await h.flush();
+  await h.win.loadCityData();
+  await h.flush();
+  if (units) {
+    h.win.selectUnits(units);
+    await h.flush();
+  }
+  return h;
+}
+
 // boardWith returns the Compare leaderboard category (.lb-category) that
 // ranks the city `slug` at the value text `value`. A category carries no key
 // in the DOM, so a spec names the one it means by the figure the metric
@@ -364,4 +395,77 @@ export function boardWith(doc, slug, value) {
       r.getAttribute('data-slug') === slug && is(r.querySelector('.lb-val').textContent)));
   if (hits.length > 1) throw new Error(`${hits.length} leaderboard categories rank ${slug} at ${value}`);
   return hits[0] || null;
+}
+
+// ---- Shared spec helpers ---------------------------------------------------
+
+// plain round-trips v through JSON: objects and arrays built inside the jsdom
+// window belong to that realm, so strict deep-equality (which compares
+// prototypes) rejects them; this compares structure only. undefined reads as
+// null.
+export const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
+
+// params is the page's current query string.
+export const params = (win) => new URLSearchParams(win.location.search);
+
+// cityOptions lists a city <select>'s option values, once each (a city
+// listed under several groups appears once).
+/** @param {Element} sel */
+export const cityOptions = (sel) => Array.from(new Set(Array.from(sel.querySelectorAll('option')).map((o) => o.value)));
+
+// pageConfig is a copy of the PVMT_CONFIG the rendered index.html sets in its
+// inline script (no page script run, no `config` override), so a spec builds
+// data files at the versions the page reads (hexgrid_version,
+// hex_metrics_version, compare_version) instead of hard-coding them.
+/** @type {any} */
+let pageConfigCache;
+export function pageConfig() {
+  if (!pageConfigCache) {
+    const html = readFileSync(join(fixtureDir(), 'index.html'), 'utf8');
+    const win = new JSDOM(html, { runScripts: 'dangerously' }).window;
+    pageConfigCache = JSON.stringify(win.PVMT_CONFIG);
+    win.close();
+  }
+  return JSON.parse(pageConfigCache);
+}
+
+// hexMetricsFile is a hex-metrics.json at the version the page reads,
+// carrying metrics (metric key → its definition and per-hex values).
+/** @param {object} metrics */
+export function hexMetricsFile(metrics) {
+  return { v: pageConfig().hex_metrics_version, metrics };
+}
+
+// hexFC is a hexgrid.geojson, at the version the page reads, of one
+// unit-square hex per entry of features (each a hex's properties). Hex i's id
+// is ids[i], or hex:0:<i> without ids.
+/** @param {object[]} features @param {string[]} [ids] */
+export function hexFC(features, ids) {
+  return {
+    type: 'FeatureCollection',
+    v: pageConfig().hexgrid_version,
+    features: features.map((props, i) => ({
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
+      properties: { id: ids ? ids[i] : `hex:0:${i}`, ...props },
+    })),
+  };
+}
+
+// slide sets the input matching sel to value and fires the input event a
+// drag fires, without the release; it returns the input.
+/** @param {any} win @param {string} sel @param {string} value */
+export function slide(win, sel, value) {
+  const el = win.document.querySelector(sel);
+  el.value = value;
+  el.dispatchEvent(new win.Event('input', { bubbles: true }));
+  return el;
+}
+
+// drag is slide followed by the pause after which the URL is written
+// (Router.replaceSoon): it stands in for that pause.
+/** @param {any} win @param {string} sel @param {string} value */
+export function drag(win, sel, value) {
+  slide(win, sel, value);
+  win.eval('Router.flushSoon()');
 }

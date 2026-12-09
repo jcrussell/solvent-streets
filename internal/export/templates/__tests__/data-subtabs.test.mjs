@@ -2,17 +2,11 @@
 // one section in view at a time, named in the URL as ?view=.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, params } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
-const params = (win) => new URLSearchParams(win.location.search);
-
-async function open(query = '?city=alpha-ca&tab=data') {
-  const page = load({ data: fullData, url: 'https://example.test/index.html' + query });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  return page;
+function open(query = '?city=alpha-ca&tab=data') {
+  return openCity({ data: fullData, url: 'https://example.test/index.html' + query });
 }
 
 // shown is the sub-tab in view: the selected button's view, checked against

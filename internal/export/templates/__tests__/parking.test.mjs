@@ -5,7 +5,7 @@
 // award of its own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, boardWith } from './harness.mjs';
+import { load, openCity, boardWith } from './harness.mjs';
 import { metaJSON, fullData } from './fixtures.mjs';
 
 const fixtureSpaces = metaJSON.stats.find((s) => s.resource_type === 'parking').parking_spaces;
@@ -18,10 +18,7 @@ test('the fixture parking stat carries parking_spaces', () => {
 });
 
 test('the stats panel shows the estimated spaces on the parking card only', async () => {
-  const { win, $$, flush } = load({ data: fullData });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { $$ } = await openCity({ data: fullData });
   // The resource cards are titled with their type; each lists its area in two
   // units, and parking adds its spaces.
   const cards = $$('#stats .stat-card:not(.summary-card):not(.metric-card)');

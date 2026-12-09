@@ -3,7 +3,7 @@
 // +ADA curb ramps, +design/inspection, +contingency.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { withSimulator } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 function withSeedMultiplier(mult) {
@@ -27,12 +27,8 @@ function assertReachable(slider, v) {
     `${v} is off the step ladder (min=${slider.min} step=${slider.step}); a browser would snap it`);
 }
 
-async function ready(data) {
-  const h = load({ data });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready(data) {
+  return withSimulator({ data });
 }
 
 test('the slider seeds from forecast_seed.json', async () => {

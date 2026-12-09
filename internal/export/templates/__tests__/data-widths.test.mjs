@@ -3,7 +3,7 @@
 // what the measured streets look like (meta.json widths).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
 const part = (length, width, tag, parts = {}) => ({
@@ -77,14 +77,10 @@ const bare = Object.fromEntries(Object.entries(metaJSON).filter(([key]) => key !
 
 // open loads the Data tab of a city whose meta.json carries widths (none
 // when widths is null).
-async function open(widths) {
+function open(widths) {
   const meta = widths ? { ...bare, widths } : bare;
   const data = { ...fullData, 'meta.json': meta };
-  const page = load({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=roads' });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  return page;
+  return openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=roads' });
 }
 
 const tiles = ($$) => $$('#widths-tiles .headline-card').map(c => [c.querySelector('.label').textContent, c.querySelector('.value').textContent]);
@@ -243,10 +239,7 @@ test('a class whose only readings are beside another direction\'s sample still g
 test('a city whose data did not load names the city in view over an empty tab', async () => {
   const beta = { ...bare, name: 'Beta, CA' };
   const data = { 'beta-ca/data/meta.json': beta, ...fullData, 'meta.json': { ...bare, widths: measured } };
-  const { win, $, flush } = load({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { win, $, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
   win.selectCity('beta-ca');
   await flush();
   win.renderDataTab(null);
@@ -274,10 +267,7 @@ test('a city switch replaces the last city\'s widths and its name', async () => 
   const beta = { ...bare, name: 'Beta, CA' };
   // Key order matters: the fetch stub takes the first key the path ends with.
   const data = { 'beta-ca/data/meta.json': beta, ...fullData, 'meta.json': { ...bare, widths: measured } };
-  const { win, $, flush } = load({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { win, $, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
   assert.ok($('#widths-table'));
   win.selectCity('beta-ca');
   await flush();

@@ -3,7 +3,7 @@
 // is made of and how long its sidewalks are (meta.json stats / city_stats).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
 // withRoads gives both scopes' roads stat a length and a length per class,
@@ -15,14 +15,8 @@ function withRoads(meta) {
   return { ...meta, stats: add(meta.stats, 1), city_stats: add(meta.city_stats, 0.6) };
 }
 
-async function open(meta = withRoads(metaJSON), query = '?city=alpha-ca&tab=data') {
-  const page = load({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  page.win.selectUnits('metric');
-  await page.flush();
-  return page;
+function open(meta = withRoads(metaJSON), query = '?city=alpha-ca&tab=data') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query, units: 'metric' });
 }
 
 const tiles = ($$) => Object.fromEntries($$('#data-header-tiles .headline-card').map(c => [c.querySelector('.label').textContent, c]));

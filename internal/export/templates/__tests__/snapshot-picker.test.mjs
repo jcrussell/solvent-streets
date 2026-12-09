@@ -4,7 +4,7 @@
 // requests ?snapshot=latest, and meta.json's latest_compute shows the badge.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, hexMetricsFile } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 const snapshots = [
@@ -113,7 +113,7 @@ test('back across a snapshot change keeps the entry\'s Color-by', async () => {
     scale: { kind: 'sequential', transform: 'linear', bands: [10, 100] },
     values: { 'hex:0:0': 50 },
   };
-  const data = { ...fullData, snapshots, 'hex-metrics.json': { v: 2, metrics: { population } } };
+  const data = { ...fullData, snapshots, 'hex-metrics.json': hexMetricsFile({ population }) };
   const { win, get, flush, fireMap } = load({ page: 'index-live', data, url: 'https://example.test/index-live.html?tab=map' });
   await flush();
   fireMap('load');

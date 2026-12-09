@@ -6,22 +6,8 @@
 // metrics can paint hexes without pavement.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, plain, hexFC, hexMetricsFile, pageConfig } from './harness.mjs';
 import { metaJSON } from './fixtures.mjs';
-
-const plain = (v) => JSON.parse(JSON.stringify(v));
-
-function hexFC(features) {
-  return {
-    type: 'FeatureCollection',
-    v: 6,
-    features: features.map((props, i) => ({
-      type: 'Feature',
-      geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
-      properties: { id: `hex:0:${i}`, ...props },
-    })),
-  };
-}
 
 const grid = hexFC([
   { all: { roads: { area: 1000, share: 0.4 }, parking: { area: 3000, share: 0.7, spaces: 120 } }, city_same: 1 },
@@ -40,13 +26,9 @@ const population = {
   values: { 'hex:0:0': 50, 'hex:0:1': 2, 'hex:0:2': 80 },
 };
 
-async function loadGrid(extra = {}) {
+function loadGrid(extra = {}) {
   const data = { 'meta.json': metaJSON, 'hexgrid.geojson': grid, 'hex-cost-summary.json': costSummary, ...extra };
-  const h = load({ data });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
-  return h;
+  return openCity({ data });
 }
 
 // ratioRows reads the per-resident card as {pavement figure: value text}. A
@@ -141,7 +123,7 @@ test('untoggling the only resource with spaces falls back from Parking spaces', 
 });
 
 test('a stored metric paints pavement-free hexes too', async () => {
-  const { win } = await loadGrid({ 'hex-metrics.json': { v: 2, metrics: { population } } });
+  const { win } = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
   win.selectHexMetric('population');
   const fc = byId(win.buildBlendedHexFC());
   assert.equal(fc['hex:0:2'].metric_v, 80, 'the geometry-only hex carries the stored value');
@@ -184,7 +166,7 @@ test('there is no per-resident card without population', async () => {
 });
 
 test('per-resident figures are cards only, never a Color by choice', async () => {
-  const h = await loadGrid({ 'hex-metrics.json': { v: 2, metrics: { population } } });
+  const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
   // The card shows them; the menu offers only the pavement colorings and the
   // stored metric, none of which divides by residents.
   assert.ok(Object.keys(ratioRows(h)).length > 0, 'fixture: no per-resident card');
@@ -194,7 +176,7 @@ test('per-resident figures are cards only, never a Color by choice', async () =>
 });
 
 test('the per-resident card is a city-wide sum over sum and follows the toggles', async () => {
-  const h = await loadGrid({ 'hex-metrics.json': { v: 2, metrics: { population } } });
+  const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
   const rows = () => ratioRows(h);
   // 4500 m² paved / 132 residents (34.1 m², shown in sq ft); $21,000 year-1 need / 132 residents.
   assert.deepEqual(rows(), { area: '367 sq ft', year1_need: '$159' });
@@ -208,7 +190,7 @@ test('the per-resident card is a city-wide sum over sum and follows the toggles'
 // Untoggling the resource the Color-by metric needs falls back to the default
 // metric; the per-resident card must follow the toggle on that path too.
 test('the per-resident card follows a toggle that drops the Color-by metric', async () => {
-  const h = await loadGrid({ 'hex-metrics.json': { v: 2, metrics: { population } } });
+  const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
   h.win.selectHexMetric('parking_spaces');
   const cb = h.$('#toggles input[data-type="parking"]');
   cb.checked = false;
@@ -220,7 +202,7 @@ test('the per-resident card follows a toggle that drops the Color-by metric', as
 // The hex-metrics format the page reads is the exporter's
 // (hex_metrics_version in PVMT_CONFIG); another is refused with the banner.
 test('a hex-metrics.json of another format is refused', async () => {
-  const want = load({ data: {} }).win.PVMT_CONFIG.hex_metrics_version;
+  const want = pageConfig().hex_metrics_version;
   assert.equal(want, 2, 'the specs write hex-metrics at v2');
   const h = await loadGrid({ 'hex-metrics.json': { v: want + 1, metrics: { population } } });
   assert.ok(!h.$$('#hex-metric option').map((o) => o.value).includes('population'), 'an unknown format must not be read');
@@ -233,17 +215,14 @@ test('a hex-metrics.json of another format is refused', async () => {
 // without a banner line for it.
 test('a missing hex-cost-summary.json raises no error banner', async () => {
   const data = { 'meta.json': metaJSON, 'hexgrid.geojson': grid };
-  const h = load({ data });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
+  const h = await openCity({ data });
   assert.ok(h.fetches().some((f) => f.endsWith('hex-cost-summary.json')), 'the summary was never fetched');
   // The fixture lacks other files too; only the summary's line matters here.
   assert.doesNotMatch(h.doc.getElementById('error-banner-list').textContent, /hex-cost-summary/, 'a missing summary raised the banner');
 });
 
 test('Color by sits in the map toolbar and the legend is titled by the chosen metric', async () => {
-  const h = await loadGrid({ 'hex-metrics.json': { v: 2, metrics: { population } } });
+  const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
   const ctrl = h.$('#map-toolbar #map-color-by');
   assert.ok(ctrl, 'Color by lives in the map toolbar, not inside the legend');
   assert.equal(ctrl.hidden, false, 'with several metrics the control is shown');

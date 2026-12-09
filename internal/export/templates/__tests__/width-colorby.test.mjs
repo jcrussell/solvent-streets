@@ -3,21 +3,13 @@
 // their popup rows sit with the pavement table, not under People.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, hexFC, hexMetricsFile } from './harness.mjs';
 import { metaJSON } from './fixtures.mjs';
 
-const grid = {
-  type: 'FeatureCollection',
-  v: 6,
-  features: [
-    { all: { roads: { area: 1000, share: 0.4 } }, city_same: 1 },
-    { all: { roads: { area: 500, share: 0.2 } }, city_same: 1 },
-  ].map((props, i) => ({
-    type: 'Feature',
-    geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
-    properties: { id: `hex:0:${i}`, ...props },
-  })),
-};
+const grid = hexFC([
+  { all: { roads: { area: 1000, share: 0.4 } }, city_same: 1 },
+  { all: { roads: { area: 500, share: 0.2 } }, city_same: 1 },
+]);
 
 const widths = {
   mean_width: {
@@ -32,13 +24,9 @@ const widths = {
   },
 };
 
-async function loadGrid(metrics) {
-  const data = { 'meta.json': metaJSON, 'hexgrid.geojson': grid, ...(metrics ? { 'hex-metrics.json': { v: 2, metrics } } : {}) };
-  const h = load({ data });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
-  return h;
+function loadGrid(metrics) {
+  const data = { 'meta.json': metaJSON, 'hexgrid.geojson': grid, ...(metrics ? { 'hex-metrics.json': hexMetricsFile(metrics) } : {}) };
+  return openCity({ data });
 }
 
 const legend = ($$) => $$('#legend .legend-labels span').map((s) => s.textContent);

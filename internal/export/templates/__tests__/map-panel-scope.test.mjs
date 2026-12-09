@@ -4,7 +4,7 @@
 // figures while the toggle read City Only).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
 function scoped(meta) {
@@ -19,14 +19,8 @@ function scoped(meta) {
   };
 }
 
-async function open(meta) {
-  const page = load({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html?city=alpha-ca' });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  page.win.selectUnits('metric');
-  await page.flush();
-  return page;
+function open(meta) {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html?city=alpha-ca', units: 'metric' });
 }
 
 const rows = ($$) => Object.fromEntries($$('#stats .stat-card').flatMap(card => {

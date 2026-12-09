@@ -7,7 +7,7 @@
 // moving them alone is no what-if.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, defaultSimulate } from './harness.mjs';
+import { withSimulator, defaultSimulate, drag } from './harness.mjs';
 import { fullData, forecastJSON, seedJSON } from './fixtures.mjs';
 
 const TODAY = forecastJSON.find((f) => f.resource_type === 'roads').current_budget;
@@ -30,21 +30,10 @@ function sim(input) {
 const pciOf = (budget, strategy = 'worst_first', initial = SEED_PCI) =>
   40 + budget / 1e6 + (strategy === 'preventive_first' ? 1 : 0) + (initial - SEED_PCI);
 
-async function ready(opts = {}) {
-  const h = load({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=financials', ...opts });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready(opts = {}) {
+  return withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=financials', ...opts });
 }
 
-/** @param {any} win @param {string} sel @param {string} value */
-function drag(win, sel, value) {
-  const el = win.document.querySelector(sel);
-  el.value = value;
-  el.dispatchEvent(new win.Event('input', { bubbles: true }));
-  win.eval('Router.flushSoon()');
-}
 // The slider runs in tenths of a percent of hold steady ($30M above).
 const budgetAt = (dollars) => String(Math.round(1000 * dollars / 30_000_000));
 

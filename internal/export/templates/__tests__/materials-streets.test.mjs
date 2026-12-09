@@ -4,7 +4,7 @@
 // simulator says its spending lays. Until then it shows the exported set.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, defaultSimulate } from './harness.mjs';
+import { load, withSimulator, defaultSimulate } from './harness.mjs';
 import { fullData, scenariosJSON, forecastJSON } from './fixtures.mjs';
 
 const TODAY = forecastJSON.find((f) => f.resource_type === 'roads').current_budget;
@@ -45,17 +45,13 @@ async function ready({ wasm = true } = {}) {
   return h;
 }
 
-// The mix chart is the line chart on the Materials tab.
-const mixChart = (h) => h.chartsOn('#materials-charts').filter((c) => c.config.type === 'line').at(0);
+const mixChart = (h) => h.keyedChart('mix');
 
 // The streets-only set is drawn from this city's Financials data. When the
 // simulator is up before that data lands, the tab redraws once it does,
 // rather than staying on the exported all-asphalt set.
 test('Materials redraws over the streets when Financials lands after the simulator', async () => {
-  const h = load({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=materials', hold: ['forecast.json'] });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
+  const h = await withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=materials', hold: ['forecast.json'] });
   assert.equal(h.$('#materials-roads-note').hidden, true, 'fixture: the streets set drew before Financials landed');
   h.release('forecast.json');
   await h.flush(12);

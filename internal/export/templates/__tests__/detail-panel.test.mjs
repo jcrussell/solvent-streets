@@ -6,26 +6,18 @@
 // closing the region panel must land on a summary that reflects the change.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, hexFC, hexMetricsFile } from './harness.mjs';
 import { metaJSON } from './fixtures.mjs';
 
 // hex:0:0 has parking only outside the city limits, so the scope switch
 // changes what its panel lists; hex:0:1 is identical in both scopes.
-const grid = {
-  type: 'FeatureCollection',
-  v: 6,
-  features: [
-    {
-      all: { roads: { area: 1000, share: 0.4 }, parking: { area: 3000, share: 0.7, spaces: 120 } },
-      city: { roads: { area: 1000, share: 0.4 } },
-    },
-    { all: { roads: { area: 500, share: 0.2 } }, city_same: 1 },
-  ].map((props, i) => ({
-    type: 'Feature',
-    geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 1], [1, 1], [0, 0]]] },
-    properties: { id: `hex:0:${i}`, ...props },
-  })),
-};
+const grid = hexFC([
+  {
+    all: { roads: { area: 1000, share: 0.4 }, parking: { area: 3000, share: 0.7, spaces: 120 } },
+    city: { roads: { area: 1000, share: 0.4 } },
+  },
+  { all: { roads: { area: 500, share: 0.2 } }, city_same: 1 },
+]);
 
 const costSummary = {
   all: { roads: { area: 1500, year1_need: 15000 }, parking: { area: 3000, year1_need: 6000 } },
@@ -51,17 +43,13 @@ const fire = {
   ],
 };
 
-async function loadGrid() {
-  const h = load({ data: {
+function loadGrid() {
+  return openCity({ data: {
     'meta.json': metaJSON,
     'hexgrid.geojson': grid,
     'hex-cost-summary.json': costSummary,
-    'hex-metrics.json': { v: 2, metrics: { population, fire_response_s: fire } },
+    'hex-metrics.json': hexMetricsFile({ population, fire_response_s: fire }),
   } });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
-  return h;
 }
 
 // clickHex fires the map's click handlers for a click on a hex, as MapLibre
@@ -110,13 +98,16 @@ const perResidentArea = (h) => {
   return row && row.querySelector('.stat-value').textContent;
 };
 
-// regionSummary reads the Selected Region card by position: hexes, land
-// area, maintained area, the share of land maintained, then the year-1 need
+// regionSummary reads the Selected Region card's rows by key: hexes, land
+// area, maintained area, the share of land maintained, and the year-1 need
 // when there is one.
 const regionSummary = (h) => {
   const rows = h.$$('#stats .region-detail .summary-card .stat-row');
-  const [hexes, land, maintained, share, need] = rows.map((r) => r.querySelector('.stat-value').textContent);
-  return { hexes, land, maintained, share, need, labels: rows.map((r) => r.querySelector('.stat-label').textContent) };
+  const value = (key) => rows.find((r) => r.dataset.key === key)?.querySelector('.stat-value').textContent;
+  return {
+    hexes: value('hexes'), land: value('land'), maintained: value('maintained'), share: value('share'), need: value('need'),
+    labels: rows.map((r) => r.querySelector('.stat-label').textContent),
+  };
 };
 
 // pavementGroup is the popup group holding the per-resource table.
@@ -259,15 +250,12 @@ test('the region hex count does not depend on Color by', async () => {
   // onto the map, but it holds nothing to total.
   const empty = { type: 'Feature', geometry: grid.features[0].geometry, properties: { id: 'hex:0:2', all: {} } };
   const pop = { ...population, values: { ...population.values, 'hex:0:2': 7 } };
-  const h = load({ data: {
+  const h = await openCity({ data: {
     'meta.json': metaJSON,
     'hexgrid.geojson': { ...grid, features: [...grid.features, empty] },
     'hex-cost-summary.json': costSummary,
-    'hex-metrics.json': { v: 2, metrics: { population: pop } },
+    'hex-metrics.json': hexMetricsFile({ population: pop }),
   } });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
   h.win._map.unproject = ([x]) => (x === 0 ? { lng: -1, lat: -1 } : { lng: 2, lat: 2 });
   const drag = (ev, x) => { for (const fn of h.win.__mapHandlers.get(ev)) fn({ originalEvent: { clientX: x, clientY: x } }); };
   const regionCount = () => {
@@ -329,10 +317,7 @@ test('the hex popup groups pavement, people and services', async () => {
 });
 
 test('a hex with no stored metrics shows no People or Services group', async () => {
-  const h = load({ data: { 'meta.json': metaJSON, 'hexgrid.geojson': grid, 'hex-cost-summary.json': costSummary } });
-  await h.flush();
-  await h.win.loadCityData();
-  await h.flush();
+  const h = await openCity({ data: { 'meta.json': metaJSON, 'hexgrid.geojson': grid, 'hex-cost-summary.json': costSummary } });
   clickHex(h, 'hex:0:1');
   assert.deepEqual(Array.from(popup(h).querySelectorAll('.hex-group')), [pavementGroup(h)]);
   assert.deepEqual(metricRows(h), []);

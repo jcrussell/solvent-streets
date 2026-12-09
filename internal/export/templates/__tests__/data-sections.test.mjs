@@ -3,15 +3,11 @@
 // own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
-async function open(meta = metaJSON, query = '?city=alpha-ca&tab=data') {
-  const page = load({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  return page;
+function open(meta = metaJSON, query = '?city=alpha-ca&tab=data') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
 }
 // onShow lists the sub-tabs on show, in order.
 const onShow = ($$) => $$('.subtab-btn').filter(b => !b.hidden).map(b => b.dataset.view);

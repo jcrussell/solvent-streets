@@ -5,7 +5,7 @@
 // and Compare has no feature-count category or award.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, openCity } from './harness.mjs';
 import { metaJSON, fullData } from './fixtures.mjs';
 
 test('meta.json stats carry no feature_count', () => {
@@ -26,10 +26,7 @@ function metaWithCounts() {
 }
 
 test('the stats panel shows no feature count', async () => {
-  const { win, $$, flush } = load({ data: { ...fullData, 'meta.json': metaWithCounts() } });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { $$ } = await openCity({ data: { ...fullData, 'meta.json': metaWithCounts() } });
   const cards = $$('#stats .stat-card');
   assert.ok(cards.length > 0, 'no stat cards rendered');
   for (const c of cards) {

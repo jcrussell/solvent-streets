@@ -6,11 +6,10 @@
 // Top 50) and a "state" one (CA, OR).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, cityOptions } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
 const filter = (h, dim) => h.$(`#topbar-filters select.tag-filter[data-dim="${dim}"]`);
-const cityOptions = (h) => Array.from(new Set(h.$$('#city-select option').map((o) => o.value)));
 const tags = (h) => new URLSearchParams(h.win.location.search).getAll('tag');
 
 function choose(h, dim, value) {
@@ -46,7 +45,7 @@ test('a filter narrows the city selector and the Compare tiles, and reaches the 
 
   choose(h, 'group', 'Metro');
   await h.flush(12);
-  assert.deepEqual(cityOptions(h), ['alpha-ca', 'beta-ca']);
+  assert.deepEqual(cityOptions(h.$('#city-select')), ['alpha-ca', 'beta-ca']);
   assert.deepEqual(h.$$('#solvency-cards .score-card').map((c) => c.dataset.slug).sort(), ['alpha-ca', 'beta-ca']);
   assert.deepEqual(tags(h), ['group:Metro']);
   assert.ok(filter(h, 'group').classList.contains('active'));
@@ -85,7 +84,7 @@ test('Clear on the status line drops every filter', async () => {
   assert.deepEqual(tags(h), []);
   assert.equal(filter(h, 'group').value, '');
   assert.equal(filter(h, 'state').value, '');
-  assert.deepEqual(cityOptions(h).sort(), ['alpha-ca', 'beta-ca', 'gamma-or']);
+  assert.deepEqual(cityOptions(h.$('#city-select')).sort(), ['alpha-ca', 'beta-ca', 'gamma-or']);
   assert.equal(h.$$('#solvency-cards .score-card').length, 3);
 });
 

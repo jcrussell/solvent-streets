@@ -5,10 +5,7 @@
 // attribute, with each other and with the client-side rebuild.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { JSDOM } from 'jsdom';
-import { load, fixtureDir } from './harness.mjs';
+import { load, served } from './harness.mjs';
 
 // attrs is an element's attributes as a plain sorted list of [name, value].
 const attrs = (el) => Array.from(el.attributes).map((a) => [a.name, a.value]).sort();
@@ -25,11 +22,10 @@ function shape(sel) {
   };
 }
 
-// served is the selector as the Go template rendered it: the page file parsed
-// with no script run.
-function served(file) {
-  const dom = new JSDOM(readFileSync(join(fixtureDir(), file), 'utf8'));
-  return shape(dom.window.document.getElementById('city-select'));
+// servedSelect is the selector as the Go template rendered it: the page file
+// parsed with no script run.
+function servedSelect(file) {
+  return shape(served(file).getElementById('city-select'));
 }
 
 // rebuilt is what rebuildCitySelect makes of the page's own cities, on a
@@ -44,7 +40,7 @@ function rebuilt(page, prefer) {
 }
 
 test('the fixture selector has optgroups, a multi-group city and bare options', () => {
-  const s = served('index.html');
+  const s = servedSelect('index.html');
   const groups = s.children.filter((c) => c.group);
   assert.ok(groups.length >= 2, 'the comparison needs more than one optgroup');
   assert.ok(s.children.some((c) => !c.group), 'the comparison needs an untagged city');
@@ -53,12 +49,12 @@ test('the fixture selector has optgroups, a multi-group city and bare options', 
 });
 
 test('both pages render the same city selector', () => {
-  assert.deepEqual(served('play.html'), served('index.html'));
+  assert.deepEqual(servedSelect('play.html'), servedSelect('index.html'));
 });
 
 test('every option carries value and data-bbox, and exactly one is selected', () => {
   for (const file of ['index.html', 'play.html', 'play-live.html']) {
-    const options = served(file).children.flatMap((c) => (c.group ? c.options : [c]));
+    const options = servedSelect(file).children.flatMap((c) => (c.group ? c.options : [c]));
     for (const o of options) {
       const names = o.attrs.map((a) => a[0]).filter((n) => n !== 'selected');
       assert.deepEqual(names, ['data-bbox', 'value'], file + ': ' + o.text);
@@ -70,7 +66,7 @@ test('every option carries value and data-bbox, and exactly one is selected', ()
 
 test('the page opens on its first option, and the live play page on the served city', () => {
   const selected = (file) => {
-    const options = served(file).children.flatMap((c) => (c.group ? c.options : [c]));
+    const options = servedSelect(file).children.flatMap((c) => (c.group ? c.options : [c]));
     const at = options.findIndex((o) => o.attrs.some((a) => a[0] === 'selected'));
     return { at, value: options[at].attrs.find((a) => a[0] === 'value')[1] };
   };
@@ -80,9 +76,9 @@ test('the page opens on its first option, and the live play page on the served c
 });
 
 test('rebuildCitySelect produces the markup the server rendered', () => {
-  assert.deepEqual(rebuilt('index'), served('index.html'));
-  assert.deepEqual(rebuilt('play'), served('play.html'));
-  assert.deepEqual(rebuilt('play-live', 'gamma-or'), served('play-live.html'));
+  assert.deepEqual(rebuilt('index'), servedSelect('index.html'));
+  assert.deepEqual(rebuilt('play'), servedSelect('play.html'));
+  assert.deepEqual(rebuilt('play-live', 'gamma-or'), servedSelect('play-live.html'));
 });
 
 test('a city listed under two groups is selected once, at its first listing', () => {

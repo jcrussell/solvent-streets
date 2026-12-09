@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { load } from './harness.mjs';
+import { load, withSimulator, drag, plain } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 const THEME = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'theme.html.tmpl'), 'utf8');
@@ -130,16 +130,16 @@ test('a scenario line is colored by what it is, and follows the theme', async ()
 
 // The interactive lines take the other two scenario colors, the what-if dashed.
 test('today\'s budget and the what-if have scenario colors of their own', async () => {
-  const h = load({ data: fullData });
-  await h.flush();
-  const chart = { data: { datasets: [] }, update() {} };
-  h.win.setInteractiveLines(chart, [
-    { label: 'a', color: h.win.themed('--scenario-today'), dash: [], data: [1] },
-    { label: 'b', color: h.win.themed('--scenario-whatif'), dash: [6, 3], data: [1] },
-  ]);
-  assert.deepEqual(chart.data.datasets.map((d) => d.borderColor()), [LIGHT['--scenario-today'], LIGHT['--scenario-whatif']]);
-  // What the page itself passes for the two lines.
-  const src = h.win.updateCustomScenario.toString();
-  assert.match(src, /TODAY_LINE[^\n]*themed\('--scenario-today'\)[^\n]*dash: \[\]/);
-  assert.match(src, /WHATIF_LINE[^\n]*themed\('--scenario-whatif'\)[^\n]*dash: \[6, 3\]/);
+  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=financials' });
+  // A budget off today's draws the what-if beside the status quo.
+  const slider = h.$('#budget-slider');
+  drag(h.win, '#budget-slider', slider.value === slider.min ? slider.max : slider.min);
+  const [today, whatif] = [h.win.eval('TODAY_LINE'), h.win.eval('WHATIF_LINE')];
+  const drawn = Object.fromEntries(h.keyedChart('pci').data.datasets
+    .filter((d) => d.label === today || d.label === whatif)
+    .map((d) => [d.label, { color: d.borderColor(), dash: plain(d.borderDash) }]));
+  assert.deepEqual(drawn, {
+    [today]: { color: LIGHT['--scenario-today'], dash: [] },
+    [whatif]: { color: LIGHT['--scenario-whatif'], dash: [6, 3] },
+  });
 });

@@ -4,16 +4,8 @@
 // default, so a number written into the JS or the template shows up here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { JSDOM } from 'jsdom';
-import { load, fixtureDir } from './harness.mjs';
+import { load, served } from './harness.mjs';
 import { fullData, seedJSON, scenariosJSON, hexgridJSON } from './fixtures.mjs';
-
-// served is a page as the Go template rendered it, with no script run.
-function served(file) {
-  return new JSDOM(readFileSync(join(fixtureDir(), file), 'utf8')).window.document;
-}
 
 const without = (obj, ...keys) => {
   const out = structuredClone(obj);

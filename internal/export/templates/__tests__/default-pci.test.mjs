@@ -4,7 +4,7 @@
 // (initial_pci_source "default"), and Compare and Financials mark the city with a †.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { withSimulator } from './harness.mjs';
 import { metaJSON, scenariosJSON, forecastJSON, seedJSON, readFixture } from './fixtures.mjs';
 
 /** @param {string} name @param {boolean} assumed */
@@ -14,15 +14,11 @@ function city(name, assumed) {
   return { slug: name.toLowerCase(), name, meta: metaJSON, scenarios: scenariosJSON, seed: seedJSON, forecast };
 }
 
-async function ready(forecast = forecastJSON, url = undefined) {
-  const h = load({
+function ready(forecast = forecastJSON, url = undefined) {
+  return withSimulator({
     data: { 'meta.json': metaJSON, 'scenarios.json': scenariosJSON, 'forecast.json': forecast, 'forecast_seed.json': seedJSON },
     ...(url ? { url } : {}),
   });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
 }
 
 test('Compare marks only the cities whose PCI is assumed, and explains the mark', async () => {

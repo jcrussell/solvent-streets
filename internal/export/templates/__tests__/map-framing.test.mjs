@@ -6,7 +6,7 @@
 // so the fit pads the side the panel covers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, plain } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
 const square = (w, s, e, n) => [[[w, s], [e, s], [e, n], [w, n], [w, s]]];
@@ -23,8 +23,6 @@ function layout(win, mapBox, panelBox) {
   win.document.getElementById('map').getBoundingClientRect = () => mapBox;
   win.document.getElementById('panel').getBoundingClientRect = () => panelBox;
 }
-
-const plain = (v) => JSON.parse(JSON.stringify(v ?? null));
 
 async function fitAfterLoad(arrange, coordinates = [square(-122.3, 37.7, -122.2, 37.8)]) {
   const page = load({ data: { ...fullData, 'boundary.geojson': boundary(coordinates) } });

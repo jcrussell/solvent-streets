@@ -3,7 +3,7 @@
 // sidewalks in the seed stay out of every figure the tab draws.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, defaultSimulate } from './harness.mjs';
+import { withSimulator, defaultSimulate, params } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 const types = (cohorts) => [...new Set(Array.from(cohorts ?? [], (c) => c.resource_type))].sort();
@@ -26,16 +26,11 @@ function refSim(input) {
   return out;
 }
 
-async function ready(url, data = fullData) {
-  const h = load({ data, simulate: refSim, url: 'https://example.test/index.html?tab=financials' + (url || '') });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready(url, data = fullData) {
+  return withSimulator({ data, simulate: refSim, url: 'https://example.test/index.html?tab=financials' + (url || '') });
 }
 
 const custom = (win) => win.__simCalls.filter((c) => !c.solvency && !c.scenarios).at(-1);
-const params = (win) => new URLSearchParams(win.location.search);
 
 test('the fixture seed has every resource type', () => {
   assert.deepEqual(types(seedJSON.city_cohorts), ['parking', 'roads', 'sidewalks'],

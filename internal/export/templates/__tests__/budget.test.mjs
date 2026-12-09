@@ -4,7 +4,7 @@
 // simulates; the headline follows the live Initial PCI and cost multiplier.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, defaultSimulate } from './harness.mjs';
+import { withSimulator, defaultSimulate, drag, params } from './harness.mjs';
 import { fullData, forecastJSON } from './fixtures.mjs';
 
 const roads = forecastJSON.find((f) => f.resource_type === 'roads');
@@ -21,12 +21,8 @@ function solvencySim(input) {
   return out;
 }
 
-async function ready(opts = {}) {
-  const h = load({ data: fullData, simulate: solvencySim, ...opts });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready(opts = {}) {
+  return withSimulator({ data: fullData, simulate: solvencySim, ...opts });
 }
 
 /** @param {any} win */
@@ -36,16 +32,6 @@ const lastScenario = (win) => win.__simCalls.filter((c) => !c.solvency).at(-1);
 // solvencySim at multiplier 1): budgetAt converts dollars to a position.
 const HOLD = 30_000_000;
 const budgetAt = (dollars, hold = HOLD) => String(Math.round(1000 * dollars / hold));
-
-/** @param {any} win @param {string} sel @param {string} value */
-function drag(win, sel, value) {
-  const el = win.document.querySelector(sel);
-  el.value = value;
-  el.dispatchEvent(new win.Event('input', { bubbles: true }));
-  // The URL is written once the input pauses (Router.replaceSoon): stand in
-  // for the pause.
-  win.eval('Router.flushSoon()');
-}
 
 test('the slider starts at today\'s cited budget, in dollars', async () => {
   assert.ok(TODAY > 0, 'fixture must cite a current budget');
@@ -184,8 +170,6 @@ test('a snapshot_date that is not a date dates insolvency from the viewer\'s yea
   const want = new win.Date().getFullYear() + 6;
   assert.ok(detailFigures(doc).includes(String(want)), 'the detail does not date the full-cycle backlog: ' + detailFigures(doc));
 });
-
-const params = (win) => new URLSearchParams(win.location.search);
 
 // The range is not re-sized on drag (only a linked budget widens it):
 // re-sizing it off the budget would double max under the pointer on a drag

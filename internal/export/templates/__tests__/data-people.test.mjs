@@ -3,7 +3,7 @@
 // meta.json carries the census figures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { openCity, params } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
 const summary = (total) => ({ total, min: 0, median: 1, max: 2 });
@@ -16,16 +16,9 @@ const census = {
   city_stats: metaJSON.city_stats.map(s => s.resource_type === 'roads' ? { ...s, length_m: 90000 } : s),
 };
 
-async function open(meta, query = '?city=alpha-ca&tab=data&view=people') {
-  const page = load({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
-  await page.flush();
-  await page.win.loadCityData();
-  await page.flush();
-  page.win.selectUnits('metric');
-  await page.flush();
-  return page;
+function open(meta, query = '?city=alpha-ca&tab=data&view=people') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query, units: 'metric' });
 }
-const params = (win) => new URLSearchParams(win.location.search);
 const table = ($$) => Object.fromEntries($$('#people-table tbody tr').map(tr => [tr.children[0].firstChild.textContent, tr.children[1].textContent]));
 
 test('a city with census figures has a People section, which a link can open', async () => {
@@ -85,10 +78,7 @@ test('switching to a city without census figures leaves People for Pavement', as
   const beta = { ...metaJSON, name: 'Beta, CA' };
   // Key order matters: the fetch stub takes the first key the path ends with.
   const data = { 'beta-ca/data/meta.json': beta, ...fullData, 'meta.json': census };
-  const { win, $, flush } = load({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=people' });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { win, $, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=people' });
   assert.equal($('#data-view-people').hidden, false);
   win.selectCity('beta-ca');
   await flush();

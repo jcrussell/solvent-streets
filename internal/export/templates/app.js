@@ -2103,10 +2103,12 @@
         }
 
         // statRow is one label/value row of a stats card (label and value are
-        // trusted HTML); title, when given, is the label's tooltip.
-        /** @param {string} label @param {string | number} value @param {string} [title] */
-        function statRow(label, value, title) {
-            return '<div class="stat-row"><span class="stat-label"' + (title ? ' title="' + title + '"' : '') + '>' + label +
+        // trusted HTML); title, when given, is the label's tooltip, and key
+        // the row's data-key.
+        /** @param {string} label @param {string | number} value @param {string} [title] @param {string} [key] */
+        function statRow(label, value, title, key) {
+            return '<div class="stat-row"' + (key ? ' data-key="' + esc(key) + '"' : '') + '><span class="stat-label"' +
+                (title ? ' title="' + title + '"' : '') + '>' + label +
                 '</span><span class="stat-value">' + value + '</span></div>';
         }
 
@@ -3534,7 +3536,7 @@
                     statRow('Land area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(land)), '', 'land') +
                     statRow('Maintained area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sumArea)), '', 'maintained') +
                     statRow('Maintained share (of land)', pct.toFixed(1) + '%', '', 'share') +
-                    (hasCost ? statRow(metricLabel('year1_need'), fmtMoney(sumCost), '', 'need') : '') +
+                    (hasCost ? statRow('Year-1 need', fmtMoney(sumCost), '', 'need') : '') +
                     '<button type="button" class="region-clear" id="clear-region">Clear selection</button>' +
                     '</div>' +
                     typeCards +
@@ -4896,18 +4898,23 @@
             };
 
             // 1. Annual asphalt mix by funding level.
-            addMaterialsChart(chartsDiv, 'Annual Asphalt Mix', 'mix', {
-                type: 'line',
-                data: {
-                    labels: labels,
-                    datasets: materialLines((r) => { return massToDisplay(r.mixTonnes); })
-                },
-                options: lineOptions(massAxis(), (ctx) => { return ctx.dataset.label + ': ' + fmtDisplayMass(ctx.parsed.y); })
-            });
+            (function() {
+                const card = makeChartCard('Annual Asphalt Mix', 'mix');
+                chartsDiv.appendChild(card);
+                const ctx = card.querySelector('canvas').getContext('2d');
+                materialsCharts.push(new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: materialLines((r) => { return massToDisplay(r.mixTonnes); })
+                    },
+                    options: lineOptions(massAxis(), (ctx) => { return ctx.dataset.label + ': ' + fmtDisplayMass(ctx.parsed.y); })
+                }));
+            })();
 
             // 2. Annual binder / oil demand by funding level.
             (function() {
-                var card = makeChartCard('Annual Binder & Oil-Equivalent Demand');
+                const card = makeChartCard('Annual Binder & Oil-Equivalent Demand', 'binder');
                 chartsDiv.appendChild(card);
                 var ctx = card.querySelector('canvas').getContext('2d');
                 materialsCharts.push(new Chart(ctx, {
@@ -4926,7 +4933,10 @@
             {
                 const series = todaySeries || bestSeries;
                 const ranked = rankedMaterialTiers(seed);
-                addMaterialsChart(chartsDiv, 'Annual Mix by Condition Tier (' + (todaySeries ? TODAY_LINE : best.scenario.label) + ')', 'tier-mix', {
+                const card = makeChartCard('Annual Mix by Condition Tier (' + (todaySeries ? TODAY_LINE : best.scenario.label) + ')', 'tier-mix');
+                chartsDiv.appendChild(card);
+                const ctx = card.querySelector('canvas').getContext('2d');
+                materialsCharts.push(new Chart(ctx, {
                     type: 'bar',
                     data: {
                         labels: series.map((r) => { return 'Year ' + r.year; }),

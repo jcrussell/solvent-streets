@@ -3,16 +3,12 @@
 // simulations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, withSimulator } from './harness.mjs';
 import { fullData, metaJSON, seedJSON } from './fixtures.mjs';
 
 // ready boots a window, loads the Financials data, and brings WASM up.
-async function ready(opts = {}) {
-  const h = load({ data: fullData, ...opts });
-  await h.flush();
-  h.win.onWasmReady();     // sets wasmReady, reveals controls, runs the first sim
-  await h.flush();
-  return h;
+function ready(opts = {}) {
+  return withSimulator({ data: fullData, ...opts });
 }
 
 // The whole Financials tab is four charts, and three of them are drawn from
@@ -155,10 +151,7 @@ test('forecast controls survive a city switch', async () => {
 test('forecast controls stay hidden when the seed is missing', async () => {
   const noSeed = { ...fullData };
   delete noSeed['forecast_seed.json'];
-  const h = load({ data: noSeed });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
+  const h = await withSimulator({ data: noSeed });
   await h.win.loadFinancials();
   await h.flush();
 

@@ -4,7 +4,7 @@
 // (hundreds of kilobytes) for every city.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
 test('the fixture meta.json carries the city settings the exporter resolved', () => {
@@ -19,10 +19,7 @@ test('the Config tab shows the city in view and switches with the city select', 
   const beta = { ...metaJSON, name: 'Beta, CA', settings_toml: '[[cities]]\n  name = "Beta, CA"\n' };
   // Key order matters: the fetch stub takes the first key the path ends with.
   const data = { 'beta-ca/data/meta.json': beta, ...fullData };
-  const { win, $, $$, flush } = load({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=config' });
-  await flush();
-  await win.loadCityData();
-  await flush();
+  const { win, $, $$, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=config' });
 
   assert.equal($('#config-city-name').textContent, metaJSON.name);
   assert.equal($('#config-city-toml').textContent, metaJSON.settings_toml);

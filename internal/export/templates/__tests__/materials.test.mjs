@@ -219,17 +219,11 @@ test('a zero-asphalt network gets a truthful sentence, not a percentage', async 
   assert.notEqual(note.slice(whole.length), half.slice(whole.length).replace(/\d+%/, '%'));
 });
 
-// Sanity: the tab renders its charts off the real exporter scenarios, so a
-// scenario-name or key drift shows up here the way it did on Financials.
-test('the Materials tab renders its charts from real exporter data', async () => {
-  const { $$ } = await ready();
-  const titles = $$('#materials-charts h3').map((h) => h.textContent);
-  assert.ok(titles.length > 0, 'the Materials tab rendered no charts');
-});
-
 // The other specs open the tab with loadMaterials(), which bypasses the tab
 // strip. This one goes through the button a user clicks, so a template that
-// drops the Materials button (selectTab silently no-ops without it) fails.
+// drops the Materials button (selectTab silently no-ops without it) fails,
+// and renders the charts off the real exporter scenarios, so a scenario-name
+// or key drift fails too.
 test('clicking the Materials tab button opens the tab and renders its charts', async () => {
   const { $, $$, flush } = load({ data: fullData });
   await flush();

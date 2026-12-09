@@ -2,7 +2,7 @@
 // are assumed (meta.json widths, the same object compare.json carries).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { withSimulator } from './harness.mjs';
 import { metaJSON, scenariosJSON, forecastJSON, seedJSON } from './fixtures.mjs';
 
 const bare = Object.fromEntries(Object.entries(metaJSON).filter(([key]) => key !== 'widths'));
@@ -36,10 +36,7 @@ const cities = () => [
 ];
 
 async function renderWith(list, units = 'metric') {
-  const h = load({ data: { 'meta.json': metaJSON, 'scenarios.json': scenariosJSON, 'forecast.json': forecastJSON, 'forecast_seed.json': seedJSON } });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
+  const h = await withSimulator({ data: { 'meta.json': metaJSON, 'scenarios.json': scenariosJSON, 'forecast.json': forecastJSON, 'forecast_seed.json': seedJSON } });
   h.win.selectUnits(units);
   await h.flush();
   h.win.renderCompare(list);
@@ -47,7 +44,7 @@ async function renderWith(list, units = 'metric') {
 }
 
 // widthChart is the chart drawn on the width card's canvas.
-const widthChart = (h) => h.win.__charts.filter((c) => c.data && c.data.datasets[0] && /^Average road width/.test(c.data.datasets[0].label)).at(-1);
+const widthChart = (h) => h.chartsOn('#compare-width-chart').at(-1);
 
 test('the width chart ranks every city with a summary, narrowest first, measured apart from not', async () => {
   const h = await renderWith(cities());
@@ -99,7 +96,7 @@ test('the tooltip says in words what each mark is', async () => {
 test('the city in view is picked out on the width chart, and again when it changes', async () => {
   // The page's own city is one of the cities charted.
   const probe = await renderWith([]);
-  const slug = probe.get('DATA_PREFIX').replace(/^cities\//, '').replace(/\/$/, '');
+  const slug = probe.win.currentCitySlug();
   assert.ok(slug.length > 0, 'the fixture page has no city in view');
   const list = [city('Wide', widths(11, 8, true, sampled), slug), city('Narrow', widths(9, 6.5, true, sampled)), city('Unmeasured', widths(10, 7, false, none))];
   const h = await renderWith(list);

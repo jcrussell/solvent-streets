@@ -7,19 +7,15 @@
 // one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { withSimulator } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 function withPCI(pci) {
   return { ...fullData, 'forecast_seed.json': { ...seedJSON, initial_pci: pci } };
 }
 
-async function ready(data) {
-  const h = load({ data });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
-  return h;
+function ready(data) {
+  return withSimulator({ data });
 }
 
 test('a seed below the markup floor widens the track instead of clamping', async () => {

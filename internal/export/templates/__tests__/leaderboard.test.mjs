@@ -7,7 +7,7 @@
 // width and the ranking the bars exist to show conveyed nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, boardWith } from './harness.mjs';
+import { withSimulator, boardWith } from './harness.mjs';
 import { metaJSON, scenariosJSON, forecastJSON, seedJSON, readFixture } from './fixtures.mjs';
 
 // city builds one element of the array renderCompare consumes, with the roads
@@ -45,10 +45,7 @@ function barWidths(win, c) {
 }
 
 async function renderWith(cities) {
-  const h = load({ data: { 'meta.json': metaJSON, 'scenarios.json': scenariosJSON, 'forecast.json': forecastJSON, 'forecast_seed.json': seedJSON } });
-  await h.flush();
-  h.win.onWasmReady();
-  await h.flush();
+  const h = await withSimulator({ data: { 'meta.json': metaJSON, 'scenarios.json': scenariosJSON, 'forecast.json': forecastJSON, 'forecast_seed.json': seedJSON } });
   h.win.renderCompare(cities);
   return h.win;
 }
