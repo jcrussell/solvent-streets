@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/jcrussell/solvent-streets/internal/fsutil"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
 )
 
@@ -160,11 +161,13 @@ func getImage(ctx context.Context, client *http.Client, url string, limit int64)
 	return b, img, nil
 }
 
+// writeTile caches a fetched tile atomically: an interrupted write must not
+// leave a truncated image a later run reads as the tile.
 func writeTile(path string, b []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o600)
+	return fsutil.WriteFile(path, b, 0o600)
 }
 
 // keepBlock cuts block, nx by ny tiles with its north-west tile at column
