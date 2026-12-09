@@ -2,18 +2,15 @@ package db
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"hash"
 	"maps"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/digest"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
@@ -147,22 +144,6 @@ func (s *sqliteStore) InputDigests(ctx context.Context, inputs ...string) (map[s
 	return out, nil
 }
 
-// digestWriter hashes a sequence of fields unambiguously: each field is
-// written as its length and then its bytes, so no two field sequences share
-// an encoding.
-type digestWriter struct{ h hash.Hash }
-
-func newDigestWriter() *digestWriter { return &digestWriter{h: sha256.New()} }
-
-func (w *digestWriter) field(s string) {
-	var n [8]byte
-	binary.BigEndian.PutUint64(n[:], uint64(len(s)))
-	_, _ = w.h.Write(n[:])
-	_, _ = w.h.Write([]byte(s))
-}
-
-func (w *digestWriter) sum() string { return hex.EncodeToString(w.h.Sum(nil)) }
-
 // sqlFeaturesDigest reads a type's rows in id order, the primary key's order
 // after its (city_id, resource_type) prefix, so no sort is needed.
 const sqlFeaturesDigest = `SELECT id, source_api, name, tags, geometry, fetched_at FROM features
@@ -190,7 +171,7 @@ func featuresDigest(ctx context.Context, q queryer, cityID int64, resourceType s
 		return sum, fmt.Errorf("query %s features for digest: %w", resource.Type(resourceType).PublicName(), err)
 	}
 	defer func() { _ = rows.Close() }()
-	w := newDigestWriter()
+	w := digest.New()
 	for rows.Next() {
 		var id, source, name, tags string
 		var stored []byte
@@ -203,7 +184,7 @@ func featuresDigest(ctx context.Context, q queryer, cityID int64, resourceType s
 			return sum, fmt.Errorf("%s feature %s: %w", resource.Type(resourceType).PublicName(), id, err)
 		}
 		for _, f := range []string{id, source, name, tags, string(g.AsBinary())} {
-			w.field(f)
+			w.Field(f)
 		}
 		if !sum.fetchedAt.Valid || fetchedAt > sum.fetchedAt.Int64 {
 			sum.fetchedAt = sql.NullInt64{Int64: fetchedAt, Valid: true}
@@ -214,7 +195,7 @@ func featuresDigest(ctx context.Context, q queryer, cityID int64, resourceType s
 		return sum, fmt.Errorf("read %s features for digest: %w", resource.Type(resourceType).PublicName(), err)
 	}
 	if sum.count > 0 {
-		sum.digest = w.sum()
+		sum.digest = w.Sum()
 	}
 	return sum, nil
 }
@@ -226,10 +207,10 @@ func boundaryDigest(geometryJSON, source string) string {
 	if geometryJSON == "" {
 		return ""
 	}
-	w := newDigestWriter()
-	w.field(geometryJSON)
-	w.field(source)
-	return w.sum()
+	w := digest.New()
+	w.Field(geometryJSON)
+	w.Field(source)
+	return w.Sum()
 }
 
 // setInput records sum as input's current state. ingested_at moves only when

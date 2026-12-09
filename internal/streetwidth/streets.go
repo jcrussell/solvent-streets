@@ -2,11 +2,9 @@ package streetwidth
 
 import (
 	"encoding/csv"
-	"errors"
 	"fmt"
 	"io"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -14,15 +12,12 @@ import (
 // ReadReadings reads a readings CSV (see ReadingHeader) into the readings of
 // the crops that were read, by crop name.
 func ReadReadings(r io.Reader) (map[string]Reading, error) {
-	recs, err := csv.NewReader(r).ReadAll()
+	rows, err := readCSV(r, "readings", ReadingHeader)
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || !slices.Equal(recs[0], ReadingHeader) {
-		return nil, errors.New("readings: unexpected header")
-	}
-	out := make(map[string]Reading, len(recs)-1)
-	for _, rec := range recs[1:] {
+	out := make(map[string]Reading, len(rows))
+	for _, rec := range rows {
 		if rec[1] == "" {
 			continue // not read
 		}
@@ -78,15 +73,12 @@ func StreetWidths(samples []Sample, readings map[string]Reading, floor float64) 
 
 // ReadPopulation reads the CSV WritePopulation writes.
 func ReadPopulation(r io.Reader) ([]Candidate, error) {
-	recs, err := csv.NewReader(r).ReadAll()
+	rows, err := readCSV(r, "population", populationHeader)
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || !slices.Equal(recs[0], populationHeader) {
-		return nil, errors.New("population: unexpected header")
-	}
-	out := make([]Candidate, 0, len(recs)-1)
-	for _, rec := range recs[1:] {
+	out := make([]Candidate, 0, len(rows))
+	for _, rec := range rows {
 		c := Candidate{ID: rec[0], City: rec[1], Class: rec[2], Name: rec[3], Lanes: rec[5], Oneway: rec[6], WidthTag: rec[7], Drawn: rec[12] == "1"}
 		for _, f := range []struct {
 			to *float64

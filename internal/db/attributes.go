@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/digest"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/stats"
@@ -184,11 +185,11 @@ func attributesDigest(ctx context.Context, q queryer, cityID int64, rt resource.
 	if err != nil {
 		return sum, err
 	}
-	w := newDigestWriter()
+	w := digest.New()
 	for _, r := range rows {
 		for _, f := range []string{r.FeatureID, strconv.FormatFloat(r.Value, 'g', -1, 64), r.Method, r.Source,
 			digestFloat(r.Confidence), strconv.FormatInt(unixSeconds(r.ObservedAt), 10), digestFloat(r.Represents)} {
-			w.field(f)
+			w.Field(f)
 		}
 		if at := unixSeconds(r.ImportedAt); !sum.fetchedAt.Valid || at > sum.fetchedAt.Int64 {
 			sum.fetchedAt = sql.NullInt64{Int64: at, Valid: true}
@@ -196,7 +197,7 @@ func attributesDigest(ctx context.Context, q queryer, cityID int64, rt resource.
 		sum.count++
 	}
 	if sum.count > 0 {
-		sum.digest = w.sum()
+		sum.digest = w.Sum()
 	}
 	return sum, nil
 }

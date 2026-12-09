@@ -12,9 +12,10 @@ import (
 )
 
 // TestCityRoads: a city's roads read by its slug come back decoded, in id
-// order, with its boundary and a digest of the rows as stored. The digest is
-// pinned: street draws record it, and a change to it reads every recorded
-// draw as made from roads since changed. A slug two configs hold roads under,
+// order, with its boundary, and their digest is the roads input's. The digest
+// is pinned: street draws record it and every compute run pins it, so a
+// change to it reads every recorded draw as made from roads since changed and
+// every run as stale. A retag moves it. A slug two configs hold roads under,
 // and one with no roads, are refused.
 func TestCityRoads(t *testing.T) {
 	ctx := context.Background()
@@ -55,14 +56,24 @@ func TestCityRoads(t *testing.T) {
 	if got.Boundary != boundary {
 		t.Errorf("boundary %q, want the stored one", got.Boundary)
 	}
-	if digest, err := root.CityRoadsDigest(ctx, "testville"); err != nil || digest != got.Digest {
-		t.Errorf("CityRoadsDigest = %s, %v; want CityRoads' %s", digest, err, got.Digest)
+	digest, err := root.CityRoadsDigest(ctx, "testville")
+	stored, _ := store.InputDigests(ctx, string(resource.TypeRoads))
+	if err != nil || digest != stored[string(resource.TypeRoads)] {
+		t.Errorf("CityRoadsDigest = %s, %v; want the roads input's %s", digest, err, stored[string(resource.TypeRoads)])
+	}
+	if want := "dd25bd97e6d8d49b"; digest[:16] != want {
+		t.Errorf("digest %s, want %s", digest[:16], want)
 	}
 	if _, err := root.CityRoadsDigest(ctx, "elsewhere"); !errors.Is(err, ErrNoStoredRoads) {
 		t.Errorf("CityRoadsDigest of a city with no roads: %v, want ErrNoStoredRoads", err)
 	}
-	if want := "9ab1943e6b0e9be0"; got.Digest[:16] != want {
-		t.Errorf("digest %s, want %s", got.Digest[:16], want)
+	retagged := slices.Clone(roads)
+	retagged[1].Tags = map[string]string{"highway": "primary", "lanes": "2"}
+	if err := store.UpsertFeatures(ctx, resource.TypeRoads, retagged, nil); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := root.CityRoadsDigest(ctx, "testville"); err != nil || again == digest {
+		t.Errorf("CityRoadsDigest after a retag = %s, %v; want it moved from %s", again, err, digest)
 	}
 
 	if _, err := root.CityRoads(ctx, "nowhere"); !errors.Is(err, ErrNoStoredRoads) {

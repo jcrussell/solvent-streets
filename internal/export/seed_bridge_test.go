@@ -27,10 +27,7 @@ func TestFixtureSeed_RunsThroughTheBridge(t *testing.T) {
 	if len(s.Cohorts) == 0 {
 		t.Fatal("the fixture seed has no cohorts")
 	}
-	cohorts := make([]bridge.Cohort, len(s.Cohorts))
-	for i, c := range s.Cohorts {
-		cohorts[i] = bridge.Cohort(c)
-	}
+	cohorts := s.Cohorts
 	for _, in := range []bridge.Input{
 		// The page's interactive line: the seed's cohorts at today's budget.
 		{Area: s.MaintainedArea, InitialPCI: s.InitialPCI, DecayRate: s.DecayRate, GrowthRate: s.GrowthRate,

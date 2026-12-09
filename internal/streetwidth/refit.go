@@ -2,7 +2,6 @@ package streetwidth
 
 import (
 	"cmp"
-	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
@@ -178,15 +177,12 @@ func ReadFolds(path string) (Folds, error) {
 }
 
 func readFolds(r io.Reader) (Folds, error) {
-	recs, err := csv.NewReader(r).ReadAll()
+	rows, err := readCSV(r, "folds", []string{"set", "fold", "floor"})
 	if err != nil {
 		return Folds{}, err
 	}
-	if len(recs) == 0 || !slices.Equal(recs[0], []string{"set", "fold", "floor"}) {
-		return Folds{}, errors.New("want the columns set, fold and floor")
-	}
 	f := Folds{Of: map[string]int{}, Floor: map[string]bool{}}
-	for _, rec := range recs[1:] {
+	for _, rec := range rows {
 		n, err := strconv.Atoi(rec[1])
 		if err != nil || n < 0 {
 			return Folds{}, fmt.Errorf("set %s: fold %q", rec[0], rec[1])

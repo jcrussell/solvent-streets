@@ -2,8 +2,6 @@ package streetwidth
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/digest"
 	"github.com/jcrussell/solvent-streets/internal/fsutil"
 )
 
@@ -35,24 +34,21 @@ type Drawn struct {
 // street and place, to the precision a samples file keeps them. Two draws
 // with the same digest put every crop name on the same point.
 func DrawDigest(samples []Sample) string {
-	h := sha256.New()
+	w := digest.New()
 	for _, s := range samples {
-		// The names with their lengths before them, so no two points read
-		// as one; a hash's Write does not fail.
-		_, _ = fmt.Fprintf(h, "%d:%s%d:%s%s,%.3f\n", len(s.Crop), s.Crop, len(s.ID), s.ID, pointKey(s.Lon, s.Lat), s.Bearing)
+		for _, f := range []string{s.Crop, s.ID, formatCoord(s.Lon), formatCoord(s.Lat), formatBearing(s.Bearing)} {
+			w.Field(f)
+		}
 	}
-	return hex.EncodeToString(h.Sum(nil))[:16]
+	return w.Sum()[:16]
 }
-
-// pointKey is a point's place as a samples file writes it.
-func pointKey(lon, lat float64) string { return fmt.Sprintf("%.7f,%.7f", lon, lat) }
 
 // ErrRoadsChanged says a city's stored roads are not the ones its run drew
 // its streets from: it was ingested again since.
 var ErrRoadsChanged = errors.New("the city's stored roads have changed since the run drew its streets")
 
 // RoadsDigest names the stored roads of the city named name: it changes
-// when a road is added, dropped, moved or tagged anew (db.CityRoads.Digest).
+// when a road is added, dropped, moved or tagged anew (db.RootStore.CityRoadsDigest).
 func RoadsDigest(ctx context.Context, roads Roads, name string) (string, error) {
 	digest, err := roads.CityRoadsDigest(ctx, config.Slugify(name))
 	if err != nil {

@@ -12,15 +12,7 @@ import (
 )
 
 // CohortSeed holds per-cohort data for interactive controls.
-type CohortSeed struct {
-	// ResourceType is the resource the cohort belongs to ("roads", "parking",
-	// "sidewalks"). The browser selects the roads cohorts by it rather than by
-	// guessing from the class name.
-	ResourceType   string  `json:"resource_type"`
-	Classification string  `json:"classification"`
-	Area           float64 `json:"area"`
-	DecayRate      float64 `json:"decay_rate"`
-}
+type CohortSeed = forecast.SeedCohort
 
 // ForecastSeedJSON holds the data needed by the browser to initialize interactive controls.
 type ForecastSeedJSON struct {
@@ -116,7 +108,7 @@ func BuildForecastSeed(ctx context.Context, fc *config.ForecastConfig, store db.
 // (BuildMultiCityForecastSeed): the resolved forecast settings plus the
 // maintained areas and cohorts the caller read.
 func marshalForecastSeed(fc *config.ForecastConfig, areas scenarioAreas, cohorts cohortSet) (template.JS, error) {
-	costTiers := ConvertCostTiers(fc)
+	costTiers := fc.ForecastCostTiers()
 	if len(costTiers) == 0 {
 		costTiers = forecast.DefaultCostTiers
 	}

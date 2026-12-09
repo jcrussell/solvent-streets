@@ -8,8 +8,6 @@ import (
 	"image/draw"
 	"math"
 	"strconv"
-
-	"github.com/jcrussell/solvent-streets/internal/geo"
 )
 
 // Every crop is CropMeters square, CropPixels on a side, with the street
@@ -29,11 +27,9 @@ type frame struct {
 }
 
 func newFrame(s Sample, zoom int) frame {
-	proj := geo.NewUTMProjector(s.Lon, s.Lat)
-	mx, my := proj.ToProjected(s.Lon, s.Lat)
-	sin, cos := math.Sincos(s.Bearing * math.Pi / 180)
 	// d points along the street (up the crop), r to its right.
-	dx, dy, rx, ry := sin, cos, cos, -sin
+	proj, mx, my, rx, ry := truthFrame(s)
+	dx, dy := -ry, rx
 	merc := func(u, v float64) (float64, float64) {
 		lon, lat := proj.FromProjected(mx+u*rx+v*dx, my+u*ry+v*dy)
 		return MercatorPixel(lon, lat, zoom)

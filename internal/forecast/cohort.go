@@ -80,6 +80,36 @@ type RawCohort struct {
 	CostScale float64
 }
 
+// SeedCohort is a cohort as the forecast seed carries it to the browser
+// (forecast_seed.json) and as the browser sends it back to the WASM forecast
+// and the game: a class, its area and decay rate, without the mean PCI that
+// every cohort shares.
+type SeedCohort struct {
+	// ResourceType is the resource the cohort belongs to ("roads", "parking",
+	// "sidewalks"). The browser selects the roads cohorts by it rather than by
+	// guessing from the class name, and it sets the cohort's cost scale
+	// (ResourceCostScale); empty prices at the road tiers.
+	ResourceType   string  `json:"resource_type"`
+	Classification string  `json:"classification"`
+	Area           float64 `json:"area"`
+	DecayRate      float64 `json:"decay_rate"`
+}
+
+// RawCohorts converts seed cohorts for SpreadCohorts, each priced at its
+// resource's cost scale.
+func RawCohorts(seeds []SeedCohort) []RawCohort {
+	raw := make([]RawCohort, len(seeds))
+	for i, s := range seeds {
+		raw[i] = RawCohort{
+			Classification: s.Classification,
+			Area:           s.Area,
+			DecayRate:      s.DecayRate,
+			CostScale:      ResourceCostScale(s.ResourceType),
+		}
+	}
+	return raw
+}
+
 // SpreadCohorts is the one way to build the cohorts a forecast simulates. Every
 // cohort starts at the single mean initialPCI, a decay rate <= 0 resolves to the
 // default rate (so a CohortSummary reports the rate actually simulated), and the

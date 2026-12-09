@@ -76,7 +76,7 @@ func TruthRuler(s Sample) (left, right geom.XY) {
 	return geom.XY{X: lx, Y: ly}, geom.XY{X: gx, Y: gy}
 }
 
-// truthFrame is newFrame's: the sample point projected, and r, the unit
+// truthFrame is the frame newFrame and the ruler share: the sample point projected, and r, the unit
 // vector to the street's right, along which ruler meters grow.
 func truthFrame(s Sample) (proj *geo.UTMProjector, cx, cy, rx, ry float64) {
 	proj = geo.NewUTMProjector(s.Lon, s.Lat)

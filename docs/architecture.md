@@ -116,7 +116,8 @@ How the widths are measured and how well that has been checked is in
 compute. A run is a directory under the data directory, with a status table
 of its cities, and can be stopped and run again: a city that is done is
 skipped. For each city it reads the stored roads through
-`db.RootStore.CityRoads` (decoded, with a digest of them the run records),
+`db.RootStore.CityRoads` and records the roads input's digest
+(`city_inputs`, below) to tell later whether they have changed,
 picks the city's own streets with the classifier compute uses
 (`filter.ClassifyJurisdiction`) and draws the streets to read. It plans the
 imagery those streets need into exports from the imagery service, keeps the
@@ -420,7 +421,8 @@ metric keys and the subject convention are in `internal/resource/metric.go`.
 
 Freshness is tracked by content, not by clock. `city_inputs` holds a digest
 of each stored input: one per features `resource_type`, plus `boundary`. It
-is a sha256 over the stored rows in id order (`internal/db/inputs.go`), or
+is a sha256 over the stored rows in id order (`internal/db/inputs.go`,
+fields length-prefixed by `internal/digest`), or
 `""` when there are none. `UpsertFeatures`, `SaveBoundary` and `GCSweep`
 update it in the same transaction as the rows. `ingested_at` moves only when
 the digest does, so re-ingesting identical data changes no digest. The same

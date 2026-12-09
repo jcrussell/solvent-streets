@@ -74,16 +74,8 @@ type Output struct {
 	Scenarios []forecast.ScenarioResult `json:"scenarios,omitempty"`
 }
 
-// Cohort mirrors a single per-classification cohort from the browser payload.
-type Cohort struct {
-	// ResourceType is the resource the cohort belongs to, as the forecast
-	// seed carries it. It sets the cohort's cost scale, so sidewalk cohorts
-	// are priced at the sidewalk rate; empty prices at the road tiers.
-	ResourceType   string  `json:"resource_type"`
-	Classification string  `json:"classification"`
-	Area           float64 `json:"area"`
-	DecayRate      float64 `json:"decay_rate"`
-}
+// Cohort is a single per-classification cohort from the browser payload.
+type Cohort = forecast.SeedCohort
 
 // inputNames is what the browser payload calls the inputs forecast.Inputs
 // validates, where the JSON key differs from the forecast package's name.
@@ -119,15 +111,7 @@ func validateInput(in Input, cohorts []forecast.RawCohort) error {
 // surfaced, not swallowed), the "custom" scenario, and the cohorts, falling
 // back to one whole-network cohort when the payload lists none.
 func Translate(in Input) (forecast.Scenario, []forecast.Cohort, int, *forecast.Params, error) {
-	raw := make([]forecast.RawCohort, len(in.Cohorts))
-	for i, c := range in.Cohorts {
-		raw[i] = forecast.RawCohort{
-			Classification: c.Classification,
-			Area:           c.Area,
-			DecayRate:      c.DecayRate,
-			CostScale:      forecast.ResourceCostScale(c.ResourceType),
-		}
-	}
+	raw := forecast.RawCohorts(in.Cohorts)
 
 	if err := validateInput(in, raw); err != nil {
 		return forecast.Scenario{}, nil, 0, nil, err

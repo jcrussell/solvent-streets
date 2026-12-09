@@ -13,6 +13,7 @@ package coherence
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -99,7 +100,7 @@ func Check(city *config.CityConfig, parts []db.LatestPart, inputs []db.InputStat
 			}
 		}
 	}
-	for _, in := range sortedKeys(staleBy) {
+	for _, in := range slices.Sorted(maps.Keys(staleBy)) {
 		r.Refusals = append(r.Refusals, fmt.Sprintf("%s %s after the %s", inputLabel(in),
 			changed(current[in], have, staleBy[in][0]), computes(staleBy[in])))
 	}
@@ -253,15 +254,6 @@ func computes(parts []string) string {
 		return labels[0] + " and " + labels[1] + " computes"
 	}
 	return strings.Join(labels[:len(labels)-1], ", ") + " and " + labels[len(labels)-1] + " computes"
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }
 
 // Part states, as `pvmt status --json` reports them. String gives the

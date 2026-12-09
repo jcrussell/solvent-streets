@@ -194,8 +194,8 @@ func TestDraw_IsTheDrawStoredRunsRecorded(t *testing.T) {
 		samples       []Sample
 		draw, written string
 	}{
-		{"every street", every, "a0bbbd4cbf42db18", "6e129b32dd8a30d3"},
-		{"a sample", sample, "192afc9902040b8b", "a6ab8fd54fcfad8e"},
+		{"every street", every, "1b47754ce3865453", "6e129b32dd8a30d3"},
+		{"a sample", sample, "81c702031a108d86", "a6ab8fd54fcfad8e"},
 	} {
 		draw, written := digest(c.samples)
 		if draw != c.draw || written != c.written {

@@ -11,7 +11,6 @@ package streetwidth
 import (
 	"cmp"
 	"encoding/csv"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -56,6 +55,13 @@ var sampleHeader = []string{
 	"width_tag", "lanes", "oneway", "source", "infer_width_m", "line", "others", "tags",
 }
 
+// formatCoord is a longitude or latitude as samples and streets files write
+// it.
+func formatCoord(v float64) string { return strconv.FormatFloat(v, 'f', 7, 64) }
+
+// formatBearing is a bearing as a samples file writes it.
+func formatBearing(v float64) string { return strconv.FormatFloat(v, 'f', 3, 64) }
+
 // WriteSamples writes samples as CSV with a header row.
 func WriteSamples(w io.Writer, samples []Sample) error {
 	cw := csv.NewWriter(w)
@@ -69,8 +75,8 @@ func WriteSamples(w io.Writer, samples []Sample) error {
 		}
 		if err := cw.Write([]string{
 			s.Crop, s.ID, s.City, s.Class, s.Name,
-			fmt.Sprintf("%.7f", s.Lon), fmt.Sprintf("%.7f", s.Lat),
-			fmt.Sprintf("%.3f", s.Bearing), fmt.Sprintf("%.1f", s.LengthM),
+			formatCoord(s.Lon), formatCoord(s.Lat),
+			formatBearing(s.Bearing), fmt.Sprintf("%.1f", s.LengthM),
 			s.WidthTag, s.Lanes, s.Oneway, s.Source,
 			fmt.Sprintf("%.2f", s.InferWidthM), formatLine(s.Line), strings.Join(others, "|"), s.Tags,
 		}); err != nil {
@@ -120,7 +126,7 @@ func WritePopulation(w io.Writer, streets []Candidate) error {
 		if err := cw.Write([]string{
 			s.ID, s.City, s.Class, s.Name, fmt.Sprintf("%.1f", s.LengthM),
 			s.Lanes, s.Oneway, s.WidthTag, fmt.Sprintf("%.2f", s.InferWidthM),
-			strconv.Itoa(s.Junctions), fmt.Sprintf("%.7f", s.Lon), fmt.Sprintf("%.7f", s.Lat), drawn,
+			strconv.Itoa(s.Junctions), formatCoord(s.Lon), formatCoord(s.Lat), drawn,
 		}); err != nil {
 			return err
 		}
@@ -131,15 +137,12 @@ func WritePopulation(w io.Writer, streets []Candidate) error {
 
 // ReadSamples reads what WriteSamples wrote.
 func ReadSamples(r io.Reader) ([]Sample, error) {
-	recs, err := csv.NewReader(r).ReadAll()
+	rows, err := readCSV(r, "samples", sampleHeader)
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || !slices.Equal(recs[0], sampleHeader) {
-		return nil, errors.New("samples: unexpected header")
-	}
 	var out []Sample
-	for n, rec := range recs[1:] {
+	for n, rec := range rows {
 		s, err := parseSample(rec)
 		if err != nil {
 			return nil, fmt.Errorf("samples row %d: %w", n+2, err)
@@ -381,12 +384,9 @@ func Draw(cands []Sample, n int, seed uint64) []Sample {
 // serpentine returns cands ordered along a back-and-forth path through a grid
 // over their extent, then by id, and their summed length.
 func serpentine(cands []Sample) ([]Sample, float64) {
-	minLon, minLat := math.Inf(1), math.Inf(1)
-	maxLon, maxLat := math.Inf(-1), math.Inf(-1)
+	minLon, minLat, maxLon, maxLat := bounds(cands)
 	var total float64
 	for _, c := range cands {
-		minLon, maxLon = min(minLon, c.Lon), max(maxLon, c.Lon)
-		minLat, maxLat = min(minLat, c.Lat), max(maxLat, c.Lat)
 		total += c.LengthM
 	}
 	idx := func(v, lo, hi float64) int {

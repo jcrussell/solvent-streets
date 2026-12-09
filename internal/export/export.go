@@ -367,13 +367,83 @@ func (e *Exporter) exportCityData(ctx context.Context, entry CityEntry, dataDir 
 	if err := e.writeBoundary(ctx, entry, proj, dataDir); err != nil {
 		return MetaJSON{}, "", err
 	}
-	src := NewCitySource(ctx, entry, 0, grid)
-	var meta MetaJSON
-	var seed template.JS
-	for _, f := range CityFiles {
-		doc, written, err := f.Build(ctx, src)
-		if err != nil {
-			return MetaJSON{}, "", fmt.Errorf("build %s: %w", f.Name, err)
+
+	// Export hex grid — a single multi-scope file, one feature per hex with
+	// nested {all, city|city_same} coverage. This is the largest file the
+	// export writes; a feature with NEITHER "city" nor "city_same" signals
+	// "hide the scope toggle" to the client.
+	//
+	// The /play board reads its road area and decay rate (k) from this file
+	// too, so there is no separate board file.
+	hexFC, err := BuildHexGeoJSONOn(ctx, entry, grid)
+	if err != nil {
+		return MetaJSON{}, "", fmt.Errorf("build hexgrid: %w", err)
+	}
+	if hexFC != nil {
+		if err := e.site.writeJSON(filepath.Join(dataDir, HexGridFileName), hexFC); err != nil {
+			return MetaJSON{}, "", fmt.Errorf("write hexgrid: %w", err)
+		}
+	}
+
+	// Write meta.json
+	if err := e.site.writeJSON(filepath.Join(dataDir, MetaFileName), meta); err != nil {
+		return MetaJSON{}, "", fmt.Errorf("write meta: %w", err)
+	}
+
+	if err := writeHexMetrics(ctx, e.site, entry, grid, dataDir); err != nil {
+		return MetaJSON{}, "", err
+	}
+
+	// Export forecast and scenario data
+	if err := exportScenariosForCity(ctx, e.site, entry, dataDir); err != nil {
+		return MetaJSON{}, "", fmt.Errorf("export scenarios: %w", err)
+	}
+
+	// Export forecast seed for interactive WASM controls (per-city)
+	forecastCfg := entry.Config.ResolvedForecast(&entry.City)
+	seed, err := BuildForecastSeed(ctx, &forecastCfg, entry.Store)
+	if err != nil {
+		return MetaJSON{}, "", fmt.Errorf("build forecast seed: %w", err)
+	}
+	if err := e.site.write(filepath.Join(dataDir, ForecastSeedFileName), []byte(seed)); err != nil {
+		return MetaJSON{}, "", fmt.Errorf("write forecast_seed.json: %w", err)
+	}
+
+	return meta, seed, nil
+}
+
+// writeHexMetrics writes the optional hex-metrics.json (fire response, …):
+// only when a metric has rows (OptionalDataFileNames), so a city that never
+// ran `pvmt services compute` publishes without the file and check-site is
+// content either way.
+func writeHexMetrics(ctx context.Context, site *siteWriter, entry CityEntry, grid *DrawnGrid, dataDir string) error {
+	hm, err := BuildHexMetricsOn(ctx, entry, grid)
+	if err != nil {
+		return fmt.Errorf("build hex metrics: %w", err)
+	}
+	if hm == nil {
+		return nil
+	}
+	if err := site.writeJSON(filepath.Join(dataDir, HexMetricsFileName), hm); err != nil {
+		return fmt.Errorf("write hex-metrics: %w", err)
+	}
+	return nil
+}
+
+func exportScenariosForCity(ctx context.Context, site *siteWriter, entry CityEntry, dataDir string) error {
+	fc := entry.Config.ResolvedForecast(&entry.City)
+	costTiers := fc.ForecastCostTiers()
+
+	forecasts, err := BuildForecastsForCity(ctx, entry, &fc, costTiers)
+	if err != nil {
+		return fmt.Errorf("build forecasts: %w", err)
+	}
+
+	if len(forecasts) > 0 {
+		// Round for emission only, on a copy: BuildHexCostSummary below derives
+		// from `forecasts` and must see full precision.
+		if err := site.writeJSON(filepath.Join(dataDir, ForecastFileName), RoundForecastsForEmission(forecasts)); err != nil {
+			return fmt.Errorf("write forecast.json: %w", err)
 		}
 		switch d := doc.(type) {
 		case MetaJSON:

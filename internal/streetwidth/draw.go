@@ -383,13 +383,9 @@ func (ix *lineIndex) near(s Sample) [][][2]float64 {
 // decodeLine returns the vertices of a stored road's GeoJSON LineString, or
 // nil for any other geometry.
 func decodeLine(geoJSON string) [][2]float64 {
-	g, err := geom.UnmarshalGeoJSON([]byte(geoJSON), geom.NoValidate{})
-	if err != nil {
+	typ, parts := geo.LonLatParts(geoJSON)
+	if typ != geo.GeomLineString || len(parts) == 0 {
 		return nil
 	}
-	ls, ok := g.AsLineString()
-	if !ok {
-		return nil
-	}
-	return geo.SequenceToCoords(ls.Coordinates())
+	return parts[0]
 }

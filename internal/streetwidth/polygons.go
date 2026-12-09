@@ -3,7 +3,6 @@ package streetwidth
 import (
 	"context"
 	"encoding/csv"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -132,15 +131,12 @@ func WritePolygonCurbs(w io.Writer, samples []Sample, truths []Truth) (map[strin
 
 // ReadPolygonCurbs reads what WritePolygonCurbs wrote, by crop.
 func ReadPolygonCurbs(r io.Reader) (map[string]Truth, error) {
-	recs, err := csv.NewReader(r).ReadAll()
+	rows, err := readCSV(r, "polygon curbs", polygonCurbsHeader)
 	if err != nil {
 		return nil, err
 	}
-	if len(recs) == 0 || !slices.Equal(recs[0], polygonCurbsHeader) {
-		return nil, errors.New("polygon curbs: unexpected header")
-	}
-	out := make(map[string]Truth, len(recs)-1)
-	for n, rec := range recs[1:] {
+	out := make(map[string]Truth, len(rows))
+	for n, rec := range rows {
 		t := Truth{Flag: rec[4]}
 		if t.Flag != TruthNoPavement {
 			if t.LeftM, err = strconv.ParseFloat(rec[1], 64); err == nil {

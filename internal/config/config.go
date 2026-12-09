@@ -331,14 +331,6 @@ func (fc *ForecastConfig) ForecastCostTiers() []forecast.CostTier {
 	return tiers
 }
 
-// Params is the forecast's parameters under fc for one resource's own
-// forecast, priced at that resource's rates (forecast.NewParamsForResource);
-// an empty resourceType prices at the road tiers, for cohorts that carry
-// their own cost scale.
-func (fc *ForecastConfig) Params(resourceType string) *forecast.Params {
-	return forecast.NewParamsForResource(resourceType, fc.GrowthRate, fc.ForecastCostTiers(), fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
-}
-
 // Validate rejects forecast settings outside the bounds the forecast package
 // states (forecast.Inputs.Validate), naming the TOML key. Zero is allowed for
 // the fields where it means "use the default" (initial_pci, decay_rate, horizon_years,
@@ -349,10 +341,6 @@ func (fc *ForecastConfig) Params(resourceType string) *forecast.Params {
 // game validate the exported seed against the same ones: a config that loads
 // cannot export a seed they refuse.
 func (fc *ForecastConfig) Validate() error {
-	tiers := make([]forecast.CostTier, len(fc.CostTiers))
-	for i, t := range fc.CostTiers {
-		tiers[i] = forecast.CostTier{MinPCI: t.MinPCI, MaxPCI: t.MaxPCI, CostPerSqM: t.CostPerSqM, Label: t.Label}
-	}
 	in := forecast.Inputs{
 		InitialPCI:     fc.InitialPCI,
 		DecayRate:      fc.DecayRate,
@@ -361,7 +349,7 @@ func (fc *ForecastConfig) Validate() error {
 		Budget:         fc.CurrentBudget,
 		CycleYears:     fc.TreatmentCycleYears,
 		CostMultiplier: fc.CostMultiplier,
-		CostTiers:      tiers,
+		CostTiers:      fc.ForecastCostTiers(),
 	}
 	// An unset horizon is the default one; a negative one stays out of range.
 	if fc.HorizonYears == 0 {
@@ -912,31 +900,11 @@ func (c *Config) validate(requireCities bool) error {
 			"a config with [[include]] must keep top-level [grid] and [forecast] (other than forecast.horizon_years) empty; "+
 				"they would silently re-calibrate included cities (set per-city or per-example instead)"))
 	}
-	// nonFinite is load-bearing here, not tidiness. resolveHexEdge gates on
-	// `> 0`, which is false for NaN (so a NaN edge harmlessly falls back to the
-	// default) but TRUE for +Inf — making +Inf the only non-finite edge that can
-	// reach geo.HexGrid from the CLI. There it produces a single hex with an
-	// all-NaN polygon whose envelope overlaps nothing, so the R-tree search
-	// returns no candidates and the city exports with an empty hex layer and no
-	// error anywhere. Reject it at load instead.
-	if !stats.IsFinite(c.Grid.HexEdgeM) || c.Grid.HexEdgeM < 0 {
-		return errors.Join(ErrInvalidConfig,
-			fmt.Errorf("grid.hex_edge_m %g must be a non-negative finite number", c.Grid.HexEdgeM))
-	}
-	// 0 stays legal on purpose -- it means "unset", and resolveHexEdge falls
-	// back to DefaultHexEdgeM. Only a positive-but-tiny edge is rejected: that
-	// is the decimal-point typo that OOMs mid-compute with no diagnostic.
-	if c.Grid.HexEdgeM > 0 && c.Grid.HexEdgeM < MinHexEdgeM {
-		return errors.Join(ErrInvalidConfig, fmt.Errorf(
-			"grid.hex_edge_m %g is below the %g m floor; hex count grows as 1/edge² and a grid this fine "+
-				"will exhaust memory on a city-sized bbox", c.Grid.HexEdgeM, MinHexEdgeM))
+	if err := validateGrid("grid", c.Grid.HexEdgeM, c.Grid.MinHexArea); err != nil {
+		return err
 	}
 	if err := c.validateIngestTables(); err != nil {
 		return err
-	}
-	if !stats.IsFinite(c.Grid.MinHexArea) || c.Grid.MinHexArea < 0 {
-		return errors.Join(ErrInvalidConfig,
-			fmt.Errorf("grid.min_hex_area %g must be a non-negative finite number", c.Grid.MinHexArea))
 	}
 	// export.coordinate_decimals feeds CoordinateDecimals(), which silently
 	// falls back to DefaultCoordinateDecimals for any non-positive value — so a
@@ -1099,29 +1067,46 @@ func validateArcGISURL(at string, city CityConfig) error {
 		fmt.Errorf("%s.arcgis_url %q must be an https:// URL", at, redact.URL(raw)))
 }
 
+// validateGrid checks a [grid]'s hex_edge_m and min_hex_area, the top-level
+// one (at "grid") or a city's (at its CityPath). 0 is legal for both: it
+// means unset, or for a city inherit.
+//
+// The finite check on the edge is load-bearing, not tidiness. resolveHexEdge
+// gates on `> 0`, which is false for NaN (so a NaN edge harmlessly falls back
+// to the default) but TRUE for +Inf, making +Inf the only non-finite edge
+// that can reach geo.HexGrid from the CLI. There it produces a single hex
+// with an all-NaN polygon whose envelope overlaps nothing, so the R-tree
+// search returns no candidates and the city exports with an empty hex layer
+// and no error anywhere. Only a positive-but-tiny edge is rejected below the
+// floor: that is the decimal-point typo that OOMs mid-compute with no
+// diagnostic. A negative min_hex_area would fall through ResolvedMinHexArea's
+// `> 0` guard to the inherited value, silently discarding the threshold the
+// author meant to set.
+func validateGrid(at string, edge, minArea float64) error {
+	if !stats.IsFinite(edge) || edge < 0 {
+		return errors.Join(ErrInvalidConfig,
+			fmt.Errorf("%s.hex_edge_m %g must be a non-negative finite number", at, edge))
+	}
+	if edge > 0 && edge < MinHexEdgeM {
+		return errors.Join(ErrInvalidConfig, fmt.Errorf(
+			"%s.hex_edge_m %g is below the %g m floor; hex count grows as 1/edge² and a grid "+
+				"this fine will exhaust memory on a city-sized bbox", at, edge, MinHexEdgeM))
+	}
+	if !stats.IsFinite(minArea) || minArea < 0 {
+		return errors.Join(ErrInvalidConfig,
+			fmt.Errorf("%s.min_hex_area %g must be a non-negative finite number", at, minArea))
+	}
+	return nil
+}
+
 // validateCityFields checks the per-city field-shape invariants (hex edge,
 // min hex area, boundary relation, data source, tags, forecast) for one city.
 // Split from validateCities, which keeps the name/slug/uniqueness loop, to hold each
 // function's cognitive complexity in bounds.
 func validateCityFields(i int, city CityConfig) error {
 	at := CityPath(i, &city)
-	if !stats.IsFinite(city.HexEdgeM) || city.HexEdgeM < 0 {
-		return errors.Join(ErrInvalidConfig,
-			fmt.Errorf("%s.hex_edge_m %g must be a non-negative finite number", at, city.HexEdgeM))
-	}
-	// Mirrors the top-level floor in validate; 0 means "inherit" and stays legal.
-	if city.HexEdgeM > 0 && city.HexEdgeM < MinHexEdgeM {
-		return errors.Join(ErrInvalidConfig, fmt.Errorf(
-			"%s.hex_edge_m %g is below the %g m floor; hex count grows as 1/edge² and a grid "+
-				"this fine will exhaust memory on a city-sized bbox", at, city.HexEdgeM, MinHexEdgeM))
-	}
-	// Mirrors the top-level grid.min_hex_area check in validate: a negative
-	// literal would fall through ResolvedMinHexArea's `> 0` guard to the
-	// top-level/default value with no diagnostic, silently discarding the
-	// threshold the author meant to set. 0 is allowed (means "inherit").
-	if !stats.IsFinite(city.MinHexArea) || city.MinHexArea < 0 {
-		return errors.Join(ErrInvalidConfig,
-			fmt.Errorf("%s.min_hex_area %g must be a non-negative finite number", at, city.MinHexArea))
+	if err := validateGrid(at, city.HexEdgeM, city.MinHexArea); err != nil {
+		return err
 	}
 	if city.BoundaryRelationID < 0 {
 		return errors.Join(ErrInvalidConfig,

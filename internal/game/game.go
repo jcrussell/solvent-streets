@@ -61,13 +61,9 @@ type HexConfig struct {
 	DecayRate float64 `json:"decay_rate"`
 }
 
-// CohortConfig mirrors a per-classification cohort for the macro forecast.
-// Equivalent to forecast.Cohort minus initial_pci (which is supplied globally).
-type CohortConfig struct {
-	Classification string  `json:"classification"`
-	Area           float64 `json:"area"`
-	DecayRate      float64 `json:"decay_rate"`
-}
+// CohortConfig is a per-classification cohort for the macro forecast, as
+// the forecast seed carries it (the page passes the seed's roads cohorts).
+type CohortConfig = forecast.SeedCohort
 
 // Config is the full game setup decoded from JSON at gameInit. It is the
 // untrusted JS->WASM boundary, so New validates it before trusting it.
@@ -191,14 +187,6 @@ var inputNames = map[string]string{
 // forecastInputs is the macro forecast's view of cfg at the given annual
 // budget: what New validates and what ProjectInsolvency simulates.
 func (cfg Config) forecastInputs(budget float64) forecast.Inputs {
-	raw := make([]forecast.RawCohort, len(cfg.Cohorts))
-	for i, c := range cfg.Cohorts {
-		raw[i] = forecast.RawCohort{
-			Classification: c.Classification,
-			Area:           c.Area,
-			DecayRate:      c.DecayRate,
-		}
-	}
 	return forecast.Inputs{
 		InitialPCI:     cfg.InitialPCI,
 		GrowthRate:     cfg.GrowthRate,
@@ -207,7 +195,7 @@ func (cfg Config) forecastInputs(budget float64) forecast.Inputs {
 		CycleYears:     cfg.TreatmentCycleYears,
 		CostTiers:      cfg.CostTiers,
 		CostMultiplier: cfg.CostMultiplier,
-		Cohorts:        raw,
+		Cohorts:        forecast.RawCohorts(cfg.Cohorts),
 	}
 }
 
@@ -830,12 +818,4 @@ func mix64(x uint64) uint64 {
 	return x
 }
 
-func clampPCI(pci float64) float64 {
-	if pci < 0 {
-		return 0
-	}
-	if pci > 100 {
-		return 100
-	}
-	return pci
-}
+func clampPCI(pci float64) float64 { return min(max(pci, 0), forecast.MaxPCI) }

@@ -137,8 +137,8 @@ func sameDraw(work string, row CityRow, drawn Drawn, samples []Sample) error {
 	}
 	for _, k := range kept {
 		s, ok := byCrop[k.Crop]
-		if !ok || s.ID != k.ID || pointKey(s.Lon, s.Lat) != pointKey(k.Lon, k.Lat) ||
-			fmt.Sprintf("%.3f", s.Bearing) != fmt.Sprintf("%.3f", k.Bearing) {
+		if !ok || s.ID != k.ID || formatCoord(s.Lon) != formatCoord(k.Lon) || formatCoord(s.Lat) != formatCoord(k.Lat) ||
+			formatBearing(s.Bearing) != formatBearing(k.Bearing) {
 			return ErrDrawChanged
 		}
 	}

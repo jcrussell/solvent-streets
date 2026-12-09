@@ -1,7 +1,5 @@
 package forecast
 
-import "math"
-
 // MaterialTier describes the physical makeup of the treatment applied to
 // pavement in one PCI band. All quantities are per square meter of treated
 // pavement. This is the material-side parallel to CostTier: where CostTier
@@ -65,25 +63,11 @@ type MaterialQuantities struct {
 // the way TierIndexForPCI resolves cost tiers. ok is false only for an empty
 // set.
 func MaterialTierForPCI(tiers []MaterialTier, pci float64) (MaterialTier, bool) {
-	best, bestDist := -1, math.Inf(1)
-	for i, t := range tiers {
-		var d float64
-		switch {
-		case pci < t.MinPCI:
-			d = t.MinPCI - pci
-		case pci >= t.MaxPCI:
-			d = pci - t.MaxPCI
-		default:
-			return t, true
-		}
-		if d < bestDist {
-			best, bestDist = i, d
-		}
-	}
-	if best < 0 {
+	i := materialTierIndex(tiers, pci)
+	if i < 0 {
 		return MaterialTier{}, false
 	}
-	return tiers[best], true
+	return tiers[i], true
 }
 
 // MaterialsForArea returns the material demand to treat area (m^2) at one tier.
@@ -148,14 +132,5 @@ func WithMaterials(r ScenarioResult, tiers []MaterialTier, asphaltShare float64)
 // materialTierIndex is MaterialTierForPCI's tier as an index into tiers, -1
 // for an empty set.
 func materialTierIndex(tiers []MaterialTier, pci float64) int {
-	t, ok := MaterialTierForPCI(tiers, pci)
-	if !ok {
-		return -1
-	}
-	for k := range tiers {
-		if tiers[k].Label == t.Label {
-			return k
-		}
-	}
-	return -1
+	return bandIndex(len(tiers), func(i int) (float64, float64) { return tiers[i].MinPCI, tiers[i].MaxPCI }, pci)
 }

@@ -151,18 +151,7 @@ func regionBBox(ctx context.Context, entries []CityEntry) ([4]float64, bool, err
 			first = false
 			continue
 		}
-		if bb[0] < out[0] {
-			out[0] = bb[0]
-		}
-		if bb[1] < out[1] {
-			out[1] = bb[1]
-		}
-		if bb[2] > out[2] {
-			out[2] = bb[2]
-		}
-		if bb[3] > out[3] {
-			out[3] = bb[3]
-		}
+		out = [4]float64{min(out[0], bb[0]), min(out[1], bb[1]), max(out[2], bb[2]), max(out[3], bb[3])}
 	}
 	return out, !first, nil
 }

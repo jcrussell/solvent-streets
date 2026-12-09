@@ -1,18 +1,14 @@
 package db
 
 import (
-	"cmp"
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"embed"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -601,12 +597,6 @@ type CityRoads struct {
 	Roads []Feature
 	// Boundary is the city's boundary as GeoJSON.
 	Boundary string
-	// Digest names the stored roads: it changes when a road is added,
-	// dropped, moved or tagged anew. It is a sha256 in hex over each road's
-	// source, id, tags and geometry as stored, in (source, id) order, each
-	// part after its length. A street draw records it to tell later whether
-	// the roads it drew from are still the stored ones.
-	Digest string
 }
 
 // ErrNoStoredRoads says a city has no roads stored under its slug.
@@ -616,7 +606,7 @@ var ErrNoStoredRoads = errors.New("no roads stored")
 const cityRoadsType = resource.TypeRoads
 
 // CityRoads returns every stored road of the city whose slug is slug, with
-// its boundary and the roads' digest. It is the street draw's reader
+// its boundary. It is the street draw's reader
 // (internal/streetwidth), which reads cities by slug rather than through one
 // config's city-scoped Store. A slug of no city with roads is an error
 // wrapping ErrNoStoredRoads, and so is one that more than one config's city
@@ -624,9 +614,9 @@ const cityRoadsType = resource.TypeRoads
 func (r *RootStore) CityRoads(ctx context.Context, slug string) (CityRoads, error) {
 	var out CityRoads
 	cityID, err := r.cityWithRoads(ctx, slug, func(id int64) (bool, error) {
-		roads, digest, err := r.cityRoads(ctx, id)
+		roads, err := r.ForCity(id).ListFeatures(ctx, cityRoadsType)
 		if len(roads) > 0 {
-			out.Roads, out.Digest = roads, digest
+			out.Roads = roads
 		}
 		return len(roads) > 0, err
 	})
@@ -646,29 +636,20 @@ func (r *RootStore) cityIDsWithSlug(ctx context.Context, slug string) ([]int64, 
 	return queryAll(ctx, r.db, "city ids", `SELECT id FROM cities WHERE slug = ? ORDER BY id`, []any{slug}, scanID)
 }
 
-// cityRoads reads the stored roads of one city in id order, and their
-// digest (CityRoads.Digest).
-func (r *RootStore) cityRoads(ctx context.Context, cityID int64) ([]Feature, string, error) {
-	var raw []storedRoad
-	roads, err := listFeatures(ctx, r.db, cityID, cityRoadsType, func(f Feature, tags string, geometry []byte) {
-		raw = append(raw, storedRoad{f.SourceAPI, f.ID, tags, geometry})
-	})
-	if err != nil {
-		return nil, "", err
-	}
-	return roads, roadsDigest(raw), nil
-}
-
-// CityRoadsDigest is CityRoads(ctx, slug).Digest, read without decoding the
-// roads, with the same errors.
+// CityRoadsDigest names the stored roads of the city CityRoads(ctx, slug)
+// reads, with the same errors: their input digest (Store.InputDigests), which
+// every ingest that adds, drops, moves or retags a road changes. A street draw
+// records it to tell later whether the roads it drew from are still the
+// stored ones.
 func (r *RootStore) CityRoadsDigest(ctx context.Context, slug string) (string, error) {
 	var digest string
 	_, err := r.cityWithRoads(ctx, slug, func(id int64) (bool, error) {
-		raw, err := r.storedRoads(ctx, id)
-		if len(raw) > 0 {
-			digest = roadsDigest(raw)
+		digests, err := r.ForCity(id).InputDigests(ctx, string(cityRoadsType))
+		d := digests[string(cityRoadsType)]
+		if d != "" {
+			digest = d
 		}
-		return len(raw) > 0, err
+		return d != "", err
 	})
 	return digest, err
 }
@@ -704,39 +685,6 @@ func (r *RootStore) cityWithRoads(ctx context.Context, slug string, read func(ci
 	default:
 		return 0, fmt.Errorf("city %q: %d cities are stored under that slug", slug, held)
 	}
-}
-
-// storedRoad is one road's row as stored, the parts its digest is over.
-type storedRoad struct {
-	source, id, tags string
-	geometry         []byte
-}
-
-// storedRoads reads one city's roads as stored, undecoded.
-func (r *RootStore) storedRoads(ctx context.Context, cityID int64) ([]storedRoad, error) {
-	return queryAll(ctx, r.db, "roads",
-		`SELECT source_api, id, tags, geometry FROM features WHERE city_id = ? AND resource_type = ?`, []any{cityID, cityRoadsType},
-		func(rows *sql.Rows) (storedRoad, error) {
-			var row storedRoad
-			err := rows.Scan(&row.source, &row.id, &row.tags, &row.geometry)
-			return row, err
-		})
-}
-
-// roadsDigest is CityRoads.Digest over raw, in any order.
-func roadsDigest(raw []storedRoad) string {
-	slices.SortFunc(raw, func(a, b storedRoad) int {
-		return cmp.Or(strings.Compare(a.source, b.source), strings.Compare(a.id, b.id))
-	})
-	h := sha256.New()
-	for _, row := range raw {
-		// Each part with its length before it, so no two rows read as one.
-		for _, part := range [][]byte{[]byte(row.source), []byte(row.id), []byte(row.tags), row.geometry} {
-			_, _ = fmt.Fprintf(h, "%d:", len(part)) // a hash's Write does not fail
-			_, _ = h.Write(part)
-		}
-	}
-	return hex.EncodeToString(h.Sum(nil))
 }
 
 // Close closes the underlying database connection.

@@ -151,7 +151,7 @@ func TestCostMultiplier_SeedShipsUnscaledTiers(t *testing.T) {
 	if got.CostMultiplier != 2 {
 		t.Errorf("seed cost_multiplier = %v, want 2", got.CostMultiplier)
 	}
-	want := ConvertCostTiers(&fc)
+	want := fc.ForecastCostTiers()
 	if len(got.CostTiers) != len(want) {
 		t.Fatalf("seed has %d tiers, want %d", len(got.CostTiers), len(want))
 	}

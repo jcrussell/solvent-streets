@@ -107,17 +107,11 @@ func (s *sqliteStore) deleteFeaturesForReplace(ctx context.Context, tx *sql.Tx, 
 	return nil
 }
 
+// ListFeatures reads the city's features of resourceType in id order,
+// decoded: the geometry as GeoJSON and the tags as a map.
 func (s *sqliteStore) ListFeatures(ctx context.Context, resourceType resource.Type) ([]Feature, error) {
-	return listFeatures(ctx, s.db, s.cityID, resourceType, nil)
-}
-
-// listFeatures reads city cityID's features of resourceType in id order,
-// decoded: the geometry as GeoJSON and the tags as a map. stored, when not
-// nil, is handed each feature with its tags and geometry as stored, for a
-// reader that names the rows by their stored bytes (RootStore.CityRoads).
-func listFeatures(ctx context.Context, d *sql.DB, cityID int64, resourceType resource.Type, stored func(f Feature, tags string, geometry []byte)) ([]Feature, error) {
 	var features []Feature
-	err := queryEach(ctx, d, "features", sqlListFeatures, []any{cityID, resourceType}, func(rows *sql.Rows) error {
+	err := queryEach(ctx, s.db, "features", sqlListFeatures, []any{s.cityID, resourceType}, func(rows *sql.Rows) error {
 		var f Feature
 		var tagsJSON string
 		var geometry []byte
@@ -136,9 +130,6 @@ func listFeatures(ctx context.Context, d *sql.DB, cityID int64, resourceType res
 			logs.From(ctx).Warn("feature tags JSON unmarshal failed",
 				"feature_id", f.ID, "resource", f.ResourceType, "err", err)
 			f.Tags = make(map[string]string)
-		}
-		if stored != nil {
-			stored(f, tagsJSON, geometry)
 		}
 		features = append(features, f)
 		return nil

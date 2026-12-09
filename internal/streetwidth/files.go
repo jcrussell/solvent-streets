@@ -1,9 +1,11 @@
 package streetwidth
 
 import (
+	"encoding/csv"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -35,4 +37,17 @@ func readFile[T any](path string, read func(io.Reader) (T, error)) (T, error) {
 		return v, fmt.Errorf("%s: %w", path, err)
 	}
 	return v, nil
+}
+
+// readCSV reads a CSV whose first row must be header and returns the rows
+// after it. what names the file in the error for any other header.
+func readCSV(r io.Reader, what string, header []string) ([][]string, error) {
+	recs, err := csv.NewReader(r).ReadAll()
+	if err != nil {
+		return nil, err
+	}
+	if len(recs) == 0 || !slices.Equal(recs[0], header) {
+		return nil, fmt.Errorf("%s: want the columns %s", what, strings.Join(header, ", "))
+	}
+	return recs[1:], nil
 }

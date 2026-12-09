@@ -13,20 +13,6 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/results"
 )
 
-// ConvertCostTiers converts config cost tiers to forecast cost tiers.
-func ConvertCostTiers(fc *config.ForecastConfig) []forecast.CostTier {
-	var tiers []forecast.CostTier
-	for _, t := range fc.CostTiers {
-		tiers = append(tiers, forecast.CostTier{
-			MinPCI:     t.MinPCI,
-			MaxPCI:     t.MaxPCI,
-			CostPerSqM: t.CostPerSqM,
-			Label:      t.Label,
-		})
-	}
-	return tiers
-}
-
 // ForecastScopeCity and ForecastScopeAll name the pavement a forecast covers,
 // as scenarios.json keys its scopes: city-maintained, or every jurisdiction.
 const (
@@ -317,7 +303,8 @@ func cityHasScope(cohortStats map[resource.Type][]results.Cohort) bool {
 // lines share an identical area basis. The aggregate compute areas only decide
 // which scopes exist and size the single-cohort fallback.
 func BuildScenariosData(ctx context.Context, entry CityEntry, fc *config.ForecastConfig) (map[string]any, error) {
-	params := fc.Params("")
+	costTiers := fc.ForecastCostTiers()
+	params := forecast.NewParams(fc.GrowthRate, costTiers, fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
 	defaultRate := forecast.ResolveDecayRate(fc.DecayRate)
 
 	areas, err := maintainedAreas(ctx, entry.Store)
@@ -422,17 +409,9 @@ func cohortsFromSeeds(seeds []CohortSeed, initialPCI float64) []forecast.Cohort 
 	if len(seeds) == 0 {
 		return nil
 	}
-	raw := make([]forecast.RawCohort, len(seeds))
-	for i, s := range seeds {
-		raw[i] = forecast.RawCohort{
-			Classification: s.Classification,
-			Area:           s.Area,
-			DecayRate:      s.DecayRate,
-			// The blend prices each resource at its own rate, as its
-			// forecast.json entry does (NewParamsForResource).
-			CostScale: forecast.ResourceCostScale(s.ResourceType),
-		}
-	}
+	// RawCohorts prices each resource at its own rate, as its forecast.json
+	// entry does (NewParamsForResource).
+	raw := forecast.RawCohorts(seeds)
 	// SpreadCohorts is the same constructor the WASM custom line uses
 	// (bridge.Translate), so the static and custom lines agree at equal settings.
 	return forecast.SpreadCohorts(raw, initialPCI)

@@ -29,15 +29,15 @@ const (
 )
 
 var DefaultCostTiers = []CostTier{
-	{MinPCI: 70, MaxPCI: 101, CostPerSqM: 5.00, Label: TierPreventive},     // microsurfacing + crack seal (~$3-5/sq m)
-	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 50.00, Label: TierRehab},          // mill & overlay ($30-72/sq m median)
-	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 150.00, Label: TierReconstruction}, // full-depth reconstruction ($96-239/sq m median)
+	{MinPCI: 70, MaxPCI: MaxTierPCI, CostPerSqM: 5.00, Label: TierPreventive}, // microsurfacing + crack seal (~$3-5/sq m)
+	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 50.00, Label: TierRehab},             // mill & overlay ($30-72/sq m median)
+	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 150.00, Label: TierReconstruction},    // full-depth reconstruction ($96-239/sq m median)
 }
 
 var DefaultSidewalkCostTiers = []CostTier{
-	{MinPCI: 70, MaxPCI: 101, CostPerSqM: 3.00, Label: TierPreventive},    // crack sealing, joint repair
-	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 30.00, Label: TierRehab},         // panel replacement
-	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 90.00, Label: TierReconstruction}, // full replacement
+	{MinPCI: 70, MaxPCI: MaxTierPCI, CostPerSqM: 3.00, Label: TierPreventive}, // crack sealing, joint repair
+	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 30.00, Label: TierRehab},             // panel replacement
+	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 90.00, Label: TierReconstruction},     // full replacement
 }
 
 // costAnchor is a PCI→cost anchor point derived from a tier's midpoint.
@@ -47,13 +47,13 @@ type costAnchor struct {
 }
 
 // buildAnchors creates sorted (descending PCI) anchor points from tier midpoints.
-// MaxPCI sentinel of 101 is capped to 100 for midpoint calculation.
+// A MaxPCI of MaxTierPCI is capped to the scale's top for the midpoint.
 func buildAnchors(tiers []CostTier) []costAnchor {
 	anchors := make([]costAnchor, len(tiers))
 	for i, t := range tiers {
 		maxPCI := t.MaxPCI
-		if maxPCI > 100 {
-			maxPCI = 100
+		if maxPCI > MaxPCI {
+			maxPCI = MaxPCI
 		}
 		anchors[i] = costAnchor{
 			pci:  (t.MinPCI + maxPCI) / 2,
@@ -183,14 +183,22 @@ func (p *TieredCostProjector) ProjectCost(area float64, pci float64) float64 {
 // the game applies and the dollars charged agree in a gap. Ties go to the
 // earlier tier.
 func TierIndexForPCI(tiers []CostTier, pci float64) int {
+	return bandIndex(len(tiers), func(i int) (float64, float64) { return tiers[i].MinPCI, tiers[i].MaxPCI }, pci)
+}
+
+// bandIndex is the index of the first of n [min, max) PCI bands that
+// contains pci, else of the band nearest it (ties to the earlier band), or
+// -1 when n is 0.
+func bandIndex(n int, band func(i int) (lo, hi float64), pci float64) int {
 	best, bestDist := -1, math.Inf(1)
-	for i, t := range tiers {
+	for i := range n {
+		lo, hi := band(i)
 		var d float64
 		switch {
-		case pci < t.MinPCI:
-			d = t.MinPCI - pci
-		case pci >= t.MaxPCI:
-			d = pci - t.MaxPCI
+		case pci < lo:
+			d = lo - pci
+		case pci >= hi:
+			d = pci - hi
 		default:
 			return i
 		}
