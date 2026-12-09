@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -43,32 +42,23 @@ type partRow struct {
 
 var _ cmdutil.RowExporter = showRow{}
 
-var showFields = []string{"snapshot", fieldCity, "config_hash", "hex_edge_m", "parts"}
-
 func (r showRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "snapshot":
-			out[f] = r.Snapshot
-		case fieldCity:
-			out[f] = r.City
-		case "config_hash":
-			out[f] = r.ConfigHash
-		case "hex_edge_m":
-			out[f] = r.HexEdgeM
-		case "parts":
-			out[f] = r.Parts
-		}
-	}
-	return out
+	return showFields.Export(r, fields)
+}
+
+var showFields = cmdutil.Fields[showRow]{
+	cmdutil.Always("snapshot", func(r showRow) any { return r.Snapshot }),
+	cmdutil.Always(fieldCity, func(r showRow) any { return r.City }),
+	cmdutil.Always("config_hash", func(r showRow) any { return r.ConfigHash }),
+	cmdutil.Always("hex_edge_m", func(r showRow) any { return r.HexEdgeM }),
+	cmdutil.Always("parts", func(r showRow) any { return r.Parts }),
 }
 
 func NewCmdShow(f *cmdutil.Factory, runF func(context.Context, *ShowOptions) error) *cobra.Command {
 	opts := &ShowOptions{
 		IO:            f.IOStreams,
 		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
-		ResolveCities: func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
+		ResolveCities: f.Cities,
 		CityFlagSet:   cityFlagSet(f),
 	}
 
@@ -98,14 +88,14 @@ its hex edge, and the run filling each part ("roads#12" is run 12). Use
 		},
 	}
 
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, showFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, showFields.Names())
 	return cmd
 }
 
 func runShow(ctx context.Context, opts *ShowOptions) error {
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	snap, err := cmdutil.LookupSnapshot(ctx, root, opts.Name)
 	if err != nil {
@@ -123,7 +113,7 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 	for i, c := range cities {
 		parts := make([]partRow, len(c.Parts))
 		for j, p := range c.Parts {
-			parts[j] = partRow{Part: p.Part, RunID: p.RunID, ComputedAt: p.ComputedAt.UTC().Format(time.RFC3339)}
+			parts[j] = partRow{Part: p.Part, RunID: p.RunID, ComputedAt: iostreams.Timestamp(p.ComputedAt)}
 		}
 		rows[i] = showRow{Snapshot: snap.Name, City: c.CitySlug, ConfigHash: c.ConfigHash, HexEdgeM: c.HexEdgeM, Parts: parts}
 	}
@@ -133,7 +123,7 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 
 	ios := opts.IO
 	fmt.Fprintf(ios.ErrOut, "Snapshot %s: created %s, compute epoch %d, %d %s\n", snap.Name,
-		iostreams.FormatTimestamp(snap.CreatedAt.UTC().Format(time.RFC3339), ios.IsTTY()),
+		iostreams.FormatTimestamp(iostreams.Timestamp(snap.CreatedAt), ios.IsTTY()),
 		snap.ComputeEpoch, snap.CityCount, textutil.Plural(snap.CityCount, "city", "cities"))
 	if len(rows) == 0 {
 		fmt.Fprintf(ios.ErrOut, "It does not cover the selected city.\n")

@@ -560,7 +560,7 @@ func TestBuildHexCostSummary_TotalsFromForecastRead(t *testing.T) {
 	store.CityMetrics = append(store.CityMetrics,
 		results.CohortRows(rtRoadsCity, []results.Cohort{{Class: "residential", Area: 1000, Features: 5}})...)
 	fc := config.ForecastConfig{HorizonYears: 5, InitialPCI: 70}
-	forecasts, err := BuildForecastsForCity(t.Context(), entry, &fc, nil)
+	forecasts, err := BuildForecastsForCity(t.Context(), entry, &fc)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,8 +32,6 @@ type Options struct {
 	Exporter cmdutil.Exporter
 }
 
-var resultFields = []string{"check", "status", "message"}
-
 // checkName names one of the checks, as --help's sections do (STRUCTURE,
 // WASM FRESHNESS, ...): the --json check value, and in the text output the
 // line's prefix (with a space for the underscore).
@@ -67,18 +65,13 @@ type result struct {
 var _ cmdutil.RowExporter = result{}
 
 func (r result) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "check":
-			out[f] = string(r.Check)
-		case "status":
-			out[f] = r.Status
-		case "message":
-			out[f] = r.Message
-		}
-	}
-	return out
+	return resultFields.Export(r, fields)
+}
+
+var resultFields = cmdutil.Fields[result]{
+	cmdutil.Always("check", func(r result) any { return string(r.Check) }),
+	cmdutil.Always("status", func(r result) any { return r.Status }),
+	cmdutil.Always("message", func(r result) any { return r.Message }),
 }
 
 func NewCmdCheckSite(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
@@ -183,7 +176,7 @@ Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
 	}
 
 	cmd.Flags().BoolVar(&opts.Strict, "strict", false, "Treat warnings as failures")
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, resultFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, resultFields.Names())
 
 	return cmd
 }

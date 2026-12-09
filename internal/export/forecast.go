@@ -185,7 +185,7 @@ var errSkipResource = errors.New("no compute result for resource")
 // aggregated via errors.Join so callers (e.g. server cache thunks) get the
 // full picture in one return; any non-nil error discards the partial slice
 // so the cache evicts and retries instead of memoizing a partial result.
-func BuildForecastsForCity(ctx context.Context, entry CityEntry, fc *config.ForecastConfig, costTiers []forecast.CostTier) ([]ForecastExport, error) {
+func BuildForecastsForCity(ctx context.Context, entry CityEntry, fc *config.ForecastConfig) ([]ForecastExport, error) {
 	// One batched DB roundtrip reads the totals and cohort splits of the
 	// 3-resource × 2-scope cross-product, per city.
 	latestByType, cohortStats, err := results.Load(ctx, entry.Store, resource.AllTypes(resource.ScopeAll, resource.ScopeCity))
@@ -196,7 +196,7 @@ func BuildForecastsForCity(ctx context.Context, entry CityEntry, fc *config.Fore
 	var forecasts []ForecastExport
 	var errs []error
 	for _, rt := range resource.All {
-		fe, err := buildResourceForecast(rt, fc, costTiers, latestByType, cohortStats)
+		fe, err := buildResourceForecast(rt, fc, latestByType, cohortStats)
 		if errors.Is(err, errSkipResource) {
 			continue
 		}
@@ -219,7 +219,7 @@ func BuildForecastsForCity(ctx context.Context, entry CityEntry, fc *config.Fore
 // buildResourceForecast builds the forecast for a single resource from
 // pre-batched DB results. Returns errSkipResource when the resource has
 // no compute run yet — a legitimate skip on a fresh DB.
-func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, costTiers []forecast.CostTier, latestByType map[resource.Type]results.Totals, cohortStats map[resource.Type][]results.Cohort) (ForecastExport, error) {
+func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latestByType map[resource.Type]results.Totals, cohortStats map[resource.Type][]results.Cohort) (ForecastExport, error) {
 	t := rt.Type()
 	tName := string(t)
 	result, ok := latestByType[t]
@@ -228,7 +228,7 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, costTi
 	}
 
 	years := fc.HorizonYears
-	rtParams := forecast.NewParamsForResource(tName, fc.GrowthRate, costTiers, fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
+	rtParams := fc.Params(tName)
 
 	allCohorts := buildCohortsFromStats(t, result.Area, cohortStats[t], fc)
 
@@ -317,8 +317,7 @@ func cityHasScope(cohortStats map[resource.Type][]results.Cohort) bool {
 // lines share an identical area basis. The aggregate compute areas only decide
 // which scopes exist and size the single-cohort fallback.
 func BuildScenariosData(ctx context.Context, entry CityEntry, fc *config.ForecastConfig) (map[string]any, error) {
-	costTiers := ConvertCostTiers(fc)
-	params := forecast.NewParams(fc.GrowthRate, costTiers, fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
+	params := fc.Params("")
 	defaultRate := forecast.ResolveDecayRate(fc.DecayRate)
 
 	areas, err := maintainedAreas(ctx, entry.Store)

@@ -255,7 +255,7 @@ func (o *ReviewOptions) draw(ctx context.Context, layout streetwidth.Layout, slu
 	}
 	root, err := o.RootDB()
 	if err != nil {
-		return nil, fmt.Errorf("database: %w", err)
+		return nil, err
 	}
 	read := streetwidth.Sources[streetwidth.ReaderSource]
 	infrared := streetwidth.SharedTiles(streetwidth.CachedTiles(layout.TileCache(streetwidth.ReaderSource)), streetwidth.SharedTilesKept)

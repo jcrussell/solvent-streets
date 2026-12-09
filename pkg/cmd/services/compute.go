@@ -29,12 +29,10 @@ var ingestRunResourceForCity = ingest.RunResourceForCity
 
 // Options for the coverage compute.
 type Options struct {
-	IO          *iostreams.IOStreams
-	CityDB      func() (db.Store, error)
-	Config      func() (*config.Config, error)
-	CurrentCity func() (*config.CityConfig, error)
-	Service     string
-	Exporter    cmdutil.Exporter
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
+	Service  string
+	Exporter cmdutil.Exporter
 	// Prebuilt is the prepared boundary and clipped hex grid when `all
 	// compute` already built them for the city; nil builds them here
 	// (compute.BuildCityGrid).
@@ -69,50 +67,28 @@ type computeRow struct {
 var _ cmdutil.RowExporter = computeRow{}
 
 func (r computeRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "city":
-			out[f] = r.City
-		case "service":
-			out[f] = r.Service
-		case "facility_count":
-			out[f] = r.FacilityCount
-		case "unsnapped_count":
-			out[f] = r.UnsnappedCount
-		case "hex_count":
-			out[f] = r.HexCount
-		case "unreachable_count":
-			out[f] = r.UnreachableCount
-		case "threshold_s":
-			out[f] = r.ThresholdS
-		case "within_threshold_share":
-			if r.WithinThresholdShare != nil {
-				out[f] = *r.WithinThresholdShare
-			}
-		case "median_response_s":
-			if r.MedianResponseS != nil {
-				out[f] = *r.MedianResponseS
-			}
-		case "run_id":
-			if r.RunID != 0 {
-				out[f] = r.RunID
-			}
-		}
-	}
-	return out
+	return computeFields.Export(r, fields)
 }
 
-var computeFields = []string{"city", "service", "facility_count", "unsnapped_count", "hex_count", "unreachable_count", "threshold_s", "within_threshold_share", "median_response_s", "run_id"}
+var computeFields = cmdutil.Fields[computeRow]{
+	cmdutil.Always("city", func(r computeRow) any { return r.City }),
+	cmdutil.Always("service", func(r computeRow) any { return r.Service }),
+	cmdutil.Always("facility_count", func(r computeRow) any { return r.FacilityCount }),
+	cmdutil.Always("unsnapped_count", func(r computeRow) any { return r.UnsnappedCount }),
+	cmdutil.Always("hex_count", func(r computeRow) any { return r.HexCount }),
+	cmdutil.Always("unreachable_count", func(r computeRow) any { return r.UnreachableCount }),
+	cmdutil.Always("threshold_s", func(r computeRow) any { return r.ThresholdS }),
+	cmdutil.OmitNil("within_threshold_share", func(r computeRow) *float64 { return r.WithinThresholdShare }),
+	cmdutil.OmitNil("median_response_s", func(r computeRow) *float64 { return r.MedianResponseS }),
+	cmdutil.OmitZero("run_id", func(r computeRow) int64 { return r.RunID }),
+}
 
 // NewCmdCompute builds `services compute`. service points at the group's
 // --service flag value, read at run time.
 func NewCmdCompute(f *cmdutil.Factory, service *string, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
-		IO:          f.IOStreams,
-		CityDB:      f.CityDB,
-		Config:      f.Config,
-		CurrentCity: f.CurrentCity,
+		IO:        f.IOStreams,
+		CityScope: f.CityScope(),
 	}
 	cmd := &cobra.Command{
 		Use:   "compute",
@@ -143,7 +119,7 @@ warnings say why.`,
 				opts.Service = *service
 			}
 			if opts.Service == "" {
-				opts.Service = DefaultService
+				opts.Service = services.DefaultService
 			}
 			if runF != nil {
 				return runF(cmd.Context(), opts)
@@ -151,7 +127,7 @@ warnings say why.`,
 			return runComputeAllCities(cmd.Context(), f, opts)
 		},
 	}
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields.Names())
 	return cmd
 }
 
@@ -164,13 +140,11 @@ func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, service string,
 		return err
 	}
 	opts := &Options{
-		IO:          cf.IOStreams,
-		CityDB:      cf.CityDB,
-		Config:      cf.Config,
-		CurrentCity: cf.CurrentCity,
-		Service:     service,
-		Prebuilt:    geometry,
-		Draft:       draft,
+		IO:        cf.IOStreams,
+		CityScope: cf.CityScope(),
+		Service:   service,
+		Prebuilt:  geometry,
+		Draft:     draft,
 	}
 	return runCompute(ctx, opts)
 }
@@ -178,7 +152,7 @@ func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, service string,
 func runComputeAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options) error {
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]computeRow) error {
 		cityOpts := *opts
-		cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 		return runCompute(ctx, &cityOpts)
 	})
 }
@@ -240,17 +214,9 @@ type inputs struct {
 // together with the partly filled inputs (store, hash, spec), so the caller
 // can drop the service's part from the latest compute.
 func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, error) {
-	cfg, err := opts.Config()
+	cfg, city, store, err := opts.Load()
 	if err != nil {
 		return nil, err
-	}
-	city, err := opts.CurrentCity()
-	if err != nil {
-		return nil, err
-	}
-	store, err := opts.CityDB()
-	if err != nil {
-		return nil, fmt.Errorf("database: %w", err)
 	}
 	spec, err := lookupService(opts.Service)
 	if err != nil {

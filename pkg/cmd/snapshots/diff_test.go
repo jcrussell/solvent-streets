@@ -183,7 +183,7 @@ func TestDiff_Table(t *testing.T) {
 // headline and flags; and nothing to compare for an added city.
 func TestDiff_JSON(t *testing.T) {
 	fx := newDiffFixture(t)
-	out, _, err := fx.run(t, "v1", "v2", "--json", strings.Join(diffFields, ","))
+	out, _, err := fx.run(t, "v1", "v2", "--json", strings.Join(diffFields.Names(), ","))
 	if err != nil {
 		t.Fatal(err)
 	}

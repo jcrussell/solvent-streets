@@ -20,12 +20,10 @@ import (
 )
 
 type Options struct {
-	IO          *iostreams.IOStreams
-	CityDB      func() (db.Store, error)
-	Config      func() (*config.Config, error)
-	CurrentCity func() (*config.CityConfig, error)
-	UnitSystem  func() units.System
-	Scenarios   bool
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
+	UnitSystem func() units.System
+	Scenarios  bool
 	// Scope is "city" (the default: city-maintained pavement when the city
 	// has any, as the dashboard's headline) or "all" (every jurisdiction).
 	Scope    string
@@ -38,8 +36,6 @@ type Options struct {
 
 // forecastScopes are the --scope values.
 var forecastScopes = []string{export.ForecastScopeCity, export.ForecastScopeAll}
-
-var forecastFields = []string{"city", "scope", "resource_type", "year", "pci", "area", "annual_need", "cost_tier"}
 
 // forecastRow is one simulated baseline year of one resource, the unit of
 // the --json output. City is the city slug, so multi-city output stays
@@ -59,37 +55,25 @@ type forecastRow struct {
 var _ cmdutil.RowExporter = forecastRow{}
 
 func (r forecastRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "city":
-			out[f] = r.City
-		case "scope":
-			out[f] = r.Scope
-		case "resource_type":
-			out[f] = string(r.ResourceType)
-		case "year":
-			out[f] = r.Year
-		case "pci":
-			out[f] = r.PCI
-		case "area":
-			out[f] = r.Area
-		case "annual_need":
-			out[f] = r.AnnualNeed
-		case "cost_tier":
-			out[f] = r.CostTier
-		}
-	}
-	return out
+	return forecastFields.Export(r, fields)
+}
+
+var forecastFields = cmdutil.Fields[forecastRow]{
+	cmdutil.Always("city", func(r forecastRow) any { return r.City }),
+	cmdutil.Always("scope", func(r forecastRow) any { return r.Scope }),
+	cmdutil.Always("resource_type", func(r forecastRow) any { return string(r.ResourceType) }),
+	cmdutil.Always("year", func(r forecastRow) any { return r.Year }),
+	cmdutil.Always("pci", func(r forecastRow) any { return r.PCI }),
+	cmdutil.Always("area", func(r forecastRow) any { return r.Area }),
+	cmdutil.Always("annual_need", func(r forecastRow) any { return r.AnnualNeed }),
+	cmdutil.Always("cost_tier", func(r forecastRow) any { return r.CostTier }),
 }
 
 func NewCmdForecast(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
-		IO:          f.IOStreams,
-		CityDB:      f.CityDB,
-		Config:      f.Config,
-		CurrentCity: f.CurrentCity,
-		UnitSystem:  f.UnitSystem,
+		IO:         f.IOStreams,
+		CityScope:  f.CityScope(),
+		UnitSystem: f.UnitSystem,
 	}
 
 	cmd := &cobra.Command{
@@ -127,10 +111,8 @@ computed under its current settings exits 3.`,
 			if opts.Scope != export.ForecastScopeCity && opts.Scope != export.ForecastScopeAll {
 				return cmdutil.UnknownValueErrorf("scope", opts.Scope, forecastScopes)
 			}
-			if opts.Snapshot != "" {
-				if err := db.CheckSnapshotName(opts.Snapshot); err != nil {
-					return cmdutil.FlagErrorf("--snapshot: %v", err)
-				}
+			if err := cmdutil.CheckSnapshotFlag(opts.Snapshot); err != nil {
+				return err
 			}
 			if runF != nil {
 				return runF(cmd.Context(), opts)
@@ -142,21 +124,15 @@ computed under its current settings exits 3.`,
 	cmd.Flags().BoolVar(&opts.Scenarios, "scenarios", true, "Run scenario comparisons")
 	cmd.Flags().StringVar(&opts.Scope, "scope", export.ForecastScopeCity, "Pavement to forecast: city (city-maintained, when the city has any) or all (every jurisdiction)")
 	_ = cmd.RegisterFlagCompletionFunc("scope", cobra.FixedCompletions(forecastScopes, cobra.ShellCompDirectiveNoFileComp))
-	cmd.Flags().StringVar(&opts.Snapshot, "snapshot", "", "Forecast from the snapshot with this name instead of each city's latest compute (pvmt snapshots list)")
-	_ = cmd.RegisterFlagCompletionFunc("snapshot", cmdutil.SnapshotNameCompletion(f, -1))
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, forecastFields)
+	cmdutil.AddSnapshotFlag(cmd, f, &opts.Snapshot, "Forecast from the snapshot with this name instead of each city's latest compute (pvmt snapshots list)")
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, forecastFields.Names())
 
 	return cmd
 }
 
-// simulateResource runs rt's baseline (do-nothing) forecast and returns its
-// per-year rows, total deferred cost, and the baseline itself.
-func simulateResource(city, scope string, rt resource.Source, cohorts []fcpkg.Cohort, years int, params *fcpkg.Params) ([]forecastRow, float64, fcpkg.ScenarioResult) {
-	baseline := fcpkg.SimulateBaseline(cohorts, years, params)
-	// Collapse the per-band sub-cohort summaries back to one row per
-	// classification for the cohort-breakdown table.
-	baseline = fcpkg.CollapseBands(baseline)
-
+// baselineRows is rt's baseline (do-nothing) forecast as per-year rows, and
+// its total deferred cost.
+func baselineRows(city, scope string, rt resource.Source, baseline fcpkg.ScenarioResult) ([]forecastRow, float64) {
 	var rows []forecastRow
 	var totalDeferredCost float64
 	for _, y := range baseline.Years {
@@ -172,7 +148,7 @@ func simulateResource(city, scope string, rt resource.Source, cohorts []fcpkg.Co
 			CostTier:     y.CostTier,
 		})
 	}
-	return rows, totalDeferredCost, baseline
+	return rows, totalDeferredCost
 }
 
 func renderBaselineTable(ios *iostreams.IOStreams, rt resource.Source, scope string, area, currentPCI float64,
@@ -241,14 +217,7 @@ func scopeLabel(scope string) string {
 	return "all jurisdictions"
 }
 
-func renderScenarioComparisons(ios *iostreams.IOStreams, baseline fcpkg.ScenarioResult,
-	cohorts []fcpkg.Cohort, years int, params *fcpkg.Params) error {
-	if len(baseline.Years) == 0 {
-		return nil
-	}
-	year1Need := baseline.Years[0].AnnualNeed
-	scenarios := fcpkg.SimulateDefaults(year1Need, cohorts, years, params)
-
+func renderScenarioComparisons(ios *iostreams.IOStreams, scenarios []fcpkg.ScenarioResult, years int) error {
 	fmt.Fprintf(ios.Out, "  Funding Levels:\n")
 	tp := iostreams.NewTablePrinter(ios)
 	tp.AddHeader("Scenario", "End PCI", "Annual Budget", fmt.Sprintf("%dyr Backlog", years))
@@ -281,7 +250,7 @@ func runForecastAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options
 	}
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]forecastRow) error {
 		cityOpts := *opts
-		cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 		return runForecast(ctx, &cityOpts)
 	})
 }
@@ -294,7 +263,7 @@ func checkSnapshotExists(ctx context.Context, f *cmdutil.Factory, name string) e
 	}
 	root, err := f.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	_, err = cmdutil.LookupSnapshot(ctx, root, name)
 	return err
@@ -306,19 +275,9 @@ func checkSnapshotExists(ctx context.Context, f *cmdutil.Factory, name string) e
 func runForecast(ctx context.Context, opts *Options) error {
 	ios := opts.IO
 
-	cfg, err := opts.Config()
+	cfg, city, store, err := opts.Load()
 	if err != nil {
 		return err
-	}
-
-	city, err := opts.CurrentCity()
-	if err != nil {
-		return err
-	}
-
-	store, err := opts.CityDB()
-	if err != nil {
-		return fmt.Errorf("database: %w", err)
 	}
 
 	fc := cfg.ResolvedForecast(city)
@@ -386,7 +345,6 @@ func forecastAllResources(ctx context.Context, opts *Options, store db.Store, ci
 	fc *config.ForecastConfig, sys units.System) ([]forecastRow, error) {
 	ios := opts.IO
 	years := fc.HorizonYears
-	costTiers := export.ConvertCostTiers(fc)
 	var all []forecastRow
 	forecasted := false
 
@@ -407,8 +365,12 @@ func forecastAllResources(ctx context.Context, opts *Options, store db.Store, ci
 			cmdutil.Warnf(ios, "no compute results for %s, skipping", t)
 			continue
 		}
-		params := fcpkg.NewParamsForResource(string(t), fc.GrowthRate, costTiers, fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
-		rows, total, baseline := simulateResource(citySlug, scope, rt, sc.Cohorts, years, params)
+		// The dashboard's reference set (export.buildResourceForecast): the
+		// baseline, then the funding levels sized off its year-1 need, with the
+		// per-band sub-cohorts collapsed to one row per classification.
+		reference := fcpkg.CollapseAllBands(fcpkg.ReferenceScenarios(sc.Cohorts, years, fc.Params(string(t))))
+		baseline := reference[0]
+		rows, total := baselineRows(citySlug, scope, rt, baseline)
 		all = append(all, rows...)
 		forecasted = true
 
@@ -417,7 +379,7 @@ func forecastAllResources(ctx context.Context, opts *Options, store db.Store, ci
 				return nil, err
 			}
 			if opts.Scenarios {
-				if err := renderScenarioComparisons(ios, baseline, sc.Cohorts, years, params); err != nil {
+				if err := renderScenarioComparisons(ios, reference[1:], years); err != nil {
 					return nil, err
 				}
 			}

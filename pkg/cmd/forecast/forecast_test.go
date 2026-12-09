@@ -34,11 +34,11 @@ func TestForecastRow_ExportData_AllFieldsPopulated(t *testing.T) {
 		AnnualNeed:   42000.0,
 		CostTier:     "mill-and-overlay",
 	}
-	out := r.ExportData(forecastFields)
-	if len(out) != len(forecastFields) {
-		t.Fatalf("want %d keys, got %d: %v", len(forecastFields), len(out), out)
+	out := r.ExportData(forecastFields.Names())
+	if len(out) != len(forecastFields.Names()) {
+		t.Fatalf("want %d keys, got %d: %v", len(forecastFields.Names()), len(out), out)
 	}
-	for _, f := range forecastFields {
+	for _, f := range forecastFields.Names() {
 		if _, ok := out[f]; !ok {
 			t.Errorf("missing field %q", f)
 		}

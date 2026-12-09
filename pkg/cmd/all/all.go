@@ -11,6 +11,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/internal/services"
 	censuscmd "github.com/jcrussell/solvent-streets/pkg/cmd/census"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/ingest"
@@ -151,8 +152,8 @@ func ingestCity(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Facto
 	// incomplete, and only the exit status reaches a chained
 	// `ingest && compute && export`.
 	return runOptionalSteps(err, ios, []optionalStep{
-		{label: servicescmd.DefaultService + " ingest", required: true, fn: func() error {
-			return retry(servicescmd.RunIngestForCity(ctx, cf, servicescmd.DefaultService), "services")
+		{label: services.DefaultService + " ingest", required: true, fn: func() error {
+			return retry(servicescmd.RunIngestForCity(ctx, cf, services.DefaultService), "services")
 		}},
 		{label: "census ingest", required: true, fn: func() error {
 			return retry(censuscmd.RunIngestForCity(ctx, cf), "census")
@@ -197,7 +198,7 @@ func computeCity(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fact
 	}
 	store, err := cf.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	draft := compute.NewDraft(store, cfg, city)
 	stepsErr := computeSteps(ctx, ios, cf, draft)
@@ -263,8 +264,8 @@ func computeSteps(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fac
 	// error.
 	return runOptionalSteps(resErr, ios, []optionalStep{
 		{label: "combined compute", required: true, fn: func() error { return compute.RunCombined(ctx, cf, grid, draft) }},
-		{label: servicescmd.DefaultService + " compute", fn: func() error {
-			return servicescmd.RunComputeForCity(ctx, cf, servicescmd.DefaultService, grid, draft)
+		{label: services.DefaultService + " compute", fn: func() error {
+			return servicescmd.RunComputeForCity(ctx, cf, services.DefaultService, grid, draft)
 		}},
 		{label: "census compute", fn: func() error { return censuscmd.RunComputeForCity(ctx, cf, grid, draft) }},
 	})
@@ -275,7 +276,7 @@ func computeSteps(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fac
 func pinBoundary(ctx context.Context, cf *cmdutil.Factory, draft *db.Draft) error {
 	store, err := cf.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	digests, err := store.InputDigests(ctx, db.InputBoundary)
 	if err != nil {

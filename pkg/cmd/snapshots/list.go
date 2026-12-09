@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -33,30 +32,22 @@ type snapshotRow struct {
 
 var _ cmdutil.RowExporter = snapshotRow{}
 
-var snapshotFields = []string{"name", "created_at", "city_count", "compute_epoch"}
-
 func (r snapshotRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "name":
-			out[f] = r.Name
-		case "created_at":
-			out[f] = r.CreatedAt
-		case "city_count":
-			out[f] = r.CityCount
-		case "compute_epoch":
-			out[f] = r.ComputeEpoch
-		}
-	}
-	return out
+	return snapshotFields.Export(r, fields)
+}
+
+var snapshotFields = cmdutil.Fields[snapshotRow]{
+	cmdutil.Always("name", func(r snapshotRow) any { return r.Name }),
+	cmdutil.Always("created_at", func(r snapshotRow) any { return r.CreatedAt }),
+	cmdutil.Always("city_count", func(r snapshotRow) any { return r.CityCount }),
+	cmdutil.Always("compute_epoch", func(r snapshotRow) any { return r.ComputeEpoch }),
 }
 
 func NewCmdList(f *cmdutil.Factory, runF func(context.Context, *ListOptions) error) *cobra.Command {
 	opts := &ListOptions{
 		IO:            f.IOStreams,
 		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
-		ResolveCities: func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
+		ResolveCities: f.Cities,
 		Config:        func() (*config.Config, error) { return f.Config() },
 		CityFlagSet:   cityFlagSet(f),
 	}
@@ -88,7 +79,7 @@ city's settings and runs. Export and serve publish the newest snapshot.`,
 		},
 	}
 
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, snapshotFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, snapshotFields.Names())
 	return cmd
 }
 
@@ -126,7 +117,7 @@ func runList(ctx context.Context, opts *ListOptions) error {
 func collectSnapshotRows(ctx context.Context, opts *ListOptions) ([]snapshotRow, error) {
 	root, err := opts.RootDB()
 	if err != nil {
-		return nil, fmt.Errorf("database: %w", err)
+		return nil, err
 	}
 	snaps, err := root.ListSnapshots(ctx)
 	if err != nil {
@@ -151,7 +142,7 @@ func collectSnapshotRows(ctx context.Context, opts *ListOptions) ([]snapshotRow,
 func newSnapshotRow(s db.Snapshot) snapshotRow {
 	return snapshotRow{
 		Name:         s.Name,
-		CreatedAt:    s.CreatedAt.UTC().Format(time.RFC3339),
+		CreatedAt:    iostreams.Timestamp(s.CreatedAt),
 		CityCount:    s.CityCount,
 		ComputeEpoch: s.ComputeEpoch,
 	}
@@ -166,7 +157,7 @@ func coveringSnapshots(ctx context.Context, opts *ListOptions, root db.RootStore
 	}
 	covers := map[int64]bool{}
 	for _, city := range cities {
-		store, err := cmdutil.EnsureCityStore(ctx, root, city, cmdutil.ResolveConfigID(opts.Config, &city))
+		store, err := cmdutil.EnsureCityStore(ctx, root, opts.Config, &city)
 		if err != nil {
 			return nil, err
 		}

@@ -27,10 +27,9 @@ import (
 )
 
 type Options struct {
-	IO          *iostreams.IOStreams
-	CityDB      func() (db.Store, error)
-	CurrentCity func() (*config.CityConfig, error)
-	HttpClient  func() (*http.Client, error)
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
+	HttpClient func() (*http.Client, error)
 	// OverpassURL is the factory's cmdutil.Factory.OverpassURL; nil uses
 	// ingest.DefaultOverpassURL.
 	OverpassURL  func() (string, error)
@@ -67,8 +66,7 @@ func (o *Options) resolveOverpassURL() error {
 func NewCmdIngest(f *cmdutil.Factory, rt resource.Source, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
 		IO:           f.IOStreams,
-		CityDB:       f.CityDB,
-		CurrentCity:  f.CurrentCity,
+		CityScope:    f.CityScope(),
 		HttpClient:   f.HttpClient,
 		OverpassURL:  f.OverpassURL,
 		ResourceType: rt,
@@ -305,8 +303,7 @@ func RunResourceWithBoundary(ctx context.Context, f *cmdutil.Factory, rt resourc
 	}
 	opts := &Options{
 		IO:           f.IOStreams,
-		CityDB:       f.CityDB,
-		CurrentCity:  f.CurrentCity,
+		CityScope:    f.CityScope(),
 		HttpClient:   f.HttpClient,
 		OverpassURL:  f.OverpassURL,
 		ResourceType: rt,
@@ -366,8 +363,7 @@ func runIngestAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options) 
 	}
 	return cmdutil.ForEachCity(ctx, f, func(ctx context.Context, cf *cmdutil.Factory, _ *config.CityConfig) error {
 		cityOpts := *opts
-		cityOpts.CurrentCity = cf.CurrentCity
-		cityOpts.CityDB = cf.CityDB
+		cityOpts.CityScope = cf.CityScope()
 		return runIngest(ctx, &cityOpts)
 	})
 }
@@ -383,7 +379,7 @@ func runIngest(ctx context.Context, opts *Options) error {
 
 	store, err := opts.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 
 	if opts.DryRun {

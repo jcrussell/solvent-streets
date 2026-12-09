@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
-	"github.com/jcrussell/solvent-streets/internal/db"
 	exportpkg "github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/fsutil"
 	"github.com/jcrussell/solvent-streets/internal/hint"
@@ -22,15 +21,10 @@ import (
 )
 
 type Options struct {
-	IO     *iostreams.IOStreams
-	RootDB func() (*db.RootStore, error)
-	Config func() (*config.Config, error)
-	Cities func() ([]config.CityConfig, error)
-	// UnitSystem is the display unit system the site opens in: --units, else
-	// the config's (cmdutil.Factory.UnitSystem).
-	UnitSystem func() units.System
-	OutputDir  string
-	Clean      bool
+	IO *iostreams.IOStreams
+	cmdutil.Site
+	OutputDir string
+	Clean     bool
 	// Snapshot is --snapshot: the snapshot to publish; "" publishes each
 	// city's newest.
 	Snapshot string
@@ -45,12 +39,9 @@ type Options struct {
 
 func NewCmdExport(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
-		IO:         f.IOStreams,
-		RootDB:     f.RootDB,
-		Config:     f.Config,
-		Cities:     func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
-		UnitSystem: f.UnitSystem,
-		Assets:     exportpkg.EmbeddedAssets,
+		IO:     f.IOStreams,
+		Site:   f.Site(),
+		Assets: exportpkg.EmbeddedAssets,
 	}
 
 	cmd := &cobra.Command{
@@ -96,8 +87,7 @@ containing one of them.`,
 	cmd.Flags().StringVarP(&opts.OutputDir, "output", "o", "site", "Output directory")
 	_ = cmd.MarkFlagDirname("output")
 	cmd.Flags().BoolVar(&opts.Clean, "clean", false, "Remove the files a previous pvmt export wrote to the output directory (its .pvmt-export manifest) first")
-	cmd.Flags().StringVar(&opts.Snapshot, "snapshot", "", "Publish the snapshot with this name instead of each city's newest (pvmt snapshots list)")
-	_ = cmd.RegisterFlagCompletionFunc("snapshot", cmdutil.SnapshotNameCompletion(f, -1))
+	cmdutil.AddSnapshotFlag(cmd, f, &opts.Snapshot, "Publish the snapshot with this name instead of each city's newest (pvmt snapshots list)")
 	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Emit a JSON manifest of written files to stdout instead of human chatter")
 
 	return cmd
@@ -114,10 +104,8 @@ func (opts *Options) Validate() error {
 	}
 	opts.OutputDir = resolved
 
-	if opts.Snapshot != "" {
-		if err := db.CheckSnapshotName(opts.Snapshot); err != nil {
-			return cmdutil.FlagErrorf("--snapshot: %v", err)
-		}
+	if err := cmdutil.CheckSnapshotFlag(opts.Snapshot); err != nil {
+		return err
 	}
 	if info, err := os.Stat(opts.OutputDir); err == nil && info.IsDir() && !opts.Clean && !fsutil.IsEmptyDir(opts.OutputDir) {
 		return hint.Withf(cmdutil.FlagErrorf("output directory %q already exists and is not empty", opts.OutputDir),
@@ -165,27 +153,7 @@ func runExport(ctx context.Context, opts *Options) error {
 		return err
 	}
 
-	cfg, err := opts.Config()
-	if err != nil {
-		return err
-	}
-
-	rootDB, err := opts.RootDB()
-	if err != nil {
-		return fmt.Errorf("database: %w", err)
-	}
-	if opts.Snapshot != "" {
-		if _, err := cmdutil.LookupSnapshot(ctx, rootDB, opts.Snapshot); err != nil {
-			return err
-		}
-	}
-
-	cities, err := opts.Cities()
-	if err != nil {
-		return fmt.Errorf("cities: %w", err)
-	}
-
-	entries, err := exportpkg.BuildCityEntries(ctx, rootDB, cfg, cities)
+	cfg, entries, err := opts.Site.Load(ctx, opts.Snapshot)
 	if err != nil {
 		return err
 	}

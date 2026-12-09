@@ -77,7 +77,7 @@ func RunComputeForCity(ctx context.Context, cf *cmdutil.Factory, geometry *geo.C
 		return err
 	}
 	return runCompute(ctx, &Options{
-		IO: cf.IOStreams, CityDB: cf.CityDB, Config: cf.Config, CurrentCity: cf.CurrentCity, Prebuilt: geometry, Draft: draft,
+		IO: cf.IOStreams, CityScope: cf.CityScope(), Prebuilt: geometry, Draft: draft,
 	})
 }
 
@@ -105,11 +105,9 @@ func noteDisabled(errOut io.Writer, city *config.CityConfig) {
 
 // Options for the population compute.
 type Options struct {
-	IO          *iostreams.IOStreams
-	CityDB      func() (db.Store, error)
-	Config      func() (*config.Config, error)
-	CurrentCity func() (*config.CityConfig, error)
-	Exporter    cmdutil.Exporter
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
+	Exporter cmdutil.Exporter
 	// Prebuilt is the prepared boundary and clipped hex grid when `all
 	// compute` already built them for the city; nil builds them here.
 	Prebuilt *geo.CityGeometry
@@ -130,31 +128,20 @@ type computeRow struct {
 var _ cmdutil.RowExporter = computeRow{}
 
 func (r computeRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "city":
-			out[f] = r.City
-		case "block_count":
-			out[f] = r.BlockCount
-		case "hex_count":
-			out[f] = r.HexCount
-		case "population":
-			out[f] = r.Population
-		case "run_id":
-			if r.RunID != 0 {
-				out[f] = r.RunID
-			}
-		}
-	}
-	return out
+	return computeFields.Export(r, fields)
 }
 
-var computeFields = []string{"city", "block_count", "hex_count", "population", "run_id"}
+var computeFields = cmdutil.Fields[computeRow]{
+	cmdutil.Always("city", func(r computeRow) any { return r.City }),
+	cmdutil.Always("block_count", func(r computeRow) any { return r.BlockCount }),
+	cmdutil.Always("hex_count", func(r computeRow) any { return r.HexCount }),
+	cmdutil.Always("population", func(r computeRow) any { return r.Population }),
+	cmdutil.OmitZero("run_id", func(r computeRow) int64 { return r.RunID }),
+}
 
 // NewCmdCompute builds `census compute`.
 func NewCmdCompute(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
-	opts := &Options{IO: f.IOStreams, CityDB: f.CityDB, Config: f.Config, CurrentCity: f.CurrentCity}
+	opts := &Options{IO: f.IOStreams, CityScope: f.CityScope()}
 	cmd := &cobra.Command{
 		Use:   "compute",
 		Args:  cobra.NoArgs,
@@ -179,14 +166,14 @@ rather than keeping an old result.`,
 			return runComputeAllCities(cmd.Context(), f, opts)
 		},
 	}
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields.Names())
 	return cmd
 }
 
 func runComputeAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options) error {
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]computeRow) error {
 		cityOpts := *opts
-		cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 		return runCompute(ctx, &cityOpts)
 	})
 }
@@ -196,17 +183,9 @@ func runCompute(ctx context.Context, opts *Options) error {
 	if opts.Exporter != nil {
 		out = io.Discard
 	}
-	cfg, err := opts.Config()
+	cfg, city, store, err := opts.Load()
 	if err != nil {
 		return err
-	}
-	city, err := opts.CurrentCity()
-	if err != nil {
-		return err
-	}
-	store, err := opts.CityDB()
-	if err != nil {
-		return fmt.Errorf("database: %w", err)
 	}
 
 	return compute.WithDraft(ctx, opts.Draft, store, cfg, city, func(draft *db.Draft) error {

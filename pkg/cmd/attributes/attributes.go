@@ -51,7 +51,7 @@ an attribute a compute reads makes that compute stale; 'pvmt status' says so.`,
 // on: the one --city names, or the config's only city. A config of several
 // cities with no --city is a usage error, because the file belongs to one.
 func oneCity(f *cmdutil.Factory) (*config.CityConfig, error) {
-	cities, err := cmdutil.ResolveCities(f)
+	cities, err := f.Cities()
 	if err != nil {
 		return nil, err
 	}

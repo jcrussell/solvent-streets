@@ -58,7 +58,7 @@ func exportPlayFiles(t *testing.T, entry CityEntry, fc config.ForecastConfig) pl
 	if err != nil {
 		t.Fatalf("BuildForecastSeed: %v", err)
 	}
-	forecasts, err := BuildForecastsForCity(ctx, entry, &fc, ConvertCostTiers(&fc))
+	forecasts, err := BuildForecastsForCity(ctx, entry, &fc)
 	if err != nil {
 		t.Fatalf("BuildForecastsForCity: %v", err)
 	}

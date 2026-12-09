@@ -355,7 +355,7 @@ func TestSummarize_ShareIsAFraction(t *testing.T) {
 		Unsnapped: []int{2},
 	}
 	row := summarize(testCity.Slug(), spec, cov, 3, 9)
-	out := row.ExportData(computeFields)
+	out := row.ExportData(computeFields.Names())
 	want := map[string]any{
 		"city": "livermore-ca", "service": "fire", "facility_count": 3, "unsnapped_count": 1,
 		"hex_count": 4, "unreachable_count": 0, "threshold_s": 240.0, "within_threshold_share": 0.75,
@@ -372,7 +372,7 @@ func TestSummarize_ShareIsAFraction(t *testing.T) {
 
 	// No hex on the network: the share and median are not applicable and
 	// are omitted.
-	empty := summarize(testCity.Slug(), spec, services.Coverage{}, 3, 9).ExportData(computeFields)
+	empty := summarize(testCity.Slug(), spec, services.Coverage{}, 3, 9).ExportData(computeFields.Names())
 	for _, k := range []string{"within_threshold_share", "median_response_s"} {
 		if v, ok := empty[k]; ok {
 			t.Errorf("%s = %v with no hexes reached; want it omitted", k, v)

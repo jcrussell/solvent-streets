@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/coherence"
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -16,10 +15,6 @@ import (
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
-
-// boardFields are the --json fields of `pvmt status --all`, one row per city
-// and layer.
-var boardFields = []string{"city", "layer", "feature_count", "last_success_at", "failing_sources", "error", "empty_upstream", "state", "incomplete", "hint"}
 
 // boardRow is one city's layer on the status board: what is stored, how its
 // sources last answered, and the state of the part computed from it.
@@ -45,39 +40,22 @@ type boardRow struct {
 var _ cmdutil.RowExporter = boardRow{}
 
 func (r boardRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		var v any
-		ok := true
-		switch f {
-		case "city":
-			v = r.City
-		case fieldLayer:
-			v = r.Layer
-		case "feature_count":
-			v = r.FeatureCount
-		case "last_success_at":
-			v, ok = r.LastSuccessAt, r.LastSuccessAt != ""
-		case "failing_sources":
-			v, ok = r.FailingSources, len(r.FailingSources) > 0
-		case "error":
-			v, ok = r.Error, r.Error != ""
-		case "empty_upstream":
-			v = r.EmptyUpstream
-		case "state":
-			v, ok = r.State, r.State != ""
-		case "incomplete":
-			v = r.Incomplete
-		case "hint":
-			v, ok = r.Hint, r.Hint != ""
-		default:
-			ok = false
-		}
-		if ok {
-			out[f] = v
-		}
-	}
-	return out
+	return boardFields.Export(r, fields)
+}
+
+// boardFields are the --json fields of `pvmt status --all`, one row per city
+// and layer.
+var boardFields = cmdutil.Fields[boardRow]{
+	cmdutil.Always("city", func(r boardRow) any { return r.City }),
+	cmdutil.Always(fieldLayer, func(r boardRow) any { return r.Layer }),
+	cmdutil.Always("feature_count", func(r boardRow) any { return r.FeatureCount }),
+	cmdutil.OmitZero("last_success_at", func(r boardRow) string { return r.LastSuccessAt }),
+	{Name: "failing_sources", Get: func(r boardRow) (any, bool) { return r.FailingSources, len(r.FailingSources) > 0 }},
+	cmdutil.OmitZero("error", func(r boardRow) string { return r.Error }),
+	cmdutil.Always("empty_upstream", func(r boardRow) any { return r.EmptyUpstream }),
+	cmdutil.OmitZero("state", func(r boardRow) string { return r.State }),
+	cmdutil.Always("incomplete", func(r boardRow) any { return r.Incomplete }),
+	cmdutil.OmitZero("hint", func(r boardRow) string { return r.Hint }),
 }
 
 // boardCity is one city the board reports on, with its store.
@@ -231,7 +209,7 @@ func lastAnswers(history []db.IngestHistory, input string, failing []string) (la
 		}
 	}
 	if success != nil {
-		lastSuccess = success.FinishedAt.UTC().Format(time.RFC3339)
+		lastSuccess = iostreams.Timestamp(success.FinishedAt)
 	}
 	if failure != nil {
 		lastError = failure.Source + ": " + failure.Error
@@ -325,17 +303,17 @@ const boardExample = `
 // boardCities resolves the cities --all reports on (every configured city, or
 // the one --city names) with their stores.
 func boardCities(ctx context.Context, f *cmdutil.Factory) ([]boardCity, error) {
-	cities, err := cmdutil.ResolveCities(f)
+	cities, err := f.Cities()
 	if err != nil {
 		return nil, err
 	}
 	root, err := f.RootDB()
 	if err != nil {
-		return nil, fmt.Errorf("database: %w", err)
+		return nil, err
 	}
 	out := make([]boardCity, 0, len(cities))
 	for _, city := range cities {
-		store, err := cmdutil.EnsureCityStore(ctx, root, city, cmdutil.ResolveConfigID(f.Config, &city))
+		store, err := cmdutil.EnsureCityStore(ctx, root, f.Config, &city)
 		if err != nil {
 			return nil, err
 		}

@@ -228,7 +228,7 @@ func ForEachCityRows[R RowExporter](ctx context.Context, f *Factory, ios *iostre
 // whether ctx is done or fn returns context.Canceled, stops the loop, and a
 // database that will not open fails the run once, before any city.
 func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, cf *Factory, city *config.CityConfig) error) error {
-	cities, err := ResolveCities(f)
+	cities, err := f.Cities()
 	if err != nil {
 		return err
 	}
@@ -388,10 +388,10 @@ func ResolveCityHash(resolveConfig func() (*config.Config, error), city *config.
 	return cfg.CityHash(city)
 }
 
-// ResolveCities returns the single city selected by --city, or all configured
+// Cities returns the single city selected by --city, or all configured
 // cities when no flag is set. Callers that need the filtered list without the
 // ForEachCity loop (e.g. export, serve) use this directly.
-func ResolveCities(f *Factory) ([]config.CityConfig, error) {
+func (f *Factory) Cities() ([]config.CityConfig, error) {
 	if f.CityFlagSet != nil && f.CityFlagSet() {
 		city, err := f.CurrentCity()
 		if err != nil {
@@ -414,10 +414,14 @@ func ResolveCities(f *Factory) ([]config.CityConfig, error) {
 // snapshots commands span config hashes (rm searches all cities by id, ls
 // displays the ConfigHash column, prune lists all snapshots), so pinning
 // here would hide rows they need to see. Commands that read one config's
-// results use PinnedCityStore instead.
-func EnsureCityStore(ctx context.Context, root db.RootStorer, city config.CityConfig, configID string) (db.Store, error) {
-	_, store, err := db.CityStore(ctx, root, city.Slug(), city.Name, configID)
-	return store, err
+// results use PinnedCityStore instead. Its errors lead with "database: ",
+// like the Factory's RootDB.
+func EnsureCityStore(ctx context.Context, root db.RootStorer, loadConfig func() (*config.Config, error), city *config.CityConfig) (db.Store, error) {
+	_, store, err := db.CityStore(ctx, root, city.Slug(), city.Name, ResolveConfigID(loadConfig, city))
+	if err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	return store, nil
 }
 
 // PinnedCityStore is EnsureCityStore pinned to the city's latest compute
@@ -426,7 +430,7 @@ func EnsureCityStore(ctx context.Context, root db.RootStorer, city config.CityCo
 // cannot read each other's results. It is the store behind Factory.CityDB. When the config does not
 // load the pin is skipped, for commands that work without one.
 func PinnedCityStore(ctx context.Context, root db.RootStorer, loadConfig func() (*config.Config, error), city *config.CityConfig) (db.Store, error) {
-	store, err := EnsureCityStore(ctx, root, *city, ResolveConfigID(loadConfig, city))
+	store, err := EnsureCityStore(ctx, root, loadConfig, city)
 	if err != nil {
 		return nil, err
 	}

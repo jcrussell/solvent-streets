@@ -3,6 +3,8 @@ package cmdutil
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"text/template"
@@ -442,5 +444,43 @@ func TestAddJSONFlags_Completion(t *testing.T) {
 		if _, ok := doc.GetFlagCompletionFunc(flag); !ok {
 			t.Errorf("document --%s has no completion", flag)
 		}
+	}
+}
+
+// TestFields_ExportAndNames: Names keeps declaration order, Export emits only
+// requested fields that apply to the row, and OmitZero drops zero values.
+func TestFields_ExportAndNames(t *testing.T) {
+	type row struct {
+		Name  string
+		Count int
+	}
+	fs := Fields[row]{
+		Always("name", func(r row) any { return r.Name }),
+		OmitZero("count", func(r row) int { return r.Count }),
+	}
+	if got := fs.Names(); !slices.Equal(got, []string{"name", "count"}) {
+		t.Errorf("Names = %v", got)
+	}
+	got := fs.Export(row{Name: "a"}, []string{"count", "name", "nope"})
+	if want := map[string]any{"name": "a"}; !maps.Equal(got, want) {
+		t.Errorf("Export(zero count) = %v, want %v", got, want)
+	}
+	got = fs.Export(row{Name: "a", Count: 2}, []string{"count"})
+	if want := map[string]any{"count": 2}; !maps.Equal(got, want) {
+		t.Errorf("Export(count) = %v, want %v", got, want)
+	}
+}
+
+// TestFields_OmitNil: OmitNil emits the pointed-to value and omits a nil one.
+func TestFields_OmitNil(t *testing.T) {
+	type row struct{ Share *float64 }
+	fs := Fields[row]{OmitNil("share", func(r row) *float64 { return r.Share })}
+	if got := fs.Export(row{}, []string{"share"}); len(got) != 0 {
+		t.Errorf("Export(nil) = %v, want empty", got)
+	}
+	v := 0.5
+	got := fs.Export(row{Share: &v}, []string{"share"})
+	if want := map[string]any{"share": 0.5}; !maps.Equal(got, want) {
+		t.Errorf("Export(share) = %v, want %v", got, want)
 	}
 }

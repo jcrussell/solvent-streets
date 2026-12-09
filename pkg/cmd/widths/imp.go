@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
-	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/featattr/attrimport"
 	"github.com/jcrussell/solvent-streets/internal/hint"
@@ -23,9 +22,8 @@ import (
 )
 
 type ImportOptions struct {
-	IO          *iostreams.IOStreams
-	CurrentCity func() (*config.CityConfig, error)
-	CityDB      func() (db.Store, error)
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
 	runFlags
 
 	DryRun   bool
@@ -63,32 +61,25 @@ type importRow struct {
 
 var _ cmdutil.RowExporter = importRow{}
 
-var importFields = []string{"city", "run", "result", "run_status", "value_count", "left_out_count", "source", "observed_date"}
-
 func (r importRow) ExportData(fields []string) map[string]any {
-	// A value that does not apply is left out (docs/architecture.md, JSON
-	// conventions).
-	all := map[string]any{"city": r.City, "run": r.Run, "result": r.Result}
-	if r.RunStatus != "" {
-		all["run_status"] = r.RunStatus
-	}
-	if r.Result != importPassedOver {
-		all["value_count"], all["left_out_count"] = r.ValueCount, r.LeftOutCount
-		if r.Source != "" {
-			all["source"] = r.Source
-		}
-		if r.ObservedDate != "" {
-			all["observed_date"] = r.ObservedDate
-		}
-	}
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		if v, ok := all[f]; ok {
-			out[f] = v
-		}
-	}
-	return out
+	return importFields.Export(r, fields)
 }
+
+// importFields: a value that does not apply is left out (docs/architecture.md,
+// JSON conventions).
+var importFields = cmdutil.Fields[importRow]{
+	cmdutil.Always("city", func(r importRow) any { return r.City }),
+	cmdutil.Always("run", func(r importRow) any { return r.Run }),
+	cmdutil.Always("result", func(r importRow) any { return r.Result }),
+	cmdutil.OmitZero("run_status", func(r importRow) string { return r.RunStatus }),
+	{Name: "value_count", Get: func(r importRow) (any, bool) { return r.ValueCount, r.measured() }},
+	{Name: "left_out_count", Get: func(r importRow) (any, bool) { return r.LeftOutCount, r.measured() }},
+	{Name: "source", Get: func(r importRow) (any, bool) { return r.Source, r.measured() && r.Source != "" }},
+	{Name: "observed_date", Get: func(r importRow) (any, bool) { return r.ObservedDate, r.measured() && r.ObservedDate != "" }},
+}
+
+// measured is whether the run has widths of the city: not passed over.
+func (r importRow) measured() bool { return r.Result != importPassedOver }
 
 func NewCmdImport(f *cmdutil.Factory, runF func(context.Context, *ImportOptions) error) *cobra.Command {
 	opts := &ImportOptions{IO: f.IOStreams}
@@ -125,7 +116,7 @@ was stored make the city's computes stale: run 'pvmt all compute' after.`,
 			}
 			return cmdutil.ForEachCityRows(cmd.Context(), f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]importRow) error {
 				cityOpts := *opts
-				cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+				cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 				if runF != nil {
 					return runF(ctx, &cityOpts)
 				}
@@ -135,7 +126,7 @@ was stored make the city's computes stale: run 'pvmt all compute' after.`,
 	}
 	opts.add(cmd, f)
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Check the widths and report what would be stored without storing it")
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, importFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, importFields.Names())
 	return cmd
 }
 
@@ -189,7 +180,7 @@ func storeWidths(ctx context.Context, opts *ImportOptions, city *config.CityConf
 	}
 	store, err := opts.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	widths, blanked, err := reviewedWidths(layout, row)
 	if err != nil {

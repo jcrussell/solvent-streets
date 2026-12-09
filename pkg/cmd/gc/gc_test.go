@@ -512,7 +512,7 @@ func TestRunGC_JSON(t *testing.T) {
 	}
 	for _, dryRun := range []bool{true, false} {
 		ios, _, stdout, _ := iostreams.Test()
-		rec := &rowRecorder{fields: gcFields}
+		rec := &rowRecorder{fields: gcFields.Names()}
 		opts := &Options{
 			IO:            ios,
 			RootDB:        rootDBFunc(root),
@@ -564,7 +564,7 @@ func TestRunGC_JSONSweepFailsPartway(t *testing.T) {
 		},
 	}
 	ios, _, _, _ := iostreams.Test()
-	rec := &rowRecorder{fields: gcFields}
+	rec := &rowRecorder{fields: gcFields.Names()}
 	opts := &Options{IO: ios, RootDB: rootDBFunc(root), ResolveCities: resolveCitiesFunc(cities), Yes: true, Exporter: rec}
 	if err := runGC(context.Background(), opts); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the sweep failure", err)

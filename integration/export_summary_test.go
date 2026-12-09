@@ -38,7 +38,7 @@ func TestExportForecast_SummaryGolden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildScenariosData: %v", err)
 	}
-	forecasts, err := export.BuildForecastsForCity(ctx, entry, &fc, export.ConvertCostTiers(&fc))
+	forecasts, err := export.BuildForecastsForCity(ctx, entry, &fc)
 	if err != nil {
 		t.Fatalf("BuildForecastsForCity: %v", err)
 	}

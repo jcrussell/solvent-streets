@@ -40,7 +40,7 @@ func TestList(t *testing.T) {
 	if out := fx.stdout.String(); !strings.Contains(out, "test-city  roads width  3 values, 2 on stored features, 1 with represents  observed 2023-04-01 to 2024-05-15") {
 		t.Errorf("list: %q", out)
 	}
-	if err := fx.run("list", "--json", strings.Join(listFields, ",")); err != nil {
+	if err := fx.run("list", "--json", strings.Join(listFields.Names(), ",")); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any

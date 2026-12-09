@@ -3,7 +3,6 @@ package snapshots
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/hint"
@@ -35,15 +34,19 @@ type deletedRow struct {
 
 var _ cmdutil.RowExporter = deletedRow{}
 
-var deletedFields = append(slices.Clone(snapshotFields), "deleted")
-
 func (r deletedRow) ExportData(fields []string) map[string]any {
-	out := r.snapshotRow.ExportData(fields)
-	if slices.Contains(fields, "deleted") {
-		out["deleted"] = r.Deleted
-	}
-	return out
+	return deletedFields.Export(r, fields)
 }
+
+// deletedFields is snapshotFields, read from the row's snapshotRow, then
+// "deleted".
+var deletedFields = func() cmdutil.Fields[deletedRow] {
+	fs := make(cmdutil.Fields[deletedRow], 0, len(snapshotFields)+1)
+	for _, f := range snapshotFields {
+		fs = append(fs, cmdutil.Field[deletedRow]{Name: f.Name, Get: func(r deletedRow) (any, bool) { return f.Get(r.snapshotRow) }})
+	}
+	return append(fs, cmdutil.Always("deleted", func(r deletedRow) any { return r.Deleted }))
+}()
 
 func NewCmdDelete(f *cmdutil.Factory, runF func(context.Context, *DeleteOptions) error) *cobra.Command {
 	opts := &DeleteOptions{
@@ -96,7 +99,7 @@ snapshot, so deleting that one rolls every city back to the one before.
 
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Report what would be deleted without deleting or prompting")
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, deletedFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, deletedFields.Names())
 
 	return cmd
 }
@@ -104,7 +107,7 @@ snapshot, so deleting that one rolls every city back to the one before.
 func runDelete(ctx context.Context, opts *DeleteOptions) error {
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 
 	// Look it up first, so the prompt can say what goes and a "no" leaves

@@ -7,12 +7,10 @@ import (
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/coherence"
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	exportpkg "github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/server"
-	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/internal/warn"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -21,15 +19,10 @@ import (
 )
 
 type Options struct {
-	IO     *iostreams.IOStreams
-	RootDB func() (*db.RootStore, error)
-	Config func() (*config.Config, error)
-	Cities func() ([]config.CityConfig, error)
-	// UnitSystem is the display unit system the site opens in: --units, else
-	// the config's (cmdutil.Factory.UnitSystem).
-	UnitSystem func() units.System
-	Host       string
-	Port       int
+	IO *iostreams.IOStreams
+	cmdutil.Site
+	Host string
+	Port int
 	// Snapshot is --snapshot: the snapshot to serve; "" serves each city's
 	// newest.
 	Snapshot  string
@@ -42,12 +35,9 @@ type Options struct {
 
 func NewCmdServe(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
-		IO:         f.IOStreams,
-		RootDB:     f.RootDB,
-		Config:     f.Config,
-		Cities:     func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
-		UnitSystem: f.UnitSystem,
-		Assets:     exportpkg.EmbeddedAssets,
+		IO:     f.IOStreams,
+		Site:   f.Site(),
+		Assets: exportpkg.EmbeddedAssets,
 	}
 
 	cmd := &cobra.Command{
@@ -80,8 +70,7 @@ boundary stored, serve refuses to start and names the command to run.`,
 
 	cmd.Flags().StringVar(&opts.Host, "host", "127.0.0.1", "Host interface to bind")
 	cmd.Flags().IntVar(&opts.Port, "port", 8080, "Port to listen on")
-	cmd.Flags().StringVar(&opts.Snapshot, "snapshot", "", "Publish the snapshot with this name instead of each city's newest (pvmt snapshots list)")
-	_ = cmd.RegisterFlagCompletionFunc("snapshot", cmdutil.SnapshotNameCompletion(f, -1))
+	cmdutil.AddSnapshotFlag(cmd, f, &opts.Snapshot, "Publish the snapshot with this name instead of each city's newest (pvmt snapshots list)")
 	cmd.Flags().StringVar(&opts.ReadyFile, "ready-file", "",
 		"Write the listening URL to this file once the listener is bound (for orchestration)")
 
@@ -96,12 +85,7 @@ func (opts *Options) Validate() error {
 	if opts.Port < 1 || opts.Port > 65535 {
 		return cmdutil.FlagErrorf("--port %d is out of range (1-65535)", opts.Port)
 	}
-	if opts.Snapshot != "" {
-		if err := db.CheckSnapshotName(opts.Snapshot); err != nil {
-			return cmdutil.FlagErrorf("--snapshot: %v", err)
-		}
-	}
-	return nil
+	return cmdutil.CheckSnapshotFlag(opts.Snapshot)
 }
 
 func runServe(ctx context.Context, opts *Options) error {
@@ -125,12 +109,7 @@ func runServe(ctx context.Context, opts *Options) error {
 		return fmt.Errorf("database: %w", err)
 	}
 
-	cities, err := opts.Cities()
-	if err != nil {
-		return fmt.Errorf("cities: %w", err)
-	}
-
-	entries, err := exportpkg.BuildCityEntries(ctx, rootDB, cfg, cities)
+	_, entries, err := opts.Site.Load(ctx, opts.Snapshot)
 	if err != nil {
 		return err
 	}
@@ -208,18 +187,11 @@ func pinEntries(ctx context.Context, entries []exportpkg.CityEntry, errOut io.Wr
 // compute is returned unpinned with noData, the hinted reason, for the caller
 // to warn about or refuse with.
 func pinEntry(ctx context.Context, entry exportpkg.CityEntry, errOut io.Writer) (pinned exportpkg.CityEntry, noData, err error) {
-	// The latest compute first, so that a compute committing between the
-	// two reads cannot leave the snapshot newer than it.
-	latest, err := entry.Store.LatestCompute(ctx, entry.Config.CityHash(&entry.City))
+	entry, err = readViews(ctx, entry)
 	if err != nil {
-		return entry, nil, fmt.Errorf("latest compute for %s: %w", entry.City.Name, err)
+		return entry, nil, err
 	}
-	entry.Latest = latest // ?snapshot=latest
-	snaps, err := entry.Store.ListSnapshots(ctx)
-	if err != nil {
-		return entry, nil, fmt.Errorf("list snapshots for %s: %w", entry.City.Name, err)
-	}
-	entry.Snapshots = append([]db.SnapshotCity{}, snaps...) // non-nil: read
+	latest, snaps := entry.Latest, entry.Snapshots
 	if err := warnStaleLatest(ctx, entry, errOut); err != nil {
 		return entry, nil, err
 	}
@@ -250,6 +222,23 @@ func pinEntry(ctx context.Context, entry exportpkg.CityEntry, errOut io.Writer) 
 	return entry, noData, nil
 }
 
+// readViews reads entry's latest compute (?snapshot=latest) and snapshot list
+// (the picker) into it. The latest compute is read first, so that a compute
+// committing between the two reads cannot leave the snapshot newer than it.
+func readViews(ctx context.Context, entry exportpkg.CityEntry) (exportpkg.CityEntry, error) {
+	latest, err := entry.Store.LatestCompute(ctx, entry.Config.CityHash(&entry.City))
+	if err != nil {
+		return entry, fmt.Errorf("latest compute for %s: %w", entry.City.Name, err)
+	}
+	snaps, err := entry.Store.ListSnapshots(ctx)
+	if err != nil {
+		return entry, fmt.Errorf("list snapshots for %s: %w", entry.City.Name, err)
+	}
+	entry.Latest = latest
+	entry.Snapshots = append([]db.SnapshotCity{}, snaps...) // non-nil: read
+	return entry, nil
+}
+
 // noCity says that no configured city has what ("boundary stored").
 func noCity(entries []exportpkg.CityEntry, what string) string {
 	if len(entries) == 1 {
@@ -264,16 +253,11 @@ func noCity(entries []exportpkg.CityEntry, what string) string {
 // picker), read before the pin.
 func pinNamed(ctx context.Context, entries []exportpkg.CityEntry, name string, errOut io.Writer) error {
 	for i, entry := range entries {
-		latest, err := entry.Store.LatestCompute(ctx, entry.Config.CityHash(&entry.City))
+		read, err := readViews(ctx, entry)
 		if err != nil {
-			return fmt.Errorf("latest compute for %s: %w", entry.City.Name, err)
+			return err
 		}
-		snaps, err := entry.Store.ListSnapshots(ctx)
-		if err != nil {
-			return fmt.Errorf("list snapshots for %s: %w", entry.City.Name, err)
-		}
-		entries[i].Latest = latest
-		entries[i].Snapshots = append([]db.SnapshotCity{}, snaps...) // non-nil: read
+		entries[i] = read
 	}
 	if err := exportpkg.PinSnapshot(ctx, entries, name, false, io.Discard); err != nil {
 		return err

@@ -271,7 +271,7 @@ func TestScenariosJSON_Contract(t *testing.T) {
 // Financials headline and the cross-city leaderboard.
 func TestForecastJSON_Contract(t *testing.T) {
 	fc := exporttest.ForecastConfig()
-	got, err := BuildForecastsForCity(context.Background(), fixtureEntry(t), &fc, ConvertCostTiers(&fc))
+	got, err := BuildForecastsForCity(context.Background(), fixtureEntry(t), &fc)
 	if err != nil {
 		t.Fatalf("BuildForecastsForCity: %v", err)
 	}

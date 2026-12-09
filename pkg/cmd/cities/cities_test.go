@@ -130,11 +130,11 @@ func TestCityRow_ExportData_AllFieldsPopulated(t *testing.T) {
 		LastIngestAt:  "2026-04-18T00:00:00Z",
 		LastComputeAt: "2026-04-18T01:00:00Z",
 	}
-	out := r.ExportData(citiesFields)
-	if len(out) != len(citiesFields) {
-		t.Fatalf("want %d keys, got %d: %v", len(citiesFields), len(out), out)
+	out := r.ExportData(citiesFields.Names())
+	if len(out) != len(citiesFields.Names()) {
+		t.Fatalf("want %d keys, got %d: %v", len(citiesFields.Names()), len(out), out)
 	}
-	for _, f := range citiesFields {
+	for _, f := range citiesFields.Names() {
 		if _, ok := out[f]; !ok {
 			t.Errorf("missing field %q", f)
 		}
@@ -146,11 +146,11 @@ func TestCityRow_ExportData_AllFieldsPopulated(t *testing.T) {
 // rather than emitted as 0.
 func TestCityRow_ExportData_TotalPavedNeedsACompute(t *testing.T) {
 	r := cityRow{Slug: "austin-tx", Name: "Austin, TX", FeatureCounts: map[string]int{"roads": 42}}
-	if v, ok := r.ExportData(citiesFields)["total_paved"]; ok {
+	if v, ok := r.ExportData(citiesFields.Names())["total_paved"]; ok {
 		t.Errorf("total_paved = %v for a city never computed, want it omitted", v)
 	}
 	r.LastComputeAt = "2026-04-18T01:00:00Z"
-	if v, ok := r.ExportData(citiesFields)["total_paved"]; !ok || v != 0.0 {
+	if v, ok := r.ExportData(citiesFields.Names())["total_paved"]; !ok || v != 0.0 {
 		t.Errorf("total_paved = %v, %v for a computed city, want 0", v, ok)
 	}
 }

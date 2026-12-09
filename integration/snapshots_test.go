@@ -15,6 +15,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	exportpkg "github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/internal/services"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/all"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/export"
@@ -89,7 +90,7 @@ func TestSnapshots_LatestComputeSwapsOnlyItsPart(t *testing.T) {
 	if err := store.UpsertFeatures(ctx, resource.FacilityType("fire"), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	err := servicescmd.RunComputeForCity(ctx, f, servicescmd.DefaultService, nil, nil)
+	err := servicescmd.RunComputeForCity(ctx, f, services.DefaultService, nil, nil)
 	if !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("services compute with no stations = %v, want ErrNoResults", err)
 	}

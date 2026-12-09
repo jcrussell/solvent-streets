@@ -173,6 +173,10 @@ func FormatTimestamp(raw string, isTTY bool) string {
 	return raw
 }
 
+// Timestamp renders t as pvmt prints every stored time: RFC 3339 in UTC, the
+// form FormatTimestamp and the --json fields expect.
+func Timestamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
 // isTerminal reports whether f is an interactive terminal. It asks the
 // terminal driver (an ioctl) rather than checking for a character device:
 // /dev/null is one too, so a device check would make

@@ -75,7 +75,7 @@ configured city.
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Report what would be deleted without deleting or prompting")
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	_ = cmd.MarkFlagRequired("keep")
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, deletedFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, deletedFields.Names())
 
 	return cmd
 }
@@ -83,7 +83,7 @@ configured city.
 func runPrune(ctx context.Context, opts *PruneOptions) error {
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	// Newest first: everything past the keep window goes. Discovery comes
 	// first, so the prompt can quote the total and a "no" writes nothing.

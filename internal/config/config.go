@@ -333,6 +333,24 @@ var forecastInputNames = map[string]string{
 	forecast.FieldBudget: "current_budget",
 }
 
+// ForecastCostTiers is fc's cost tiers as the forecast takes them; nil when
+// none are configured (the forecast's defaults apply).
+func (fc *ForecastConfig) ForecastCostTiers() []forecast.CostTier {
+	var tiers []forecast.CostTier
+	for _, t := range fc.CostTiers {
+		tiers = append(tiers, forecast.CostTier{MinPCI: t.MinPCI, MaxPCI: t.MaxPCI, CostPerSqM: t.CostPerSqM, Label: t.Label})
+	}
+	return tiers
+}
+
+// Params is the forecast's parameters under fc for one resource's own
+// forecast, priced at that resource's rates (forecast.NewParamsForResource);
+// an empty resourceType prices at the road tiers, for cohorts that carry
+// their own cost scale.
+func (fc *ForecastConfig) Params(resourceType string) *forecast.Params {
+	return forecast.NewParamsForResource(resourceType, fc.GrowthRate, fc.ForecastCostTiers(), fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
+}
+
 // Validate rejects forecast settings outside the bounds the forecast package
 // states (forecast.Inputs.Validate), naming the TOML key. Zero is allowed for
 // the fields where it means "use the default" (initial_pci, decay_rate, horizon_years,

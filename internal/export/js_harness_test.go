@@ -243,7 +243,7 @@ func writeJSFixtureTree(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatalf("build meta: %v", err)
 	}
-	forecasts, err := BuildForecastsForCity(ctx, entry, &fc, ConvertCostTiers(&fc))
+	forecasts, err := BuildForecastsForCity(ctx, entry, &fc)
 	if err != nil {
 		t.Fatalf("build forecasts: %v", err)
 	}

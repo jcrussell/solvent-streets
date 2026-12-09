@@ -163,6 +163,9 @@ func ForMetric(key string) (Spec, bool) {
 // is the record. Readers of the times list subject "" and never see these.
 const SubjectUnreachable = "unreachable"
 
+// DefaultService is the service `pvmt services` acts on without --service.
+const DefaultService = "fire"
+
 // Registry holds every known service. Fire is the only shipped service; the
 // values follow NFPA 1710 (career fire departments): 80 s turnout for fire
 // and special operations, 240 s travel for the first-arriving engine. The

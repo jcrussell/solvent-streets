@@ -57,7 +57,7 @@ func TestCostMultiplier_ExportScalesDollarsOnly(t *testing.T) {
 		entry := fixtureEntry(t)
 		fc := exporttest.ForecastConfig()
 		fc.CostMultiplier = multiplier
-		got, err := BuildForecastsForCity(context.Background(), entry, &fc, ConvertCostTiers(&fc))
+		got, err := BuildForecastsForCity(context.Background(), entry, &fc)
 		if err != nil {
 			t.Fatalf("BuildForecastsForCity(multiplier=%v): %v", multiplier, err)
 		}

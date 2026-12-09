@@ -32,10 +32,8 @@ import (
 )
 
 type Options struct {
-	IO             *iostreams.IOStreams
-	CityDB         func() (db.Store, error)
-	Config         func() (*config.Config, error)
-	CurrentCity    func() (*config.CityConfig, error)
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
 	UnitSystem     func() units.System
 	ResourceType   resource.Source
 	MaintainedOnly bool
@@ -73,30 +71,17 @@ type computeRow struct {
 var _ cmdutil.RowExporter = computeRow{}
 
 func (r computeRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "city":
-			out[f] = r.City
-		case "resource_type":
-			out[f] = r.ResourceType
-		case "scope":
-			out[f] = r.Scope
-		case "feature_count":
-			out[f] = r.FeatureCount
-		case "area":
-			out[f] = r.Area
-		case "parking_spaces":
-			if r.ParkingSpaces != 0 {
-				out[f] = r.ParkingSpaces
-			}
-		case "run_id":
-			if r.RunID != 0 {
-				out[f] = r.RunID
-			}
-		}
-	}
-	return out
+	return computeFields.Export(r, fields)
+}
+
+var computeFields = cmdutil.Fields[computeRow]{
+	cmdutil.Always("city", func(r computeRow) any { return r.City }),
+	cmdutil.Always("resource_type", func(r computeRow) any { return r.ResourceType }),
+	cmdutil.Always("scope", func(r computeRow) any { return r.Scope }),
+	cmdutil.Always("feature_count", func(r computeRow) any { return r.FeatureCount }),
+	cmdutil.Always("area", func(r computeRow) any { return r.Area }),
+	cmdutil.OmitZero("parking_spaces", func(r computeRow) int { return r.ParkingSpaces }),
+	cmdutil.OmitZero("run_id", func(r computeRow) int64 { return r.RunID }),
 }
 
 // Short is the one-line help of the coverage compute subcommand of a
@@ -134,14 +119,10 @@ func Example(group, noun string) string {
   pvmt --city oakland-ca %s compute`, noun, group, group, group)
 }
 
-var computeFields = []string{"city", "resource_type", "scope", "feature_count", "area", "parking_spaces", "run_id"}
-
 func NewCmdCompute(f *cmdutil.Factory, rt resource.Source, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
 		IO:           f.IOStreams,
-		CityDB:       f.CityDB,
-		Config:       f.Config,
-		CurrentCity:  f.CurrentCity,
+		CityScope:    f.CityScope(),
 		UnitSystem:   f.UnitSystem,
 		ResourceType: rt,
 	}
@@ -162,7 +143,7 @@ func NewCmdCompute(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 	}
 
 	cmd.Flags().BoolVar(&opts.MaintainedOnly, "maintained-only", false, "Print only the city-maintained results (--json still includes every jurisdiction)")
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, computeFields.Names())
 
 	return cmd
 }
@@ -188,9 +169,7 @@ func RunResourceForCity(ctx context.Context, f *cmdutil.Factory, rt resource.Sou
 	}
 	opts := &Options{
 		IO:           f.IOStreams,
-		CityDB:       f.CityDB,
-		Config:       f.Config,
-		CurrentCity:  f.CurrentCity,
+		CityScope:    f.CityScope(),
 		UnitSystem:   f.UnitSystem,
 		ResourceType: rt,
 		Prebuilt:     geometry,
@@ -202,7 +181,7 @@ func RunResourceForCity(ctx context.Context, f *cmdutil.Factory, rt resource.Sou
 func runComputeAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options) error {
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]computeRow) error {
 		cityOpts := *opts
-		cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 		return runCompute(ctx, &cityOpts)
 	})
 }
@@ -280,17 +259,9 @@ type computer struct {
 }
 
 func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.PhaseNotifier, opts *Options) error {
-	cfg, err := opts.Config()
+	cfg, city, store, err := opts.Load()
 	if err != nil {
 		return err
-	}
-	city, err := opts.CurrentCity()
-	if err != nil {
-		return err
-	}
-	store, err := opts.CityDB()
-	if err != nil {
-		return fmt.Errorf("database: %w", err)
 	}
 
 	producer := string(opts.ResourceType.Type())

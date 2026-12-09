@@ -3,9 +3,7 @@ package attributes
 import (
 	"context"
 	"fmt"
-	"time"
 
-	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/featattr/attrimport"
@@ -16,10 +14,9 @@ import (
 )
 
 type ListOptions struct {
-	IO          *iostreams.IOStreams
-	CurrentCity func() (*config.CityConfig, error)
-	CityDB      func() (db.Store, error)
-	Exporter    cmdutil.Exporter
+	IO *iostreams.IOStreams
+	cmdutil.CityScope
+	Exporter cmdutil.Exporter
 
 	rows *[]listRow // the --json accumulator; nil for text
 }
@@ -45,21 +42,20 @@ type listRow struct {
 
 var _ cmdutil.RowExporter = listRow{}
 
-var listFields = []string{"city", "resource_type", "attribute", "value_count", "matched_count", "represents_count", "first_observed_date", "last_observed_date", "imported_at"}
-
 func (r listRow) ExportData(fields []string) map[string]any {
-	all := map[string]any{
-		"city": r.City, "resource_type": r.ResourceType, "attribute": r.Attribute,
-		"value_count": r.ValueCount, "matched_count": r.MatchedCount, "represents_count": r.RepresentsCount,
-		"first_observed_date": r.FirstObservedDate, "last_observed_date": r.LastObservedDate, "imported_at": r.ImportedAt,
-	}
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		if v, ok := all[f]; ok {
-			out[f] = v
-		}
-	}
-	return out
+	return listFields.Export(r, fields)
+}
+
+var listFields = cmdutil.Fields[listRow]{
+	cmdutil.Always("city", func(r listRow) any { return r.City }),
+	cmdutil.Always("resource_type", func(r listRow) any { return r.ResourceType }),
+	cmdutil.Always("attribute", func(r listRow) any { return r.Attribute }),
+	cmdutil.Always("value_count", func(r listRow) any { return r.ValueCount }),
+	cmdutil.Always("matched_count", func(r listRow) any { return r.MatchedCount }),
+	cmdutil.Always("represents_count", func(r listRow) any { return r.RepresentsCount }),
+	cmdutil.Always("first_observed_date", func(r listRow) any { return r.FirstObservedDate }),
+	cmdutil.Always("last_observed_date", func(r listRow) any { return r.LastObservedDate }),
+	cmdutil.Always("imported_at", func(r listRow) any { return r.ImportedAt }),
 }
 
 func NewCmdList(f *cmdutil.Factory, runF func(context.Context, *ListOptions) error) *cobra.Command {
@@ -81,7 +77,7 @@ again and the id changed) stays stored and is not used.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmdutil.ForEachCityRows(cmd.Context(), f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]listRow) error {
 				cityOpts := *opts
-				cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+				cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 				if runF != nil {
 					return runF(ctx, &cityOpts)
 				}
@@ -89,7 +85,7 @@ again and the id changed) stays stored and is not used.`,
 			})
 		},
 	}
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, listFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, listFields.Names())
 	return cmd
 }
 
@@ -101,7 +97,7 @@ func runList(ctx context.Context, opts *ListOptions) error {
 	}
 	store, err := opts.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	rows, err := cityRows(ctx, store, city.Slug())
 	if err != nil {
@@ -174,6 +170,6 @@ func summarize(city, resourceType, key string, values []db.FeatureAttribute, sto
 		}
 	}
 	row.FirstObservedDate, row.LastObservedDate = first.UTC().Format(attrimport.DateLayout), last.UTC().Format(attrimport.DateLayout)
-	row.ImportedAt = imported.UTC().Format(time.RFC3339)
+	row.ImportedAt = iostreams.Timestamp(imported)
 	return row
 }

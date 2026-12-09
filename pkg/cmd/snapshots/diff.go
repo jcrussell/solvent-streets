@@ -80,57 +80,41 @@ type diffRow struct {
 
 var _ cmdutil.RowExporter = diffRow{}
 
-var diffFields = []string{
-	fieldCity, "status", "total_paved_a", "total_paved_b", "total_paved_delta", "total_paved_relative_change",
-	"hex_edge_m_a", "hex_edge_m_b", "hex_edge_changed", "boundary_changed", "config_hash_changed",
-	"compute_epoch_a", "compute_epoch_b", "measures",
-}
-
 func (r diffRow) ExportData(fields []string) map[string]any {
-	all := r.values()
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		if v, ok := all[f]; ok {
-			out[f] = v
-		}
-	}
-	return out
+	return diffFields.Export(r, fields)
 }
 
-// values is every --json field of the row that applies to it: a city in
-// only one snapshot has no comparison, and a side without a value omits it.
-func (r diffRow) values() map[string]any {
-	out := map[string]any{fieldCity: r.City, "status": r.Status}
-	put := func(f string, v *float64) {
-		if v != nil {
-			out[f] = *v
-		}
-	}
-	put("total_paved_a", r.Paved.A)
-	put("total_paved_b", r.Paved.B)
-	put("total_paved_delta", r.Paved.Delta)
-	put("total_paved_relative_change", r.Paved.RelativeChange)
-	if r.Status != statusAdded {
-		out["hex_edge_m_a"], out["compute_epoch_a"] = r.HexEdgeA, r.ComputeEpochA
-	}
-	if r.Status != statusRemoved {
-		out["hex_edge_m_b"], out["compute_epoch_b"] = r.HexEdgeB, r.ComputeEpochB
-	}
-	if r.Status == statusChanged || r.Status == statusUnchanged {
-		out["hex_edge_changed"] = r.HexEdgeChanged
-		out["boundary_changed"] = r.BoundaryChanged
-		out["config_hash_changed"] = r.ConfigHashChanged
-		out["measures"] = r.Measures
-	}
-	return out
+// diffFields is every --json field of a row; a city in only one snapshot has
+// no comparison, and a side without a value omits it.
+var diffFields = cmdutil.Fields[diffRow]{
+	cmdutil.Always(fieldCity, func(r diffRow) any { return r.City }),
+	cmdutil.Always("status", func(r diffRow) any { return r.Status }),
+	cmdutil.OmitNil("total_paved_a", func(r diffRow) *float64 { return r.Paved.A }),
+	cmdutil.OmitNil("total_paved_b", func(r diffRow) *float64 { return r.Paved.B }),
+	cmdutil.OmitNil("total_paved_delta", func(r diffRow) *float64 { return r.Paved.Delta }),
+	cmdutil.OmitNil("total_paved_relative_change", func(r diffRow) *float64 { return r.Paved.RelativeChange }),
+	{Name: "hex_edge_m_a", Get: func(r diffRow) (any, bool) { return r.HexEdgeA, r.hasA() }},
+	{Name: "hex_edge_m_b", Get: func(r diffRow) (any, bool) { return r.HexEdgeB, r.hasB() }},
+	{Name: "hex_edge_changed", Get: func(r diffRow) (any, bool) { return r.HexEdgeChanged, r.compared() }},
+	{Name: "boundary_changed", Get: func(r diffRow) (any, bool) { return r.BoundaryChanged, r.compared() }},
+	{Name: "config_hash_changed", Get: func(r diffRow) (any, bool) { return r.ConfigHashChanged, r.compared() }},
+	{Name: "compute_epoch_a", Get: func(r diffRow) (any, bool) { return r.ComputeEpochA, r.hasA() }},
+	{Name: "compute_epoch_b", Get: func(r diffRow) (any, bool) { return r.ComputeEpochB, r.hasB() }},
+	{Name: "measures", Get: func(r diffRow) (any, bool) { return r.Measures, r.compared() }},
 }
+
+// hasA and hasB are whether the city is in snapshot a and b; compared is
+// whether it is in both.
+func (r diffRow) hasA() bool     { return r.Status != statusAdded }
+func (r diffRow) hasB() bool     { return r.Status != statusRemoved }
+func (r diffRow) compared() bool { return r.Status == statusChanged || r.Status == statusUnchanged }
 
 func NewCmdDiff(f *cmdutil.Factory, runF func(context.Context, *DiffOptions) error) *cobra.Command {
 	opts := &DiffOptions{
 		IO:            f.IOStreams,
 		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
 		Config:        func() (*config.Config, error) { return f.Config() },
-		ResolveCities: func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
+		ResolveCities: f.Cities,
 		CityFlagSet:   cityFlagSet(f),
 		UnitSystem:    f.UnitSystem,
 	}
@@ -170,7 +154,7 @@ snapshots at different hex edges have no hexes in common.`,
 		},
 	}
 
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, diffFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, diffFields.Names())
 	return cmd
 }
 
@@ -181,7 +165,7 @@ func runDiff(ctx context.Context, opts *DiffOptions) error {
 	}
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	a, err := cmdutil.LookupSnapshot(ctx, root, opts.A)
 	if err != nil {

@@ -39,33 +39,17 @@ type cityRow struct {
 var _ cmdutil.RowExporter = cityRow{}
 
 func (r cityRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "slug":
-			out[f] = r.Slug
-		case "name":
-			out[f] = r.Name
-		case "feature_counts":
-			out[f] = r.FeatureCounts
-		case "total_paved":
-			if r.LastComputeAt != "" {
-				out[f] = r.TotalPaved
-			}
-		case "last_ingest_at":
-			if r.LastIngestAt != "" {
-				out[f] = r.LastIngestAt
-			}
-		case "last_compute_at":
-			if r.LastComputeAt != "" {
-				out[f] = r.LastComputeAt
-			}
-		}
-	}
-	return out
+	return citiesFields.Export(r, fields)
 }
 
-var citiesFields = []string{"slug", "name", "feature_counts", "total_paved", "last_ingest_at", "last_compute_at"}
+var citiesFields = cmdutil.Fields[cityRow]{
+	cmdutil.Always("slug", func(r cityRow) any { return r.Slug }),
+	cmdutil.Always("name", func(r cityRow) any { return r.Name }),
+	cmdutil.Always("feature_counts", func(r cityRow) any { return r.FeatureCounts }),
+	{Name: "total_paved", Get: func(r cityRow) (any, bool) { return r.TotalPaved, r.LastComputeAt != "" }},
+	cmdutil.OmitZero("last_ingest_at", func(r cityRow) string { return r.LastIngestAt }),
+	cmdutil.OmitZero("last_compute_at", func(r cityRow) string { return r.LastComputeAt }),
+}
 
 func NewCmdCities(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
@@ -94,7 +78,7 @@ func NewCmdCities(f *cmdutil.Factory, runF func(context.Context, *Options) error
 		},
 	}
 
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, citiesFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, citiesFields.Names())
 
 	return cmd
 }
@@ -104,7 +88,7 @@ func runCities(ctx context.Context, opts *Options) error {
 
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 
 	list, err := root.ListCities(ctx)
@@ -180,10 +164,10 @@ func buildCityRow(ctx context.Context, store db.Store, c db.City, ios *iostreams
 		row.TotalPaved = area
 	}
 	if !latestIngest.IsZero() {
-		row.LastIngestAt = latestIngest.UTC().Format(time.RFC3339)
+		row.LastIngestAt = iostreams.Timestamp(latestIngest)
 	}
 	if !latestCompute.IsZero() {
-		row.LastComputeAt = latestCompute.UTC().Format(time.RFC3339)
+		row.LastComputeAt = iostreams.Timestamp(latestCompute)
 	}
 	return row
 }

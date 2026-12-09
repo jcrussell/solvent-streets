@@ -45,35 +45,18 @@ type createRow struct {
 
 var _ cmdutil.RowExporter = createRow{}
 
-var createFields = []string{fieldCity, "status", "snapshot", "hex_edge_m", "reasons", "warnings", "hint"}
-
 func (r createRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case fieldCity:
-			out[f] = r.City
-		case "status":
-			out[f] = r.Status
-		case "snapshot":
-			if r.Snapshot != "" {
-				out[f] = r.Snapshot
-			}
-		case "hex_edge_m":
-			if r.HexEdgeM != 0 {
-				out[f] = r.HexEdgeM
-			}
-		case "reasons":
-			out[f] = nonNil(r.Reasons)
-		case "warnings":
-			out[f] = nonNil(r.Warnings)
-		case "hint":
-			if r.Hint != "" {
-				out[f] = r.Hint
-			}
-		}
-	}
-	return out
+	return createFields.Export(r, fields)
+}
+
+var createFields = cmdutil.Fields[createRow]{
+	cmdutil.Always(fieldCity, func(r createRow) any { return r.City }),
+	cmdutil.Always("status", func(r createRow) any { return r.Status }),
+	cmdutil.OmitZero("snapshot", func(r createRow) string { return r.Snapshot }),
+	cmdutil.OmitZero("hex_edge_m", func(r createRow) float64 { return r.HexEdgeM }),
+	cmdutil.Always("reasons", func(r createRow) any { return nonNil(r.Reasons) }),
+	cmdutil.Always("warnings", func(r createRow) any { return nonNil(r.Warnings) }),
+	cmdutil.OmitZero("hint", func(r createRow) string { return r.Hint }),
 }
 
 func nonNil(s []string) []string {
@@ -135,7 +118,7 @@ covers every configured city.`,
 		},
 	}
 
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, createFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, createFields.Names())
 	return cmd
 }
 
@@ -158,7 +141,7 @@ func runCreate(ctx context.Context, opts *CreateOptions) error {
 	}
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 
 	cities := make([]*createCity, len(cfg.Cities))

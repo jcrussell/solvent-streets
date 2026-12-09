@@ -24,13 +24,12 @@ import (
 )
 
 type Options struct {
-	IO     *iostreams.IOStreams
-	CityDB func() (db.Store, error)
-	// Config and CurrentCity resolve the city's snapshot key, so status can
-	// say when the city's snapshots were computed under other settings. Either
-	// may be nil (no config): status then reports what it can without it.
-	Config       func() (*config.Config, error)
-	CurrentCity  func() (*config.CityConfig, error)
+	IO *iostreams.IOStreams
+	// CityScope's Config and CurrentCity resolve the city's snapshot key, so
+	// status can say when the city's snapshots were computed under other
+	// settings. Either may be nil (no config): status then reports what it
+	// can without it.
+	cmdutil.CityScope
 	UnitSystem   func() units.System
 	ResourceType resource.Source // nil for global status
 	Exporter     cmdutil.Exporter
@@ -71,43 +70,25 @@ type statusRow struct {
 var _ cmdutil.RowExporter = statusRow{}
 
 func (r statusRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		if v, ok := r.field(f); ok {
-			out[f] = v
-		}
-	}
-	return out
+	return statusRowFields.Export(r, fields)
 }
 
-// field is one --json field's value; ok is false for a field that does not
-// apply to the row (omitted rather than emitted as "" or a 0 sentinel).
-func (r statusRow) field(f string) (any, bool) {
-	switch f {
-	case "city":
-		return r.City, r.City != ""
-	case "resource_type":
-		return r.ResourceType, r.ResourceType != ""
-	case fieldLayer:
-		return r.Layer, r.Layer != ""
-	case "feature_count":
-		return r.FeatureCount, true
-	case "last_ingest_at":
-		return r.LastIngestAt, r.LastIngestAt != ""
-	case "last_compute_at":
-		return r.LastComputeAt, r.LastComputeAt != ""
-	case "area":
-		// Area is a compute result: a computed 0 is a value, but a
-		// never-computed row has none.
-		return r.Area, r.LastComputeAt != ""
-	case "parking_spaces":
-		return r.ParkingSpaces, r.ParkingSpaces != 0
-	case "state":
-		return r.State, r.State != ""
-	case "stale_inputs":
-		return r.StaleInputs, len(r.StaleInputs) > 0
-	}
-	return nil, false
+// statusRowFields is every --json field of a statusRow; a field that does
+// not apply to the row is omitted rather than emitted as "" or a 0 sentinel.
+// A status lists the subset fieldsFor gives: resource_type or layer.
+var statusRowFields = cmdutil.Fields[statusRow]{
+	cmdutil.OmitZero("city", func(r statusRow) string { return r.City }),
+	cmdutil.OmitZero("resource_type", func(r statusRow) string { return r.ResourceType }),
+	cmdutil.OmitZero(fieldLayer, func(r statusRow) string { return r.Layer }),
+	cmdutil.Always("feature_count", func(r statusRow) any { return r.FeatureCount }),
+	cmdutil.OmitZero("last_ingest_at", func(r statusRow) string { return r.LastIngestAt }),
+	cmdutil.OmitZero("last_compute_at", func(r statusRow) string { return r.LastComputeAt }),
+	// Area is a compute result: a computed 0 is a value, but a
+	// never-computed row has none.
+	{Name: "area", Get: func(r statusRow) (any, bool) { return r.Area, r.LastComputeAt != "" }},
+	cmdutil.OmitZero("parking_spaces", func(r statusRow) int { return r.ParkingSpaces }),
+	cmdutil.OmitZero("state", func(r statusRow) string { return r.State }),
+	{Name: "stale_inputs", Get: func(r statusRow) (any, bool) { return r.StaleInputs, len(r.StaleInputs) > 0 }},
 }
 
 // Short is the one-line help of the status subcommand of a command group
@@ -157,7 +138,9 @@ func Example(group string, rt resource.Source) string {
 // fieldLayer is the --json field naming a row's stored input.
 const fieldLayer = "layer"
 
-var statusFields = []string{"city", "resource_type", "feature_count", "last_ingest_at", "last_compute_at", "area", "parking_spaces", "state", "stale_inputs"}
+// statusFields is the --json fields of a status over pavement or every
+// resource: no layer.
+var statusFields = slices.DeleteFunc(statusRowFields.Names(), func(f string) bool { return f == fieldLayer })
 
 // fieldsFor is the --json fields of a status over rt (nil: every
 // resource). Only pavement has a resource_type, an area and estimated
@@ -166,19 +149,15 @@ func fieldsFor(rt resource.Source) []string {
 	if rt == nil || paved(rt) {
 		return statusFields
 	}
-	out := slices.DeleteFunc(slices.Clone(statusFields), func(f string) bool {
-		return f == "area" || f == "parking_spaces"
+	return slices.DeleteFunc(statusRowFields.Names(), func(f string) bool {
+		return f == "resource_type" || f == "area" || f == "parking_spaces"
 	})
-	out[slices.Index(out, "resource_type")] = fieldLayer
-	return out
 }
 
 func NewCmdStatus(f *cmdutil.Factory, rt resource.Source, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
 		IO:           f.IOStreams,
-		CityDB:       f.CityDB,
-		Config:       f.Config,
-		CurrentCity:  f.CurrentCity,
+		CityScope:    f.CityScope(),
 		UnitSystem:   f.UnitSystem,
 		ResourceType: rt,
 	}
@@ -219,7 +198,7 @@ recompute. --json emits one row per city and resource.`
 		// The board shares some field names with the rows (city,
 		// feature_count, state); list each once.
 		fields = slices.Clone(statusFields)
-		for _, bf := range boardFields {
+		for _, bf := range boardFields.Names() {
 			if !slices.Contains(fields, bf) {
 				fields = append(fields, bf)
 			}
@@ -289,7 +268,7 @@ func runStatusAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options) 
 	}
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]statusRow) error {
 		cityOpts := *opts
-		cityOpts.CurrentCity, cityOpts.CityDB, cityOpts.rows = cf.CurrentCity, cf.CityDB, rows
+		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
 		return runStatus(ctx, &cityOpts)
 	})
 }
@@ -302,7 +281,7 @@ func runStatus(ctx context.Context, opts *Options) error {
 	}
 	store, err := opts.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 
 	var sources []resource.Source
@@ -379,11 +358,11 @@ func buildRows(ctx context.Context, ios *iostreams.IOStreams, store db.Store, so
 			row.Layer = rtVal.PublicName()
 		}
 		if info.LastIngestAt != nil {
-			row.LastIngestAt = info.LastIngestAt.UTC().Format(time.RFC3339)
+			row.LastIngestAt = iostreams.Timestamp(*info.LastIngestAt)
 		}
 		if tot, ok := totals[rtVal]; ok {
 			row.Area, row.ParkingSpaces = tot.Area, tot.Spaces
-			row.LastComputeAt = tot.ComputedAt.UTC().Format(time.RFC3339)
+			row.LastComputeAt = iostreams.Timestamp(tot.ComputedAt)
 		}
 		if st, ok := view.state(partOf(rtVal)); ok {
 			row.State, row.stateText = st.State, st.String()

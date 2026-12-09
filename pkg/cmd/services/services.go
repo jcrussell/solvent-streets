@@ -15,16 +15,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// DefaultService is the service `pvmt services` acts on without --service.
-const DefaultService = "fire"
-
 // NewCmdServices builds the `services` group. --service (default fire) is a
 // persistent flag; the facility Source the subcommands share is resolved
 // from it before each subcommand runs, so one group serves every registered
 // service without re-parsing flags through nested commands.
 func NewCmdServices(f *cmdutil.Factory) *cobra.Command {
-	fac := &resource.Facility{Service: DefaultService}
-	if spec, ok := services.Lookup(DefaultService); ok {
+	fac := &resource.Facility{Service: services.DefaultService}
+	if spec, ok := services.Lookup(services.DefaultService); ok {
 		fac.Selectors = spec.OSMSelector
 	}
 	var service string
@@ -53,7 +50,7 @@ hand-placed stations where OpenStreetMap coverage is poor.`,
 			return NewCmdCompute(f, &service, nil)
 		},
 	})
-	cmd.PersistentFlags().StringVar(&service, "service", DefaultService,
+	cmd.PersistentFlags().StringVar(&service, "service", services.DefaultService,
 		"Service to act on ("+strings.Join(services.Names(), "|")+")")
 	_ = cmd.RegisterFlagCompletionFunc("service", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return services.Names(), cobra.ShellCompDirectiveNoFileComp

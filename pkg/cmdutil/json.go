@@ -32,6 +32,70 @@ type RowExporter interface {
 	ExportData(fields []string) map[string]any
 }
 
+// Field is one --json field of row type R: its name and how to read it from
+// a row. Get's ok is false for a field that does not apply to the row, which
+// is then omitted rather than emitted as a zero sentinel.
+type Field[R any] struct {
+	Name string
+	Get  func(R) (v any, ok bool)
+}
+
+// Fields is a row type's --json contract in display order: Names is the
+// valid-field list AddJSONFlags takes and Export is the row's ExportData, so
+// the two cannot drift apart.
+type Fields[R any] []Field[R]
+
+// Always is a field present on every row.
+func Always[R any](name string, get func(R) any) Field[R] {
+	return Field[R]{name, func(r R) (any, bool) { return get(r), true }}
+}
+
+// OmitZero is a field omitted when its value is the zero value (0, "").
+func OmitZero[R any, V comparable](name string, get func(R) V) Field[R] {
+	return Field[R]{name, func(r R) (any, bool) {
+		v := get(r)
+		var zero V
+		return v, v != zero
+	}}
+}
+
+// OmitNil is a field read through a pointer: *p, or omitted when p is nil.
+func OmitNil[R, V any](name string, get func(R) *V) Field[R] {
+	return Field[R]{name, func(r R) (any, bool) {
+		if p := get(r); p != nil {
+			return *p, true
+		}
+		return nil, false
+	}}
+}
+
+// Names is the fields' names in order.
+func (fs Fields[R]) Names() []string {
+	out := make([]string, len(fs))
+	for i, f := range fs {
+		out[i] = f.Name
+	}
+	return out
+}
+
+// Export is r's requested fields (RowExporter.ExportData): unknown names and
+// fields that do not apply to r are left out.
+func (fs Fields[R]) Export(r R, fields []string) map[string]any {
+	out := make(map[string]any, len(fields))
+	for _, name := range fields {
+		for _, f := range fs {
+			if f.Name != name {
+				continue
+			}
+			if v, ok := f.Get(r); ok {
+				out[name] = v
+			}
+			break
+		}
+	}
+	return out
+}
+
 // WriteRows shapes rows into the []map[string]any form Exporter expects
 // and delegates to the exporter's Write. Factored out so the three
 // subcommands that call --json don't each repeat the same loop.

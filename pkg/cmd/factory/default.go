@@ -437,28 +437,38 @@ func lazyConfig(load func() (*config.Config, error)) func() (*config.Config, err
 	return sync.OnceValues(load)
 }
 
+// rootDBFactory opens the root database once. Its errors lead with
+// "database: ", so callers return them as they are.
 func rootDBFactory(f *cmdutil.Factory, path string) func() (*db.RootStore, error) {
 	return sync.OnceValues(func() (*db.RootStore, error) {
-		resolved := path
-		if resolved == "" {
-			p, err := f.Paths()
-			if err != nil {
-				return nil, err
-			}
-			if err := ensureDirs(f.IOStreams, p.Data); err != nil {
-				if errors.Is(err, fs.ErrPermission) {
-					return nil, hint.Withf(err, "check filesystem permissions on %s", p.Data)
-				}
-				return nil, err
-			}
-			resolved = filepath.Join(p.Data, db.FileName)
+		store, err := openRootDB(f, path)
+		if err != nil {
+			return nil, fmt.Errorf("database: %w", err)
 		}
-		store, err := db.Open(f.RequestContext(), resolved)
-		if err != nil && errors.Is(err, fs.ErrPermission) {
-			return nil, hint.Withf(err, "check filesystem permissions on %s", resolved)
-		}
-		return store, err
+		return store, nil
 	})
+}
+
+func openRootDB(f *cmdutil.Factory, path string) (*db.RootStore, error) {
+	resolved := path
+	if resolved == "" {
+		p, err := f.Paths()
+		if err != nil {
+			return nil, err
+		}
+		if err := ensureDirs(f.IOStreams, p.Data); err != nil {
+			if errors.Is(err, fs.ErrPermission) {
+				return nil, hint.Withf(err, "check filesystem permissions on %s", p.Data)
+			}
+			return nil, err
+		}
+		resolved = filepath.Join(p.Data, db.FileName)
+	}
+	store, err := db.Open(f.RequestContext(), resolved)
+	if err != nil && errors.Is(err, fs.ErrPermission) {
+		return nil, hint.Withf(err, "check filesystem permissions on %s", resolved)
+	}
+	return store, err
 }
 
 // rootDBWithClose wraps a lazy RootDB accessor with an "opened" tracker and a

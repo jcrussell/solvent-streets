@@ -158,7 +158,7 @@ func runImport(ctx context.Context, opts *ImportOptions) error {
 	}
 	store, err := opts.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	doc, err := importFile(ctx, store, city, def, opts.Path, opts.Source, observed, opts.DryRun)
 	if err != nil {

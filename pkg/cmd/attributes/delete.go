@@ -92,7 +92,7 @@ func runDelete(ctx context.Context, opts *DeleteOptions) error {
 	}
 	store, err := opts.CityDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	values, err := store.ListFeatureAttributes(ctx, def.Resource, def.Key)
 	if err != nil {

@@ -32,7 +32,7 @@ import (
 //   - Any other error: aggregated via errors.Join and surfaced, so the
 //     caller sees the full picture and `errors.Is` reaches each underlying
 //     error.
-//   - CityFlagSet → ResolveCities returns only the selected city and
+//   - CityFlagSet → Factory.Cities returns only the selected city and
 //     ForEachCity drives the callback once.
 //
 // Today this contract is enforced only by hand inspection (pkg/cmd/all has

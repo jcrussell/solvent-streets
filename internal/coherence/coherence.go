@@ -175,17 +175,13 @@ func partCommand(part string) string {
 		return "census compute"
 	case strings.HasPrefix(part, db.ServiceProducer("")):
 		svc := strings.TrimPrefix(part, db.ServiceProducer(""))
-		if svc == defaultService {
+		if svc == services.DefaultService {
 			return "services compute"
 		}
 		return "services --service " + svc + " compute"
 	}
 	return part + " compute"
 }
-
-// defaultService is the service `pvmt services` acts on without --service
-// (pkg/cmd/services.DefaultService, which this package cannot import).
-const defaultService = "fire"
 
 // optionalWarnings names the optional parts that are absent though their
 // inputs are stored, with the command that computes each.

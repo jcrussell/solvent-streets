@@ -58,7 +58,7 @@ type measureDoc struct {
 func NewCmdMeasure(f *cmdutil.Factory, runF func(context.Context, *MeasureOptions) error) *cobra.Command {
 	opts := &MeasureOptions{
 		IO:         f.IOStreams,
-		Cities:     func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
+		Cities:     f.Cities,
 		RootDB:     f.RootDB,
 		HttpClient: f.UncachedHttpClient,
 	}
@@ -158,7 +158,7 @@ func runMeasure(ctx context.Context, opts *MeasureOptions) error {
 	}
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	if err := os.MkdirAll(layout.RunDir(), 0o750); err != nil {
 		return err

@@ -40,7 +40,7 @@ func NewCmdGC(f *cmdutil.Factory, runF func(context.Context, *Options) error) *c
 		IO:            f.IOStreams,
 		Prompter:      f.Prompter,
 		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
-		ResolveCities: func() ([]config.CityConfig, error) { return cmdutil.ResolveCities(f) },
+		ResolveCities: f.Cities,
 		Config:        func() (*config.Config, error) { return f.Config() },
 	}
 
@@ -101,13 +101,10 @@ is cured by a successful full re-ingest, not by gc.
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	cmd.Flags().BoolVar(&opts.SweepDisabledSources, "sweep-disabled-sources", false,
 		"Also delete rows from a source that is switched off for the city (e.g. overpass=false)")
-	cmdutil.AddJSONFlags(cmd, &opts.Exporter, gcFields)
+	cmdutil.AddJSONFlags(cmd, &opts.Exporter, gcFields.Names())
 
 	return cmd
 }
-
-var gcFields = []string{"city", "stale_feature_count", "superseded_part_count", "orphan_run_count",
-	"orphan_city_metric_count", "orphan_hex_metric_count", "kept_feature_count", "deleted"}
 
 // gcRow is one city's --json row: what a scan found or a sweep deleted.
 type gcRow struct {
@@ -128,30 +125,18 @@ type gcRow struct {
 var _ cmdutil.RowExporter = gcRow{}
 
 func (r gcRow) ExportData(fields []string) map[string]any {
-	out := make(map[string]any, len(fields))
-	for _, f := range fields {
-		switch f {
-		case "city":
-			out[f] = r.City
-		case "stale_feature_count":
-			out[f] = r.Report.StaleFeatures
-		case "superseded_part_count":
-			out[f] = r.Report.SupersededParts
-		case "orphan_run_count":
-			out[f] = r.Report.OrphanRuns
-		case "orphan_city_metric_count":
-			out[f] = r.Report.OrphanRunResults.CityMetrics
-		case "orphan_hex_metric_count":
-			out[f] = r.Report.OrphanRunResults.HexMetrics
-		case "kept_feature_count":
-			if r.HoldsBack && !r.Deleted {
-				out[f] = r.Kept
-			}
-		case "deleted":
-			out[f] = r.Deleted
-		}
-	}
-	return out
+	return gcFields.Export(r, fields)
+}
+
+var gcFields = cmdutil.Fields[gcRow]{
+	cmdutil.Always("city", func(r gcRow) any { return r.City }),
+	cmdutil.Always("stale_feature_count", func(r gcRow) any { return r.Report.StaleFeatures }),
+	cmdutil.Always("superseded_part_count", func(r gcRow) any { return r.Report.SupersededParts }),
+	cmdutil.Always("orphan_run_count", func(r gcRow) any { return r.Report.OrphanRuns }),
+	cmdutil.Always("orphan_city_metric_count", func(r gcRow) any { return r.Report.OrphanRunResults.CityMetrics }),
+	cmdutil.Always("orphan_hex_metric_count", func(r gcRow) any { return r.Report.OrphanRunResults.HexMetrics }),
+	{Name: "kept_feature_count", Get: func(r gcRow) (any, bool) { return r.Kept, r.HoldsBack && !r.Deleted }},
+	cmdutil.Always("deleted", func(r gcRow) any { return r.Deleted }),
 }
 
 // keepSourcesFor returns the set of source_api values a city legitimately
@@ -247,7 +232,7 @@ func scanCities(ctx context.Context, opts *Options, root db.RootStorer,
 	var total int
 	var rows []gcRow
 	for _, city := range cities {
-		store, err := cmdutil.EnsureCityStore(ctx, root, city, cmdutil.ResolveConfigID(opts.Config, &city))
+		store, err := cmdutil.EnsureCityStore(ctx, root, opts.Config, &city)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -287,7 +272,7 @@ func runGC(ctx context.Context, opts *Options) error {
 	}
 	root, err := opts.RootDB()
 	if err != nil {
-		return fmt.Errorf("database: %w", err)
+		return err
 	}
 	multi := len(cities) > 1
 
@@ -341,7 +326,7 @@ func sweepCities(ctx context.Context, opts *Options, root db.RootStorer, cities 
 		return err
 	}
 	for _, city := range cities {
-		store, err := cmdutil.EnsureCityStore(ctx, root, city, cmdutil.ResolveConfigID(opts.Config, &city))
+		store, err := cmdutil.EnsureCityStore(ctx, root, opts.Config, &city)
 		if err != nil {
 			return failed(err)
 		}
