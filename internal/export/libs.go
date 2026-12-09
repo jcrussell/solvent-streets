@@ -25,8 +25,8 @@ type Lib struct {
 }
 
 const (
-	maplibreVersion = "4.1.2"
-	chartVersion    = "4.4.4"
+	maplibreVersion = "5.24.1"
+	chartVersion    = "4.6.3"
 )
 
 // libs are the pages' third-party libraries, in load order: a stylesheet
@@ -35,17 +35,17 @@ var libs = []Lib{
 	{
 		Pkg: "maplibre-gl", Version: maplibreVersion, Dist: "dist/maplibre-gl.css",
 		CDN: "https://unpkg.com/", Game: true,
-		Integrity: "sha384-m6tadjb5ohv1Fw3GJynIWn5c1scKfW7kxSXuDrhlq1gdXPn7I7UL0sSKDfCUErOb",
+		Integrity: "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
 	},
 	{
 		Pkg: "maplibre-gl", Version: maplibreVersion, Dist: "dist/maplibre-gl.js",
 		CDN: "https://unpkg.com/", Game: true,
-		Integrity: "sha384-q3AR0wM1VzQVRuZgwc2pyYPArgjMNrAXLctZcYa7rBd1y1O1UanRgDrlJN913Gt5",
+		Integrity: "sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL",
 	},
 	{
 		Pkg: "chart.js", Version: chartVersion, Dist: "dist/chart.umd.js",
 		CDN:       "https://cdn.jsdelivr.net/npm/",
-		Integrity: "sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t",
+		Integrity: "sha384-TX/f1lZ1ZdNiOfK82U+1WdqZ2ROz/gZ1YoyFc8Dpf0ufPTgbFQHjAG1Ef1U5hGGo",
 	},
 }
 

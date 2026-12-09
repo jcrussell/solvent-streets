@@ -1,4 +1,5 @@
 /// <reference types="maplibre-gl" />
+/// <reference types="geojson" />
 // Ambient declarations for the globals the pages provide to app.js / game.js
 // before those scripts run: the maplibre-gl and Chart.js bundles
 // (internal/export/libs.go), the Go WASM runtime from wasm_exec.js, and the
