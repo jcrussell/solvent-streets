@@ -41,8 +41,14 @@ import after an ingest, not before one; a compute warns of readings that
 match no road the city has now.
 
 Scripts that drive the CLI: `snapshots ls` and `snapshots rm` are gone; use
-`snapshots list` and `snapshots delete`. `PVMT_FORECAST_YEARS` is no longer
-read or warned about; set `PVMT_FORECAST_HORIZON_YEARS`.
+`snapshots list` and `snapshots delete`. `--city-only` on
+`pvmt <resource> compute` is gone; use `--maintained-only`.
+`PVMT_FORECAST_YEARS` is no longer read or warned about; set
+`PVMT_FORECAST_HORIZON_YEARS`.
+
+Scripts that read an exported site's files: in `meta.json`, an entry of
+`metrics` no longer carries `label`, `unit`, `format`, `group` or `order`;
+read them from the metric's entry in `hex-metrics.json`.
 
 ## v0.5.0
 
@@ -79,12 +85,13 @@ untouched; there is no in-place migration. Move it aside
 pvmt all ingest
 pvmt all compute
 pvmt snapshots create 2026-11
-pvmt cache prune --max-age=0 --max-size=0
 ```
 
 The ingest re-fetches every city, as long as its first ingest took. The
-v0.4.x HTTP cache is not reused (responses are now gzip-compressed); the
-`cache prune` above removes the old entries and keeps the new ones.
+v0.4.x HTTP cache is not reused (responses are now gzip-compressed), and
+`pvmt cache prune` leaves its files alone: delete the cache directory
+([Files and directories](configuration.md#files-and-directories)) before the
+ingest.
 
 Computes no longer publish: export and serve publish each city's newest
 *snapshot*, which only `pvmt snapshots create <name>` makes

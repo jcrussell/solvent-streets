@@ -33,10 +33,7 @@ A run measures cities one at a time and can be stopped and started again: a
 city that is done is skipped, and the imagery fetched is kept in one cache
 for every run. 'measure' reads the cities, 'status' says what became of
 each, 'review' draws streets to look at, and 'import' stores a run's widths
-in the database. Compute then uses them.
-
-'fit' and 'polygons' are for fitting the reader again; a run does not
-need them.`,
+in the database. Compute then uses them.`,
 		Example: `  # Measure every configured city that is not done, then store the widths
   pvmt widths measure
   pvmt widths status

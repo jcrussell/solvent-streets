@@ -237,7 +237,7 @@ func reviewedWidths(layout streetwidth.Layout, row streetwidth.CityRow) (widths 
 	}
 	if faults := file.Faults(row); len(faults) > 0 {
 		return nil, 0, hint.Withf(fmt.Errorf("held: %s", faults[0]),
-			"its width file was edited or only partly written: measure it again in a new run ('pvmt --city %s widths measure --run <name>'); 'pvmt widths status' checks the run", row.Slug)
+			"its width file does not hold the streets its row of the status table counts: measure it again in a new run ('pvmt --city %s widths measure --run <name>'); 'pvmt widths status' checks the run", row.Slug)
 	}
 	decided, err := streetwidth.ReadDecisions(layout)
 	if err != nil {

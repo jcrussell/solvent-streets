@@ -474,8 +474,9 @@ decisions are kept in the run (`review.csv`); a width file is what the
 reader read and is not edited.
 
 `pvmt widths import` holds a city, storing nothing of it, when a width
-outside 3.5 to 25 m has no decision; when its width file is not the one its
-row of the status table describes, edited or only partly written; or when
+outside 3.5 to 25 m has no decision; when its width file does not hold the
+streets its row of the status table counts (streets, streets read and
+streets harvested, none written twice); or when
 the file names a street that is no longer a stored road, because its roads
 were ingested again since its streets were drawn. A city held for either of
 the last two is measured again in a new run. A width decided

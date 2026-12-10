@@ -68,8 +68,10 @@ config only sets how old an entry its own runs accept
 run's status table and width files under `runs/`, and under `tiles/` the
 aerial imagery every run shares, about 100 MB for a sampled city and up to a
 gigabyte for one read in full. Imagery does not go through the HTTP cache
-and `pvmt cache prune` does not touch it. Deleting `tiles/` loses nothing
-but time: a later run fetches again what it needs. A run's directory is the
+and `pvmt cache prune` does not touch it. A later run fetches again what
+it needs of a deleted `tiles/`, but `pvmt widths review` draws a measured
+city's crops from the imagery kept there and does not fetch, so keep
+`tiles/` until a run's cities are reviewed. A run's directory is the
 record of what its stored widths were read from; keep it for as long as the
 widths are stored ([widths](widths.md#where-the-data-is)).
 
