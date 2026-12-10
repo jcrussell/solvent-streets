@@ -173,3 +173,25 @@ func TestHTTPTiles_BlackTileInTheCacheIsNoImagery(t *testing.T) {
 		t.Errorf("%d requests, want none", *requests)
 	}
 }
+
+// TestDecodeTile_RefusesAnImageLargerThanAnyExport: the size an image's
+// header claims is checked before it is decoded, so a small answer cannot
+// make the decoder allocate for more pixels than any export holds.
+func TestDecodeTile_RefusesAnImageLargerThanAnyExport(t *testing.T) {
+	encode := func(w, h int) []byte {
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, w, h)), nil); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	if _, err := decodeTile(encode(tileSize, MaxExportTilesHigh*tileSize)); err != nil {
+		t.Errorf("an image as tall as the tallest export: %v", err)
+	}
+	if img, err := decodeTile(encode(1, (MaxExportTilesHigh+1)*tileSize)); err == nil {
+		t.Errorf("decoded an image of %v, taller than any export", img.Bounds().Size())
+	}
+	if img, err := decodeTile(encode((MaxExportTilesWide+1)*tileSize, 1)); err == nil {
+		t.Errorf("decoded an image of %v, wider than any export", img.Bounds().Size())
+	}
+}

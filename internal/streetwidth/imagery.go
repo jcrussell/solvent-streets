@@ -248,7 +248,18 @@ func cachedTile(path string) (image.Image, error) {
 // tiles, as the service sent it or the cache keeps it. SharedTiles keeps
 // what it decodes to, so that a tile is decoded once for all the crops
 // near it.
+//
+// An image's header states its size and the decoder allocates for it before
+// reading a pixel, so one that claims more than the largest export a fetch
+// asks for is refused unread: a few bytes could otherwise claim gigabytes.
 func decodeTile(b []byte) (image.Image, error) {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	if maxW, maxH := MaxExportTilesWide*tileSize, MaxExportTilesHigh*tileSize; cfg.Width > maxW || cfg.Height > maxH {
+		return nil, fmt.Errorf("image of %d by %d pixels is larger than any export (%d by %d)", cfg.Width, cfg.Height, maxW, maxH)
+	}
 	img, _, err := image.Decode(bytes.NewReader(b))
 	return img, err
 }
