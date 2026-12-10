@@ -46,9 +46,11 @@ func newAssets(t *testing.T, files map[string][]byte) *export.Assets {
 // immutable-per-binary assets on every page load.
 func TestAssets_ServedAtSiteRoot(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	assets := testAssets(t)
+	assets := vendoredAssets(t)
 	h := New(nil, "127.0.0.1", 0, ios, assets).handler()
 
+	// Exact types: the server sends nosniff, so a browser drops a stylesheet
+	// served as a script.
 	wantType := map[string]string{
 		"pvmt.wasm":            "application/wasm",
 		"wasm_exec.js":         "application/javascript",

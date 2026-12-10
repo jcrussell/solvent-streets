@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"path"
 	"path/filepath"
-	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -312,10 +312,7 @@ const snapshotGoneMessage = "the snapshot this page was serving has been deleted
 // (serveJSONCached): the browser stops re-fetching them, the ~3.4 MB
 // pvmt.wasm above all, under the restart-after-changes invariant.
 func (s *Server) handleAsset(name string) http.HandlerFunc {
-	contentType := "application/javascript"
-	if strings.HasSuffix(name, ".wasm") {
-		contentType = "application/wasm"
-	}
+	contentType := assetContentType(name)
 	body := s.assets.Bytes(name)
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", contentType)
@@ -557,56 +554,8 @@ func (s *Server) serveCityFile(f export.CityFile) dataFileHandler {
 // eviction is intentional so the next request rebuilds both layers instead
 // of one rebuilding atop a cached panic in the other.
 func (s *Server) buildForecasts(entry export.CityEntry, snapshotID int64) ([]export.ForecastExport, error) {
-	key := fmt.Sprintf("%s:%d", entry.Slug, snapshotID)
-	var ft *forecastThunk
-	if v, ok := s.forecasts.Load(key); ok {
-		ft = v.(*forecastThunk) //nolint:forcetypeassert // type invariant: only this site Stores into s.forecasts
-	} else {
-		fresh := &forecastThunk{once: sync.OnceValues(func() ([]export.ForecastExport, error) {
-			fc := entry.Config.ResolvedForecast(&entry.City)
-			return export.BuildForecastsForCity(context.Background(), entry, &fc, fc.ForecastCostTiers())
-		})}
-		actual, _ := s.forecasts.LoadOrStore(key, fresh)
-		ft = actual.(*forecastThunk) //nolint:forcetypeassert // type invariant: only this site Stores into s.forecasts
-	}
-
-	// Match serveJSONCached's panic-evict semantics so a panicking forecast
-	// build doesn't permanently poison the city's forecast cache.
-	defer func() {
-		if r := recover(); r != nil {
-			s.forecasts.CompareAndDelete(key, ft)
-			panic(r)
-		}
-	}()
-	forecasts, err := ft.once()
-	if err != nil {
-		s.forecasts.CompareAndDelete(key, ft)
-		return nil, err
-	}
-	return forecasts, nil
-}
-
-func (s *Server) serveForecastJSON(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("forecast", entry.Slug, snapshotID), func() (any, error) {
-		forecasts, err := s.buildForecasts(entry, snapshotID)
-		if err != nil {
-			return nil, err
-		}
-		// Round for emission only, and on a copy — buildForecasts memoizes this
-		// slice and serveHexCostSummary derives from the same cached value, so
-		// rounding in place would both mutate shared state and feed the hex cost
-		// summary rounded input. Mirrors exportScenariosForCity.
-		return export.RoundForecastsForEmission(forecasts), nil
-	})
-}
-
-func (s *Server) serveHexCostSummary(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
-	s.serveJSONCached(w, cacheKey("hexcost", entry.Slug, snapshotID), func() (any, error) {
-		forecasts, err := s.buildForecasts(entry, snapshotID)
-		if err != nil {
-			return nil, err
-		}
-		return export.BuildHexCostSummary(forecasts), nil
+	return s.forecasts.get(fmt.Sprintf("%s:%d", entry.Slug, snapshotID), func() ([]export.ForecastExport, error) {
+		return export.CityForecasts(context.Background(), entry)
 	})
 }
 
