@@ -67,12 +67,19 @@ type LibTag struct {
 	Style     bool
 }
 
-func libFileNames() []string {
-	out := make([]string, len(libs))
-	for i, l := range libs {
-		out[i] = l.File()
+// LibLicensesFile is the site-root file with the license text of every
+// library in libs, which `make vendor` writes beside them: a binary and a
+// site that carry the libraries carry their licenses.
+const LibLicensesFile = "THIRD-PARTY-LICENSES.txt"
+
+// vendoredFileNames are the files `make vendor` writes, all embedded or none:
+// the libs in load order, then their licenses.
+func vendoredFileNames() []string {
+	out := make([]string, 0, len(libs)+1)
+	for _, l := range libs {
+		out = append(out, l.File())
 	}
-	return out
+	return append(out, LibLicensesFile)
 }
 
 // pageLibs is the tags for the libs a page loads: from the site root when

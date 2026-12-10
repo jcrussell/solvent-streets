@@ -32,10 +32,20 @@ wasm:
 # The pages' third-party libraries (internal/export/libs.go), copied from
 # node_modules so the binary serves them and a site loads without a CDN.
 # Without node_modules this warns and the binary falls back to the CDN copies.
+# Their license texts go with them in one file (export.LibLicensesFile), which
+# the site and the release archives carry: a section per package, headed by
+# its name.
 VENDOR_FILES := maplibre-gl/dist/maplibre-gl.js maplibre-gl/dist/maplibre-gl.css chart.js/dist/chart.umd.js
+VENDOR_LICENSES := maplibre-gl/LICENSE.txt chart.js/LICENSE.md
+VENDOR_LICENSES_OUT := internal/export/vendor/THIRD-PARTY-LICENSES.txt
 vendor:
 	@if [ -d node_modules/maplibre-gl ] && [ -d node_modules/chart.js ]; then \
 	  for f in $(VENDOR_FILES); do install -m 0644 node_modules/$$f internal/export/vendor/; done; \
+	  { echo "Licenses of the third-party libraries this site and pvmt carry."; \
+	    for f in $(VENDOR_LICENSES); do \
+	      printf '\n========================================\n%s\n========================================\n\n' "$${f%%/*}"; \
+	      cat node_modules/$$f; \
+	    done; } > $(VENDOR_LICENSES_OUT); \
 	else \
 	  echo "warning: node_modules missing (run 'npm ci'); the site will load its libraries from their CDN"; \
 	fi
@@ -97,7 +107,7 @@ lint-js:
 # separate CI job rather than part of `make test`.
 test-js:
 	@test -d node_modules || npm ci
-	go test -count=1 -run TestJS ./internal/export/
+	go test -count=1 -run 'TestJS|TestLibs' ./internal/export/
 
 fmt:
 	gofmt -w ./cmd ./internal ./pkg

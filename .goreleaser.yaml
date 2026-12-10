@@ -44,6 +44,9 @@ archives:
     files:
       - README.md
       - LICENSE*
+      # The embedded map and chart libraries' licenses (make vendor).
+      - src: internal/export/vendor/THIRD-PARTY-LICENSES.txt
+        strip_parent: true
       - completions/*
       - manpages/*.gz
 
@@ -161,6 +164,8 @@ nfpms:
         dst: /usr/share/fish/vendor_completions.d/pvmt.fish
       - src: manpages/pvmt*.1.gz
         dst: /usr/share/man/man1/
+      - src: internal/export/vendor/THIRD-PARTY-LICENSES.txt
+        dst: /usr/share/doc/pvmt/THIRD-PARTY-LICENSES.txt
     deb:
       lintian_overrides:
         - statically-linked-binary

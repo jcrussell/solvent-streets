@@ -211,7 +211,7 @@ func (e *Exporter) checkForeign(root *os.Root, listed map[string]bool) error {
 func (e *Exporter) plannedPaths() []string {
 	paths := SiteRootFiles()
 	if e.assets != nil && e.assets.Vendored() {
-		paths = append(paths, libFileNames()...)
+		paths = append(paths, vendoredFileNames()...)
 	}
 	data := []string{DataDirName}
 	if len(e.entries) > 1 {

@@ -15,7 +15,24 @@ import (
 // `make wasm` (the real embedded assets are exercised in integration/).
 func testAssets(t *testing.T) *export.Assets {
 	t.Helper()
-	a, err := export.NewAssets(exporttest.AssetFiles())
+	return newAssets(t, exporttest.AssetFiles())
+}
+
+// vendoredAssets is testAssets with the third-party libraries a binary built
+// with node_modules carries, so the server serves them from the site root.
+func vendoredAssets(t *testing.T) *export.Assets {
+	t.Helper()
+	files := exporttest.AssetFiles()
+	files["maplibre-gl.css"] = []byte("/* fake maplibre-gl.css */\n")
+	files["maplibre-gl.js"] = []byte("// fake maplibre-gl.js\n")
+	files["chart.umd.js"] = []byte("// fake chart.umd.js\n")
+	files[export.LibLicensesFile] = []byte("fake licenses\n")
+	return newAssets(t, files)
+}
+
+func newAssets(t *testing.T, files map[string][]byte) *export.Assets {
+	t.Helper()
+	a, err := export.NewAssets(files)
 	if err != nil {
 		t.Fatalf("NewAssets: %v", err)
 	}
@@ -33,12 +50,16 @@ func TestAssets_ServedAtSiteRoot(t *testing.T) {
 	h := New(nil, "127.0.0.1", 0, ios, assets).handler()
 
 	wantType := map[string]string{
-		"pvmt.wasm":    "application/wasm",
-		"wasm_exec.js": "application/javascript",
-		"app.js":       "application/javascript",
-		"game.js":      "application/javascript",
-		"selectors.js": "application/javascript",
-		"common.js":    "application/javascript",
+		"pvmt.wasm":            "application/wasm",
+		"wasm_exec.js":         "application/javascript",
+		"app.js":               "application/javascript",
+		"game.js":              "application/javascript",
+		"selectors.js":         "application/javascript",
+		"common.js":            "application/javascript",
+		"maplibre-gl.css":      "text/css; charset=utf-8",
+		"maplibre-gl.js":       "application/javascript",
+		"chart.umd.js":         "application/javascript",
+		export.LibLicensesFile: "text/plain; charset=utf-8",
 	}
 	if len(assets.Names()) != len(wantType) {
 		t.Fatalf("asset names = %v; update wantType", assets.Names())

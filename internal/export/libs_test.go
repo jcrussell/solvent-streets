@@ -65,7 +65,7 @@ func TestPageLibs(t *testing.T) {
 	for _, name := range assetNames {
 		files[name] = []byte("x")
 	}
-	for _, name := range libFileNames() {
+	for _, name := range vendoredFileNames() {
 		files[name] = []byte("lib")
 	}
 	a, err := NewAssets(files)
@@ -115,17 +115,38 @@ func TestNewAssets_LibsAllOrNone(t *testing.T) {
 	for _, name := range assetNames {
 		files[name] = []byte("x")
 	}
-	files[libFileNames()[0]] = []byte("lib")
+	files[vendoredFileNames()[0]] = []byte("lib")
 	if _, err := NewAssets(files); err == nil {
 		t.Error("NewAssets accepted a partial set of vendored libraries")
 	}
 	vendor := fstest.MapFS{}
-	for _, name := range libFileNames() {
+	for _, name := range vendoredFileNames() {
 		vendor["vendor/"+name] = &fstest.MapFile{Data: []byte("lib")}
 	}
 	wasm := fstest.MapFS{"wasm/pvmt.wasm": {Data: []byte("\x00asm")}, "wasm/wasm_exec.js": {Data: []byte("//")}}
 	a, err := loadEmbeddedAssets(wasm, vendor)
 	if err != nil || !a.Vendored() {
 		t.Fatalf("loadEmbeddedAssets with vendor/: vendored=%v err=%v", a != nil && a.Vendored(), err)
+	}
+	// A site that carries the libraries carries their licenses.
+	if !slices.Contains(a.Names(), LibLicensesFile) {
+		t.Errorf("vendored asset names %v lack %s", a.Names(), LibLicensesFile)
+	}
+}
+
+// TestLibsLicenses_CoverEveryLib: the license file `make vendor` wrote has a
+// section for each library's package. Skipped before `make vendor`.
+func TestLibsLicenses_CoverEveryLib(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(goldentest.RepoRoot(t), "internal", "export", "vendor", LibLicensesFile))
+	if os.IsNotExist(err) {
+		t.Skipf("%s missing; run 'npm ci && make vendor'", LibLicensesFile)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range libs {
+		if !strings.Contains(string(data), "\n"+l.Pkg+"\n") {
+			t.Errorf("%s has no section for %s; add its license to the Makefile's VENDOR_LICENSES", LibLicensesFile, l.Pkg)
+		}
 	}
 }

@@ -32,9 +32,9 @@ type Assets struct {
 
 // NewAssets builds an Assets from file name to contents. It requires the
 // site-root names (assetNames), each non-empty: a missing or empty asset
-// would ship a page that cannot load. The third-party libraries (libs) are
-// all present or all absent: with them the site loads them from its root,
-// without them from their CDN.
+// would ship a page that cannot load. The third-party libraries and their
+// licenses (vendoredFileNames) are all present or all absent: with them the
+// site loads the libraries from its root, without them from their CDN.
 func NewAssets(files map[string][]byte) (*Assets, error) {
 	var missing, unknown, libsHad []string
 	for _, name := range assetNames {
@@ -42,13 +42,13 @@ func NewAssets(files map[string][]byte) (*Assets, error) {
 			missing = append(missing, name)
 		}
 	}
-	for _, name := range libFileNames() {
+	for _, name := range vendoredFileNames() {
 		if len(files[name]) > 0 {
 			libsHad = append(libsHad, name)
 		}
 	}
 	for name := range files {
-		if !slices.Contains(assetNames, name) && !slices.Contains(libFileNames(), name) {
+		if !slices.Contains(assetNames, name) && !slices.Contains(vendoredFileNames(), name) {
 			unknown = append(unknown, name)
 		}
 	}
@@ -58,18 +58,18 @@ func NewAssets(files map[string][]byte) (*Assets, error) {
 		return nil, fmt.Errorf("site assets: missing or empty %s", strings.Join(missing, ", "))
 	case len(unknown) > 0:
 		return nil, fmt.Errorf("site assets: unknown %s", strings.Join(unknown, ", "))
-	case len(libsHad) > 0 && len(libsHad) < len(libs):
+	case len(libsHad) > 0 && len(libsHad) < len(vendoredFileNames()):
 		return nil, fmt.Errorf("site assets: only some vendored libraries (%s)", strings.Join(libsHad, ", "))
 	}
 	return &Assets{files: files, vendored: len(libsHad) > 0}, nil
 }
 
 // Names returns the asset file names in write/serve order: the vendored
-// libraries last, when there are any.
+// libraries and their licenses last, when there are any.
 func (a *Assets) Names() []string {
 	names := slices.Clone(assetNames)
 	if a.vendored {
-		names = append(names, libFileNames()...)
+		names = append(names, vendoredFileNames()...)
 	}
 	return names
 }
@@ -165,7 +165,7 @@ func loadEmbeddedAssets(wasm, vendor fs.FS) (*Assets, error) {
 		"selectors.js": selectorsJS,
 		"common.js":    commonJS,
 	}
-	for _, name := range libFileNames() {
+	for _, name := range vendoredFileNames() {
 		if b, err := fs.ReadFile(vendor, "vendor/"+name); err == nil {
 			files[name] = b
 		}

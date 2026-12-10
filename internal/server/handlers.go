@@ -728,3 +728,20 @@ func (s *Server) serveSnapshotsJSON(w http.ResponseWriter, _ *http.Request, entr
 		return out, nil
 	})
 }
+
+// assetContentType is the Content-Type of a site-root asset, by its
+// extension. It has to be exact: every response carries
+// X-Content-Type-Options: nosniff, under which a browser drops a stylesheet
+// or script served as anything else.
+func assetContentType(name string) string {
+	switch path.Ext(name) {
+	case ".wasm":
+		return "application/wasm"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".txt":
+		return "text/plain; charset=utf-8"
+	default:
+		return "application/javascript"
+	}
+}
