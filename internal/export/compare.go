@@ -60,6 +60,12 @@ type compareMeta struct {
 	CityPavedShare float64       `json:"city_paved_share,omitempty"`
 	// Widths is the part of meta.json's widths the Compare tab reads.
 	Widths *compareWidths `json:"widths,omitempty"`
+	// MissingResources and FailingSources are MetaJSON's: the layers a city
+	// has no data for, or only part of. The tabs leave such a city out of
+	// the rankings that need the layer, so a rollup without them would rank
+	// a layer that was never fetched as a measured zero.
+	MissingResources []string            `json:"missing_resources,omitempty"`
+	FailingSources   map[string][]string `json:"failing_sources,omitempty"`
 }
 
 // compareWidths is WidthsJSON less its classes and readings, with the total

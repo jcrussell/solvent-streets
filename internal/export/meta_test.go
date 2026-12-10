@@ -618,3 +618,39 @@ func TestBoundaryArea_DegenerateWarningNamesCity(t *testing.T) {
 		}
 	}
 }
+
+// TestCompareMeta_KeepsMissingAndFailingLayers: compare.json's slice of a
+// city's meta.json carries the layers the city has no data for, or only part
+// of, so Compare and Aggregate leave it out of a ranking from the rollup as
+// they do from the per-city file, instead of ranking the gap as a zero.
+func TestCompareMeta_KeepsMissingAndFailingLayers(t *testing.T) {
+	meta := MetaJSON{
+		MissingResources: []string{"sidewalks"},
+		FailingSources:   map[string][]string{"roads": {"overpass"}, "sidewalks": {"overpass"}},
+	}
+	raw, err := json.Marshal(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got compareMeta
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got.MissingResources, meta.MissingResources) {
+		t.Errorf("missing_resources = %v, want %v", got.MissingResources, meta.MissingResources)
+	}
+	if diff := cmp.Diff(meta.FailingSources, got.FailingSources); diff != "" {
+		t.Errorf("failing_sources (-want +got):\n%s", diff)
+	}
+	// They reach the rollup's bytes under meta.json's keys, which is what
+	// the page reads.
+	out, err := json.Marshal(CompareCity{Slug: "alpha-ca", Meta: &got})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{`"missing_resources":["sidewalks"]`, `"failing_sources":{`} {
+		if !strings.Contains(string(out), key) {
+			t.Errorf("compare.json entry lacks %s: %s", key, out)
+		}
+	}
+}

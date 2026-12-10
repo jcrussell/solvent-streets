@@ -59,3 +59,25 @@ test('a compare.json of another format falls back to the per-city files', async 
   const h = await render({ ...fullData, 'compare.json': { ...rollup, v: rollup.v + 1 } }, 'compare-tab');
   assert.equal(perCityFiles(h.fetches()).length, 8, 'an unknown rollup format must not be read');
 });
+
+// A layer a city has no data for is in its rollup entry as it is in its
+// meta.json, so the rollup leaves the city out of that layer's rankings
+// instead of ranking the gap as a zero.
+test('Compare leaves a city missing a layer unranked from compare.json too', async () => {
+  const noSidewalks = { ...fullData['meta.json'], missing_resources: ['sidewalks'] };
+  const rollup = readFixture('compare.json');
+  const cities = rollup.cities.map((/** @type {any} */ c) =>
+    (c.slug === 'beta-ca' ? { ...c, meta: { ...c.meta, missing_resources: ['sidewalks'] } } : c));
+  // Beta's own meta.json is listed first: the harness serves the first key
+  // a URL ends with.
+  const files = { 'beta-ca/data/meta.json': noSidewalks, ...fullData };
+  const fromRollup = await render({ ...files, 'compare.json': { ...rollup, cities } }, 'compare-tab');
+  const fromFiles = await render(files, 'compare-tab');
+
+  assert.equal(perCityFiles(fromRollup.fetches()).length, 0, 'the rollup was not read');
+  const unranked = (h) => Array.from(h.doc.querySelectorAll('#leaderboard-list .lb-row.lb-na'), (n) => n.getAttribute('data-slug'));
+  assert.ok(unranked(fromFiles).includes('beta-ca'), 'the per-city files rank Beta on a layer it lacks');
+  assert.deepEqual(unranked(fromRollup), unranked(fromFiles));
+  const board = (h) => h.doc.getElementById('leaderboard-list').innerHTML;
+  assert.equal(board(fromRollup), board(fromFiles));
+});
