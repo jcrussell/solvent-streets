@@ -319,10 +319,7 @@ func sortCitiesByName(cities []CityInfo) {
 func compareCityNames(a, b string) int {
 	ap, as := splitCityName(strings.ToLower(a))
 	bp, bs := splitCityName(strings.ToLower(b))
-	if c := cmp.Compare(ap, bp); c != 0 {
-		return c
-	}
-	return cmp.Compare(as, bs)
+	return cmp.Or(cmp.Compare(ap, bp), cmp.Compare(as, bs))
 }
 
 // splitCityName splits "place, ST" at its last ", " into place and state; a
@@ -619,8 +616,7 @@ func resolvedConfig(cfg *config.Config, hexEdges map[string]float64) config.Conf
 	// parent-only view that hides per-metro overrides. Copy the slice first so
 	// we never mutate the live config.
 	if len(resolved.Cities) > 0 {
-		cities := make([]config.CityConfig, len(resolved.Cities))
-		copy(cities, resolved.Cities)
+		cities := slices.Clone(resolved.Cities)
 		for i := range cities {
 			rf := cfg.ResolvedForecast(&cities[i])
 			cities[i].HexEdgeM = cfg.ResolvedHexEdge(&cities[i])
@@ -686,17 +682,15 @@ func effectiveForecast(fc *config.ForecastConfig) {
 // [[cities.forecast]] blocks without mutating the caller's shared *ForecastConfig
 // pointers, which `resolved := *cfg` aliases.
 func stripZeroCurrentBudget(s string) string {
-	lines := strings.Split(s, "\n")
-	out := lines[:0]
-	for _, ln := range lines {
-		if key, val, ok := strings.Cut(ln, "="); ok && strings.TrimSpace(key) == "current_budget" {
-			if f, err := strconv.ParseFloat(strings.TrimSpace(val), 64); err == nil && f == 0 {
-				continue
-			}
+	lines := slices.DeleteFunc(strings.Split(s, "\n"), func(ln string) bool {
+		key, val, ok := strings.Cut(ln, "=")
+		if !ok || strings.TrimSpace(key) != "current_budget" {
+			return false
 		}
-		out = append(out, ln)
-	}
-	return strings.Join(out, "\n")
+		f, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
+		return err == nil && f == 0
+	})
+	return strings.Join(lines, "\n")
 }
 
 // writeBoundary writes the city's display boundary, if it has one.

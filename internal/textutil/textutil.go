@@ -11,9 +11,7 @@ import "unicode/utf8"
 // UTF-8 rune (which would corrupt the string with a replacement char).
 // maxRunes < 0 is treated as 0.
 func TruncateRunes(s string, maxRunes int, ellipsis string) string {
-	if maxRunes < 0 {
-		maxRunes = 0
-	}
+	maxRunes = max(maxRunes, 0)
 	if utf8.RuneCountInString(s) <= maxRunes {
 		return s
 	}

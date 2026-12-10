@@ -14,7 +14,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
+	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/units"
@@ -215,9 +216,7 @@ func Evaluate(tolerance float64) (Report, error) {
 	for _, c := range data.Cities {
 		report.Results = append(report.Results, evaluateCity(c, tolerance))
 	}
-	sort.Slice(report.Results, func(i, j int) bool {
-		return report.Results[i].Slug < report.Results[j].Slug
-	})
+	slices.SortFunc(report.Results, func(a, b Result) int { return strings.Compare(a.Slug, b.Slug) })
 	for _, r := range report.Results {
 		switch r.Status {
 		case statusPass:

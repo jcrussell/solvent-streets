@@ -3,9 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -215,11 +215,7 @@ func suggestKey(k toml.Key, known map[string]bool) string {
 	leaf := k[len(k)-1]
 	limit := max(2, len(leaf)/3)
 	suggest := suggestCandidates(parent, known)
-	names := make([]string, 0, len(suggest))
-	for n := range suggest {
-		names = append(names, n)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(suggest))
 	// A tie is ambiguous ("rate" is as near decay_rate as growth_rate), so it
 	// suggests nothing.
 	var best []string

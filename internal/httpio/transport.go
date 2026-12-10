@@ -357,8 +357,8 @@ func (e *noRetryError) Unwrap() error { return e.err }
 // Timeout() by type assertion rather than errors.As, so without this a
 // wrapped timeout would stop reading as one once the client wraps it.
 func (e *noRetryError) Timeout() bool {
-	var ne net.Error
-	return errors.As(e.err, &ne) && ne.Timeout()
+	ne, ok := errors.AsType[net.Error](e.err)
+	return ok && ne.Timeout()
 }
 
 func isRetryableErr(err error) bool {
@@ -378,11 +378,8 @@ func isRetryableErr(err error) bool {
 		errors.Is(err, syscall.EPIPE) {
 		return true
 	}
-	var ne net.Error
-	if errors.As(err, &ne) && ne.Timeout() {
-		return true
-	}
-	return false
+	ne, ok := errors.AsType[net.Error](err)
+	return ok && ne.Timeout()
 }
 
 // backoffWait computes the wait before the next attempt:
@@ -409,15 +406,9 @@ func (t *retryTransport) backoffWait(attempt int, resp *http.Response) time.Dura
 	}
 
 	if t.cfg.UseRetryAfter && resp != nil {
-		if ra := parseRetryAfter(resp, time.Now()); ra > wait {
-			wait = ra
-		}
+		wait = max(wait, parseRetryAfter(resp, time.Now()))
 	}
-
-	if wait > t.cfg.MaxBackoff {
-		wait = t.cfg.MaxBackoff
-	}
-	return wait
+	return min(wait, t.cfg.MaxBackoff)
 }
 
 // parseRetryAfter reads RFC 7231 §7.1.3: either delta-seconds

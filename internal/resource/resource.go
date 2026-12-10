@@ -65,10 +65,8 @@ func (t Type) With(scope Scope) Type {
 
 // Bare returns t stripped of any scope suffix.
 func (t Type) Bare() Type {
-	if i := strings.IndexByte(string(t), ':'); i >= 0 {
-		return t[:i]
-	}
-	return t
+	bare, _, _ := strings.Cut(string(t), ":")
+	return Type(bare)
 }
 
 // Scope returns the scope suffix on t, or ScopeAll if t has none.

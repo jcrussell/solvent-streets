@@ -2,7 +2,7 @@ package export
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"sync"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -146,7 +146,7 @@ func encodeDrawnHexes(ctx context.Context, hexes []geo.Hex, proj *geo.UTMProject
 	}
 	// Sorted by id so unchanged data yields a byte-identical hexgrid.geojson
 	// across regens.
-	sort.Strings(d.order)
+	slices.Sort(d.order)
 	return d
 }
 

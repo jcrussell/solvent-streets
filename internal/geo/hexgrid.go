@@ -11,8 +11,9 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // Hex represents a single hexagon in a flat-top hex grid.
@@ -166,10 +167,7 @@ func ComputeHexStats(ctx context.Context, hexes []Hex, idx *GeomIndex, resourceT
 		if !ok || totalArea <= 0 {
 			return nil
 		}
-		pct := totalArea / hexArea * 100
-		if pct > 100 {
-			pct = 100
-		}
+		pct := min(totalArea/hexArea*100, 100)
 
 		return []HexStat{{
 			HexID:        h.ID,

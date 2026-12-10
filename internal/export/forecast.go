@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -279,12 +280,9 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 // resource has city-scope cohorts. collectCohortSeeds' City set is non-empty
 // under the same condition.
 func cityHasScope(cohortStats map[resource.Type][]results.Cohort) bool {
-	for _, rt := range resource.All {
-		if len(cohortStats[rt.Type().With(resource.ScopeCity)]) > 0 {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(resource.All, func(rt resource.Source) bool {
+		return len(cohortStats[rt.Type().With(resource.ScopeCity)]) > 0
+	})
 }
 
 // BuildScenariosData builds the aggregate scenarios JSON structure for a city:
@@ -303,8 +301,7 @@ func cityHasScope(cohortStats map[resource.Type][]results.Cohort) bool {
 // lines share an identical area basis. The aggregate compute areas only decide
 // which scopes exist and size the single-cohort fallback.
 func BuildScenariosData(ctx context.Context, entry CityEntry, fc *config.ForecastConfig) (map[string]any, error) {
-	costTiers := fc.ForecastCostTiers()
-	params := forecast.NewParams(fc.GrowthRate, costTiers, fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
+	params := fc.Params("")
 	defaultRate := forecast.ResolveDecayRate(fc.DecayRate)
 
 	areas, err := maintainedAreas(ctx, entry.Store)
@@ -400,7 +397,7 @@ func maintainedAreas(ctx context.Context, store results.CityMetricLister) (scena
 	return agg, nil
 }
 
-// cohortsFromSeeds converts the interactive-line CohortSeeds into forecast
+// cohortsFromSeeds converts the interactive line's []CohortSeed into forecast
 // cohorts. CohortSeed carries no InitialPCI; the interactive path applies the
 // single config InitialPCI to every cohort (see internal/forecast/bridge,
 // which spreads every seed at input.InitialPCI). Mirror that

@@ -133,8 +133,7 @@ type headerTimeoutIsFinal struct {
 func (t *headerTimeoutIsFinal) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
 	resp, err := t.inner.RoundTrip(req)
-	var ne net.Error
-	if err != nil && errors.As(err, &ne) && ne.Timeout() &&
+	if ne, ok := errors.AsType[net.Error](err); ok && ne.Timeout() &&
 		time.Since(start) >= t.inner.ResponseHeaderTimeout {
 		return resp, httpio.NoRetry(err)
 	}

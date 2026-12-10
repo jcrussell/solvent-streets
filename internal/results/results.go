@@ -338,8 +338,8 @@ func roadWidthFields(w *RoadWidth) []struct {
 	}
 }
 
-// quantileMetrics are the keys of ReadQuantiles and HarvestQuantiles, in
-// QuantilePoints order.
+// readQuantileMetrics and harvestQuantileMetrics are the keys of
+// ReadQuantiles and HarvestQuantiles, in QuantilePoints order.
 var (
 	readQuantileMetrics = [5]string{metric.WidthReadP10, metric.WidthReadP25, metric.WidthReadMedian,
 		metric.WidthReadP75, metric.WidthReadP90}

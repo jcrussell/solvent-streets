@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -38,7 +39,7 @@ import (
 // baseURL is the Overpass interpreter to query; empty uses
 // DefaultOverpassURL.
 func FetchOSMWater(ctx context.Context, client *http.Client, baseURL string, bbox [4]float64, probes LandProbes) (string, error) {
-	return fetchOSMWater(ctx, client, overpassURLOr(baseURL), bbox, probes)
+	return fetchOSMWater(ctx, client, cmp.Or(baseURL, DefaultOverpassURL), bbox, probes)
 }
 
 func fetchOSMWater(ctx context.Context, client *http.Client, baseURL string, bbox [4]float64, probes LandProbes) (string, error) {

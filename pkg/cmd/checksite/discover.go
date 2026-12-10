@@ -6,7 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
+	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
@@ -84,7 +85,7 @@ func discoverSite(dir string) (*site, error) {
 			s.examples = append(s.examples, ex)
 		}
 	}
-	sort.Slice(s.examples, func(i, j int) bool { return s.examples[i].slug < s.examples[j].slug })
+	slices.SortFunc(s.examples, func(a, b example) int { return strings.Compare(a.slug, b.slug) })
 	return s, nil
 }
 
@@ -136,7 +137,7 @@ func shadowedChildren(dir string) []string {
 			names = append(names, e.Name())
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	return names
 }
 

@@ -7,8 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // ParkingSpaceAreaM2 is the gross area one surface parking space consumes,

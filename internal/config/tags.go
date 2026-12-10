@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -25,12 +26,15 @@ const StateTagDimension = "state"
 // config takes precedence over the derivation.
 const SizeTagDimension = "size"
 
-// sizeBands are SizeTag's population bands, smallest first: each holds the
-// cities below its upper bound and at or above the previous one's.
-var sizeBands = []struct {
+// sizeBand is one population band of the size dimension.
+type sizeBand struct {
 	below float64
 	label string
-}{
+}
+
+// sizeBands are SizeTag's population bands, smallest first: each holds the
+// cities below its upper bound and at or above the previous one's.
+var sizeBands = []sizeBand{
 	{25_000, "Under 25k"},
 	{100_000, "25k–100k"},
 	{500_000, "100k–500k"},
@@ -55,10 +59,10 @@ func SizeTag(population float64) (string, bool) {
 // the filter lists them by size rather than alphabetically. A value that is
 // not a band (an explicit config tag) ranks after every band.
 func SizeTagRank(value string) int {
-	for i, b := range sizeBands {
-		if b.label == value {
-			return i
-		}
+	if i := slices.IndexFunc(sizeBands, func(b sizeBand) bool {
+		return b.label == value
+	}); i >= 0 {
+		return i
 	}
 	return len(sizeBands)
 }

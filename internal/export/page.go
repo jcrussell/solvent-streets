@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"html/template"
@@ -18,10 +19,7 @@ import (
 // SiteTitle is the name a multi-city dashboard carries: [export] title, else
 // fallback (the exporter passes its output folder's name).
 func SiteTitle(cfg *config.Config, fallback string) string {
-	if cfg.Export.Title != "" {
-		return cfg.Export.Title
-	}
-	return fallback
+	return cmp.Or(cfg.Export.Title, fallback)
 }
 
 // PageMetaAndSeed builds the MetaJSON and forecast seed a page embeds. One

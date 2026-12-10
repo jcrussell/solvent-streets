@@ -852,9 +852,9 @@ func startProgressTicker(ctx context.Context, notify tui.PhaseNotifier, phase, t
 			}
 		}
 	}()
-	var once sync.Once
+	stop := sync.OnceFunc(func() { close(done) })
 	return func() {
-		once.Do(func() { close(done) })
+		stop()
 		notify.PhaseProgress(phase, 1.0, fmt.Sprintf("%d / %d hexes", total, total))
 	}
 }

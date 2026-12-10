@@ -430,8 +430,8 @@ func (s *sqliteStore) CommitLatest(ctx context.Context, configHash string, compu
 // isBusy reports SQLITE_BUSY / SQLITE_LOCKED (any extended code): another
 // connection holds the lock past busy_timeout.
 func isBusy(err error) bool {
-	var se *sqlite.Error
-	if !errors.As(err, &se) {
+	se, ok := errors.AsType[*sqlite.Error](err)
+	if !ok {
 		return false
 	}
 	code := se.Code() & 0xff

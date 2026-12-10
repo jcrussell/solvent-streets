@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -153,7 +153,7 @@ func runExport(ctx context.Context, opts *Options) error {
 		return err
 	}
 
-	cfg, entries, err := cmdutil.LoadSite(ctx, opts.Config, opts.RootDB, opts.Cities, opts.Snapshot)
+	cfg, entries, err := opts.Load(ctx, opts.Snapshot)
 	if err != nil {
 		return err
 	}
@@ -240,7 +240,7 @@ func buildManifest(outputDir string, written []string, entries []exportpkg.CityE
 
 	for _, e := range entries {
 		files := bySlug[e.Slug]
-		sort.Strings(files)
+		slices.Sort(files)
 		m.Cities = append(m.Cities, manifestCity{
 			Slug:      e.Slug,
 			Name:      e.City.Name,
@@ -248,7 +248,7 @@ func buildManifest(outputDir string, written []string, entries []exportpkg.CityE
 			Files:     files,
 		})
 	}
-	sort.Strings(m.Shared)
+	slices.Sort(m.Shared)
 	return m
 }
 
@@ -263,15 +263,13 @@ func attributeFile(rel, singleSlug string, bySlug map[string][]string) string {
 		}
 		return ""
 	}
-	if !strings.HasPrefix(rel, exportpkg.CitiesDirName+"/") {
+	rest, ok := strings.CutPrefix(rel, exportpkg.CitiesDirName+"/")
+	if !ok {
 		return ""
 	}
-	parts := strings.SplitN(rel, "/", 3)
-	if len(parts) < 2 {
+	slug, _, _ := strings.Cut(rest, "/")
+	if _, ok := bySlug[slug]; !ok {
 		return ""
 	}
-	if _, ok := bySlug[parts[1]]; !ok {
-		return ""
-	}
-	return parts[1]
+	return slug
 }

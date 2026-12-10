@@ -1,6 +1,7 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -8,7 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -222,20 +223,18 @@ func migrateFS(ctx context.Context, d *sql.DB, source fs.FS, root string) error 
 		if !strings.HasSuffix(entry.Name(), ".sql") {
 			continue
 		}
-		parts := strings.SplitN(entry.Name(), "_", 2)
-		if len(parts) < 2 {
+		prefix, _, ok := strings.Cut(entry.Name(), "_")
+		if !ok {
 			continue
 		}
-		version, err := strconv.Atoi(parts[0])
+		version, err := strconv.Atoi(prefix)
 		if err != nil {
 			continue
 		}
 		migrations = append(migrations, pending{version: version, name: entry.Name()})
 	}
 
-	sort.Slice(migrations, func(i, j int) bool {
-		return migrations[i].version < migrations[j].version
-	})
+	slices.SortFunc(migrations, func(a, b pending) int { return cmp.Compare(a.version, b.version) })
 
 	// Two files sharing a version prefix is an authoring mistake, and it has to
 	// fail here. applyMigration skips any version already recorded (see the

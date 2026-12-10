@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -249,10 +250,7 @@ func (c *Config) CoordinateDecimals() int {
 // survive the resolver rather than being folded into the default. Only an
 // unset (zero) value falls back.
 func (c *Config) BoundarySimplifyM() float64 {
-	if c.Export.BoundarySimplifyM != 0 {
-		return c.Export.BoundarySimplifyM
-	}
-	return DefaultBoundarySimplifyM
+	return cmp.Or(c.Export.BoundarySimplifyM, DefaultBoundarySimplifyM)
 }
 
 type ForecastConfig struct {
@@ -329,6 +327,14 @@ func (fc *ForecastConfig) ForecastCostTiers() []forecast.CostTier {
 		tiers = append(tiers, forecast.CostTier{MinPCI: t.MinPCI, MaxPCI: t.MaxPCI, CostPerSqM: t.CostPerSqM, Label: t.Label})
 	}
 	return tiers
+}
+
+// Params is the forecast's parameters under fc for one resource's own
+// forecast, priced at that resource's rates (forecast.NewParamsForResource);
+// an empty resourceType prices at the road tiers, for cohorts that carry
+// their own cost scale.
+func (fc *ForecastConfig) Params(resourceType string) *forecast.Params {
+	return forecast.NewParamsForResource(resourceType, fc.GrowthRate, fc.ForecastCostTiers(), fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
 }
 
 // Validate rejects forecast settings outside the bounds the forecast package

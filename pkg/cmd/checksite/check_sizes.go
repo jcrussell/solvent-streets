@@ -1,11 +1,13 @@
 package checksite
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/export"
@@ -222,17 +224,9 @@ func bucketsByTotalDesc(data map[string]*citySizes, shared map[string]*assetSize
 	for name, a := range shared {
 		totals[name] = a.total
 	}
-	names := make([]string, 0, len(totals))
-	for name := range totals {
-		names = append(names, name)
-	}
-	sort.Slice(names, func(i, j int) bool {
-		if totals[names[i]] != totals[names[j]] {
-			return totals[names[i]] > totals[names[j]]
-		}
-		return names[i] < names[j]
+	return slices.SortedFunc(maps.Keys(totals), func(a, b string) int {
+		return cmp.Or(cmp.Compare(totals[b], totals[a]), strings.Compare(a, b))
 	})
-	return names
 }
 
 // assetBucket classifies one shared asset by extension, so the report separates

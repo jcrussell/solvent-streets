@@ -1,10 +1,11 @@
 package export
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/geo"
@@ -293,7 +294,7 @@ func metricPoints(ctx context.Context, entry CityEntry, metricKey string, refIDs
 			}
 		}
 	}
-	sort.Slice(points, func(i, j int) bool { return points[i].ID < points[j].ID })
+	slices.SortFunc(points, func(a, b MetricPointJSON) int { return cmp.Compare(a.ID, b.ID) })
 	return points, nil
 }
 
@@ -476,7 +477,7 @@ func summarizeMetric(spec hexmetric.Spec, rows []db.HexMetric, unreachable int, 
 	if len(vals) == 0 {
 		return MetricSummaryJSON{}, false
 	}
-	sort.Float64s(vals)
+	slices.Sort(vals)
 	sum := MetricSummaryJSON{
 		HexCount: len(vals), Min: roundMetric(vals[0]), Median: roundMetric(stats.Median(vals)), Max: roundMetric(vals[len(vals)-1]),
 		PointCount: len(refs),

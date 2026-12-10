@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // BufferLineString buffers a projected linestring by width/2 with flat end caps.

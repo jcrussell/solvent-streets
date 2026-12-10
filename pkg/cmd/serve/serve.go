@@ -99,7 +99,7 @@ func runServe(ctx context.Context, opts *Options) error {
 		return err
 	}
 
-	_, entries, err := cmdutil.LoadSite(ctx, opts.Config, opts.RootDB, opts.Cities, opts.Snapshot)
+	_, entries, err := opts.Load(ctx, opts.Snapshot)
 	if err != nil {
 		return err
 	}

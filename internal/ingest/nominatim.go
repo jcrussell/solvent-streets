@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -90,10 +91,7 @@ func fetchCityBoundary(ctx context.Context, client *http.Client, baseURL string,
 	}
 	for _, r := range results {
 		if isPolygonGeometry(r.GeoJSON) {
-			fallbackType = r.AddressType
-			if fallbackType == "" {
-				fallbackType = "unknown"
-			}
+			fallbackType = cmp.Or(r.AddressType, "unknown")
 			return string(r.GeoJSON), fallbackType, nil
 		}
 	}

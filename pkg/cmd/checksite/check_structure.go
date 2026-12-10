@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/export"
@@ -100,8 +100,8 @@ func (r *runner) checkDataDir(label, dataDir string) {
 			extra = append(extra, name)
 		}
 	}
-	sort.Strings(missing)
-	sort.Strings(extra)
+	slices.Sort(missing)
+	slices.Sort(extra)
 
 	if len(missing) == 0 {
 		r.passf(chkStructure, "%s has all %d data files", label, len(export.DataFileNames))

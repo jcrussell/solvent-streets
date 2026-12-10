@@ -6,8 +6,8 @@ import (
 	"math/rand/v2"
 	"runtime"
 	"slices"
-	"sort"
-	"sync"
+
+	"github.com/jcrussell/solvent-streets/internal/par"
 )
 
 // Fitting a reader's forest: gradient-boosted trees on binned features, for
@@ -174,7 +174,8 @@ func binOf(thresholds []float64, v float64) uint8 {
 	if math.IsNaN(v) {
 		return missingBin
 	}
-	return uint8(sort.Search(len(thresholds), func(k int) bool { return thresholds[k] >= v })) //nolint:gosec // at most fitBins-1
+	k, _ := slices.BinarySearch(thresholds, v)
+	return uint8(k) //nolint:gosec // at most fitBins-1
 }
 
 // fitOrder returns the rows of parts in the order a fit holds them: the

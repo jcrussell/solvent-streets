@@ -2,9 +2,11 @@ package streetwidth
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -48,12 +50,7 @@ func StreetValues(s Sample) [StreetFeatureCount]float64 {
 	for i := range v {
 		v[i] = nan
 	}
-	pick := func(sampleValue, tag string) string {
-		if sampleValue != "" {
-			return sampleValue
-		}
-		return tags[tag]
-	}
+	pick := func(sampleValue, tag string) string { return cmp.Or(sampleValue, tags[tag]) }
 	v[0] = firstLanes(pick(s.Lanes, "lanes"))
 	turn, haveTurn := 0.0, false
 	for _, k := range []string{"turn:lanes", "turn:lanes:forward", "turn:lanes:backward"} {
@@ -92,12 +89,8 @@ func StreetValues(s Sample) [StreetFeatureCount]float64 {
 	// built-in forest was fitted on, and stays as the forest was fitted
 	// unless the forest is fitted again with it.
 	source := strings.ToLower(s.Source + " " + tags["source"] + " " + tags["source:width"])
-	massgis := strings.Contains(source, "massgis")
-	for _, k := range keys {
-		if strings.HasPrefix(k, "massgis") {
-			massgis = true
-		}
-	}
+	massgis := strings.Contains(source, "massgis") ||
+		slices.ContainsFunc(keys, func(k string) bool { return strings.HasPrefix(k, "massgis") })
 	if !massgis && !lanesOnlyWidthTags[strings.ToLower(s.City)] {
 		v[8] = leadingNum(pick(s.WidthTag, "width"))
 	}
@@ -152,7 +145,8 @@ func leadingNum(s string) float64 {
 }
 
 func firstLanes(s string) float64 {
-	x, err := strconv.ParseFloat(strings.TrimSpace(strings.Split(s, ";")[0]), 64)
+	first, _, _ := strings.Cut(s, ";")
+	x, err := strconv.ParseFloat(strings.TrimSpace(first), 64)
 	if err != nil || s == "" {
 		return math.NaN()
 	}

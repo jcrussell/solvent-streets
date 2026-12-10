@@ -394,12 +394,7 @@ func (m StepModel) renderFinalMessage(sb *strings.Builder) {
 
 // renderProgressBar renders a lipgloss progress bar line.
 func renderProgressBar(width int, pct float64, detail string) string {
-	if pct < 0 {
-		pct = 0
-	}
-	if pct > 1 {
-		pct = 1
-	}
+	pct = min(max(pct, 0), 1)
 
 	// "    ████░░░░ 45.2%  230 / 512 MB"
 	pctStr := fmt.Sprintf("%4.1f%%", pct*100)

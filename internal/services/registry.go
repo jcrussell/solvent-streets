@@ -11,7 +11,8 @@ package services
 import (
 	"errors"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -199,12 +200,7 @@ func Lookup(name string) (Spec, bool) {
 // Names returns the registered service names sorted, for flag validation
 // messages and deterministic iteration.
 func Names() []string {
-	out := make([]string, 0, len(Registry))
-	for n := range Registry {
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(Registry))
 }
 
 func init() {

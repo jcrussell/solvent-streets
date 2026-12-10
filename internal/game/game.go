@@ -761,12 +761,7 @@ func BandForPCI(pci float64) int {
 
 // tierIndex returns the index of the tier with the given label, or -1.
 func (g *Game) tierIndex(label string) int {
-	for i := range g.tiers {
-		if g.tiers[i].Label == label {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(g.tiers, func(t forecast.CostTier) bool { return t.Label == label })
 }
 
 // resolveTier maps a treatment request to a tier index. The sentinel "auto"

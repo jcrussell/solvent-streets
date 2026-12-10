@@ -2,6 +2,7 @@ package cache
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -62,10 +63,7 @@ func (e *elsewhere) load(dir string) {
 			}
 			seen[endpointOf(u)] = true
 		}
-		for ep := range seen {
-			e.endpoints = append(e.endpoints, ep)
-		}
-		slices.SortFunc(e.endpoints, func(a, b endpoint) int { return strings.Compare(a.String(), b.String()) })
+		e.endpoints = slices.SortedFunc(maps.Keys(seen), func(a, b endpoint) int { return strings.Compare(a.String(), b.String()) })
 	})
 }
 

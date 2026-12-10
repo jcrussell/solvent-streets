@@ -1,13 +1,13 @@
 package export
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -587,7 +587,7 @@ func GroupCitiesByDimension(cities []CityInfo) []TagDimension {
 			names = append(names, d)
 		}
 	}
-	sort.Strings(names)
+	slices.Sort(names)
 	names = append([]string{config.DefaultTagDimension}, names...)
 
 	dims := make([]TagDimension, 0, len(names))
@@ -642,13 +642,13 @@ func groupCitiesInDimension(cities []CityInfo, dim string) []CityGroup {
 	}
 	// Tiebreak on the raw tag. tags is filled by ranging byTag (randomized
 	// order), and a case-only comparator makes "Bay Area" and "bay area" compare
-	// equal — sort.Slice is not stable, so the pair kept whatever order the map
+	// equal — the sort is not stable, so the pair kept whatever order the map
 	// handed out and index.html differed byte-for-byte across regens of
 	// unchanged data. Case-differing tags do coexist: unionTags dedupes on exact
 	// equality and validateTags only rejects blanks and malformed prefixes. A
 	// stable sort alone would not fix this; the comparator itself has to be
 	// total. Compare on the label (the value) so "state:CA" sorts by "CA".
-	sort.Slice(tags, func(i, j int) bool { return tagLess(dim, tags[i], tags[j]) })
+	slices.SortFunc(tags, func(a, b string) int { return tagCompare(dim, a, b) })
 
 	groups := make([]CityGroup, 0, len(byTag))
 	appendSortedGroup := func(tag string) {
@@ -668,21 +668,18 @@ func groupCitiesInDimension(cities []CityInfo, dim string) []CityGroup {
 	return groups
 }
 
-// tagLess orders two tags of dimension dim for the selectors: the size
+// tagCompare orders two tags of dimension dim for the selectors: the size
 // dimension's population bands by size (config.SizeTagRank), then every tag
 // by its label, case-insensitively, then by the raw tag, so the order is
 // total.
-func tagLess(dim, x, y string) bool {
+func tagCompare(dim, x, y string) int {
+	size := 0
 	if dim == config.SizeTagDimension {
-		if rx, ry := config.SizeTagRank(config.TagLabel(x)), config.SizeTagRank(config.TagLabel(y)); rx != ry {
-			return rx < ry
-		}
+		size = cmp.Compare(config.SizeTagRank(config.TagLabel(x)), config.SizeTagRank(config.TagLabel(y)))
 	}
-	a, b := strings.ToLower(config.TagLabel(x)), strings.ToLower(config.TagLabel(y))
-	if a != b {
-		return a < b
-	}
-	return x < y
+	return cmp.Or(size,
+		strings.Compare(strings.ToLower(config.TagLabel(x)), strings.ToLower(config.TagLabel(y))),
+		strings.Compare(x, y))
 }
 
 // BuildMetaOn builds metadata JSON for a city entry over grid, the city's

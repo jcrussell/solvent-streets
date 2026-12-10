@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"math"
+	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/geo"
@@ -320,13 +321,7 @@ func (l *landProbeIndex) PolygonHits(p ringPolygon) int {
 			break
 		}
 		inHole := geo.NewRingTester(hole, len(inside))
-		kept := inside[:0]
-		for _, probe := range inside {
-			if !inHole(probe) {
-				kept = append(kept, probe)
-			}
-		}
-		inside = kept
+		inside = slices.DeleteFunc(inside, inHole)
 	}
 	return len(inside)
 }

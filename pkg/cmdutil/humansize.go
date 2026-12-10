@@ -20,8 +20,6 @@ func HumanSize(b int64) string {
 		exp++
 	}
 	suffixes := []string{"KiB", "MiB", "GiB", "TiB", "PiB", "EiB"}
-	if exp >= len(suffixes) {
-		exp = len(suffixes) - 1
-	}
+	exp = min(exp, len(suffixes)-1)
 	return fmt.Sprintf("%.1f %s", float64(b)/float64(div), suffixes[exp])
 }

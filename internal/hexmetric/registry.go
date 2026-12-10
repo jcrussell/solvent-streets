@@ -12,9 +12,11 @@
 package hexmetric
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/jcrussell/solvent-streets/internal/metric"
@@ -265,19 +267,13 @@ func All() []Spec {
 	for _, s := range registry {
 		out = append(out, s)
 	}
-	sort.Slice(out, func(i, j int) bool { return less(out[i], out[j]) })
+	slices.SortFunc(out, compareSpecs)
 	return out
 }
 
-// less orders a before b for display: by group, then Order, then key.
-func less(a, b Spec) bool {
-	if ga, gb := groupRank[a.Group], groupRank[b.Group]; ga != gb {
-		return ga < gb
-	}
-	if a.Order != b.Order {
-		return a.Order < b.Order
-	}
-	return a.Key < b.Key
+// compareSpecs orders specs for display: by group, then Order, then key.
+func compareSpecs(a, b Spec) int {
+	return cmp.Or(cmp.Compare(groupRank[a.Group], groupRank[b.Group]), cmp.Compare(a.Order, b.Order), strings.Compare(a.Key, b.Key))
 }
 
 // StoredSpecs returns the registered Specs whose values a compute pass stores

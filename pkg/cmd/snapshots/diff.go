@@ -1,6 +1,7 @@
 package snapshots
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -432,13 +433,7 @@ func measureKeys(a, b measures) []measureKey {
 		return 3
 	}
 	slices.SortFunc(keys, func(x, y measureKey) int {
-		if c := rank(x) - rank(y); c != 0 {
-			return c
-		}
-		if c := strings.Compare(x.subject, y.subject); c != 0 {
-			return c
-		}
-		return strings.Compare(x.metric, y.metric)
+		return cmp.Or(rank(x)-rank(y), strings.Compare(x.subject, y.subject), strings.Compare(x.metric, y.metric))
 	})
 	return keys
 }

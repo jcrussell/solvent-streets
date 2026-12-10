@@ -44,15 +44,13 @@ func (w *MsgWriter[T]) Write(p []byte) (int, error) {
 	w.buf = append(w.buf, p...)
 
 	for {
-		idx := bytes.IndexByte(w.buf, '\n')
-		if idx < 0 {
+		line, rest, ok := bytes.Cut(w.buf, []byte{'\n'})
+		if !ok {
 			break
 		}
-		line := string(w.buf[:idx])
-		w.buf = w.buf[idx+1:]
-
-		if line != "" {
-			w.program.Send(w.wrap(line))
+		w.buf = rest
+		if len(line) > 0 {
+			w.program.Send(w.wrap(string(line)))
 		}
 	}
 

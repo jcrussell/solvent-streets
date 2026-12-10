@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"net/http"
 	"os"
@@ -67,12 +68,7 @@ func NeededTiles(samples []Sample, zoom int) []Tile {
 }
 
 func sortedTiles(set map[Tile]bool) []Tile {
-	out := make([]Tile, 0, len(set))
-	for t := range set {
-		out = append(out, t)
-	}
-	slices.SortFunc(out, func(a, b Tile) int { return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X)) })
-	return out
+	return slices.SortedFunc(maps.Keys(set), func(a, b Tile) int { return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X)) })
 }
 
 // Missing is the tiles of tiles that are neither kept under cacheDir nor

@@ -508,8 +508,6 @@ func TestHandleSnapshots_MultiCity(t *testing.T) {
 // response, an invalid or unknown name → 404 (not 500), and two snapshots
 // cache independently.
 func TestDataFile_SnapshotParam(t *testing.T) {
-	testBoundary := `{"type":"Polygon","coordinates":[[[-121.84,37.64],[-121.68,37.64],[-121.68,37.72],[-121.84,37.72],[-121.84,37.64]]]}`
-
 	// Track what snapshotID the pinned store was created with.
 	var pinnedSnapshot int64
 	var pinnedNames []string

@@ -1,11 +1,12 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
-	"sort"
+	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -118,9 +119,7 @@ warnings say why.`,
 			if service != nil {
 				opts.Service = *service
 			}
-			if opts.Service == "" {
-				opts.Service = services.DefaultService
-			}
+			opts.Service = cmp.Or(opts.Service, services.DefaultService)
 			if runF != nil {
 				return runF(cmd.Context(), opts)
 			}
@@ -426,7 +425,7 @@ func summarize(citySlug string, spec services.Spec, cov services.Coverage, facil
 	share := float64(within) / float64(onNetwork)
 	row.WithinThresholdShare = &share
 	if len(secs) > 0 {
-		sort.Float64s(secs)
+		slices.Sort(secs)
 		median := secs[len(secs)/2]
 		row.MedianResponseS = &median
 	}

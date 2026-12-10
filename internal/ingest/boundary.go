@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -51,7 +52,7 @@ const boundaryCloseTolDeg = 1e-3
 // allowed but slower. baseURL is the Overpass interpreter to query; empty
 // uses DefaultOverpassURL.
 func FetchCityBoundaryFromRelation(ctx context.Context, client *http.Client, baseURL string, relationID int64) (string, error) {
-	return fetchCityBoundaryFromRelation(ctx, client, overpassURLOr(baseURL), relationID)
+	return fetchCityBoundaryFromRelation(ctx, client, cmp.Or(baseURL, DefaultOverpassURL), relationID)
 }
 
 func buildBoundaryRelationQuery(relationID int64) string {

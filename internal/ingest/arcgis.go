@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -74,12 +75,8 @@ func (s *ArcGISSource) Fetch(ctx context.Context, client *http.Client, rt resour
 		return []db.Feature{}, nil
 	}
 
-	endpoint := s.URL
-	if endpoint == "" {
-		endpoint = defaultArcGISCenterlines
-	}
 	q := ArcGISQuery{
-		Endpoint:     endpoint,
+		Endpoint:     cmp.Or(s.URL, defaultArcGISCenterlines),
 		BBox:         s.BBox,
 		AllowPrivate: s.AllowPrivate,
 		Progress:     s.Progress,
@@ -278,10 +275,7 @@ paging:
 		}
 
 		offset += rawCount
-		label := q.Label
-		if label == "" {
-			label = "ArcGIS"
-		}
+		label := cmp.Or(q.Label, "ArcGIS")
 		fmt.Fprintf(q.progress(), "%s: fetched %d features so far, requesting next page at offset %d...\n", label, len(allRows), offset)
 	}
 
@@ -543,10 +537,7 @@ func (q *ArcGISQuery) fetchPage(ctx context.Context, client *http.Client, offset
 	endpoint := q.Endpoint
 	bbox := q.BBox
 	envelope := fmt.Sprintf("%f,%f,%f,%f", bbox[1], bbox[0], bbox[3], bbox[2])
-	where := q.Where
-	if where == "" {
-		where = matchAllWhere
-	}
+	where := cmp.Or(q.Where, matchAllWhere)
 	params := url.Values{
 		"where":             {where},
 		"geometry":          {envelope},
@@ -690,10 +681,7 @@ func (e *ArcGISError) Summary() (msg string, ok bool) {
 	if e == nil {
 		return "", false
 	}
-	msg = e.Message
-	if msg == "" {
-		msg = "unknown error"
-	}
+	msg = cmp.Or(e.Message, "unknown error")
 	if len(e.Details) > 0 && e.Details[0] != msg {
 		msg = fmt.Sprintf("%s (%s)", msg, e.Details[0])
 	}

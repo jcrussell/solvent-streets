@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -35,12 +36,8 @@ var _ Source = (*CensusBlocksSource)(nil)
 func (s *CensusBlocksSource) Name() string { return resource.SourceTigerweb }
 
 func (s *CensusBlocksSource) Fetch(ctx context.Context, client *http.Client, rt resource.Source) ([]db.Feature, error) {
-	endpoint := s.URL
-	if endpoint == "" {
-		endpoint = tigerwebCensus2020Blocks
-	}
 	q := ArcGISQuery{
-		Endpoint:           endpoint,
+		Endpoint:           cmp.Or(s.URL, tigerwebCensus2020Blocks),
 		BBox:               s.BBox,
 		Where:              resource.TagPOP100 + " > 0 OR " + resource.TagHU100 + " > 0",
 		OutFields:          []string{resource.TagGEOID, resource.TagPOP100, resource.TagHU100},

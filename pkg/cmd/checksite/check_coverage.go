@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
+	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/metric"
@@ -90,14 +90,14 @@ func (r *runner) judgeCoverage(rt string, cities []cityCoverage) {
 	for i, c := range cities {
 		vals[i] = c.perResid
 	}
-	sort.Float64s(vals)
+	slices.Sort(vals)
 	med := stats.Median(vals)
 	if med <= 0 {
 		return
 	}
 	floor := lowCoverageFraction * med
 	low := 0
-	sort.Slice(cities, func(i, j int) bool { return cities[i].label < cities[j].label })
+	slices.SortFunc(cities, func(a, b cityCoverage) int { return strings.Compare(a.label, b.label) })
 	for _, c := range cities {
 		if c.perResid >= floor {
 			continue

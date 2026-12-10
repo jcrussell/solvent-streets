@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,15 +25,6 @@ const DefaultOverpassURL = "https://overpass-api.de/api/interpreter" //nolint:go
 
 // DefaultOverpassHost is DefaultOverpassURL's host.
 const DefaultOverpassHost = "overpass-api.de"
-
-// overpassURLOr returns baseURL, or DefaultOverpassURL when it is empty: an
-// unset endpoint everywhere in this package means the default instance.
-func overpassURLOr(baseURL string) string {
-	if baseURL == "" {
-		return DefaultOverpassURL
-	}
-	return baseURL
-}
 
 // OverpassHeaderTimeout is how long the client waits for an Overpass
 // response's headers. Overpass sends them only once the query has run, so a
@@ -74,7 +66,7 @@ func (s *OverpassSource) Fetch(ctx context.Context, client *http.Client, rt reso
 	}
 	return fetchSplitting(s.BBox, splitLogger(ctx),
 		func(bbox [4]float64) ([]db.Feature, error) {
-			return fetchBBox(ctx, client, overpassURLOr(s.URL), rt.Type(), query(bbox))
+			return fetchBBox(ctx, client, cmp.Or(s.URL, DefaultOverpassURL), rt.Type(), query(bbox))
 		},
 		func(f db.Feature) string { return f.ID })
 }

@@ -1,6 +1,7 @@
 package status
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -257,10 +258,7 @@ func printBoard(ios *iostreams.IOStreams, rows []boardRow) error {
 		case r.Incomplete:
 			failing = "no rows"
 		}
-		state := r.stateText
-		if state == "" {
-			state = "-"
-		}
+		state := cmp.Or(r.stateText, "-")
 		tp.AddRow(r.City, r.Layer, strconv.Itoa(r.FeatureCount),
 			iostreams.FormatTimestamp(r.LastSuccessAt, ios.IsTTY()), failing, state, r.Hint)
 	}

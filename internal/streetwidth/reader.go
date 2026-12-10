@@ -99,7 +99,7 @@ func baseFeatures() []string {
 	var names []string
 	for _, stat := range columnStats {
 		for _, o := range windowOffsets {
-			names = append(names, stat+"@"+itoa(o))
+			names = append(names, stat+"@"+strconv.Itoa(o))
 		}
 	}
 	return append(names, summaryFeatures...)
@@ -111,16 +111,6 @@ var validColumn = len(baseFeatureNames) - 1
 // baseFeatureNames is baseFeatures, named once for the look features to
 // find their columns by.
 var baseFeatureNames = baseFeatures()
-
-func itoa(n int) string {
-	if n < 0 {
-		return "-" + itoa(-n)
-	}
-	if n < 10 {
-		return string(rune('0' + n))
-	}
-	return itoa(n/10) + string(rune('0'+n%10))
-}
 
 // A Reading is the reader's measurement of one crop.
 type Reading struct {
