@@ -2031,7 +2031,7 @@
             if (!el) return;
             /** @type {PvmtSources | null | undefined} */
             const src = meta && meta.sources;
-            if (!src || !Array.isArray(src.parts) || !src.parts.length) { el.innerHTML = ''; return; }
+            if (!meta || !src || !Array.isArray(src.parts) || !src.parts.length) { el.innerHTML = ''; return; }
             const frozen = 'A snapshot is a frozen copy of the results: it does not change when the map data behind it is fetched again.';
             let html = '<h3>Where the data comes from</h3><p id="sources-lead">' + (meta.latest_compute
                 ? 'These figures are this city\'s latest results, which have not been published as a snapshot yet. ' + frozen
