@@ -49,7 +49,7 @@ func WithDraft(ctx context.Context, draft *db.Draft, store db.Store, cfg *config
 func DiscardOnPanic(ctx context.Context, draft *db.Draft) {
 	if r := recover(); r != nil {
 		// Best effort: the panic is the failure to report.
-		_ = draft.Discard(context.WithoutCancel(ctx)) //nolint:errcheck // see above
+		_ = draft.Discard(context.WithoutCancel(ctx))
 		panic(r)
 	}
 }

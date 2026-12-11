@@ -124,7 +124,9 @@ func TestSnapshots_FrozenAfterReingestAndConfigEdit(t *testing.T) {
 	snapshotsCreate(t, ctx, f)
 	stderr.Reset()
 	dirA := runExport(t, ctx, f, stderr)
-	if strings.Contains(stderr.String(), "warning:") {
+	// CI's test job builds without node_modules, so the CDN fallback note is
+	// expected there; only a settings warning fails this check.
+	if strings.Contains(strings.ReplaceAll(stderr.String(), "warning: "+exportpkg.CDNFallbackNote, ""), "warning:") {
 		t.Errorf("export A under the snapshot's own settings warned:\n%s", stderr.String())
 	}
 
