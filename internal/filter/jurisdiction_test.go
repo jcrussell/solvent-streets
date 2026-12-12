@@ -1038,8 +1038,21 @@ func TestPrivatePavement(t *testing.T) {
 		{"service road of another kind", map[string]string{"highway": "service", "service": "emergency_access"}, JurisdictionPrivate},
 		{"service road open to all", map[string]string{"highway": "service", "access": "yes"}, JurisdictionPrivate},
 		{"alley, capitalized", map[string]string{"highway": "service", "service": "Alley"}, JurisdictionCity},
-		{"parking lot with no access tag", map[string]string{"amenity": "parking"}, JurisdictionCity},
 		{"public parking lot", map[string]string{"amenity": "parking", "access": "yes"}, JurisdictionCity},
+		{"permissive parking lot", map[string]string{"amenity": "parking", "access": "permissive"}, JurisdictionCity},
+		{"lot open to motor vehicles by the specific tag", map[string]string{"amenity": "parking", "access": "private", "motor_vehicle": "yes"}, JurisdictionCity},
+		{"curbside bays mapped as an area", map[string]string{"amenity": "parking", "parking": "street_side"}, JurisdictionCity},
+		{"parking lane mapped as an area", map[string]string{"amenity": "parking", "parking": "lane"}, JurisdictionCity},
+		{"untagged lot with a municipal operator", map[string]string{"amenity": "parking", "operator": "City of Athens"}, JurisdictionCity},
+
+		{"service way also tagged as public parking", map[string]string{"highway": "service", "amenity": "parking", "access": "yes"}, JurisdictionPrivate},
+		// A lot with nothing to say it is public is not the city's.
+		{"parking lot with no access tag", map[string]string{"amenity": "parking"}, JurisdictionPrivate},
+		{"surface lot with no access tag", map[string]string{"amenity": "parking", "parking": "surface"}, JurisdictionPrivate},
+		{"garage with no access tag", map[string]string{"amenity": "parking", "parking": "multi-storey"}, JurisdictionPrivate},
+		{"lot with a company operator and no access tag", map[string]string{"amenity": "parking", "operator": "Acme Parking"}, JurisdictionPrivate},
+		{"lot for destination traffic", map[string]string{"amenity": "parking", "access": "destination"}, JurisdictionPrivate},
+		{"lot of unknown access", map[string]string{"amenity": "parking", "access": "unknown"}, JurisdictionPrivate},
 		{"destination-only street", map[string]string{"highway": "residential", "access": "destination"}, JurisdictionCity},
 		{"permissive street", map[string]string{"highway": "residential", "access": "permissive"}, JurisdictionCity},
 
@@ -1124,10 +1137,18 @@ func TestPrivatePavement(t *testing.T) {
 // TestRouteRefsApplyToRoadsOnly: a ref on a parking lot or a footway labels
 // the lot or the path. It is not a route designation, however much it looks
 // like one, and the same ref on a road, a service road included, still is.
+// The ways inside a lot (aisle, driveway, drive-through) carry the lot's
+// label: they stay private instead of going to the owner the label resembles.
 func TestRouteRefsApplyToRoadsOnly(t *testing.T) {
 	for _, ref := range []string{"C-1", "S-2", "PG-1", "CR 5", "US 1", "MEX 2"} {
+		for _, service := range []string{"parking_aisle", "driveway", "drive-through"} {
+			tags := map[string]string{"highway": "service", "service": service, "ref": ref}
+			if got, rule := Classify(tags); got != JurisdictionPrivate || rule != RulePrivate {
+				t.Errorf("%s with ref %q = %s by %s, want private by private", service, ref, got, rule)
+			}
+		}
 		for name, tags := range map[string]map[string]string{
-			"parking lot": {"amenity": "parking"},
+			"parking lot": {"amenity": "parking", "access": "yes"},
 			"footway":     {"highway": "footway"},
 			"pedestrian":  {"highway": "pedestrian"},
 		} {

@@ -719,7 +719,7 @@ func TestRunCompute_ParkingEstimatesSpaces(t *testing.T) {
 		return db.Feature{
 			ID:           id,
 			ResourceType: resource.TypeParking,
-			Tags:         map[string]string{"amenity": "parking", "capacity": capacity},
+			Tags:         map[string]string{"amenity": "parking", "access": "yes", "capacity": capacity},
 			GeometryJSON: fmt.Sprintf(`{"type":"Polygon","coordinates":[[[%f,%f],[%f,%f],[%f,%f],[%f,%f],[%f,%f]]]}`,
 				lon, lat, lon+d, lat, lon+d, lat+d, lon, lat+d, lon, lat),
 		}
@@ -811,6 +811,9 @@ func TestRunCompute_UndergroundGarageHoldsSpacesButNoPavedArea(t *testing.T) {
 	square := func(id string, lon, lat float64, tags map[string]string) db.Feature {
 		d := 0.0004
 		tags["amenity"] = "parking"
+		if tags["access"] == "" {
+			tags["access"] = "yes" // a public lot: an untagged one is private
+		}
 		return db.Feature{ID: id, ResourceType: resource.TypeParking, Tags: tags,
 			GeometryJSON: fmt.Sprintf(`{"type":"Polygon","coordinates":[[[%f,%f],[%f,%f],[%f,%f],[%f,%f],[%f,%f]]]}`,
 				lon, lat, lon+d, lat, lon+d, lat+d, lon, lat+d, lon, lat)}
@@ -974,6 +977,9 @@ func TestRunCompute_NothingToMeasureIsNoFeatures(t *testing.T) {
 func TestRunCompute_LotSpacesAgreeAcrossScopes(t *testing.T) {
 	rect := func(id string, lon, lat, dLon, dLat float64, tags map[string]string) db.Feature {
 		tags["amenity"] = "parking"
+		if tags["access"] == "" {
+			tags["access"] = "yes" // a public lot: an untagged one is private
+		}
 		return db.Feature{ID: id, ResourceType: resource.TypeParking, Tags: tags,
 			GeometryJSON: fmt.Sprintf(`{"type":"Polygon","coordinates":[[[%f,%f],[%f,%f],[%f,%f],[%f,%f],[%f,%f]]]}`,
 				lon, lat, lon+dLon, lat, lon+dLon, lat+dLat, lon, lat+dLat, lon, lat)}
@@ -1072,7 +1078,7 @@ func TestRunCompute_SaveSpaceMetricsErrorFatal(t *testing.T) {
 		ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) {
 			return []db.Feature{{
 				ID: "lot", ResourceType: resource.TypeParking,
-				Tags:         map[string]string{"amenity": "parking", "capacity": "40"},
+				Tags:         map[string]string{"amenity": "parking", "access": "yes", "capacity": "40"},
 				GeometryJSON: `{"type":"Polygon","coordinates":[[[-121.7700,37.6800],[-121.7696,37.6800],[-121.7696,37.6804],[-121.7700,37.6804],[-121.7700,37.6800]]]}`,
 			}}, nil
 		},

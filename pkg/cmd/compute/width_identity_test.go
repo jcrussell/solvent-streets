@@ -48,7 +48,7 @@ func widthFixture(_ context.Context, rt resource.Type) ([]db.Feature, error) {
 		}, nil
 	case resource.TypeParking:
 		return []db.Feature{{
-			ID: "p1", ResourceType: resource.TypeParking, Tags: map[string]string{"amenity": "parking"}, SourceAPI: "overpass",
+			ID: "p1", ResourceType: resource.TypeParking, Tags: map[string]string{"amenity": "parking", "access": "yes"}, SourceAPI: "overpass",
 			GeometryJSON: `{"type":"Polygon","coordinates":[[[-121.7698,37.6806],[-121.7692,37.6806],[-121.7692,37.6812],[-121.7698,37.6812],[-121.7698,37.6806]]]}`,
 		}}, nil
 	case resource.TypeSidewalks:

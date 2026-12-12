@@ -931,12 +931,25 @@ var notRouteWays = map[string]bool{
 	"corridor": true, "cycleway": true,
 }
 
+// lotWays lists the service values of the ways inside one property's parking:
+// its aisles, its driveway, its drive-through lane.
+var lotWays = map[string]bool{
+	"parking_aisle": true, "driveway": true, "drive-through": true,
+}
+
 // carriesRouteRef reports whether a feature can carry a road route
 // designation. A parking lot or a footway cannot: its ref is a label for the
 // lot or the path ("C-1", "P2", "(12)"), which the route patterns would read
 // as a county or state road. Measured: 96 parking lots left city scope on
-// such a ref.
+// such a ref. Nor can an aisle, a driveway or a drive-through lane, whose ref
+// is the lot's label too: 24 such ways in the corpus were filed under a
+// county, a state or a federal owner. Any other service road keeps its ref,
+// because the 61 that carry one are real routes (forest roads, county roads,
+// ramps).
 func carriesRouteRef(tags map[string]string) bool {
+	if tags["highway"] == "service" && lotWays[strings.ToLower(strings.TrimSpace(tags["service"]))] {
+		return false
+	}
 	return tags["amenity"] != "parking" && !notRouteWays[tags["highway"]]
 }
 
@@ -1019,6 +1032,7 @@ func opens(tags map[string]string, keys ...string) bool {
 //     group there makes it private, and so does "no" unless a mode tag opens
 //     the way to someone. A busway, a transit mall, a pedestrianized or
 //     bollarded street are closed to cars and public;
+//
 //   - a service road that is not an alley. A driveway, a parking aisle and a
 //     drive-through serve one property, and so, measured, does the service
 //     road with no service tag: in eight Alameda County cities the streets
@@ -1026,13 +1040,16 @@ func opens(tags map[string]string, keys ...string) bool {
 //     1.03 to 1.81 times with the untagged service roads added. An alley is
 //     the one kind a city commonly maintains.
 //
-// A municipal owner overrides both: a city's permit lot or the drive of its
-// own depot is city pavement (isMunicipalOwner).
+//   - a parking lot with nothing to say it is public (isPublicLot).
+//
+// A municipal owner overrides all three: a city's permit lot or the drive of
+// its own depot is city pavement (isMunicipalOwner).
 //
 // Measured over the corpus: 5,380,000 of 9,037,726 road features, 45% of
 // road length (nearly all of it highway=service; 112,000 features are
-// residential streets with restricted access), and 119,100 of 490,990
-// parking lots.
+// residential streets with restricted access), and 442,217 of 490,990
+// parking lots, 119,131 of them by their access and 323,086 for want of
+// anything to say they are public.
 func isPrivate(in classifyInput) bool {
 	if isMunicipalOwner(in) {
 		return false
@@ -1059,7 +1076,39 @@ func isPrivate(in classifyInput) bool {
 		}
 	case accessOpen:
 	}
+	if in.tags["amenity"] == "parking" && !isPublicLot(in.tags) {
+		return true
+	}
 	return in.highway == "service" && strings.ToLower(strings.TrimSpace(in.tags["service"])) != "alley"
+}
+
+// isPublicLot reports whether a parking lot's tags give a reason to count it
+// as public pavement: it is parking beside the carriageway, mapped as an
+// area (resource.ParkingStreetSide), which is part of the street; or its
+// access for motor traffic names the public (yes, public, permissive). A lot
+// that says nothing is not public: most lots are a shop's, an employer's or
+// a landlord's, and mappers leave the access tag off those as readily as off
+// a city's.
+//
+// Measured over the corpus: of 371,022 lots (1,005 km2) that no earlier rung
+// claims, 332,412 (867 km2, 86% of the area) have no access tag and no
+// operator. Counting them as the city's gave Emeryville, a town of 12,766,
+// nine parking garages. No published figure exists to check either choice
+// against, so this is the maintainer's ruling (2026-12-12), not a
+// calibration; an explicitly public lot is still sometimes a shopping
+// center's.
+func isPublicLot(tags map[string]string) bool {
+	if resource.ParkingKind(tags) == resource.ParkingStreetSide {
+		return true
+	}
+	access := modeAccess(tags, "motorcar", "motor_vehicle", "vehicle", "access")
+	for v := range strings.SplitSeq(access, ";") {
+		switch strings.ToLower(strings.TrimSpace(v)) {
+		case "yes", "public", "permissive":
+			return true
+		}
+	}
+	return false
 }
 
 // cityCountyRe matches a consolidated city-county ("City and County of San

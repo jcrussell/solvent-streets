@@ -208,7 +208,7 @@ func loadFixtures(t *testing.T, ctx context.Context, store db.Store) {
 		ID:           "fixture:parking:1",
 		ResourceType: rtParking,
 		Name:         "Fixture Lot",
-		Tags:         map[string]string{"amenity": "parking"},
+		Tags:         map[string]string{"amenity": "parking", "access": "yes"},
 		GeometryJSON: `{"type":"Polygon","coordinates":[[[-121.766,37.684],[-121.765,37.684],[-121.765,37.685],[-121.766,37.685],[-121.766,37.684]]]}`,
 		SourceAPI:    "fixture",
 		FetchedAt:    time.Now(),

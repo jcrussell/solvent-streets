@@ -29,9 +29,9 @@ test('each resource has its section: the overview, the roads with their widths, 
   // Parking: spaces, kinds and lot sizes.
   const parking = $('#data-view-parking');
   for (const id of ['parking-lead', 'parking-kinds', 'lot-sizes']) assert.ok(parking.contains($('#' + id)), id + ' is not under Parking');
-  // City-only parking is what the map does not mark private, which is
-  // not what the city owns, and the page says so.
-  assert.match($('#parking-scope-note').textContent, /^Parking the map does not mark as private or as another government's\. .*some of this is privately owned/);
+  // City-only parking is what the map marks as public or the city's, which
+  // is not what the city owns, and the page says so.
+  assert.match($('#parking-scope-note').textContent, /^Parking the map marks as public or as the city's: .*a city lot with no such tag is left out.*privately owned/);
   assert.equal(parking.firstElementChild.tagName, 'H3', 'the section opens with a note, not its heading');
 });
 

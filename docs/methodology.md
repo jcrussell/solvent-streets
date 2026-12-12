@@ -370,9 +370,9 @@ Map's colorings and per-resident figures sum the layers toggled on.
   names no current owner and is ignored.
 - **Another country's routes**, where a border city's bbox reaches across the
   line.
-- **Private pavement.** A service road that is not an alley, and anything
-  with access of `private`, `customers`, `permit`, `residents`, `employees`
-  or `military`.
+- **Private pavement.** A service road that is not an alley, anything with
+  access of `private`, `customers`, `permit`, `residents`, `employees` or
+  `military`, and a parking lot with nothing to say it is public.
 
 How access is read:
 
@@ -383,11 +383,28 @@ How access is read:
   buses, walkers or cyclists. A busway or pedestrianized street is public.
 - A municipal operator or owner keeps restricted pavement the city's.
 
-Everything else counts as the city's, including a parking lot with no `access`
-tag, because nothing on it says otherwise. A service road is the exception
-because it can be checked against the lane-miles cities report: counting
-untagged service roads overstates them ([validation
-§1](validation.md#1-pavement-area)).
+A parking lot is the city's only on evidence: a municipal operator or owner,
+access for motor traffic of `yes`, `public` or `permissive`, or curbside bays
+mapped as an area (`parking=street_side`, `lane`, `on_kerb`, `half_on_kerb`,
+`shoulder`), which are part of the street. A lot that says nothing is private.
+Across the corpus, 86% of the lot area no other rule claims has no access tag
+and no operator, and counting it as the city's gave Emeryville, a town of
+12,766, nine parking garages. No published figure checks either choice, so
+this is a ruling, not a calibration.
+
+Every other road counts as the city's, because nothing on it says otherwise.
+A service road is the exception because it can be checked against the
+lane-miles cities report: counting untagged service roads overstates them
+([validation §1](validation.md#1-pavement-area)).
+
+A signed county route (`CR`, `CTH`, `CH` and the like) is the county's in every
+state. Who maintains one inside city limits is a matter of state law: New
+Jersey and Minnesota counties keep theirs, while in California the city
+usually does, apart from expressways such as Santa Clara County's. The rule
+does not know the state, so it leaves out streets some cities maintain:
+33,392 ways in 134 corpus cities, 1.4% as much pavement as the corpus's city
+streets, and over 5% in 59 cities. In Livermore it is South Livermore Avenue
+and part of Portola Avenue, 1.4% of the city's road area.
 
 ### Road classes and owners
 
@@ -616,9 +633,11 @@ type, and grade separation beyond what OSM encodes.
 - Where OSM maps few parking lots or sidewalks, that layer's figures and
   rankings undercount the city.
 - Jurisdiction is read from tags ([Area figures](#area-figures)), so it is as
-  good as the tagging. An untagged private lot counts as the city's, which
-  overstates city-maintained area. A service road the city maintains counts
-  as private, which understates it. An unsigned county or state road counts
+  good as the tagging. A city lot with no owner or public access tag counts
+  as private, and so does a service road the city maintains, which understates
+  city-maintained area. A private lot tagged open to the public counts as the
+  city's, which overstates it. A county route a city maintains counts as the
+  county's. An unsigned county or state road counts
   as a city street.
 - Output is a planning-grade estimate, not an engineering specification.
 

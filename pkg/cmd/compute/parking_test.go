@@ -24,6 +24,9 @@ import (
 func TestCompute_ParkingByKind(t *testing.T) {
 	lot := func(id string, lon, lat, d float64, tags map[string]string) db.Feature {
 		tags["amenity"] = "parking"
+		if tags["access"] == "" {
+			tags["access"] = "yes" // a public lot: an untagged one is private
+		}
 		return db.Feature{
 			ID: id, ResourceType: resource.TypeParking, Tags: tags,
 			GeometryJSON: fmt.Sprintf(`{"type":"Polygon","coordinates":[[[%f,%f],[%f,%f],[%f,%f],[%f,%f],[%f,%f]]]}`,

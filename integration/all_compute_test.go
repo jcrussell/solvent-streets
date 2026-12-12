@@ -197,7 +197,7 @@ func newAllFixture(t *testing.T, ctx context.Context) (*db.RootStore, db.Store) 
 	if err := store.UpsertFeatures(ctx, resource.TypeRoads, roads, nil); err != nil {
 		t.Fatalf("UpsertFeatures roads: %v", err)
 	}
-	parking := []db.Feature{feat("park:1", resource.TypeParking, map[string]string{"amenity": "parking"},
+	parking := []db.Feature{feat("park:1", resource.TypeParking, map[string]string{"amenity": "parking", "access": "yes"},
 		`{"type":"Polygon","coordinates":[[[-121.766,37.684],[-121.765,37.684],[-121.765,37.685],[-121.766,37.685],[-121.766,37.684]]]}`)}
 	if err := store.UpsertFeatures(ctx, resource.TypeParking, parking, nil); err != nil {
 		t.Fatalf("UpsertFeatures parking: %v", err)

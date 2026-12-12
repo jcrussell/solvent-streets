@@ -39,7 +39,7 @@ var roadFeature = db.Feature{
 var parkingFeature = db.Feature{
 	ID:           "park1",
 	ResourceType: resource.TypeParking,
-	Tags:         map[string]string{"amenity": "parking"},
+	Tags:         map[string]string{"amenity": "parking", "access": "yes"},
 	GeometryJSON: `{"type":"Polygon","coordinates":[[[-120.000285,37.99996],[-119.999715,37.99996],[-119.999715,38.00004],[-120.000285,38.00004],[-120.000285,37.99996]]]}`,
 }
 

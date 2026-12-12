@@ -1669,7 +1669,7 @@
             const parking = dataStat(sc, 'parking');
             if (parking && parking.parking_spaces > 0) {
                 html += headlineTile(metricLabel('parking_spaces'), fmtNum(parking.parking_spaces),
-                    'Estimated, in ' + (sc.city ? 'mapped parking not marked private' : 'all mapped parking'));
+                    'Estimated, in ' + (sc.city ? 'parking mapped as public or the city\'s' : 'all mapped parking'));
             }
             const pop = metaPopulation(meta);
             if (pop > 0) {
@@ -1840,14 +1840,15 @@
         }
 
         // parkingHTML is the Parking sub-tab's account of the parking stat
-        // s. The city-only view is what the map does not mark as private,
-        // which is not the same as what the city owns, and it says so.
+        // s. The city-only view is what the map marks as public or as the
+        // city's, which is not the same as what the city owns, and it says so.
         /** @param {any} s @param {PvmtMeta} meta */
         function parkingHTML(s, meta) {
             const sc = dataScope(meta);
             let html = '<h3>Parking spaces</h3>' +
                 '<p class="widths-note" id="parking-scope-note">' + (sc.fellBack ? 'This city maintains no pavement of its own in the data, so this is every owner\'s parking.'
-                    : sc.city ? 'Parking the map does not mark as private or as another government\'s. The map rarely records who owns a lot, so some of this is privately owned. ' +
+                    : sc.city ? 'Parking the map marks as public or as the city\'s: curbside bays, lots open to the public and lots with a municipal owner. ' +
+                        'The map rarely records who owns a lot, so a city lot with no such tag is left out, and some lots open to the public are privately owned. ' +
                         'For all mapped parking, set Jurisdiction to All under the gear.'
                     : 'All mapped parking inside the city boundary, whoever owns it.') + '</p>';
             const p = s.parking;

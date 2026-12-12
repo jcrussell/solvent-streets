@@ -35,7 +35,7 @@ test('the tiles give the city\'s own pavement by default, and every owner\'s on 
   // Every pavement tile says whose pavement it counts.
   assert.match(t['Paved area'].querySelector('.sub').textContent, /City-maintained pavement$/);
   assert.equal(t['Road length'].querySelector('.sub').textContent, 'City-maintained roads');
-  assert.match(t['Parking spaces'].querySelector('.sub').textContent, /in mapped parking not marked private$/);
+  assert.match(t['Parking spaces'].querySelector('.sub').textContent, /in parking mapped as public or the city's$/);
   assert.equal(t['Road length'].querySelector('.value').textContent, '90 km');
   win.selectScope('all', { push: false });
   await flush();
