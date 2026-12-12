@@ -119,3 +119,28 @@ test('without a cited budget there is no status quo: the controls\' run is the l
   assert.equal($('#headlines').style.display, 'none', 'status quo tiles without a status quo');
   assert.equal($('#wi-tiles').hidden, false);
 });
+
+// A city with no cited budget opens at hold steady: once the reader moves
+// the budget or the strategy, the reset takes them back there.
+test('without a cited budget, the reset goes back to hold steady once the controls move', async () => {
+  const forecast = structuredClone(forecastJSON);
+  for (const f of forecast) delete f.current_budget;
+  const { win, $ } = await ready({ data: { ...fullData, 'forecast.json': forecast } });
+  const hold = Number($('#budget-hold').dataset.budget);
+  assert.ok(hold > 0, 'no hold-steady budget');
+  assert.equal(win.eval('budgetDollars'), hold, 'the tab did not open at hold steady');
+
+  drag(win, '#budget-slider', budgetAt(hold / 2));
+  const reset = $('#whatif-reset');
+  assert.equal(reset.hidden, false, 'no way back after moving the budget');
+  assert.match(reset.textContent, /hold steady/i);
+  reset.click();
+  assert.equal(win.eval('budgetDollars'), hold);
+  assert.equal(reset.hidden, true);
+
+  $('#strategy-buttons [data-strategy="preventive_first"]').click();
+  assert.equal(reset.hidden, false, 'no way back after changing the strategy');
+  reset.click();
+  assert.equal(win.eval('currentStrategy'), 'worst_first');
+  assert.equal(reset.hidden, true);
+});

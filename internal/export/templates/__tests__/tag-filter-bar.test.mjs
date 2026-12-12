@@ -112,3 +112,20 @@ test('the Filter button counts the active filters and opens and closes the popov
   await h.flush();
   assert.equal(h.$('#filter-count').hidden, true);
 });
+
+// A population band is not a place: the Compare and Aggregate leads say
+// "with 500k+ residents", not "in 500k+", and keep "in" for a group or a
+// state.
+test('a size filter reads as residents in the Compare and Aggregate leads', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  h.win.syncGroupScope(36, [{ dim: 'size', label: '500k+' }]);
+  assert.equal(h.$('#compare-scope').textContent, 'How the 36 cities with 500k+ residents compare.');
+  h.win.syncGroupScope(4, [{ dim: 'size', label: 'Under 25k' }]);
+  assert.equal(h.$('#compare-scope').textContent, 'How the 4 cities with under 25k residents compare.');
+  assert.match(h.$('#aggregate-scope').textContent, /^The 4 cities with under 25k residents as one fiscal entity/);
+  h.win.syncGroupScope(2, [{ dim: 'state', label: 'CA' }, { dim: 'size', label: '25k–100k' }]);
+  assert.equal(h.$('#compare-scope').textContent, 'How the 2 cities in CA with 25k–100k residents compare.');
+  h.win.syncGroupScope(2, [{ dim: 'group', label: 'Metro' }]);
+  assert.equal(h.$('#compare-scope').textContent, 'How the 2 cities in Metro compare.');
+});

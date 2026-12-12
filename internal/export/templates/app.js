@@ -303,12 +303,12 @@
         }
 
         // parseModel reads the model settings from a URL state, dropping any
-        // malformed value (it falls back to the seed). A kebab-case strategy
-        // (?strategy=preventive-first) reads as its snake_case name.
+        // malformed value (it falls back to the seed). A strategy is named as
+        // forecast.Strategy names it (?strategy=preventive_first).
         /** @param {{strategy?: string | null, pci?: string | null, cost?: string | null, tiers?: string | null}} s @returns {ModelSettings} */
         function parseModel(s) {
             const pci = paramNum(s.pci), cost = paramNum(s.cost);
-            const strategy = s.strategy ? String(s.strategy).replace(/-/g, '_') : null;
+            const strategy = s.strategy ? String(s.strategy) : null;
             return {
                 strategy: strategy && STRATEGIES.includes(strategy) ? strategy : null,
                 pci: pci >= 0 && pci <= 100 ? Math.round(pci) : null,
@@ -488,7 +488,12 @@
             // Only a tab counts: a ?tab= naming any other element is ignored.
             const initTabBtn = tabButton(init.tab);
             const initTab = document.getElementById(/** @type {string} */ (init.tab));
-            if (initTabBtn && initTab && initTab.classList.contains('tab-content')) {
+            if (init.tab && !(initTabBtn && initTab && initTab.classList.contains('tab-content'))) {
+                // Said once, as an unknown ?tag= is, rather than landing on
+                // Map with no word why.
+                console.warn('Ignoring ?tab=' + new URLSearchParams(location.search).get('tab') +
+                    ': no such tab; the tabs are ' + queryAll('.tab-btn').map(b => (b.dataset.tab || '').replace(/-tab$/, '')).join(', '));
+            } else if (initTabBtn && initTab) {
                 showTab(initTabBtn, initTab);
                 // Toggling classes does NOT trigger the per-tab data load that
                 // a selectTab() click would, so a deep-linked ?tab= for a
@@ -6202,12 +6207,19 @@
                 : hasToday
                     ? 'Move the budget or the strategy to compare with today’s budget.'
                     : 'Move the budget to see where the streets go.';
-            buttonById('whatif-reset').hidden = !whatIf;
+            // A city with no cited budget opens at hold steady, the default
+            // strategy: once the controls leave either, the reset goes back.
+            const reset = buttonById('whatif-reset');
+            const hold = parseFloat(buttonById('budget-hold').dataset.budget || '0') || 0;
+            const moved = Math.abs(budgetDollars - hold) >= 1 || currentStrategy !== DEFAULT_STRATEGY;
+            reset.hidden = hasToday ? !whatIf : !moved;
+            reset.textContent = hasToday ? 'Back to today’s budget' : 'Back to hold steady';
         }
 
         // resetWhatIf returns the controls to the status quo: the cited budget
-        // and the default strategy. Initial PCI, the multiplier and the tiers
-        // stay, since the headline follows them too.
+        // (hold steady for a city with none) and the default strategy.
+        // Initial PCI, the multiplier and the tiers stay, since the headline
+        // follows them too.
         function resetWhatIf() {
             resetBudget(null);
             setStrategy(DEFAULT_STRATEGY);
@@ -6547,7 +6559,7 @@
             if (btn) btn.setAttribute('aria-label', n > 0 ? 'Filter cities, ' + n + ' active' : 'Filter cities');
             const labels = active.map(el => {
                 const opt = /** @type {HTMLSelectElement} */ (el).selectedOptions[0];
-                return opt ? opt.textContent : '';
+                return { dim: el.dataset.dim || '', label: opt ? opt.textContent || '' : '' };
             });
             const shown = PvmtSelectors.filterCities(CITIES, selectedTags).length;
             queryAll('.filter-status').forEach(el => {
@@ -6560,16 +6572,23 @@
 
         // syncGroupScope opens Compare and Aggregate with the cities they
         // cover, as Financials opens with the city it covers: "How the 12
-        // cities in College Towns compare", or all of them with no filter.
+        // cities in College Towns compare", or all of them with no filter. A
+        // population band is not a place, so a size filter reads "with 500k+
+        // residents" rather than "in 500k+".
         /**
          * @param {number} shown
-         * @param {string[]} labels
+         * @param {{dim: string, label: string}[]} filters the set filters, in bar order
          */
-        function syncGroupScope(shown, labels) {
+        function syncGroupScope(shown, filters) {
+            // The population-band tag dimension (config.SizeTagDimension).
+            const SIZE_DIM = 'size';
             const one = shown === 1;
-            const cities = labels.length > 0
-                ? 'the ' + shown + (one ? ' city' : ' cities') + ' in ' + labels.join(', ')
+            const places = filters.filter(f => f.dim !== SIZE_DIM).map(f => f.label);
+            const sizes = filters.filter(f => f.dim === SIZE_DIM).map(f => f.label);
+            let cities = filters.length > 0
+                ? 'the ' + shown + (one ? ' city' : ' cities') + (places.length > 0 ? ' in ' + places.join(', ') : '')
                 : (one ? 'the one city' : 'all ' + shown + ' cities');
+            if (sizes.length > 0) cities += ' with ' + sizes.map(l => l.replace(/^Under\b/, 'under')).join(', ') + ' residents';
             const cmp = document.getElementById('compare-scope');
             if (cmp) cmp.textContent = 'How ' + cities + (one ? ' compares.' : ' compare.');
             const agg = document.getElementById('aggregate-scope');

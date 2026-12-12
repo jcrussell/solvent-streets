@@ -26,13 +26,25 @@ window.PvmtSelectors = (function () {
         return tag.indexOf(':') === -1 ? DEFAULT_DIM + ':' + tag : tag;
     }
 
+    // warned holds the warnings already logged: a page reads its URL more
+    // than once as it boots, and says each thing once.
+    /** @type {Set<string>} */
+    const warned = new Set();
+    /** @param {string} msg */
+    function warnOnce(msg) {
+        if (warned.has(msg)) return;
+        warned.add(msg);
+        console.warn(msg);
+    }
+
     /**
      * parseTags reads every ?tag= param into a {dim: configTag} map, keeping
      * only "dim:value" values that exist in dims — an unknown or unprefixed
      * value is ignored rather than filtering every city away, and so is a
      * dimension with a single value (it renders no filter control). Each
-     * ignored value is logged as a console warning, so a mistyped link is
-     * not dropped silently. Later params win within a dimension.
+     * ignored value is logged as a console warning, once per page, so a
+     * mistyped link is not dropped silently. Later params win within a
+     * dimension.
      * @param {URLSearchParams} params
      * @param {PvmtTagDimension[] | undefined} dims
      * @returns {Record<string, string>}
@@ -42,7 +54,7 @@ window.PvmtSelectors = (function () {
         const out = {};
         params.getAll('tag').forEach((want) => {
             if (want.indexOf(':') === -1) {
-                console.warn('Ignoring ?tag=' + want + ': expected dimension:value, e.g. ?tag=' + normalizeTag(want));
+                warnOnce('Ignoring ?tag=' + want + ': expected dimension:value, e.g. ?tag=' + normalizeTag(want));
                 return;
             }
             let known = false;
@@ -54,13 +66,13 @@ window.PvmtSelectors = (function () {
                     // so a tag in it could never be cleared: ignore it rather
                     // than apply a filter the user cannot see.
                     if (d.values.length < 2) {
-                        console.warn('Ignoring ?tag=' + want + ': every city shares it, so it filters nothing');
+                        warnOnce('Ignoring ?tag=' + want + ': every city shares it, so it filters nothing');
                         return;
                     }
                     out[d.name] = v.tag;
                 });
             });
-            if (!known) console.warn('Ignoring ?tag=' + want + ': no city carries that tag');
+            if (!known) warnOnce('Ignoring ?tag=' + want + ': no city carries that tag');
         });
         return out;
     }

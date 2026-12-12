@@ -395,3 +395,29 @@ test('?tab= is the short tab name', async () => {
   assert.ok(h.$('#materials-tab').classList.contains('active'), '?tab=materials did not open Materials');
   assert.equal(new URLSearchParams(h.win.location.search).get('tab'), 'materials');
 });
+
+// warnings collects what the page logs with console.warn as it boots.
+const collectWarnings = (into) => (win) => { win.console.warn = (...args) => into.push(args.join(' ')); };
+
+// An unknown ?tab= (a long element id, a capitalized name, a typo) lands on
+// Map, and the console says why, once, as it does for an unknown ?tag=.
+test('an unknown ?tab= lands on Map and says so once', async () => {
+  for (const bad of ['materials-tab', 'Materials', 'bogus']) {
+    const warnings = [];
+    const h = load({ data: fullData, url: 'https://example.test/index.html?tab=' + bad, before: collectWarnings(warnings) });
+    await h.flush();
+    assert.ok(h.$('#map-tab').classList.contains('active'), bad + ' did not land on Map');
+    const said = warnings.filter((w) => w.includes('?tab=' + bad));
+    assert.equal(said.length, 1, bad + ': ' + JSON.stringify(warnings));
+    assert.match(said[0], /materials/, 'the warning does not list the tabs: ' + said[0]);
+  }
+});
+
+// The page reads its URL more than once as it boots; an unknown ?tag= is
+// still reported once.
+test('an unknown ?tag= is reported once per load', async () => {
+  const warnings = [];
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Nowhere', before: collectWarnings(warnings) });
+  await h.flush();
+  assert.equal(warnings.filter((w) => w.includes('?tag=group:Nowhere')).length, 1, JSON.stringify(warnings));
+});

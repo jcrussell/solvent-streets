@@ -71,11 +71,14 @@ test('a linked setting equal to the seed is tidied out of the URL', async () => 
   assert.deepEqual(modelParams(win), [null, null, null, null]);
 });
 
-test('a kebab-case ?strategy= reads as its snake_case name', async () => {
+// ?strategy= takes forecast.Strategy's names only, as ?tab= takes only the
+// short tab names: a kebab-case one is an unknown strategy, and falls back
+// to the seed's.
+test('a kebab-case ?strategy= is not a strategy', async () => {
   const { win, $ } = await ready('&strategy=preventive-first');
-  assert.equal(model(win).strategy, 'preventive_first');
-  assert.ok($('#strategy-buttons button[data-strategy="preventive_first"]').classList.contains('active'));
-  assert.equal(params(win).get('strategy'), 'preventive_first');
+  assert.equal(model(win).strategy, 'worst_first');
+  assert.ok($('#strategy-buttons button[data-strategy="worst_first"]').classList.contains('active'));
+  assert.equal(params(win).get('strategy'), null);
 });
 
 test('a reload of the URL reproduces the forecast set by hand', async () => {
