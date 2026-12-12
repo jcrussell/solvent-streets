@@ -34,18 +34,21 @@ wasm:
 # Without node_modules this warns and the binary falls back to the CDN copies.
 # Their license texts go with them in one file (export.LibLicensesFile), which
 # the site and the release archives carry: a section per package, headed by
-# its name.
+# its name. A file missing from an installed package fails the build: a
+# partial set would build a binary whose export refuses to run.
 VENDOR_FILES := maplibre-gl/dist/maplibre-gl.js maplibre-gl/dist/maplibre-gl.css chart.js/dist/chart.umd.js
 VENDOR_LICENSES := maplibre-gl/LICENSE.txt chart.js/LICENSE.md
 VENDOR_LICENSES_OUT := internal/export/vendor/THIRD-PARTY-LICENSES.txt
 vendor:
 	@if [ -d node_modules/maplibre-gl ] && [ -d node_modules/chart.js ]; then \
-	  for f in $(VENDOR_FILES); do install -m 0644 node_modules/$$f internal/export/vendor/; done; \
+	  for f in $(VENDOR_FILES); do \
+	    install -m 0644 node_modules/$$f internal/export/vendor/ || { echo "ERROR: node_modules/$$f is missing; fix VENDOR_FILES or the package version"; exit 1; }; \
+	  done; \
 	  { echo "Licenses of the third-party libraries this site and pvmt carry."; \
 	    for f in $(VENDOR_LICENSES); do \
 	      printf '\n========================================\n%s\n========================================\n\n' "$${f%%/*}"; \
-	      cat node_modules/$$f; \
-	    done; } > $(VENDOR_LICENSES_OUT); \
+	      cat node_modules/$$f || { echo "ERROR: node_modules/$$f is missing; fix VENDOR_LICENSES or the package version" >&2; exit 1; }; \
+	    done; } > $(VENDOR_LICENSES_OUT) || exit 1; \
 	else \
 	  echo "warning: node_modules missing (run 'npm ci'); the site will load its libraries from their CDN"; \
 	fi
