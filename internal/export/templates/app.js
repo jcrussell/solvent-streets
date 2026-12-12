@@ -4070,11 +4070,29 @@
         }
         applyChartTheme();
 
+        // retheme gives a drawn chart's axes the current theme's gridline and
+        // text colors. Chart.js copies the scale defaults into a chart's own
+        // scale options when it first builds it, so the new Chart.defaults
+        // alone leave the axes in the old theme's colors.
+        /** @param {Chart} chart */
+        function retheme(chart) {
+            const grid = cssVar('--border');
+            const text = cssVar('--text-muted');
+            const scales = /** @type {Record<string, any>} */ ((chart.config.options || {}).scales || {});
+            for (const scale of Object.values(scales)) {
+                if (!scale) continue;
+                scale.grid = Object.assign(scale.grid || {}, { color: grid });
+                scale.border = Object.assign(scale.border || {}, { color: grid });
+                scale.ticks = Object.assign(scale.ticks || {}, { color: text });
+                scale.title = Object.assign(scale.title || {}, { color: text });
+            }
+        }
+
         document.addEventListener('pvmt:themechange', () => {
             applyChartTheme();
             // Fires only on a toggle, after every chart list is declared.
             [...currentCharts, ...compareCharts, ...aggregateCharts, ...materialsCharts]
-                .forEach(c => c.update('none'));
+                .forEach(c => { retheme(c); c.update('none'); });
         });
 
         /** @type {PvmtScenarios | null} */
