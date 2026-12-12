@@ -59,8 +59,8 @@ const mphToKmh = 1.609344
 
 // ParseMaxspeed parses an OSM maxspeed value into km/h: a bare number is
 // km/h ("50"), "NN mph" is converted, "NN km/h" is accepted. Anything else —
-// "signals", "none", "walk", a range or list ("30;50"), a zero or absurd value
-// — is not a speed and returns ok=false so the caller falls back to the class
+// "signals", "none", "walk", a range or list ("30;50"), a zero, absurd or NaN
+// value — is not a speed and returns ok=false so the caller falls back to the class
 // table.
 func ParseMaxspeed(s string) (float64, bool) {
 	s = strings.ToLower(strings.TrimSpace(s))
@@ -82,8 +82,10 @@ func ParseMaxspeed(s string) (float64, bool) {
 		return 0, false
 	}
 	v *= factor
-	// Below 5 km/h is not a drivable limit and above 200 is a typo.
-	if v < 5 || v > 200 {
+	// Below 5 km/h is not a drivable limit and above 200 is a typo. Written
+	// as the range a speed must be in, so NaN ("nan", which ParseFloat
+	// accepts and every comparison fails) is rejected too.
+	if !(v >= 5 && v <= 200) {
 		return 0, false
 	}
 	return v, true

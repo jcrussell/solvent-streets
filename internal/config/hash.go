@@ -136,7 +136,8 @@ import (
 // curbside bays, and private otherwise; the ref on a parking aisle, a
 // driveway or a drive-through labels the lot and names no route; a width
 // reading used only on a road of a class the reader measures; a parking lot
-// of an unpaved surface holding spaces but no paved area.
+// of an unpaved surface holding spaces but no paved area; a maxspeed of NaN
+// routed at the class speed, not as impassable.
 const ComputeEpoch = 3
 
 // computeInputsScheme names the encoding of hashEnvelope; part of the hashed

@@ -571,10 +571,10 @@ to. 5 km is the 240 s travel threshold at 75 km/h.
 **Road graph.** The city's stored roads, joined to the public roads in the
 same margin. Ways that share an OSM node join there.
 
-- A segment costs its length over the road's `maxspeed` when tagged, else a
-  per-class free-flow speed (`internal/services/speed.go`). These are near
-  posted limits rather than emergency speeds: intersections and turns roughly
-  offset the exemption.
+- A segment costs its length over the road's `maxspeed` when that is a
+  number from 5 to 200 km/h, else a per-class free-flow speed
+  (`internal/services/speed.go`). These are near posted limits rather than
+  emergency speeds: intersections and turns roughly offset the exemption.
 - `oneway` is respected.
 - Ways closed to traffic are left out, unless they admit emergency vehicles.
   Private (gated) ways stay in, as engines carry the gate codes.

@@ -30,10 +30,16 @@ func TestParseMaxspeed(t *testing.T) {
 		{"", 0, false},
 		{"0", 0, false},
 		{"999", 0, false},
+		// NaN parses as a float and fails every comparison; it is no speed,
+		// not one that makes its road impassable.
+		{"nan", 0, false},
+		{"NaN mph", 0, false},
+		{"nan km/h", 0, false},
+		{"inf", 0, false},
 	}
 	for _, tc := range cases {
 		got, ok := ParseMaxspeed(tc.in)
-		if ok != tc.ok || math.Abs(got-tc.want) > 1e-9 {
+		if ok != tc.ok || !(math.Abs(got-tc.want) <= 1e-9) {
 			t.Errorf("ParseMaxspeed(%q) = (%v, %v), want (%v, %v)", tc.in, got, ok, tc.want, tc.ok)
 		}
 	}
@@ -49,12 +55,13 @@ func TestSpeedTable_SpeedKmh(t *testing.T) {
 		{map[string]string{"highway": "residential"}, 40},
 		{map[string]string{"highway": "residential", "maxspeed": "25 mph"}, 25 * mphToKmh},
 		{map[string]string{"highway": "residential", "maxspeed": "signals"}, 40},
+		{map[string]string{"highway": "residential", "maxspeed": "nan"}, 40},
 		{map[string]string{"highway": "busway"}, tbl.Default},
 		{map[string]string{}, tbl.Default},
 		{nil, tbl.Default},
 	}
 	for _, tc := range cases {
-		if got := tbl.SpeedKmh(tc.tags); math.Abs(got-tc.want) > 1e-9 {
+		if got := tbl.SpeedKmh(tc.tags); !(math.Abs(got-tc.want) <= 1e-9) {
 			t.Errorf("SpeedKmh(%v) = %v, want %v", tc.tags, got, tc.want)
 		}
 	}
