@@ -592,13 +592,22 @@ const degenerateBoundaryGeoJSON = `{"type":"MultiPolygon","coordinates":[` +
 	`[[[-121.77,37.68],[-121.76,37.68],[-121.76,37.69],[-121.77,37.69],[-121.77,37.68]]],` +
 	`[[[-121.50,37.50],[-121.50,37.50],[-121.50,37.50],[-121.50,37.50]]]]}`
 
-// TestBoundaryArea_DegenerateWarningNamesCity: the
-// export-side "dropped degenerate sub-polygons" warning must say which city
-// it is about, for a single-city meta and for each sub-city of a multi-city
-// sum, or an operator cannot tell which source to fix.
-func TestBoundaryArea_DegenerateWarningNamesCity(t *testing.T) {
-	var buf bytes.Buffer
+// TestBoundaryArea_DegenerateNoteNamesCity: the export-side "dropped
+// degenerate sub-polygons" record must say which city it is about, for a
+// single-city meta and for each sub-city of a multi-city sum, or an operator
+// cannot tell which source to fix. It is logged at info, below the default
+// level, so a plain export prints no raw log line for it.
+func TestBoundaryArea_DegenerateNoteNamesCity(t *testing.T) {
+	var buf, quiet bytes.Buffer
 	ctx := logs.WithLogger(context.Background(), slog.New(slog.NewTextHandler(&buf, nil)))
+	atDefault := logs.WithLogger(context.Background(),
+		slog.New(slog.NewTextHandler(&quiet, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	if _, err := BuildMeta(atDefault, newMockEntryWithBoundary(nil, degenerateBoundaryGeoJSON), 0); err != nil {
+		t.Fatalf("BuildMeta: %v", err)
+	}
+	if quiet.Len() > 0 {
+		t.Errorf("a logger at the default warn level printed %q, want nothing", quiet.String())
+	}
 
 	entry := newMockEntryWithBoundary(nil, degenerateBoundaryGeoJSON)
 	entry.City.Name = "Degenerate Town"
@@ -614,7 +623,7 @@ func TestBoundaryArea_DegenerateWarningNamesCity(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{`city="Degenerate Town"`, `city="Other Place"`} {
 		if !strings.Contains(out, want) {
-			t.Errorf("warning lacks %s; log:\n%s", want, out)
+			t.Errorf("record lacks %s; log:\n%s", want, out)
 		}
 	}
 }

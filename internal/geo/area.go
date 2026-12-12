@@ -13,9 +13,12 @@ import (
 
 // BoundaryArea computes the area in square meters of a GeoJSON boundary
 // polygon. ctx carries the run logger; when a multi-part boundary loses
-// sub-polygons to cleaning failures, a one-line warning is emitted so
-// operators can fix the source data (see GeoJSONToProjectedGeometryDropped).
-// The warning carries no city of its own: a caller looping over cities
+// sub-polygons to cleaning failures, the logger records it at info level so
+// an operator running with -v can fix the source data (see
+// GeoJSONToProjectedGeometryDropped). It is not a warning: the dropped parts
+// have no area, so the result is the same, and a raw log line would be the
+// one machine-format line in an export's output.
+// The record carries no city of its own: a caller looping over cities
 // attaches one to ctx's logger (export's cityLogCtx).
 func BoundaryArea(ctx context.Context, boundaryGJSON string) (float64, error) {
 	_, proj, err := ProjectorForBoundary(boundaryGJSON)
@@ -27,7 +30,7 @@ func BoundaryArea(ctx context.Context, boundaryGJSON string) (float64, error) {
 		return 0, err
 	}
 	if dropped > 0 {
-		logs.From(ctx).Warn("boundary area: dropped degenerate sub-polygons", "dropped", dropped)
+		logs.From(ctx).Info("boundary area: dropped degenerate sub-polygons", "dropped", dropped)
 	}
 	if g.IsEmpty() {
 		return 0, nil
