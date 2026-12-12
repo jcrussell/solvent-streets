@@ -23,9 +23,11 @@ func (d TemplateData) GameHorizons() []int {
 
 // ParseGameTemplate returns the parsed template tree for the /play game page:
 // templates/game.html.tmpl plus the partials it shares with the index page
-// (selectors: the city selector's tag filters; common: the error banner). It does not pull in the about
-// or theme partials, which only the index references. Shared between the
-// static export and the live server so the parse path stays single-sourced.
+// (theme: the stored light or dark theme and its colors; selectors: the city
+// selector's tag filters; common: the error and work-in-progress banners and
+// the footer). It does not pull in the about partial, which only the index
+// renders. Shared between the static export and the live server so the parse
+// path stays single-sourced.
 func ParseGameTemplate() (*template.Template, error) {
 	return ParseGameTemplateFS(templatesFS)
 }
@@ -36,6 +38,7 @@ func ParseGameTemplate() (*template.Template, error) {
 func ParseGameTemplateFS(source fs.FS) (*template.Template, error) {
 	return parseTemplateFiles(source, "game",
 		"templates/game.html.tmpl",
+		"templates/theme.html.tmpl",
 		"templates/selectors.html.tmpl",
 		"templates/common.html.tmpl",
 	)

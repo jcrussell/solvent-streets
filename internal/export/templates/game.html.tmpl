@@ -3,66 +3,83 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{template "theme_boot" .}}
     <title>Solvent Streets &mdash; Play</title>
     {{- template "lib_tags" .GameLibs}}
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: #0f1115; color: #e8eaed; overflow: hidden;
+            background: var(--bg); color: var(--text); overflow: hidden;
         }
-        :root { --bar-h: 44px; }
-        #game-root { position: absolute; top: var(--bar-h); left: 0; right: 0; bottom: 0; }
+        /* --banner-h is the fixed WIP banner, --bar-h the top bar below it
+           and --footer-h the version footer (site_footer); the board and
+           its panels sit between them. */
+        :root { --banner-h: 26px; --bar-h: 44px; --footer-h: 28px; --top-h: calc(var(--banner-h) + var(--bar-h)); }
+        {{template "wip_banner_styles" .}}
+        {{template "site_footer_styles" .}}
+        #game-root { position: absolute; top: var(--top-h); left: 0; right: 0; bottom: var(--footer-h); }
         /* #map sits inside #game-root, which is already below the bar. */
         #map { position: absolute; inset: 0; }
 
-        /* Top bar — fixed, spans the width; houses nav + city selector */
+        /* Top bar — fixed below the WIP banner, spans the width; houses nav +
+           city selector. The dashboard's header colors, the same in both
+           themes. */
         #topbar {
-            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+            position: fixed; top: var(--banner-h); left: 0; right: 0; z-index: 1000;
             height: var(--bar-h); display: flex; align-items: center; gap: 12px;
-            padding: 0 14px; background: #171b22; border-bottom: 1px solid #2a3140;
+            padding: 0 14px; background: var(--header-bg); color: var(--header-fg);
+            border-bottom: 1px solid var(--header-border);
         }
         #topbar .brand { font-size: 14px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
-        #topbar a.navlink { color: #9aa4b2; text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 6px; }
-        #topbar a.navlink:hover { color: #e8eaed; background: #1c2330; }
+        #topbar a.navlink { color: var(--header-muted); text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 6px; }
+        #topbar a.navlink:hover { color: var(--header-fg); background: var(--header-border); }
+        #topbar .city-label { font-size: 12px; color: var(--header-muted); }
         #topbar .spacer { flex: 1; }
 
         .panel {
             position: absolute; z-index: 10;
-            background: rgba(20, 24, 31, 0.92);
-            border: 1px solid #2a3140;
+            background: color-mix(in srgb, var(--panel) 92%, transparent);
+            color: var(--text);
+            border: 1px solid var(--border-strong);
             border-radius: 10px;
-            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
             backdrop-filter: blur(4px);
         }
 
         /* HUD — top left, below the bar */
-        #hud { top: calc(var(--bar-h) + 12px); left: 12px; padding: 14px 18px; min-width: 230px; }
+        #hud { top: calc(var(--top-h) + 12px); left: 12px; padding: 14px 18px; min-width: 230px; }
         #hud h1 { font-size: 15px; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.3px; }
+        /* The data's date under the city, as the dashboard's panel shows it
+           (game.js showDataDate fills it from the city's meta.json). */
+        .data-date { font-size: 12px; color: var(--text-muted); }
+        .data-date[hidden] { display: none; }
+        #hud .data-date { margin: -6px 0 8px; }
         .hud-row { display: flex; justify-content: space-between; gap: 18px; padding: 3px 0; font-size: 13px; }
-        .hud-row .k { color: #9aa4b2; }
+        .hud-row .k { color: var(--text-muted); }
         .hud-row .v { font-weight: 600; font-variant-numeric: tabular-nums; }
         /* Pregame budget-difficulty preview on the start overlay. */
         #start-projection {
             margin: 12px 0 2px; font-size: 14px; font-weight: 700; line-height: 1.35;
             min-height: 19px;
         }
-        #start-projection.bad { color: #ff7a6b; }
-        #start-projection.ok  { color: #6fe08a; }
+        #start-projection.bad { color: var(--poor-fg); }
+        #start-projection.ok  { color: var(--good-fg); }
         #start-projection .num { font-size: 17px; }
         /* Live "out of funds" warning + red treasury readout. */
-        .funds-warn { display: none; margin-top: 8px; color: #ff7a6b; font-size: 13px; font-weight: 700; }
-        .hud-row .v.broke { color: #ff7a6b; }
+        .funds-warn { display: none; margin-top: 8px; color: var(--poor-fg); font-size: 13px; font-weight: 700; }
+        .hud-row .v.broke { color: var(--poor-fg); }
         .onboard-hint {
-            margin-top: 10px; padding-top: 10px; border-top: 1px solid #2a3140;
-            max-width: 260px; font-size: 13px; line-height: 1.4; color: #cdd3db;
+            margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+            max-width: 260px; font-size: 13px; line-height: 1.4; color: var(--text);
         }
         .onboard-hint[hidden] { display: none; }
         .onboard-hint .btn { display: block; margin-top: 8px; padding: 4px 12px; }
 
-        /* City selector — lives in the top bar */
+        /* City selector — lives in the top bar, in the dashboard's header
+           select colors */
         #city-select, #topbar .tag-filter {
-            background: #1c2330; color: #e8eaed; border: 1px solid #384152;
+            background: var(--header-bg); color: var(--header-fg); border: 1px solid var(--header-muted);
             border-radius: 6px; padding: 4px 8px; font-size: 13px; cursor: pointer;
         }
         /* Tag filters (shared partial, selectors.js) narrow the city selector. */
@@ -72,7 +89,7 @@
            drop the brand and the "City" label and let the controls shrink. */
         @media (max-width: 640px) {
             #topbar { gap: 6px; padding: 0 8px; }
-            #topbar .brand, #topbar label[for="city-select"] { display: none; }
+            #topbar .brand, #topbar .city-label { display: none; }
             #topbar select { max-width: 40vw; font-size: 12px; }
             /* The tag filters share the one fixed-height row: wrapped, they
                would spill above the bar and over the map. */
@@ -87,7 +104,7 @@
            controls instead of covering them. The dock itself lets pointer
            events through to the map between the panels. */
         #bottom-dock {
-            position: absolute; z-index: 10; left: 12px; right: 12px; bottom: 12px;
+            position: absolute; z-index: 10; left: 12px; right: 12px; bottom: calc(var(--footer-h) + 12px);
             display: flex; flex-wrap: wrap-reverse; justify-content: space-between;
             align-items: flex-start; gap: 8px; pointer-events: none;
         }
@@ -95,23 +112,23 @@
         #bottom-dock #legend { margin-left: auto; }
 
         /* Controls — bottom left */
-        #controls { padding: 14px 18px; min-width: 260px; max-height: calc(100vh - var(--bar-h) - 24px); overflow-y: auto; }
-        #controls label .hint { color: #6b7280; font-weight: 400; text-transform: none; }
+        #controls { padding: 14px 18px; min-width: 260px; max-height: calc(100vh - var(--top-h) - var(--footer-h) - 24px); overflow-y: auto; }
+        #controls label .hint { color: var(--text-muted); font-weight: 400; text-transform: none; }
         #controls .ctrl-block { margin-bottom: 14px; }
         #controls .ctrl-block:last-child { margin-bottom: 0; }
-        #controls label { display: block; font-size: 12px; color: #9aa4b2; margin-bottom: 6px; }
-        #controls .ctrl-value { color: #e8eaed; font-weight: 600; }
-        input[type="range"] { width: 100%; accent-color: #4f8cff; cursor: pointer; }
+        #controls label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        #controls .ctrl-value { color: var(--text-strong); font-weight: 600; }
+        input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
         .btn {
-            background: #1c2330; color: #e8eaed; border: 1px solid #384152;
+            background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong);
             border-radius: 6px;
             padding: 7px 14px; font-size: 13px; cursor: pointer; transition: all .12s;
         }
-        .btn:hover { border-color: #4f8cff; }
+        .btn:hover { border-color: var(--accent); }
         .row-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
         .row-buttons .btn { flex: 1; }
         .row-buttons .btn.active, #pause-btn.active {
-            background: #4f8cff; border-color: #4f8cff; color: #fff;
+            background: var(--accent); border-color: var(--accent); color: var(--accent-fg);
         }
         #pause-btn { font-weight: 600; }
         #reset-btn { margin-top: 8px; width: 100%; }
@@ -119,17 +136,17 @@
         /* Paint-brush cursor: a ring that tracks the pointer while brushing */
         #brush-cursor {
             position: fixed; z-index: 60; pointer-events: none; display: none;
-            border: 2px solid rgba(79,140,255,0.9); border-radius: 50%;
+            border: 2px solid var(--accent); border-radius: 50%;
             transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0,0,0,0.4);
         }
 
         /* Color legend — bottom right */
         #legend { padding: 10px 14px; font-size: 11px; }
-        #legend .legend-title { font-weight: 600; margin-bottom: 6px; color: #9aa4b2; }
+        #legend .legend-title { font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
         /* The bar's ramp and the gravel swatch's color are set by game.js
            (paintLegend) from the colors the map paints with. */
         #legend .legend-bar { width: 170px; height: 12px; border-radius: 3px; }
-        #legend .legend-labels { display: flex; justify-content: space-between; margin-top: 3px; color: #9aa4b2; }
+        #legend .legend-labels { display: flex; justify-content: space-between; margin-top: 3px; color: var(--text-muted); }
         #legend .gravel-key { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
         #legend .gravel-swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
 
@@ -141,17 +158,17 @@
            (whose "Speed" label the buttons make redundant). */
         @media (max-width: 640px) {
             #hud {
-                top: calc(var(--bar-h) + 8px); left: 8px; right: 50px; /* clear the zoom buttons */
+                top: calc(var(--top-h) + 8px); left: 8px; right: 50px; /* clear the zoom buttons */
                 min-width: 0; padding: 6px 10px;
             }
-            #hud h1 { display: none; }
+            #hud h1, #hud .data-date { display: none; }
             #hud .hud-stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
             .hud-row { font-size: 12px; gap: 8px; padding: 1px 0; }
             .funds-warn { grid-column: 1 / -1; margin: 1px 0; font-size: 12px; }
             .onboard-hint { margin-top: 6px; padding-top: 6px; max-width: none; font-size: 12px; line-height: 1.35; }
             .onboard-hint .btn { display: inline-block; margin: 0 0 0 6px; padding: 2px 10px; font-size: 12px; }
 
-            #bottom-dock { left: 8px; right: 8px; bottom: 8px; gap: 6px; }
+            #bottom-dock { left: 8px; right: 8px; bottom: calc(var(--footer-h) + 8px); gap: 6px; }
             #controls { flex: 1 1 100%; min-width: 0; padding: 8px 10px; }
             #controls .ctrl-block { margin-bottom: 6px; }
             #controls label { font-size: 11px; margin-bottom: 3px; }
@@ -179,21 +196,22 @@
             transform: translate(-50%, -50%);
             padding: 26px 34px; border-radius: 14px; text-align: center;
             min-width: 320px; display: none;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            box-shadow: 0 10px 40px rgba(15, 23, 42, 0.4);
+            color: var(--text);
         }
-        #banner.won  { background: #123d22; border: 2px solid #6fe08a; display: block; }
-        #banner.lost { background: #3d1212; border: 2px solid #ff7a6b; display: block; }
+        #banner.won  { background: var(--good-bg); border: 2px solid var(--good); display: block; }
+        #banner.lost { background: var(--poor-bg); border: 2px solid var(--poor); display: block; }
         #banner .headline { font-size: 26px; font-weight: 800; }
-        #banner.won  .headline { color: #6fe08a; }
-        #banner.lost .headline { color: #ff7a6b; }
-        #banner .sub { font-size: 14px; font-weight: 500; margin-top: 6px; color: #cdd3db; }
+        #banner.won  .headline { color: var(--good-fg); }
+        #banner.lost .headline { color: var(--poor-fg); }
+        #banner .sub { font-size: 14px; font-weight: 500; margin-top: 6px; }
         #banner .banner-stats {
             display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px;
             margin: 18px 0; text-align: left; font-size: 14px;
         }
         #banner .banner-stats .row { display: flex; justify-content: space-between; gap: 16px; }
-        #banner .banner-stats .k { color: #9aa4b2; }
-        #banner .banner-stats .v { font-weight: 700; font-variant-numeric: tabular-nums; color: #e8eaed; }
+        #banner .banner-stats .k { color: var(--text); }
+        #banner .banner-stats .v { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-strong); }
         #banner .banner-actions { display: flex; gap: 8px; justify-content: center; }
         #banner .banner-actions .btn { text-decoration: none; flex: 1; text-align: center; }
 
@@ -203,31 +221,44 @@
             transform: translate(-50%, -50%);
             padding: 26px 34px; border-radius: 14px; text-align: center;
             min-width: 340px; display: none;
-            background: #141821; border: 1px solid #2a3140;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            background: var(--panel); border: 1px solid var(--border-strong);
+            box-shadow: 0 10px 40px rgba(15, 23, 42, 0.4);
         }
         #start-overlay .headline { font-size: 24px; font-weight: 800; }
-        #start-overlay .sub { font-size: 14px; font-weight: 500; margin: 6px 0 18px; color: #cdd3db; }
-        #start-overlay label { display: block; font-size: 12px; color: #9aa4b2; margin-bottom: 8px; text-align: left; }
-        #start-overlay .ctrl-value { color: #e8eaed; font-weight: 600; }
+        #start-overlay .sub { font-size: 14px; font-weight: 500; margin: 6px 0 18px; }
+        #start-overlay .data-date { margin: -12px 0 16px; }
+        #start-overlay label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-align: left; }
+        #start-overlay .ctrl-value { color: var(--text-strong); font-weight: 600; }
         #start-overlay #start-btn { width: 100%; margin-top: 18px; padding: 10px; font-weight: 700; }
 
         {{template "error_banner_styles" .}}
+        {{template "map_ctrl_styles" .}}
+        {{template "reduced_motion_styles" .}}
+        /* Over the basemap, which is light in either theme: on a panel so
+           it reads in both. */
         #loading {
             position: absolute; z-index: 40; top: 50%; left: 50%; transform: translate(-50%,-50%);
-            color: #9aa4b2; font-size: 14px;
+            color: var(--text-muted); font-size: 14px;
+            background: var(--panel); padding: 8px 14px; border-radius: 8px;
+        }
+        @media (max-width: 640px) {
+            /* The WIP banner wraps to two lines at phone width. */
+            :root { --banner-h: 34px; }
         }
     </style>
+    {{template "theme_vars" .}}
 </head>
 <body>
+    {{template "wip_banner" .}}
     {{template "error_banner" .}}
 
     <div id="topbar">
         <span class="brand">Solvent Streets</span>
         <a class="navlink map-link" href="{{if .IsLiveServer}}/{{else}}index.html{{end}}">&larr; Map</a>
+        <a class="navlink about-link" href="{{if .IsLiveServer}}/{{else}}index.html{{end}}?tab=about">About</a>
         <span class="spacer"></span>
         {{if .Cities}}
-        <label for="city-select" style="font-size:12px;color:#9aa4b2;">City</label>
+        <label for="city-select" class="city-label">City</label>
         {{template "city_select" .}}
         {{if .HasTagFilters}}{{template "tag_filters" .}}{{end}}
         {{end}}
@@ -243,6 +274,7 @@
 
     <div class="panel" id="hud" style="display:none">
         <h1><span id="hud-city">{{.HeadingName}}</span></h1>
+        <div class="data-date" hidden></div>
         <div class="hud-stats">
         <div class="hud-row"><span class="k">Year</span><span class="v" id="hud-year">&mdash;</span></div>
         <div class="hud-row"><span class="k">Treasury</span><span class="v" id="hud-treasury">&mdash;</span></div>
@@ -291,6 +323,7 @@
     <div class="panel" id="start-overlay">
         <div class="headline">Solvent Streets</div>
         <div class="sub">Keep the streets from reaching their tipping point before the horizon.</div>
+        <div class="data-date" hidden></div>
         <label id="horizon-label">Horizon</label>
         <div class="row-buttons" id="horizon-buttons" role="group" aria-labelledby="horizon-label">
             {{range .GameHorizons}}<button class="btn" type="button" aria-pressed="false" data-horizon="{{.}}">{{.}}y</button>
@@ -311,5 +344,6 @@
     <script src="common.js"></script>
     <script src="selectors.js"></script>
     <script src="game.js"></script>
+    {{template "site_footer" .}}
 </body>
 </html>

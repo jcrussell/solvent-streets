@@ -537,7 +537,16 @@ window.PvmtCommon = (function () {
         try { localStorage.setItem(key, value); } catch (e) { /* storage disabled */ }
     }
 
+    // cssVar is the value of a theme token (theme.html.tmpl) as the page's
+    // current theme sets it: the pages paint the map and charts with these,
+    // holding no color of their own.
+    /** @param {string} name @returns {string} */
+    function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
     return {
+        cssVar: cssVar,
         osmStyle: osmStyle,
         storageGet: storageGet,
         storageSet: storageSet,

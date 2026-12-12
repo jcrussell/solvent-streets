@@ -337,7 +337,7 @@ page script reads them and holds no color of its own.
 | Which scenario | neutral for the do-nothing baseline, two blues, a purple for the dashed what-if |
 | One series, or the one picked out among many | violet against a muted gray |
 | Ordered classes | one violet, light to dark |
-| How much (the map) | yellow to brown |
+| How much (the map), and condition on the Play board | yellow to brown |
 | Strength of evidence | one gray, light to dark |
 
 A scenario's color follows what the scenario is, not its place in a list. Hue
@@ -352,11 +352,18 @@ and parking is blue there.
 One overlap is known: sidewalks and a fair condition are the same amber. They
 never share a tab.
 
+The Play board paints six condition bands, worst darkest, with the map's
+ramp rather than green to red: six steps of one order need a ramp that runs
+one way in lightness, which a green, amber and red ramp cannot do and still
+read with a red-green deficiency. A road closed to gravel is a gray of its
+own (`--play-gravel`).
+
 `internal/export/templates/__tests__/palette.test.mjs` measures the groups in
 both themes: colors of a group are told apart with and without a color vision
 deficiency, no scenario or series color passes for a condition, no series
 color for a resource, and each ramp runs one way in lightness. A new or
-changed token has to pass it. The Play page has a palette of its own.
+changed token has to pass it, and so do the Play board's colors, as the
+page paints them.
 
 ## Design decisions
 

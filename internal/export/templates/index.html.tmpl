@@ -14,24 +14,7 @@
         :root { --banner-h: 26px; --tabbar-h: 48px; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
         #map { width: 100%; height: 100%; }
-        .wip-banner {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: var(--banner-h);
-            line-height: var(--banner-h);
-            background: var(--fair-bg);
-            color: var(--fair-fg);
-            text-align: center;
-            font-size: 12px;
-            font-weight: 600;
-            z-index: 1001;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-            padding: 0 12px;
-        }
+        {{template "wip_banner_styles" .}}
         .tab-bar {
             display: flex;
             background: var(--header-bg);
@@ -107,22 +90,7 @@
         body.no-city-match .tab-content[data-city-scoped].active { display: none; }
         .no-match-panel { position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; z-index: 2; padding: 48px 24px; text-align: center; font-size: 15px; }
         .no-match-panel button { margin-left: 8px; padding: 4px 12px; cursor: pointer; }
-        .site-footer {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 28px;
-            line-height: 28px;
-            background: var(--bg);
-            color: var(--text-muted);
-            text-align: center;
-            font-size: 11px;
-            border-top: 1px solid var(--border);
-            z-index: 999;
-        }
-        .site-footer a { color: var(--accent); text-decoration: none; }
-        .site-footer a:hover { text-decoration: underline; }
+        {{template "site_footer_styles" .}}
         #map-tab { overflow: hidden; }
         #panel {
             position: absolute;
@@ -896,12 +864,7 @@
         /* Financials tab background */
         .financials { background: var(--bg); }
 
-        /* MapLibre dark mode overrides */
-        .maplibregl-ctrl-group { background: var(--map-ctrl-bg) !important; border-color: var(--map-ctrl-border) !important; }
-        .maplibregl-ctrl-group button { background-color: var(--map-ctrl-bg) !important; }
-        :root[data-theme="dark"] .maplibregl-ctrl-group button span { filter: invert(1) hue-rotate(180deg); }
-        :root[data-theme="dark"] .maplibregl-ctrl-attrib { background: var(--panel) !important; color: var(--text-muted); }
-        :root[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--link); }
+        {{template "map_ctrl_styles" .}}
 
         {{template "error_banner_styles" .}}
 
@@ -913,17 +876,9 @@
             padding: 0 8px; font-size: 14px; cursor: pointer;
         }
 
-        /* Honor the user's OS-level reduced-motion preference: disable
-           transitions and animations across the page. Chart.js animation is
-           disabled separately at chart-construction time. */
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.001ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.001ms !important;
-                scroll-behavior: auto !important;
-            }
-        }
+        /* Chart.js animation is disabled separately at chart-construction
+           time. */
+        {{template "reduced_motion_styles" .}}
 
         /* Visible focus indicator for keyboard nav (browser default is
            often suppressed once we touch :hover styles). */
@@ -960,10 +915,6 @@
         @media (max-width: 640px) {
             /* The WIP banner wraps to two lines rather than truncating. */
             :root { --banner-h: 34px; --tabbar-h: 84px; }
-            .wip-banner {
-                display: flex; align-items: center; justify-content: center;
-                line-height: 1.25; white-space: normal; font-size: 11px; padding: 0 8px;
-            }
             /* The two-row tab bar (below 1200px) in smaller type. */
             .tab-bar { padding: 0 8px; }
             .tab-bar h1 { font-size: 14px; margin-right: 12px; }
@@ -1066,7 +1017,7 @@
     {{template "about_styles" .}}
 </head>
 <body>
-    <div class="wip-banner" role="status">⚠️ Work in progress — data and figures are preliminary.</div>
+    {{template "wip_banner" .}}
     {{template "error_banner" .}}
     <div class="tab-bar">
         <h1>Solvent Streets</h1>
@@ -1516,9 +1467,7 @@
     <script src="common.js"></script>
     <script src="selectors.js"></script>
     <script src="app.js"></script>
-    <footer class="site-footer">
-        {{.BuildVersion}} · <a href="https://github.com/jcrussell/solvent-streets">solvent-streets</a>
-    </footer>
+    {{template "site_footer" .}}
     {{template "theme_toggle" .}}
 </body>
 </html>

@@ -72,6 +72,10 @@
     --metric-div-5: #ef8a62;
     --metric-div-6: #b2182b;
     --metric-none: #c7c7c7;
+    /* The Play board paints a hex's condition band with --metric-seq-*,
+       the darkest the worst, and a road closed to gravel in this gray,
+       which no stop of that ramp passes for in either theme. */
+    --play-gravel: #6b7280;
     /* Chart colors, one group per job. Green, amber and red (--good,
        --fair, --poor) mean good to bad and nothing else, anywhere. A
        resource is always its own color (from Go, ResourceColors). Within
@@ -178,6 +182,17 @@
     --evidence-5: #d0dff6;
 }
 </style>
+{{end}}
+
+{{/* map_ctrl_styles themes MapLibre's zoom buttons and attribution, included
+     inside each map page's <style>. */}}
+{{define "map_ctrl_styles"}}
+        /* MapLibre dark mode overrides */
+        .maplibregl-ctrl-group { background: var(--map-ctrl-bg) !important; border-color: var(--map-ctrl-border) !important; }
+        .maplibregl-ctrl-group button { background-color: var(--map-ctrl-bg) !important; }
+        :root[data-theme="dark"] .maplibregl-ctrl-group button span { filter: invert(1) hue-rotate(180deg); }
+        :root[data-theme="dark"] .maplibregl-ctrl-attrib { background: var(--panel) !important; color: var(--text-muted); }
+        :root[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--link); }
 {{end}}
 
 {{define "theme_toggle"}}

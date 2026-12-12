@@ -29,6 +29,76 @@ page's theme.
         .error-banner ul { margin: 4px 0 0 16px; padding: 0; }
         .error-banner button { float: right; background: transparent; color: #fff; border: 1px solid #fff; cursor: pointer; padding: 2px 8px; border-radius: 2px; }
 {{end}}
+{{/* wip_banner is the work-in-progress notice fixed across the top of both
+     pages; each page offsets what sits below it by --banner-h, which it
+     sets (34px at phone width, where the notice wraps to two lines). */}}
+{{define "wip_banner_styles"}}
+        .wip-banner {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: var(--banner-h);
+            line-height: var(--banner-h);
+            background: var(--fair-bg);
+            color: var(--fair-fg);
+            text-align: center;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 1001;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            padding: 0 12px;
+        }
+        @media (max-width: 640px) {
+            .wip-banner {
+                display: flex; align-items: center; justify-content: center;
+                line-height: 1.25; white-space: normal; font-size: 11px; padding: 0 8px;
+            }
+        }
+{{end}}
+{{define "wip_banner"}}<div class="wip-banner" role="status">⚠️ Work in progress — data and figures are preliminary.</div>{{end}}
+
+{{/* site_footer is the build version line fixed along the bottom of both
+     pages, 28px tall. */}}
+{{define "site_footer_styles"}}
+        .site-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 28px;
+            line-height: 28px;
+            background: var(--bg);
+            color: var(--text-muted);
+            text-align: center;
+            font-size: 11px;
+            border-top: 1px solid var(--border);
+            z-index: 999;
+        }
+        .site-footer a { color: var(--accent); text-decoration: none; }
+        .site-footer a:hover { text-decoration: underline; }
+{{end}}
+{{define "site_footer"}}<footer class="site-footer">
+        {{.BuildVersion}} · <a href="https://github.com/jcrussell/solvent-streets">solvent-streets</a>
+    </footer>{{end}}
+
+{{/* reduced_motion_styles honors the reader's OS-level reduced-motion
+     preference: transitions and animations across the page are cut to
+     nothing. MapLibre skips its own camera easing under the same
+     preference. */}}
+{{define "reduced_motion_styles"}}
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+{{end}}
+
 {{define "error_banner"}}<div id="error-banner" class="error-banner" hidden role="alert" aria-live="assertive">
         <button type="button" id="error-banner-dismiss">Dismiss</button>
         <strong>Something went wrong:</strong>

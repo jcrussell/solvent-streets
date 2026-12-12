@@ -8,7 +8,7 @@
 
         // Multi-city data prefix
         const { cityPrefix, slugOfPrefix } = PvmtCommon;
-        const { storageGet, storageSet } = PvmtCommon;
+        const { storageGet, storageSet, cssVar } = PvmtCommon;
         const { roadsForecast, citedBudget, hexgridReadable, hexScope } = PvmtCommon;
         // CITIES is the selector's city list: [] on a single-city page.
         var CITIES = PVMT_CONFIG.cities;
@@ -2898,11 +2898,7 @@
         // the color family (sequential → --metric-seq-*, diverging →
         // --metric-div-*) and each band gets one discrete color. A hex with
         // no value gets --metric-none (a bare step on a missing property
-        // would be an expression error).
-        /** @param {string} name */
-        function cssVar(name) {
-            return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-        }
+        // would be an expression error). cssVar (common.js) reads a token.
         // themed is a chart color that follows the theme: a Chart.js
         // scriptable option reading the token on every update, which the
         // theme switch triggers. alpha is two hex digits appended for a tint.

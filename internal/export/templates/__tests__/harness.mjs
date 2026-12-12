@@ -265,7 +265,11 @@ export function defaultSimulate(input) {
 //
 // `before` is called with the window just before the page scripts run, so a
 // spec can install browser state they read at load (matchMedia, storage).
-export function load({ page = 'index', data = {}, simulate = defaultSimulate, url, navigate, wasm = false, goRuntime = page.startsWith('play'), hold = [], config, before } = {}) {
+//
+// `beforeParse` is called with the window before the page is parsed, so a
+// spec can set what the page's inline head scripts read (theme_boot's
+// stored theme). Storage is cleared after the parse, as for any load.
+export function load({ page = 'index', data = {}, simulate = defaultSimulate, url, navigate, wasm = false, goRuntime = page.startsWith('play'), hold = [], config, before, beforeParse } = {}) {
   // 'play-live' is the play page as `pvmt serve` renders it: ActiveSlug set,
   // DATA_PREFIX injected, the served city pre-selected.
   // 'index-live' is the dashboard as `pvmt serve` renders it (snapshot picker).
@@ -277,6 +281,7 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
     runScripts: 'dangerously',   // executes the inline PVMT_CONFIG + theme_boot
     resources: undefined,        // external <script src> are NOT fetched
     pretendToBeVisual: true,
+    beforeParse,
   });
   const win = dom.window;
 

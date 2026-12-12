@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"html/template"
 	"regexp"
 	"strings"
 	"testing"
@@ -72,24 +73,28 @@ func TestDashboardTablistAria(t *testing.T) {
 	}
 }
 
-// TestDashboardReducedMotionCSS asserts the prefers-reduced-motion media
-// query is present so animations are disabled for users who opted out at
-// the OS level.
-func TestDashboardReducedMotionCSS(t *testing.T) {
-	tmpl := parseDashboardTemplates(t)
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, TemplateData{}); err != nil {
-		t.Fatalf("execute index: %v", err)
-	}
-	out := buf.String()
-
-	if !strings.Contains(out, "@media (prefers-reduced-motion: reduce)") {
-		t.Error("missing prefers-reduced-motion media query")
-	}
-	// Inside the block, at minimum, transition-duration should be capped.
-	if !strings.Contains(out, "transition-duration: 0.001ms !important") {
-		t.Error("prefers-reduced-motion block does not cap transition-duration")
+// TestReducedMotionCSS asserts both pages carry the prefers-reduced-motion
+// media query, so animations and transitions are cut for readers who opted
+// out at the OS level.
+func TestReducedMotionCSS(t *testing.T) {
+	for name, parse := range map[string]func() (*template.Template, error){
+		"index": ParseIndexTemplate,
+		"play":  ParseGameTemplate,
+	} {
+		t.Run(name, func(t *testing.T) {
+			page, err := RenderPage(parse, TemplateData{})
+			if err != nil {
+				t.Fatalf("render %s: %v", name, err)
+			}
+			out := string(page)
+			if !strings.Contains(out, "@media (prefers-reduced-motion: reduce)") {
+				t.Error("missing prefers-reduced-motion media query")
+			}
+			// Inside the block, at minimum, transition-duration should be capped.
+			if !strings.Contains(out, "transition-duration: 0.001ms !important") {
+				t.Error("prefers-reduced-motion block does not cap transition-duration")
+			}
+		})
 	}
 }
 

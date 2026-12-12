@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load, withSimulator, drag, plain } from './harness.mjs';
-import { fullData, readFixture } from './fixtures.mjs';
+import { fullData, readFixture, seedJSON, hexgridJSON } from './fixtures.mjs';
 
 const THEME = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'theme.html.tmpl'), 'utf8');
 
@@ -36,13 +36,15 @@ const SEEN = {
   protan: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
   deutan: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
 };
+/** seen is a color in OKLab as a kind of vision sees it. */
+const seen = (hex, kind) => oklab(SEEN[kind].map((row) => Math.max(0, Math.min(1, row.reduce((sum, k, i) => sum + k * linear(hex)[i], 0)))));
 /** distance is how far apart two colors look to a kind of vision. */
 function distance(a, b, kind) {
-  const seen = (hex) => oklab(SEEN[kind].map((row) => Math.max(0, Math.min(1, row.reduce((sum, k, i) => sum + k * linear(hex)[i], 0)))));
-  const [p, q] = [seen(a), seen(b)];
+  const [p, q] = [seen(a, kind), seen(b, kind)];
   return 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 }
 const lightness = (hex) => oklab(linear(hex))[0];
+const seenLightness = (hex, kind) => seen(hex, kind)[0];
 
 // Any two colors of a group can meet in one chart: each pair must be apart
 // by 15 as seen and by 8 with either deficiency. Tokens are six-digit hex:
@@ -93,6 +95,47 @@ for (const [name, theme] of Object.entries(THEMES)) {
       const steps = ls.slice(1).map((l, i) => l - ls[i]);
       assert.ok(steps.every((d) => Math.sign(d) === Math.sign(steps[0]) && Math.abs(d) >= 0.06), `${name}: ${family}* is uneven: ${ls.map((l) => l.toFixed(2))}`);
     }
+  });
+}
+
+// Play follows the theme like the dashboard: its page and script name theme
+// tokens and hold no color of their own.
+test('the Play page holds no color of its own', () => {
+  const src = (file) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', file), 'utf8');
+  for (const file of ['game.html.tmpl', 'game.js']) {
+    const colors = src(file).match(/#[0-9a-f]{3}(?:[0-9a-f]{3})?\b(?![\w-])/gi) || [];
+    assert.deepEqual(colors, [], `${file} hard-codes ${colors.join(', ')}`);
+  }
+});
+
+// The Play board paints each hex's condition band, worst first, and a road
+// closed to gravel. The bands are an order, so they must run one way in
+// lightness in steps that show, as seen and with either deficiency; the
+// gravel must pass for no band. Read off the paint rule the page builds,
+// in each theme.
+for (const name of Object.keys(THEMES)) {
+  test(`${name}: the Play bands read in order, and gravel passes for none of them`, async () => {
+    const h = load({
+      page: 'play', wasm: true,
+      data: { ...fullData, 'forecast_seed.json': seedJSON, 'hexgrid.geojson': hexgridJSON },
+      before: (win) => { win.document.documentElement.dataset.theme = name; },
+    });
+    await h.flush();
+    h.fireMap('load');
+    await h.flush(12);
+    const layer = h.get('map').__layers.get('play-fill');
+    assert.ok(layer, 'the board did not boot');
+    const [, , gravel, match] = plain(layer.paint['fill-color']);
+    const arms = match.slice(2, -1);
+    const bands = arms.filter((_, i) => i % 2 === 1);
+    assert.deepEqual(arms.filter((_, i) => i % 2 === 0), bands.map((_, i) => i), 'the bands are not 0..n-1');
+    assert.equal(bands.length, h.win.PVMT_CONFIG.band_count);
+    for (const kind of ['normal', 'protan', 'deutan']) {
+      const ls = bands.map((hex) => seenLightness(hex, kind));
+      const steps = ls.slice(1).map((l, i) => l - ls[i]);
+      assert.ok(steps.every((d) => d >= 0.06), `${name}: the bands ${bands.join(' ')} do not lighten from worst to best in steps that show (${kind}): ${ls.map((l) => l.toFixed(2))}`);
+    }
+    for (const band of bands) assertApart({ gravel, band }, `${name} Play board`);
   });
 }
 

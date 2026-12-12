@@ -19,12 +19,18 @@
         // mapHref is MAP_HREF carrying the active city and tag filters, so
         // the Map links (top bar and end banner) land on the dashboard's view
         // of the same selection — the reverse of the dashboard's Play link
-        // (syncPlayLink in app.js). syncMapLinks keeps both in step.
+        // (syncPlayLink in app.js). syncMapLinks keeps both in step, and the
+        // About link, which opens the dashboard's About tab on the same
+        // selection.
         let mapHref = MAP_HREF;
         /** @param {string} slug @param {Record<string, string>} selected */
         function syncMapLinks(slug, selected) {
-            mapHref = MAP_HREF + PvmtSelectors.linkQuery(slug, selected, PVMT_CONFIG.tag_dimensions);
+            const query = PvmtSelectors.linkQuery(slug, selected, PVMT_CONFIG.tag_dimensions);
+            mapHref = MAP_HREF + query;
             for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', mapHref);
+            const about = new URLSearchParams(query);
+            about.set('tab', 'about');
+            for (const a of document.querySelectorAll('a.about-link')) a.setAttribute('href', MAP_HREF + '?' + about);
         }
         // Number and money formatting, the error banner and the JSON fetch
         // wrapper are the shared ones from common.js, which the page loads
@@ -133,6 +139,22 @@
             }
         }
 
+        // ---- The data's date ---------------------------------------------------
+        // showDataDate dates the board's data under the city's name, as the
+        // dashboard's panel does: "Last computed" and the city's
+        // snapshot_date, from its meta.json. The page is not rendered per
+        // city on a static host, so the date comes with the city's files; a
+        // city without one leaves the line hidden.
+        /** @param {{snapshot_date?: string} | null} meta */
+        function showDataDate(meta) {
+            const date = meta && meta.snapshot_date;
+            for (const el of queryAll('.data-date')) {
+                el.textContent = date ? 'Last computed ' + date : '';
+                el.hidden = !date;
+            }
+        }
+        loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'meta.json'), { silent404: true }).then(showDataDate);
+
         // ---- Tunables --------------------------------------------------------
         // Real-time → sim-time conversion: 1 sim-year ~ 3 real seconds.
         const SIM_YEARS_PER_SEC = 1 / 3;
@@ -143,13 +165,19 @@
         // over-accrues backlog and can trip the loss ceiling — an instant,
         // spurious "game over" purely from tabbing away.
         const MAX_FRAME_MS = 250;
-        // Red→green PCI ramp, band 0 (worst) … band N-1 (best); Go owns the
-        // band assignment (game.BandForPCI), JS only maps band→color here. The
-        // palette length must match Go's game.BandCount, injected below —
-        // checked at boot so a Go-side change can't silently gray out bands.
+        // The PCI ramp, band 0 (worst) … band N-1 (best): the dashboard's
+        // map ramp (--metric-seq-*), darkest first. It runs one way in
+        // lightness, so the bands read in order with a color vision
+        // deficiency too (__tests__/palette.test.mjs measures it). Go owns
+        // the band assignment (game.BandForPCI), JS only maps band→color
+        // here. The palette length must match Go's game.BandCount, injected
+        // below — checked at boot so a Go-side change can't silently gray out
+        // bands. The colors are theme tokens, read once: the page has no
+        // theme switch of its own.
+        const { cssVar } = PvmtCommon;
         const BAND_COUNT = PVMT_CONFIG.band_count;
-        const BAND_COLORS = ['#b2182b', '#ef8a62', '#fddbc7', '#a6d96a', '#66bd63', '#1a9850'];
-        const GRAVEL_COLOR = '#8d8074';
+        const BAND_COLORS = [6, 5, 4, 3, 2, 1].map(stop => cssVar('--metric-seq-' + stop));
+        const GRAVEL_COLOR = cssVar('--play-gravel');
         // The legend's ramp and gravel swatch are drawn from the same two
         // values the map paints with.
         function paintLegend() {
@@ -819,7 +847,7 @@
                         // can't drift from the palette.
                         ['match', ['feature-state', 'band'],
                             ...BAND_COLORS.flatMap((color, band) => [band, color]),
-                            '#555c6a' // default before first paint
+                            cssVar('--metric-none') // default before first paint
                         ]
                     ])),
                     'fill-opacity': 0.72
@@ -827,7 +855,7 @@
             });
             map.addLayer({
                 id: HEX_FILL + '-outline', type: 'line', source: HEX_SOURCE,
-                paint: { 'line-color': '#1a1f29', 'line-width': 0.4, 'line-opacity': 0.45 }
+                paint: { 'line-color': cssVar('--map-outline'), 'line-width': 0.4, 'line-opacity': 0.45 }
             });
 
             // Fit the map to the ACTUAL board rather than the embedded region

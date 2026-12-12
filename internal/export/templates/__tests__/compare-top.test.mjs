@@ -127,7 +127,7 @@ test('the cost trajectory picks out the city in view, says so, and names a line 
   // Ten lines cannot be told apart by color: one is picked out, and no legend.
   assert.equal(cost().options.plugins.legend.display, false);
   assert.equal(cost().options.interaction.mode, 'nearest', 'the tooltip lists lines it cannot tell apart');
-  const [series, muted] = [h.win.cssVar('--series'), h.win.cssVar('--series-muted')];
+  const [series, muted] = [h.win.PvmtCommon.cssVar('--series'), h.win.PvmtCommon.cssVar('--series-muted')];
   assert.ok(series && muted && series !== muted, 'the theme has no series colors');
   const look = () => cost().data.datasets.map((d) => [d.borderColor(), d.borderWidth(), d.order]);
   const said = () => h.$('#compare-cost-marked').textContent;

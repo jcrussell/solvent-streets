@@ -121,6 +121,7 @@ interface PvmtCommonAPI {
   errorText(err: unknown): string;
   loadJSON(url: string, opts?: { silent404?: boolean }): Promise<any>;
   callWasm(fnName: string, args: any[], label?: string): any;
+  cssVar(name: string): string;
   osmStyle(): any;
   storageGet(key: string): string | null;
   storageSet(key: string, value: string): void;
