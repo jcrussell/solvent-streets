@@ -201,13 +201,18 @@
         }
 
         // ---- Map setup -------------------------------------------------------
-        const map = new maplibregl.Map({
+        // A browser that cannot draw the map cannot play: it gets a note in
+        // the board's place (PvmtCommon.createMap) and the board never boots,
+        // so no start screen shows; the city and filter selects still work.
+        const drawnMap = PvmtCommon.createMap({
             container: 'map',
             style: PvmtCommon.osmStyle(),
             center: CENTER,
             zoom: 13
-        });
-        map.addControl(new maplibregl.NavigationControl(), 'top-right');
+        }, 'This browser can\u2019t draw the map, so Play can\u2019t run here: it needs WebGL, which is turned off or unsupported.');
+        const map = drawnMap || PvmtCommon.inertMap();
+        if (drawnMap) map.addControl(new maplibregl.NavigationControl(), 'top-right');
+        else elementById('loading').style.display = 'none';
         // styleReady resolves once the style is parsed, which is all the board
         // needs (addSource/addLayer). 'load' alone is not enough: it waits for
         // every first-view basemap tile, so a tile server that hangs or is
@@ -966,5 +971,11 @@
             return styleReady.then(boot);
         }
 
-        PvmtCommon.loadWasm().then(onWasmReady)
-            .catch(err => showError('forecast WASM', PvmtCommon.errorText(err)));
+        // Without WebAssembly there is no engine to play against: the
+        // loading note says so instead of waiting for good.
+        if (drawnMap && typeof WebAssembly === 'undefined') {
+            elementById('loading').textContent = 'Play can\u2019t run in this browser: it needs WebAssembly, which is turned off or unsupported here.';
+        } else if (drawnMap) {
+            PvmtCommon.loadWasm().then(onWasmReady)
+                .catch(err => showError('forecast WASM', PvmtCommon.errorText(err)));
+        }

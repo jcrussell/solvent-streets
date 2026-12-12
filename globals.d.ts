@@ -123,6 +123,8 @@ interface PvmtCommonAPI {
   callWasm(fnName: string, args: any[], label?: string): any;
   cssVar(name: string): string;
   osmStyle(): any;
+  createMap(options: maplibregl.MapOptions & { container: string }, message: string): maplibregl.Map | null;
+  inertMap(): maplibregl.Map;
   storageGet(key: string): string | null;
   storageSet(key: string, value: string): void;
   loadWasm(): Promise<void>;

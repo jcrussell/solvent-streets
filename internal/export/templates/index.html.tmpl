@@ -843,6 +843,19 @@
            leaves the plot a strip under its legend. */
         .compare-width-plot { position: relative; height: 420px; }
         .compare-loading { text-align: center; padding: 80px; color: var(--text-muted); font-size: 16px; }
+        .compare-loading[hidden] { display: none; }
+        /* Over the basemap, which is light in either theme: on a panel so
+           it reads in both. */
+        .map-loading {
+            position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: var(--text-muted); font-size: 14px; pointer-events: none;
+            background: var(--panel); padding: 8px 14px; border-radius: 8px;
+        }
+        .map-loading[hidden] { display: none; }
+        /* No map drawn (PvmtCommon.createMap): the toolbar and legend, which
+           act on the map, go, and the note sits clear of the stats panel. */
+        #map-tab.no-map #map-toolbar, #map-tab.no-map #legend { display: none; }
+        #map-tab .map-unavailable { padding: 24px 394px 24px 24px; }
         .agg-note { background: var(--fair-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: var(--text); }
         .agg-footnote { font-size: 12px; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
 
@@ -935,6 +948,7 @@
                 font-size: 13px;
             }
             #panel h2 { font-size: 16px; }
+            #map-tab .map-unavailable { padding: 24px 24px 50%; }
             /* Docked at the bottom, the panel collapses downward to a tab
                at the bottom left, clear of the legend (top right) and the
                map attribution (bottom right). */
@@ -1093,6 +1107,7 @@
     </div>
     <div id="map-tab" class="tab-content active" data-city-scoped role="tabpanel" aria-labelledby="map-tab-btn">
         <div id="map"></div>
+        <div id="map-loading" class="map-loading" role="status" hidden>Loading map data&hellip;</div>
         <!-- Map toolbar: what the hexes are colored by, and region select.
              app.js populates #hex-metric with every registry metric available
              for the city (the derived pavement colorings in
@@ -1143,6 +1158,7 @@
 
     <div id="financials-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="financials-tab-btn">
         <div class="financials">
+            <div class="compare-loading" id="financials-loading" role="status" hidden>Loading the forecast&hellip;</div>
             <div class="solvency-headline" id="solvency-headline" style="display:none"></div>
             <div class="agg-note" id="financials-roads-note" hidden>Heads up: this tab covers streets and roads only. Parking lots and sidewalks are left out, since other owners maintain many of them and no city budget covers them.</div>
             <div class="headlines" id="headlines" style="display:none">
@@ -1171,6 +1187,7 @@
                     <button type="button" id="whatif-reset" hidden>Back to today’s budget</button>
                 </div>
             </div>
+            <div class="agg-note" id="no-wasm-note" hidden role="status">This browser can’t run the interactive forecast: it needs WebAssembly, which is turned off or unsupported here. The charts show the exported scenarios.</div>
             <div class="forecast-controls" id="forecast-controls">
                 <div class="controls-grid">
                     <div class="control-group budget-group">
@@ -1253,6 +1270,7 @@
 
     <div id="materials-tab" class="tab-content" data-city-scoped role="tabpanel" aria-labelledby="materials-tab-btn">
         <div class="financials">
+            <div class="compare-loading" id="materials-loading" role="status" hidden>Loading materials&hellip;</div>
             <div class="page-lead" id="materials-lead" style="display:none">
                 <div class="lead" id="materials-lead-text"></div>
                 <div class="detail">The hot-mix asphalt and the binder in it that keeping the network in repair takes, averaged over the forecast.</div>

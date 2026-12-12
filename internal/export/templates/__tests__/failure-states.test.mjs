@@ -1,0 +1,143 @@
+// What the pages show when the browser cannot do what they need: draw a map
+// (no WebGL, or MapLibre missing or throwing) or run the forecast (no
+// WebAssembly), and what the dashboard shows while its data loads.
+//
+// The map is built at the top of app.js, before the tabs are wired, so a
+// throw there used to take Financials, Compare, Data and About down with it.
+// A browser with no WebAssembly used to get a Financials tab whose forecast
+// controls simply never appeared.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { load } from './harness.mjs';
+import { fullData } from './fixtures.mjs';
+
+// noWebGL makes every canvas refuse a WebGL context, as a browser with WebGL
+// turned off does, while 2d contexts (the charts) still work.
+const noWebGL = (win) => {
+  const get = win.HTMLCanvasElement.prototype.getContext;
+  win.HTMLCanvasElement.prototype.getContext = function (kind) {
+    return kind === 'webgl' || kind === 'webgl2' ? null : get.call(this, kind);
+  };
+};
+// throwingMap makes MapLibre's constructor throw, as it does when it cannot
+// set up its renderer.
+const throwingMap = (win) => {
+  win.maplibregl.Map = class { constructor() { throw new Error('Failed to initialize WebGL'); } };
+};
+const noMaplibre = (win) => { delete win.maplibregl; };
+const noWasm = (win) => { delete win.WebAssembly; };
+
+for (const [name, before] of [['WebGL is off', noWebGL], ['the map constructor throws', throwingMap], ['MapLibre is missing', noMaplibre]]) {
+  test(`when ${name}, the map pane says so and the other tabs still work`, async () => {
+    const h = load({ data: fullData, before });
+    await h.flush();
+    const note = h.$('#map .map-unavailable');
+    assert.ok(note, 'no message in the map pane');
+    assert.match(note.textContent, /WebGL/);
+    // The toolbar and legend act on the map, so they go with it (CSS keyed
+    // on .no-map).
+    assert.ok(h.$('#map-tab').classList.contains('no-map'));
+    // The stats panel still fills from the city's data.
+    assert.ok(h.fetches().some((k) => k.endsWith('meta.json')), 'the city data never loaded');
+    assert.notEqual(h.$('#stats').textContent.trim(), '', 'the stats panel stayed empty');
+
+    h.win.selectTab('financials-tab');
+    await h.flush();
+    assert.ok(h.$('#financials-tab').classList.contains('active'), 'Financials did not open');
+    assert.ok(h.chartsOn('#charts').length > 0, 'Financials drew no chart');
+
+    h.win.selectTab('data-tab');
+    await h.flush();
+    assert.notEqual(h.$('#data-view-pavement').textContent.trim(), '', 'the Data tab stayed empty');
+
+    h.win.selectTab('compare-tab');
+    await h.flush();
+    assert.ok(h.$('#compare-tab').classList.contains('active'), 'Compare did not open');
+
+    h.win.selectTab('about-tab');
+    assert.ok(h.$('#about-tab').classList.contains('active'), 'About did not open');
+  });
+}
+
+test('a map error before the style is in shows the map-unavailable message', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  assert.equal(h.$('#map .map-unavailable'), null);
+  h.fireMap('error');
+  assert.ok(h.$('#map .map-unavailable'), 'a fatal map error left the pane blank');
+});
+
+test('a tile error is not mistaken for a map that cannot draw', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  for (const fn of h.win.__mapHandlers.get('error') || []) fn({ sourceId: 'osm', tile: {} });
+  assert.equal(h.$('#map .map-unavailable'), null);
+});
+
+test('without WebAssembly, Financials says the interactive forecast cannot run', async () => {
+  const h = load({ data: fullData, before: noWasm });
+  await h.flush();
+  assert.ok(h.$('#no-wasm-note').hidden, 'the note showed before a forecast tab opened');
+  h.win.selectTab('financials-tab');
+  await h.flush();
+  assert.equal(h.$('#no-wasm-note').hidden, false, 'no word that the forecast cannot run');
+  assert.match(h.$('#no-wasm-note').textContent, /WebAssembly/);
+  // The exported scenarios still chart.
+  assert.ok(h.chartsOn('#charts').length > 0, 'Financials drew no chart');
+});
+
+test('with WebAssembly, the no-WASM note stays hidden', async () => {
+  const h = load({ data: fullData, wasm: true });
+  await h.flush();
+  h.win.selectTab('financials-tab');
+  await h.flush();
+  assert.ok(h.$('#no-wasm-note').hidden);
+});
+
+for (const [tab, note, file, start] of [
+  ['map-tab', '#map-loading', 'hexgrid.geojson', (h) => h.fireMap('style.load')],
+  ['financials-tab', '#financials-loading', 'scenarios.json', () => {}],
+  ['materials-tab', '#materials-loading', 'scenarios.json', (h) => h.win.selectTab('materials-tab')],
+]) {
+  test(`${tab} shows a loading note until its data is in`, async () => {
+    const h = load({ data: fullData, hold: [file] });
+    await h.flush();
+    start(h);
+    await h.flush();
+    assert.equal(h.$(note).hidden, false, `${note} was not shown while ${file} loaded`);
+    h.release(file);
+    await h.flush();
+    assert.ok(h.$(note).hidden, `${note} stayed up after ${file} loaded`);
+  });
+}
+
+test('a city switch mid-load keeps the map loading note up until the newer load is in', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const release = h.hold('hexgrid.geojson');
+  const first = h.win.loadCityData();
+  await h.flush();
+  const second = h.win.loadCityData();
+  await h.flush();
+  assert.equal(h.$('#map-loading').hidden, false);
+  release();
+  await Promise.all([first, second]);
+  await h.flush();
+  assert.ok(h.$('#map-loading').hidden);
+});
+
+test('on Play, a browser that cannot draw the map gets a message and no loading note', async () => {
+  const h = load({ page: 'play', data: fullData, before: noWebGL });
+  await h.flush();
+  assert.match(h.$('#map .map-unavailable').textContent, /Play/);
+  assert.equal(h.$('#loading').style.display, 'none');
+  assert.equal(h.win.__goRuns || 0, 0, 'the game engine booted with no map');
+  // The city select still works: the top bar was wired.
+  assert.ok(h.$('#city-select'));
+});
+
+test('on Play, a browser with no WebAssembly is told so instead of left loading', async () => {
+  const h = load({ page: 'play', data: fullData, before: noWasm });
+  await h.flush();
+  assert.match(h.$('#loading').textContent, /WebAssembly/);
+});

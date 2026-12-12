@@ -525,6 +525,98 @@ window.PvmtCommon = (function () {
         };
     }
 
+    // webglAvailable reports whether the browser can give a canvas a WebGL
+    // context, which MapLibre needs to draw anything.
+    function webglAvailable() {
+        try {
+            const canvas = document.createElement('canvas');
+            return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * mapUnavailable puts message over the map container, in place of a map
+     * the browser cannot draw.
+     * @param {HTMLElement | null} container
+     * @param {string} message
+     */
+    function mapUnavailable(container, message) {
+        if (!container || container.querySelector('.map-unavailable')) return;
+        const note = document.createElement('div');
+        note.className = 'map-unavailable';
+        note.setAttribute('role', 'status');
+        note.textContent = message;
+        // The note fills the container, which a failed map left unpositioned.
+        if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+        container.appendChild(note);
+    }
+
+    /**
+     * createMap builds a page's MapLibre map. When the browser cannot draw
+     * one (the library is missing, WebGL is off or unsupported, or the
+     * constructor throws) it shows message in the container instead and
+     * returns null, so the caller can carry on without a map. An error
+     * MapLibre reports before the style is in, from no source or tile, means
+     * the map will never draw, and shows the same message.
+     * @param {maplibregl.MapOptions & { container: string }} options
+     * @param {string} message
+     * @returns {maplibregl.Map | null}
+     */
+    function createMap(options, message) {
+        const container = document.getElementById(options.container);
+        if (typeof maplibregl === 'undefined' || !webglAvailable()) {
+            mapUnavailable(container, message);
+            return null;
+        }
+        /** @type {maplibregl.Map} */
+        let map;
+        try {
+            map = new maplibregl.Map(options);
+        } catch (err) {
+            console.warn('map unavailable:', err);
+            mapUnavailable(container, message);
+            return null;
+        }
+        map.on('error', (/** @type {any} */ e) => {
+            if (map.isStyleLoaded() || (e && (e.sourceId || e.tile))) return;
+            console.warn('map failed:', e && e.error);
+            mapUnavailable(container, message);
+        });
+        return map;
+    }
+
+    /**
+     * inertMap stands in for a map createMap could not build: it draws
+     * nothing, holds no sources or layers, and runs a 'load' or 'style.load'
+     * listener at once, so a page that waits on the map to load its data goes
+     * on without one. It carries only the calls the pages make.
+     * @returns {maplibregl.Map}
+     */
+    function inertMap() {
+        const nothing = () => undefined;
+        const self = {
+            on: () => self,
+            off: () => self,
+            once: (/** @type {string} */ ev, /** @type {() => void} */ fn) => {
+                if (ev === 'load' || ev === 'style.load') setTimeout(fn, 0);
+                return self;
+            },
+            addControl: () => self,
+            addSource: nothing, getSource: nothing, removeSource: nothing,
+            addLayer: nothing, getLayer: nothing, removeLayer: nothing,
+            setPaintProperty: nothing, setLayoutProperty: nothing, setFeatureState: nothing,
+            fitBounds: nothing, panBy: nothing, resize: nothing,
+            queryRenderedFeatures: () => [],
+            unproject: () => ({ lng: 0, lat: 0 }),
+            getCanvas: () => document.createElement('canvas'),
+            dragPan: { enable: nothing, disable: nothing },
+            dragRotate: { enable: nothing, disable: nothing },
+        };
+        return /** @type {maplibregl.Map} */ (/** @type {unknown} */ (self));
+    }
+
     // storageGet and storageSet read and write localStorage, which throws
     // when storage is disabled (private browsing): a read then finds nothing
     // and a write is dropped.
@@ -548,6 +640,8 @@ window.PvmtCommon = (function () {
     return {
         cssVar: cssVar,
         osmStyle: osmStyle,
+        createMap: createMap,
+        inertMap: inertMap,
         storageGet: storageGet,
         storageSet: storageSet,
         fmtNum: fmtNum,

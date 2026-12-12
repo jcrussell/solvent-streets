@@ -699,9 +699,15 @@
         let wasmBooting = false;
         // bootWasm starts the forecast simulator's one boot (PvmtCommon.loadWasm)
         // and runs onWasmReady once it is up; later calls do nothing.
+        // Without WebAssembly there is no simulator: Financials says so where
+        // its forecast controls would be, and shows the exported scenarios.
         function bootWasm() {
-            if (wasmBooting || typeof WebAssembly === 'undefined') return;
+            if (wasmBooting) return;
             wasmBooting = true;
+            if (typeof WebAssembly === 'undefined') {
+                elementById('no-wasm-note').hidden = false;
+                return;
+            }
             PvmtCommon.loadWasm().then(onWasmReady).catch(err => {
                 console.warn('WASM load failed:', err);
                 showError('forecast WASM', PvmtCommon.errorText(err));
@@ -885,13 +891,18 @@
             return UNIT_SYSTEM === 'metric' ? perUnit : perUnit * SQM_TO_SQFT;
         }
 
-        const map = new maplibregl.Map({
+        // A browser that cannot draw the map gets a note in its place and an
+        // inert stand-in (PvmtCommon.inertMap), so the stats panel and every
+        // other tab still load.
+        const drawnMap = PvmtCommon.createMap({
             container: 'map',
             style: PvmtCommon.osmStyle(),
             center: CENTER,
             zoom: 13
-        });
-        window._map = map;
+        }, 'This browser can’t draw the map: it needs WebGL, which is turned off or unsupported here. The other tabs still work.');
+        const map = drawnMap || PvmtCommon.inertMap();
+        if (drawnMap) window._map = drawnMap;
+        else elementById('map-tab').classList.add('no-map');
 
         // Hex interactivity state. Scope-keyed so the same map view can
         // repaint between city-only and all-jurisdiction without re-fetching;
@@ -941,6 +952,26 @@
         // abort the other.
         let cityLoadGen = 0;
         let financialsLoadGen = 0;
+
+        // whileLoading shows the loading note with id until load and every
+        // other load under the same note have settled, and resolves as load
+        // does. Compare and Aggregate show theirs the same way. The count of
+        // loads in flight is kept on the note, as boot loads some tabs
+        // before this script has run to its end.
+        /** @template T @param {string} id @param {Promise<T>} load @returns {Promise<T>} */
+        function whileLoading(id, load) {
+            const note = document.getElementById(id);
+            if (!note) return load;
+            const pending = (/** @type {number} */ delta) => {
+                const n = Number(note.dataset.pending || 0) + delta;
+                note.dataset.pending = String(n);
+                note.hidden = n === 0;
+            };
+            pending(1);
+            const settle = () => pending(-1);
+            load.then(settle, settle);
+            return load;
+        }
 
         // mapFitPadding is the padding a fit to the city uses: the stats
         // panel floats over the map, down the right edge on a wide screen and
@@ -2446,7 +2477,13 @@
             return !hasHexes(scope) && hasHexes(other) ? other : scope;
         }
 
-        async function loadCityData() {
+        // loadCityData loads the city in view onto the map and its stats
+        // panel, under the map's loading note.
+        function loadCityData() {
+            return whileLoading('map-loading', fetchCityData());
+        }
+
+        async function fetchCityData() {
             const gen = ++cityLoadGen; // bail stale loads after each await
             const prefix = DATA_PREFIX; // snapshot to avoid mid-await mutation
             closeHexPopup(); // its hex belongs to the city being replaced
@@ -4441,7 +4478,13 @@
             }
         }
 
-        async function loadFinancials() {
+        // loadFinancials loads the city's forecast for Financials, under its
+        // loading note.
+        function loadFinancials() {
+            return whileLoading('financials-loading', fetchFinancials());
+        }
+
+        async function fetchFinancials() {
             const gen = ++financialsLoadGen; // bail stale loads after each await
             let tidyURL = false;
             const prefix = DATA_PREFIX; // snapshot to avoid mid-await mutation
@@ -4910,7 +4953,13 @@
             }
         }
 
-        async function loadMaterials() {
+        // loadMaterials draws the Materials tab for the city, under its
+        // loading note.
+        function loadMaterials() {
+            return whileLoading('materials-loading', fetchMaterials());
+        }
+
+        async function fetchMaterials() {
             const gen = ++materialsLoadGen; // bail stale loads after each await
             const prefix = DATA_PREFIX;
             const scenarios = await loadJSON(dataURL(prefix, 'scenarios.json'));

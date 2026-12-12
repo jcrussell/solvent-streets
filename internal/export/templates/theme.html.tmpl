@@ -193,6 +193,14 @@
         :root[data-theme="dark"] .maplibregl-ctrl-group button span { filter: invert(1) hue-rotate(180deg); }
         :root[data-theme="dark"] .maplibregl-ctrl-attrib { background: var(--panel) !important; color: var(--text-muted); }
         :root[data-theme="dark"] .maplibregl-ctrl-attrib a { color: var(--link); }
+        /* What a browser that cannot draw the map shows in its place
+           (PvmtCommon.createMap). */
+        .map-unavailable {
+            position: absolute; inset: 0; z-index: 1;
+            display: flex; align-items: center; justify-content: center;
+            padding: 24px; text-align: center; font-size: 15px; line-height: 1.5;
+            background: var(--bg); color: var(--text-muted);
+        }
 {{end}}
 
 {{define "theme_toggle"}}
