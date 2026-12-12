@@ -38,6 +38,11 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
+      # Checks CI skips because they hold only at release time: every
+      # migration this release ships has its hash pinned.
+      - name: Release checks
+        run: make release-check
+
       - name: Build snapshot binary
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:

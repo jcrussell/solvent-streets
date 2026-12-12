@@ -122,6 +122,8 @@ a shipped migration instead is a squash, a breaking change: it needs a
 `schemaGeneration` bump and a `!` commit, and every user's database is
 rebuilt. `TestReleasedMigrations_Unchanged` pins each shipped migration's hash
 to the generation; add a migration's hash there in the release that ships it.
+`make release-check`, which the release workflow runs, fails while any
+migration is unpinned.
 
 ## Commit messages
 
@@ -264,6 +266,9 @@ make site          # render ./site/ from each city's newest snapshot
 make site-report   # pvmt check-site: per-city size budgets and the asset audit
 make deploy        # force-push ./site/ to gh-pages
 ```
+
+`make deploy` refuses a working tree with uncommitted changes, and runs `make
+site-report` first, so a site that fails the check-site audit is not pushed.
 
 Ingest does not fetch measured street widths. Import them after the ingest
 and before the compute ([widths](docs/widths.md#running-it)).

@@ -13,7 +13,7 @@ LDFLAGS := -X github.com/jcrussell/solvent-streets/internal/build.Version=$(VERS
 	-X github.com/jcrussell/solvent-streets/internal/build.Commit=$(COMMIT) \
 	-X github.com/jcrussell/solvent-streets/internal/build.Date=$(DATE)
 
-.PHONY: build test test-js e2e clean wasm vendor lint lint-js gendocs release-dry-run site site-clean site-report deploy \
+.PHONY: build test test-js e2e clean wasm vendor lint lint-js gendocs release-dry-run release-check site site-clean site-report deploy \
 	fmt vet tidy cover help install pre-commit vuln test-hooks
 
 # wasm_exec.js is copied with install -m, not cp: a module-cache toolchain's
@@ -133,6 +133,12 @@ gendocs:
 release-dry-run:
 	goreleaser release --snapshot --clean --skip=publish
 
+# Checks a release needs and CI does not run: every migration the release
+# ships is pinned in releasedMigrations (internal/db/migrations_test.go). The
+# release workflow runs this before publishing.
+release-check:
+	PVMT_RELEASE_CHECK=1 go test -count=1 -run '^TestReleasedMigrations_' ./internal/db
+
 clean:
 	rm -f $(BINARY) coverage.out
 	rm -rf dist/ bin/
@@ -156,12 +162,14 @@ help:
 	@echo "  e2e           live-network tests in integration/ (slow; needs the upstreams)"
 	@echo "  gendocs       regenerate docs/reference/, manpages/ and completions/ from cobra"
 	@echo "  release-dry-run  goreleaser snapshot build into dist/, nothing published"
+	@echo "  release-check    checks a release needs that CI skips (every migration hash pinned)"
 	@echo "  site          render the combined tagged static site to \$$SITE_DIR (refuses incomplete data; SITE_ALLOW_INCOMPLETE=1 overrides)"
 	@echo "                from each city's newest snapshot; never creates one (needs each included"
 	@echo "                example ingested, computed and snapshotted: pvmt snapshots create <name>)"
 	@echo "  site-clean    remove \$$SITE_DIR"
 	@echo "  site-report   per-file size totals and per-city budgets over \$$SITE_DIR"
-	@echo "  deploy        push existing \$$SITE_DIR to gh-pages (run 'make site' first)"
+	@echo "  deploy        push existing \$$SITE_DIR to gh-pages (run 'make site' first; refuses a"
+	@echo "                dirty tree or a site that fails site-report)"
 	@echo "  clean         remove build outputs"
 
 SITE_DIR := site
@@ -211,6 +219,10 @@ site-report:
 		fi; \
 		exit $$rc
 
+# Publishes only a site built from committed code that passes the site gate:
+# it refuses a working tree with uncommitted changes (make site stamps git
+# describe --dirty into the page), then runs site-report, whose check-site
+# audit must pass.
 deploy:
 	@if [ "$(SITE_DIR)" = "." ] || [ "$(SITE_DIR)" = ".." ] || [ "$(SITE_DIR)" = "/" ]; then \
 		echo "ERROR: SITE_DIR must not be '.', '..', or '/'"; exit 1; \
@@ -218,6 +230,13 @@ deploy:
 	@if [ ! -d "$(SITE_DIR)" ]; then \
 		echo "ERROR: $(SITE_DIR)/ does not exist — run 'make site' first"; exit 1; \
 	fi
+	@st=$$(git status --porcelain) || exit 1; \
+		if [ -n "$$st" ]; then \
+			printf '%s\n' "$$st"; \
+			echo "ERROR: the working tree has uncommitted changes; commit them, then rebuild with 'make site' before deploying"; \
+			exit 1; \
+		fi
+	@$(MAKE) --no-print-directory site-report
 	@cd $(SITE_DIR) && \
 		git init -q && \
 		git remote add origin "$$(git -C .. remote get-url origin)" && \
