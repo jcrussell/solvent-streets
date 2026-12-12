@@ -13,7 +13,24 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/resource"
 )
+
+// TestSampleClasses_AreTheMeasuredWidthClasses: compute uses a reading only
+// of a road of a class the reader measures (resource.MeasuredWidthClass), so
+// the classes drawn are those classes.
+func TestSampleClasses_AreTheMeasuredWidthClasses(t *testing.T) {
+	for _, class := range SampleClasses {
+		if !resource.MeasuredWidthClass(class) {
+			t.Errorf("resource.MeasuredWidthClass(%q) = false, want true for a sampled class", class)
+		}
+	}
+	for _, class := range []string{"service", "unclassified", "living_street", "tertiary_link", "trunk", "motorway"} {
+		if resource.MeasuredWidthClass(class) {
+			t.Errorf("resource.MeasuredWidthClass(%q) = true, want false for a class not sampled", class)
+		}
+	}
+}
 
 // TestDrawCity_Total: a draw of a city's classes together takes the number
 // asked for, gives each class about its share of the street length, and

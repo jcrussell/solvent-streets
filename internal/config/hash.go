@@ -131,10 +131,11 @@ import (
 // (a right-of-way width) not buffered; the city's paved footprint measured
 // on the road split; road length and mean width counted inside the
 // boundary; the hex grid clipped against a local piece of the boundary.
-// 3 — the rest of the batch v0.6.0 ships, after the corpus was computed at
-// 2: a parking lot is the city's only with a municipal owner, public access
-// or curbside bays, and private otherwise; the ref on a parking aisle, a
-// driveway or a drive-through labels the lot and names no route.
+// 3 — the rest of the batch v0.6.0 ships, after the corpus was computed at 2:
+// a parking lot is the city's only with a municipal owner, public access or
+// curbside bays, and private otherwise; the ref on a parking aisle, a
+// driveway or a drive-through labels the lot and names no route; a width
+// reading used only on a road of a class the reader measures.
 const ComputeEpoch = 3
 
 // computeInputsScheme names the encoding of hashEnvelope; part of the hashed

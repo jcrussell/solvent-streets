@@ -51,6 +51,28 @@ var widthPrior = map[widthGroup]float64{
 	{class: "primary", oneway: true}:      10.69,
 }
 
+// MeasuredWidthClass reports whether roads of highway class are ones the
+// width reader measures (streetwidth.SampleClasses), the classes widthPrior
+// holds. Only a reading of a road of such a class takes part in
+// ResolveWidths: a reading kept by way id on a road since retagged to
+// another class (a residential street become a service road) is not used,
+// and so no road of a class the reader does not measure is filled from one.
+func MeasuredWidthClass(class string) bool {
+	_, ok := widthPrior[widthGroup{class: class}]
+	return ok
+}
+
+// usableReading is road f's own reading, ok false when it has none that
+// ResolveWidths uses: no positive width, or a road of a class the reader does
+// not measure (MeasuredWidthClass).
+func usableReading(f Feature, read map[string]WidthReading) (WidthReading, bool) {
+	r, ok := read[f.ID]
+	if !ok || !(r.WidthM > 0) || !MeasuredWidthClass(groupOf(f).class) {
+		return WidthReading{}, false
+	}
+	return r, true
+}
+
 // WidthReading is one road's measured width and what it stands for.
 type WidthReading struct {
 	WidthM float64
@@ -85,8 +107,9 @@ type WidthBasis struct {
 	Prior    int // widthPrior alone: the city read no road of its class and direction
 	Inferred int // none of those: left to its tags
 	// Unmatched is not a road but a reading: one of no road the city has
-	// now, which took no part. Its road was re-ingested under another id,
-	// or it was measured for another city.
+	// now, or of a road now of a class the reader does not measure
+	// (MeasuredWidthClass), which took no part. Its road was re-ingested
+	// under another id or retagged, or it was measured for another city.
 	Unmatched int
 }
 
@@ -142,6 +165,10 @@ type readRoad struct {
 //  5. nothing, for a class widthPrior does not hold: WidthM stays 0 and the
 //     road's tags decide (geo.InferWidth).
 //
+// Only readings of roads of the classes the reader measures take part
+// (MeasuredWidthClass): a road of another class keeps its tags' width even
+// when a reading is stored for it, and fills no other road.
+//
 // Steps 1 and 2 are plain means of readings; what a reading stands for
 // matters only to the class mean. Where any read road of a class and
 // direction stands for street beyond itself, its readings are a sample drawn
@@ -166,7 +193,7 @@ func ResolveWidths(features []Feature, read map[string]WidthReading, proj geo.Pr
 	out := slices.Clone(features)
 	for i := range out {
 		f := &out[i]
-		if r, ok := read[f.ID]; ok && r.WidthM > 0 {
+		if r, ok := usableReading(*f, read); ok {
 			f.WidthM, f.WidthFrom, f.WidthStandsForM = r.WidthM, WidthFromRead, max(r.RepresentsM, 0)
 		} else {
 			f.WidthM, f.WidthFrom = fill.width(*f)
@@ -196,11 +223,11 @@ func newWidthFill(features []Feature, read map[string]WidthReading, proj geo.Pro
 		index: map[widthGroup]*nearIndex{}, class: map[widthGroup]float64{}}
 	groups := map[widthGroup][]readRoad{}
 	for _, f := range features {
-		reading, ok := read[f.ID]
-		w := reading.WidthM
-		if !ok || w <= 0 {
+		reading, ok := usableReading(f, read)
+		if !ok {
 			continue
 		}
+		w := reading.WidthM
 		g := groupOf(f)
 		if name := roadName(f); name != "" {
 			if fill.byName[g] == nil {

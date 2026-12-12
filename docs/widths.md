@@ -67,7 +67,9 @@ to the median.
 - Streets are the four classes a city mostly owns: residential, tertiary,
   secondary and primary, and only the segments compute counts as the city's
   own. Service roads, links, motorways and trunks keep widths inferred from
-  their tags.
+  their tags. Compute uses no reading of a road of those classes, so a street
+  retagged to one since it was read keeps its tags' width and fills no
+  neighbor.
 - A `width` tag from the 2007 MassGIS import, on most streets of the
   Massachusetts cities, is a right-of-way width, so compute drops it.
 

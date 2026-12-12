@@ -547,7 +547,7 @@ func (c *computer) loadResourceFeatures(ctx context.Context) ([]resource.Feature
 		fmt.Fprintln(c.progress, widthBasisLine(basis))
 	}
 	if basis.Unmatched > 0 {
-		warn.Fprintf(c.errOut, "%s: %d stored width readings are of no road the city has now and were not used (ingested again since they were measured?)",
+		warn.Fprintf(c.errOut, "%s: %d stored width readings are of no road the city has now, or of one no longer of a measured class, and were not used (ingested again since they were measured?)",
 			c.city.Name, basis.Unmatched)
 	}
 	return features, nil

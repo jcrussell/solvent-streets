@@ -54,6 +54,10 @@ Any other road takes, in order:
    (service roads, links, motorways and trunks among them): the `width` tag
    alone, else `lanes` or a class default, plus any parking lanes.
 
+Only readings of roads of the four measured classes (residential, tertiary,
+secondary and primary) are used. A road retagged to another class since it
+was read takes step 5, and its reading fills no other road.
+
 A city with no readings has only steps 4 and 5. A sidewalk is buffered to its
 `width` tag, else to a default for its kind.
 

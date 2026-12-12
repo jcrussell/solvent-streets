@@ -249,8 +249,8 @@ func TestResolveWidths_ClassMean(t *testing.T) {
 
 // TestResolveWidths_Prior: where a city has readings, an unread road whose
 // class and direction has none takes the cross-city mean of its own class
-// and direction; a class the table does not hold has no class width, read
-// roads of it or not.
+// and direction; a class the table does not hold has no class width, and a
+// reading of a road of it is not used.
 func TestResolveWidths_Prior(t *testing.T) {
 	features, read := classCity(3)
 	features = append(features,
@@ -263,12 +263,12 @@ func TestResolveWidths_Prior(t *testing.T) {
 	read["alley"] = WidthReading{WidthM: 3}
 	got, basis := ResolveWidths(features, read, testProj)
 	w := widthsOf(got)
-	for id, want := range map[string]float64{"ter": 11.34, "terow": 8.54, "tow": 7.62, "alley": 3, "svc": 0, "unc": 0} {
+	for id, want := range map[string]float64{"ter": 11.34, "terow": 8.54, "tow": 7.62, "alley": 0, "svc": 0, "unc": 0} {
 		if w[id] != want {
 			t.Errorf("%s: width %v, want %v", id, w[id], want)
 		}
 	}
-	if want := (WidthBasis{Read: 4, Class: 1, Prior: 3, Inferred: 2}); basis != want {
+	if want := (WidthBasis{Read: 3, Class: 1, Prior: 3, Inferred: 3, Unmatched: 1}); basis != want {
 		t.Errorf("basis %+v, want %+v", basis, want)
 	}
 }
@@ -319,18 +319,65 @@ func TestResolveWidths_Deterministic(t *testing.T) {
 
 // TestResolveWidths_UnnamedRoadsAreNotNamesakes: an unnamed way's stored
 // name is its kind, which every other unnamed way of the class shares; one
-// alley's reading must not become the width of every unnamed service road.
+// street's reading must not become the width of every unnamed street of its
+// class.
 func TestResolveWidths_UnnamedRoadsAreNotNamesakes(t *testing.T) {
 	features := []Feature{
-		widthRoad("alley", "", "service", 0, 0),
-		widthRoad("far", "", "service", 100000, 0),
+		widthRoad("read", "", "residential", 0, 0),
+		widthRoad("far", "", "residential", 100000, 0),
 	}
-	got, basis := ResolveWidths(features, readings(map[string]float64{"alley": 3}), testProj)
-	if w := widthsOf(got); w["alley"] != 3 || w["far"] != 0 {
-		t.Errorf("widths %v, want the reading on alley and none on far", w)
+	got, basis := ResolveWidths(features, readings(map[string]float64{"read": 3}), testProj)
+	if got[1].WidthFrom != WidthFromClass {
+		t.Errorf("far: source %q, want %q, not its namesake's reading", got[1].WidthFrom, WidthFromClass)
 	}
-	if want := (WidthBasis{Read: 1, Inferred: 1}); basis != want {
+	if want := (WidthBasis{Read: 1, Class: 1}); basis != want {
 		t.Errorf("basis %+v, want %+v", basis, want)
+	}
+}
+
+// TestResolveWidths_ReadingsOfUnmeasuredClassesAreNotUsed: a reading is kept
+// by way id, so a road retagged since it was read (a residential street
+// become a service road) keeps its reading. A road of a class the reader
+// does not measure takes its tags' width whatever is stored for it, and its
+// reading neither fills its namesakes and neighbors nor makes its class one
+// with a class width; it is counted as unmatched.
+func TestResolveWidths_ReadingsOfUnmeasuredClassesAreNotUsed(t *testing.T) {
+	for _, class := range []string{"service", "unclassified", "primary_link", "motorway"} {
+		t.Run(class, func(t *testing.T) {
+			features := []Feature{
+				widthRoad("r1", "Elm", class, 0, 0),
+				widthRoad("r2", "Elm", class, 0, 100),
+				widthRoad("r3", "", class, 0, 200),
+				widthRoad("namesake", "Elm", class, 5000, 5000),
+				widthRoad("neighbor", "", class, 100, 100),
+				widthRoad("far", "", class, 9000, 9000),
+			}
+			read := readings(map[string]float64{"r1": 5, "r2": 5, "r3": 5})
+			got, basis := ResolveWidths(features, read, testProj)
+			for _, f := range got {
+				if f.WidthM != 0 || f.WidthFrom != WidthFromTags {
+					t.Errorf("%s: width %v from %q, want none, from its tags", f.ID, f.WidthM, f.WidthFrom)
+				}
+			}
+			if want := (WidthBasis{Inferred: 6, Unmatched: 3}); basis != want {
+				t.Errorf("basis %+v, want %+v", basis, want)
+			}
+		})
+	}
+}
+
+// TestMeasuredWidthClass: the classes whose readings ResolveWidths uses are
+// the classes widthPrior holds.
+func TestMeasuredWidthClass(t *testing.T) {
+	for g := range widthPrior {
+		if !MeasuredWidthClass(g.class) {
+			t.Errorf("MeasuredWidthClass(%q) = false, want true for a class widthPrior holds", g.class)
+		}
+	}
+	for _, class := range []string{"service", "unclassified", "primary_link", "trunk", "motorway", ""} {
+		if MeasuredWidthClass(class) {
+			t.Errorf("MeasuredWidthClass(%q) = true, want false", class)
+		}
 	}
 }
 
