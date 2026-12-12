@@ -5,15 +5,29 @@ on:
     tags:
       - "v*"
 
-# Read-only by default: the smoke job builds and runs untagged code and needs
-# no token scope. Only the release job publishes and signs.
+# Read-only by default: the CI and smoke jobs build and run untagged code and
+# need no token scope. Only the release job publishes and signs.
 permissions:
   contents: read
 
 jobs:
+  # The full CI workflow (lint, tests, govulncheck, JS tests, ...) run on the
+  # tagged commit itself, so a tag whose commit is not green never publishes.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yaml
+
+  # One runner per OS: ubuntu-latest smoke-runs linux/amd64 and macos-latest
+  # darwin/arm64, which exercises the darwin branches of internal/paths that
+  # the Linux-only unit tests skip. --single-target builds the runner's own
+  # GOOS/GOARCH. linux/arm64, darwin/amd64 and the .deb are built but not run.
   smoke:
-    name: Smoke-test release binary
-    runs-on: ubuntu-latest
+    name: Smoke-test release binary (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +104,7 @@ jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
-    needs: smoke
+    needs: [ci, smoke]
     permissions:
       contents: write   # publish the GitHub release and its assets
       id-token: write   # OIDC for cosign keyless signing

@@ -236,8 +236,10 @@ Keep a PR to one change, with its tests. Architectural choices are explained in
 
 ## Releasing and publishing the showcase
 
-Pushing a `v*` tag releases. The release workflow first smoke-tests a snapshot
-build (`--version`, `--help`, and `status` in `examples/livermore-ca`, then an
+Pushing a `v*` tag releases. The release workflow first runs the whole CI
+workflow on the tagged commit, and publishes nothing unless it passes. It also
+smoke-tests a snapshot build on Linux (amd64) and macOS (arm64) runners
+(`--version`, `--help`, and `status` in `examples/livermore-ca`, then an
 `export` there that must reach the snapshot check, which proves the forecast
 WASM is embedded), so that example's path is release-blocking;
 `TestShippedExamplesLoad` (`integration/`) pins it and checks that every
