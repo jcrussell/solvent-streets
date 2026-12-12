@@ -138,19 +138,21 @@ func TestParkingLots_StructureInsideALot(t *testing.T) {
 // TestParkingLots_KindGroundAndSource: beside its spaces a feature carries
 // its kind, how the spaces were reached, and the ground it paves: its
 // footprint less a structure standing in it, and none for an underground
-// garage.
+// garage or an unpaved lot, which still hold their spaces.
 func TestParkingLots_KindGroundAndSource(t *testing.T) {
 	got := ParkingLots([]BufferedFeature{
 		strip(t, 0, 100, map[string]string{"amenity": "parking", "capacity": "70"}),
 		strip(t, 10, 20, map[string]string{"parking": "multi-storey", "parking:levels": "4"}),
 		strip(t, 0, 100, map[string]string{"parking": "underground", "levels": "2"}),
 		strip(t, 500, 10, map[string]string{"parking": "surface"}),
+		strip(t, 1000, 10, map[string]string{"amenity": "parking", "parking": "surface", "surface": "gravel"}),
 	})
 	want := []ParkingLot{
 		{Kind: ParkingUnspecified, Spaces: 70, Source: SpaceSourceCapacity, Ground: 80 * ParkingSpaceAreaM2},
 		{Kind: ParkingMultiStory, Spaces: 80, Source: SpaceSourceArea, Ground: 20 * ParkingSpaceAreaM2},
 		{Kind: ParkingUnderground, Spaces: 200, Source: SpaceSourceArea, Ground: 0},
 		{Kind: ParkingSurface, Spaces: 10, Source: SpaceSourceArea, Ground: 10 * ParkingSpaceAreaM2},
+		{Kind: ParkingSurface, Spaces: 10, Source: SpaceSourceArea, Ground: 0},
 	}
 	for i := range want {
 		if got[i].Kind != want[i].Kind || got[i].Spaces != want[i].Spaces || got[i].Source != want[i].Source ||
@@ -190,6 +192,47 @@ func TestParkingKind(t *testing.T) {
 		if surface == (got == ParkingUnderground) {
 			t.Errorf("parking=%q: kind %q, but AtSurface keeps it: %v", value, got, surface)
 		}
+	}
+}
+
+// TestAtSurface_UnpavedLotsAreNotPavement: a parking lot whose surface tag
+// says it is unpaved is not pavement at ground level, judged on the first of
+// a list of values; a paved, semi-paved, unknown or missing surface is. Only
+// a parking lot is judged on its surface.
+func TestAtSurface_UnpavedLotsAreNotPavement(t *testing.T) {
+	tests := []struct {
+		name string
+		tags map[string]string
+		want bool
+	}{
+		{"no surface", map[string]string{"amenity": "parking"}, true},
+		{"asphalt", map[string]string{"amenity": "parking", "surface": "asphalt"}, true},
+		{"paved", map[string]string{"amenity": "parking", "surface": "paved"}, true},
+		{"concrete", map[string]string{"amenity": "parking", "surface": "concrete"}, true},
+		{"grass paver", map[string]string{"amenity": "parking", "surface": "grass_paver"}, true},
+		{"unknown value", map[string]string{"amenity": "parking", "surface": "concreteq42303557"}, true},
+		{"paved first in a list", map[string]string{"amenity": "parking", "surface": "asphalt;ground"}, true},
+		{"gravel", map[string]string{"amenity": "parking", "surface": "gravel"}, false},
+		{"unpaved", map[string]string{"amenity": "parking", "surface": "unpaved"}, false},
+		{"dirt", map[string]string{"amenity": "parking", "surface": "dirt"}, false},
+		{"grass", map[string]string{"amenity": "parking", "surface": "grass"}, false},
+		{"ground", map[string]string{"amenity": "parking", "surface": "ground"}, false},
+		{"compacted", map[string]string{"amenity": "parking", "surface": "compacted"}, false},
+		{"fine gravel", map[string]string{"amenity": "parking", "surface": "fine_gravel"}, false},
+		{"case and space", map[string]string{"amenity": "parking", "surface": " Gravel "}, false},
+		{"unpaved first in a list", map[string]string{"amenity": "parking", "surface": "grass_paver;gravel"}, true},
+		{"gravel first in a list", map[string]string{"amenity": "parking", "surface": "gravel;asphalt"}, false},
+		{"unpaved surface lot", map[string]string{"amenity": "parking", "parking": "surface", "surface": "dirt"}, false},
+		{"unpaved road", map[string]string{"highway": "residential", "surface": "gravel"}, true},
+		{"unpaved sidewalk", map[string]string{"highway": "footway", "surface": "dirt"}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := len(AtSurface([]BufferedFeature{{Feature: Feature{Tags: tc.tags}}})) == 1
+			if got != tc.want {
+				t.Errorf("AtSurface keeps %v: %v, want %v", tc.tags, got, tc.want)
+			}
+		})
 	}
 }
 

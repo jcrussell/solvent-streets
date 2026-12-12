@@ -113,8 +113,8 @@ type ParkingLot struct {
 	Source SpaceSource
 	// Ground is the pavement at ground level the feature is, in m²: its
 	// cleaned footprint, less the structures mapped inside it for a feature
-	// that is not one itself, and nothing for an underground garage
-	// (AtSurface).
+	// that is not one itself, and nothing for an underground garage or an
+	// unpaved lot (AtSurface).
 	Ground float64
 }
 
@@ -142,7 +142,7 @@ func ParkingLots(buffered []BufferedFeature) []ParkingLot {
 		}
 		lot := ParkingLot{Kind: ParkingKind(b.Feature.Tags)}
 		lot.Spaces, lot.Source = EstimateParkingSpaces(b.Feature.Tags, area)
-		if lot.Kind != ParkingUnderground && area > 0 && stats.IsFinite(area) {
+		if pavedAtGround(b.Feature.Tags) && area > 0 && stats.IsFinite(area) {
 			lot.Ground = area
 		}
 		lots[i] = lot
@@ -205,16 +205,46 @@ func overlapArea(lot geom.Geometry, structures []structure) float64 {
 }
 
 // AtSurface returns the buffered features whose footprint is pavement at
-// ground level, in order. An underground garage is not: its outline is
-// whatever stands above it, so it holds spaces but adds no paved area.
+// ground level, in order (pavedAtGround). An underground garage is not: its
+// outline is whatever stands above it. Nor is a parking lot whose surface
+// tag says it is unpaved (gravel, dirt, grass). Both hold spaces but add no
+// paved area.
 func AtSurface(buffered []BufferedFeature) []BufferedFeature {
 	out := make([]BufferedFeature, 0, len(buffered))
 	for _, b := range buffered {
-		if b.Feature.Tags["parking"] != "underground" {
+		if pavedAtGround(b.Feature.Tags) {
 			out = append(out, b)
 		}
 	}
 	return out
+}
+
+// pavedAtGround reports whether a feature's footprint is pavement at ground
+// level: it is not an underground garage, nor a parking lot
+// (amenity=parking) of an unpaved surface (unpavedSurface). Roads and
+// sidewalks are judged by the first rule alone.
+func pavedAtGround(tags map[string]string) bool {
+	if tags["parking"] == "underground" {
+		return false
+	}
+	return tags["amenity"] != "parking" || !unpavedSurface(tags["surface"])
+}
+
+// unpavedSurfaces are the OSM surface values of ground that is not paved.
+// Semi-paved values (grass_paver, paving_stones) are paved; a value not
+// here, or no value, is taken as paved, as most lots are.
+var unpavedSurfaces = map[string]bool{
+	"unpaved": true, "gravel": true, "fine_gravel": true, "compacted": true,
+	"dirt": true, "earth": true, "ground": true, "grass": true, "mud": true,
+	"sand": true, "rock": true, "pebblestone": true, "woodchips": true,
+	"shells": true,
+}
+
+// unpavedSurface reports whether a surface value names unpaved ground. A
+// list of values ("gravel;asphalt") is judged on its first.
+func unpavedSurface(v string) bool {
+	first, _, _ := strings.Cut(v, ";")
+	return unpavedSurfaces[strings.ToLower(strings.TrimSpace(first))]
 }
 
 // parkingMultiStorey is the parking value of a garage that is its own

@@ -479,6 +479,10 @@ Structures:
 - A multi-storey garage or rooftop deck mapped inside a surface lot is taken
   out of that lot's area first.
 - An underground garage holds spaces but adds no paved area.
+- So does a lot whose `surface` tag says it is unpaved: `unpaved`, `gravel`,
+  `fine_gravel`, `compacted`, `dirt`, `earth`, `ground`, `grass`, `mud`,
+  `sand`, `rock`, `pebblestone`, `woodchips` or `shells`, judged on the first
+  of a list. A lot with no `surface` tag, or any other value, is paved.
 
 Lot estimates are apportioned onto hexes by the fraction of each lot inside
 the hex, and the city total is the sum of those shares, consistent with the
