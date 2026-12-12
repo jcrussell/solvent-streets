@@ -88,12 +88,14 @@ files under the given directory (default "site"): no database, network or
 config.
 
   - STRUCTURE: the site root has its shared assets (index.html, play.html,
-    .nojekyll, pvmt.wasm, wasm_exec.js, app.js, game.js, selectors.js,
-    common.js); a multi-city tree has cities.json and the compare.json
-    rollup; and every city has its data files (boundary.geojson,
-    hexgrid.geojson, meta.json, forecast_seed.json, forecast.json,
-    hex-cost-summary.json, scenarios.json; hex-metrics.json is optional).
-  - REFERENCES: every local asset index.html references is on disk.
+    404.html, .nojekyll, pvmt.wasm, wasm_exec.js, app.js, game.js,
+    selectors.js, common.js); a multi-city tree has cities.json and the
+    compare.json rollup; and every city has its data files
+    (boundary.geojson, hexgrid.geojson, meta.json, forecast_seed.json,
+    forecast.json, hex-cost-summary.json, scenarios.json; hex-metrics.json
+    is optional).
+  - REFERENCES: every local asset index.html references is on disk (a
+    reference's ?v= content-hash query is not part of the file name).
   - WASM FRESHNESS: the site's pvmt.wasm and wasm_exec.js are the copies
     embedded in this binary.
   - HYGIENE: no text file holds a host path (/home/, /Users/), an author

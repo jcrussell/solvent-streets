@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{template "theme_boot" .}}
+    {{template "page_meta" .NotFoundMeta}}
+    <meta name="robots" content="noindex">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+        }
+        main { max-width: 420px; text-align: center; }
+        h1 { font-size: 22px; margin-bottom: 8px; color: var(--text-strong); }
+        p { color: var(--text-muted); line-height: 1.5; margin-bottom: 20px; }
+        a { color: var(--accent); font-weight: 600; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+    </style>
+    {{template "theme_vars" .}}
+</head>
+<body>
+    <!-- GitHub Pages and most static hosts serve this for a path the site
+         does not have, at that path: the link is relative to the site root
+         only for a path one level down, which a mistyped page name is. -->
+    <main>
+        <h1>Page not found</h1>
+        <p>This site has no page at that address. The dashboard has every city&rsquo;s map, forecast and comparison.</p>
+        <a href="index.html">Go to the dashboard</a>
+    </main>
+</body>
+</html>

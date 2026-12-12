@@ -308,6 +308,32 @@ test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab open
   }
 });
 
+// The WASM and its loader are loaded by the content-hashed URLs the export
+// puts in PVMT_CONFIG.assets, so a deploy cannot pair a new page with a
+// browser's cached old copies; a page without them (an older config) falls
+// back to the bare names.
+test('the WASM and wasm_exec.js are loaded by their content-hashed URLs', async () => {
+  const assets = (cfg) => { cfg.assets = { 'pvmt.wasm': 'pvmt.wasm?v=aaaaaaaaaaaa', 'wasm_exec.js': 'wasm_exec.js?v=bbbbbbbbbbbb' }; };
+  const h = load({ data: fullData, goRuntime: true, wasm: true, config: assets });
+  await h.flush();
+  h.win.selectTab('financials-tab');
+  await h.flush();
+  assert.ok(h.fetchURLs().includes('pvmt.wasm?v=aaaaaaaaaaaa'), 'pvmt.wasm was fetched by ' + h.fetchURLs().filter((u) => u.includes('wasm')));
+
+  const loader = load({ data: fullData, goRuntime: false, config: assets });
+  await loader.flush();
+  loader.win.selectTab('financials-tab');
+  await loader.flush();
+  const src = Array.from(loader.doc.querySelectorAll('script[src]')).map((s) => s.getAttribute('src'));
+  assert.ok(src.includes('wasm_exec.js?v=bbbbbbbbbbbb'), 'wasm_exec.js was injected as ' + src);
+
+  const bare = load({ data: fullData, goRuntime: true, wasm: true, config: (cfg) => { delete cfg.assets; } });
+  await bare.flush();
+  bare.win.selectTab('financials-tab');
+  await bare.flush();
+  assert.ok(bare.fetchURLs().includes('pvmt.wasm'));
+});
+
 // A toggle group's pressed button is stated for assistive technology too:
 // aria-pressed follows .active (PvmtCommon.markPressed).
 test('toggle groups keep aria-pressed in step with the active button', async () => {

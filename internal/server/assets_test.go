@@ -66,24 +66,28 @@ func TestAssets_ServedAtSiteRoot(t *testing.T) {
 	if len(assets.Names()) != len(wantType) {
 		t.Fatalf("asset names = %v; update wantType", assets.Names())
 	}
+	// The pages load each asset by its content-hashed URL (Assets.URL); the
+	// query names the contents, not another file.
 	for _, name := range assets.Names() {
-		t.Run(name, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/"+name, nil)
-			w := httptest.NewRecorder()
-			h.ServeHTTP(w, req)
+		for _, path := range []string{"/" + name, "/" + assets.URL(name)} {
+			t.Run(path, func(t *testing.T) {
+				req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil)
+				w := httptest.NewRecorder()
+				h.ServeHTTP(w, req)
 
-			if w.Code != http.StatusOK {
-				t.Fatalf("GET /%s = %d, want 200", name, w.Code)
-			}
-			if got := w.Body.String(); got != string(assets.Bytes(name)) {
-				t.Errorf("body = %q; want the asset bytes %q", got, assets.Bytes(name))
-			}
-			if got := w.Header().Get("Content-Type"); got != wantType[name] {
-				t.Errorf("Content-Type = %q, want %q", got, wantType[name])
-			}
-			if got := w.Header().Get("Cache-Control"); got != "public, max-age=300" {
-				t.Errorf("Cache-Control = %q, want %q", got, "public, max-age=300")
-			}
-		})
+				if w.Code != http.StatusOK {
+					t.Fatalf("GET %s = %d, want 200", path, w.Code)
+				}
+				if got := w.Body.String(); got != string(assets.Bytes(name)) {
+					t.Errorf("body = %q; want the asset bytes %q", got, assets.Bytes(name))
+				}
+				if got := w.Header().Get("Content-Type"); got != wantType[name] {
+					t.Errorf("Content-Type = %q, want %q", got, wantType[name])
+				}
+				if got := w.Header().Get("Cache-Control"); got != "public, max-age=300" {
+					t.Errorf("Cache-Control = %q, want %q", got, "public, max-age=300")
+				}
+			})
+		}
 	}
 }

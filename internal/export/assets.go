@@ -1,7 +1,9 @@
 package export
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -28,6 +30,7 @@ var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "sel
 type Assets struct {
 	files    map[string][]byte
 	vendored bool
+	urls     map[string]string // name → URL (see URL)
 }
 
 // NewAssets builds an Assets from file name to contents. It requires the
@@ -61,7 +64,28 @@ func NewAssets(files map[string][]byte) (*Assets, error) {
 	case len(libsHad) > 0 && len(libsHad) < len(vendoredFileNames()):
 		return nil, fmt.Errorf("site assets: only some vendored libraries (%s)", strings.Join(libsHad, ", "))
 	}
-	return &Assets{files: files, vendored: len(libsHad) > 0}, nil
+	a := &Assets{files: files, vendored: len(libsHad) > 0, urls: map[string]string{}}
+	for _, name := range a.Names() {
+		sum := sha256.Sum256(files[name])
+		a.urls[name] = name + "?v=" + hex.EncodeToString(sum[:])[:assetVersionLen]
+	}
+	return a, nil
+}
+
+// assetVersionLen is how many hex digits of an asset's SHA-256 its URL
+// carries: enough that two builds' copies never share one.
+const assetVersionLen = 12
+
+// URL is the name a page loads the asset by, with a query naming its
+// contents ("app.js?v=3f2a…"): a deploy that changes an asset changes its
+// URL, so a browser holding the old copy cannot pair it with the new page.
+// The file is still written and served under its bare name; static hosts
+// and pvmt serve ignore the query. A name not in Names is returned as is.
+func (a *Assets) URL(name string) string {
+	if u, ok := a.urls[name]; ok {
+		return u
+	}
+	return name
 }
 
 // Names returns the asset file names in write/serve order: the vendored

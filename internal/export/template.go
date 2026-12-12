@@ -129,6 +129,18 @@ func ParseIndexTemplateFS(source fs.FS) (*template.Template, error) {
 	)
 }
 
+// ParseNotFoundTemplate returns the parsed template tree for the static
+// site's 404 page, with the theme and common partials it shares with the
+// other pages. Only the export writes it: pvmt serve answers a missing path
+// itself.
+func ParseNotFoundTemplate() (*template.Template, error) {
+	return parseTemplateFiles(templatesFS, "notfound",
+		"templates/notfound.html.tmpl",
+		"templates/theme.html.tmpl",
+		"templates/common.html.tmpl",
+	)
+}
+
 // parseTemplateFiles parses files[0] as the page template named name and the
 // rest as partials into the same tree. Both page parsers go through it so the
 // shared partials (selectors.html.tmpl, common.html.tmpl) are wired identically.

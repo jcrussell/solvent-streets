@@ -149,6 +149,9 @@ interface PvmtConfig {
   map_href?: string;
   band_count?: number;
   hexgrid_version: number; // the hexgrid.geojson "v" both pages read (export.HexGridFileVersion)
+  // The content-hashed URLs of the assets common.js loads itself, keyed by
+  // file name (pvmt.wasm, wasm_exec.js; TemplateData.scriptAssetURLs).
+  assets?: Record<string, string>;
   hex_metrics_version?: number; // index page only: the hex-metrics.json "v" (export.HexMetricsFileVersion)
   compare_version?: number; // index page only: the compare.json "v" (export.CompareFileVersion)
   forecast_seed?: any; // index page only: the play board fetches its city's seed

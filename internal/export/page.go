@@ -162,3 +162,45 @@ func publishableRawTOML(raw string) string {
 	}
 	return red
 }
+
+// PageMeta is what a page tells a browser tab and a link preview about
+// itself: its <title>, and the title and description search results and
+// Open Graph previews show. The page_meta partial renders it.
+type PageMeta struct {
+	Title        string
+	PreviewTitle string // the Open Graph title; Title when empty
+	Description  string
+}
+
+// pageTitle is the project's name, then what the page shows.
+func pageTitle(what string) string { return "Solvent Streets — " + what }
+
+// IndexMeta is the dashboard's PageMeta, titled for the city it opens on
+// (the page retitles itself as the reader switches cities).
+func (d TemplateData) IndexMeta() PageMeta {
+	desc := "What it costs to keep " + d.HeadingName() + "’s streets in repair, whether its budget covers it, " +
+		"and where its streets are headed: a map, a forecast and a street-repair game."
+	meta := PageMeta{Title: pageTitle(d.HeadingName()), Description: desc}
+	// A multi-city page opens on its first city, but a preview of it is a
+	// preview of every city.
+	if n := len(d.Cities); n > 1 {
+		meta.PreviewTitle = pageTitle(fmt.Sprintf("How %d cities’ streets compare", n))
+		meta.Description = fmt.Sprintf("What it costs to keep the streets of %d cities in repair, whether each city’s budget covers it, "+
+			"and how they compare: maps, forecasts and a street-repair game.", n)
+	}
+	return meta
+}
+
+// GameMeta is the play page's PageMeta.
+func (d TemplateData) GameMeta() PageMeta {
+	return PageMeta{
+		Title: pageTitle("Play"),
+		Description: "Keep a city’s streets from their tipping point: a street-repair game on its real road network, " +
+			"its pavement’s decay and its budget.",
+	}
+}
+
+// NotFoundMeta is the 404 page's PageMeta.
+func (d TemplateData) NotFoundMeta() PageMeta {
+	return PageMeta{Title: pageTitle("Page not found"), Description: d.IndexMeta().Description}
+}

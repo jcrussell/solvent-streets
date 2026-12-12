@@ -407,6 +407,18 @@ window.PvmtCommon = (function () {
     }
 
     /**
+     * assetURL is the URL to load the site-root asset name by: the
+     * content-hashed one the export put in PVMT_CONFIG.assets, so a deploy
+     * cannot pair a new page with a cached old copy, else the bare name.
+     * @param {string} name
+     * @returns {string}
+     */
+    function assetURL(name) {
+        const urls = window.PVMT_CONFIG && window.PVMT_CONFIG.assets;
+        return (urls && urls[name]) || name;
+    }
+
+    /**
      * goRuntime resolves once the Go WASM runtime constructor (wasm_exec.js)
      * is defined, loading that script when the page has not already.
      * @returns {Promise<void>}
@@ -415,7 +427,7 @@ window.PvmtCommon = (function () {
         if (typeof Go !== 'undefined') return Promise.resolve();
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = 'wasm_exec.js';
+            script.src = assetURL('wasm_exec.js');
             script.onload = function () { resolve(); };
             script.onerror = function () { reject(new Error('could not load wasm_exec.js')); };
             document.head.appendChild(script);
@@ -439,7 +451,7 @@ window.PvmtCommon = (function () {
                 if (typeof WebAssembly === 'undefined') throw new Error('WebAssembly unavailable');
                 await goRuntime();
                 const go = new Go();
-                const result = await WebAssembly.instantiateStreaming(fetch('pvmt.wasm'), go.importObject);
+                const result = await WebAssembly.instantiateStreaming(fetch(assetURL('pvmt.wasm')), go.importObject);
                 go.run(result.instance);
             })();
         }

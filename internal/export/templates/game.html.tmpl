@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{template "theme_boot" .}}
-    <title>Solvent Streets &mdash; Play</title>
+    {{template "page_meta" .GameMeta}}
     {{- template "lib_tags" .GameLibs}}
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -341,9 +341,9 @@
     <div id="banner"></div>
 
     <script>window.PVMT_CONFIG = {{ .GameConfigJSON }};</script>
-    <script src="common.js"></script>
-    <script src="selectors.js"></script>
-    <script src="game.js"></script>
+    <script src="{{.AssetURL "common.js"}}"></script>
+    <script src="{{.AssetURL "selectors.js"}}"></script>
+    <script src="{{.AssetURL "game.js"}}"></script>
     {{template "site_footer" .}}
 </body>
 </html>

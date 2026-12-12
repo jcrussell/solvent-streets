@@ -377,6 +377,13 @@ file is a README, so a build without the generated WASM still compiles. That
 keeps `go install` working, at the cost of the commands that ship the
 forecast ([building](../CONTRIBUTING.md#build-test-lint)).
 
+**Asset URLs.** The pages load their scripts, the vendored libraries and the
+WASM by a URL that carries a hash of the file's bytes (`app.js?v=3f2a…`,
+`export.Assets.URL`), so a deploy cannot pair a new page with a browser's
+cached old copy. The files keep their bare names on disk: `pvmt serve` routes
+them, and `pvmt check-site` checks them, by name, and every static host
+ignores the query.
+
 **The Data tab.** Everything on it comes from `meta.json`. Its sub-tabs have
 classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
 code selects `.tab-btn` and `.tab-content` across the whole document. What

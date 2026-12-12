@@ -105,17 +105,40 @@ type TemplateData struct {
 	// footer. A release names its tag, and a development build's version
 	// already carries its commit (v0.4.1-532-gb5bbc142).
 	BuildVersion string
-	// Vendored is whether the site carries the third-party libraries at its
-	// root (Assets.Vendored), so the pages load them from there rather than
-	// their CDN.
-	Vendored bool
+	// Assets are the site-root browser files the pages load: by their
+	// content-hashed URLs (Assets.URL), and the third-party libraries from
+	// the site root when the site carries them (Assets.Vendored), else from
+	// their CDN. Nil renders bare names and the CDN libraries.
+	Assets *Assets
 }
 
 // IndexLibs is the third-party library tags the index page renders.
-func (d TemplateData) IndexLibs() []LibTag { return pageLibs(false, d.Vendored) }
+func (d TemplateData) IndexLibs() []LibTag { return pageLibs(false, d.Assets) }
 
 // GameLibs is the third-party library tags the play page renders.
-func (d TemplateData) GameLibs() []LibTag { return pageLibs(true, d.Vendored) }
+func (d TemplateData) GameLibs() []LibTag { return pageLibs(true, d.Assets) }
+
+// AssetURL is the URL the pages load the site-root asset name by
+// (Assets.URL).
+func (d TemplateData) AssetURL(name string) string {
+	if d.Assets == nil {
+		return name
+	}
+	return d.Assets.URL(name)
+}
+
+// scriptAssets are the assets common.js loads itself rather than through a
+// tag: PVMT_CONFIG.assets carries their URLs.
+var scriptAssets = []string{"pvmt.wasm", "wasm_exec.js"}
+
+// scriptAssetURLs is PVMT_CONFIG.assets: each of scriptAssets's URL.
+func (d TemplateData) scriptAssetURLs() map[string]string {
+	out := make(map[string]string, len(scriptAssets))
+	for _, name := range scriptAssets {
+		out[name] = d.AssetURL(name)
+	}
+	return out
+}
 
 // CityGroups returns the default-dimension groups the city selector renders
 // as <optgroup>s (non-empty tags first, untagged "Other" last), or nil when
@@ -404,18 +427,19 @@ func rawOrNull(js template.JS) json.RawMessage {
 // inline <script> — the same guarantee LayerColors/ForecastSeed already rely on.
 func (d TemplateData) IndexConfigJSON() template.JS {
 	cfg := struct {
-		Cities        []CityInfo       `json:"cities"`
-		TagDimensions []jsTagDimension `json:"tag_dimensions"`
-		Center        [2]float64       `json:"center"`
-		LayerColors   json.RawMessage  `json:"layer_colors"`
-		UnitSystem    string           `json:"unit_system"`
-		ForecastSeed  json.RawMessage  `json:"forecast_seed"`
-		Defaults      ForecastDefaults `json:"forecast_defaults"`
-		HexMetrics    []hexmetric.Spec `json:"hex_metrics"`
-		HexGridV      int              `json:"hexgrid_version"`
-		HexMetricsV   int              `json:"hex_metrics_version"`
-		CompareV      int              `json:"compare_version"`
-		Parking       parkingConfig    `json:"parking"`
+		Cities        []CityInfo        `json:"cities"`
+		TagDimensions []jsTagDimension  `json:"tag_dimensions"`
+		Center        [2]float64        `json:"center"`
+		LayerColors   json.RawMessage   `json:"layer_colors"`
+		UnitSystem    string            `json:"unit_system"`
+		ForecastSeed  json.RawMessage   `json:"forecast_seed"`
+		Defaults      ForecastDefaults  `json:"forecast_defaults"`
+		HexMetrics    []hexmetric.Spec  `json:"hex_metrics"`
+		HexGridV      int               `json:"hexgrid_version"`
+		HexMetricsV   int               `json:"hex_metrics_version"`
+		CompareV      int               `json:"compare_version"`
+		Parking       parkingConfig     `json:"parking"`
+		Assets        map[string]string `json:"assets"`
 	}{
 		Cities:        citiesOrEmpty(d.Cities),
 		TagDimensions: jsTagDimensions(d.TagDimensions),
@@ -432,6 +456,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexMetricsV: HexMetricsFileVersion,
 		CompareV:    CompareFileVersion,
 		Parking:     parkingPageConfig,
+		Assets:      d.scriptAssetURLs(),
 	}
 	data, _ := json.Marshal(cfg)
 	return template.JS(data)
@@ -458,15 +483,17 @@ func (d TemplateData) GameConfigJSON() template.JS {
 		mapHref = "/"
 	}
 	cfg := struct {
-		Cities        []CityInfo       `json:"cities"`
-		TagDimensions []jsTagDimension `json:"tag_dimensions"`
-		Center        [2]float64       `json:"center"`
-		Defaults      ForecastDefaults `json:"forecast_defaults"`
-		DataPrefix    string           `json:"data_prefix"`
-		MapHref       string           `json:"map_href"`
-		BandCount     int              `json:"band_count"`
-		HexGridV      int              `json:"hexgrid_version"`
+		Cities        []CityInfo        `json:"cities"`
+		TagDimensions []jsTagDimension  `json:"tag_dimensions"`
+		Center        [2]float64        `json:"center"`
+		Defaults      ForecastDefaults  `json:"forecast_defaults"`
+		DataPrefix    string            `json:"data_prefix"`
+		MapHref       string            `json:"map_href"`
+		BandCount     int               `json:"band_count"`
+		HexGridV      int               `json:"hexgrid_version"`
+		Assets        map[string]string `json:"assets"`
 	}{
+		Assets:        d.scriptAssetURLs(),
 		Cities:        citiesOrEmpty(d.Cities),
 		TagDimensions: jsTagDimensions(d.TagDimensions),
 		Center:        d.Center,

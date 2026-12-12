@@ -676,22 +676,30 @@ func (e *Exporter) renderHTML(ctx context.Context, meta MetaJSON, seed template.
 	if err != nil {
 		return err
 	}
-	td.Vendored = e.assets.Vendored()
+	td.Assets = e.assets
 
-	// Render both pages before writing either, so a game-template failure
-	// can't leave a partial site (index.html present, play.html missing).
-	index, err := RenderPage(ParseIndexTemplate, td)
-	if err != nil {
-		return err
+	// Render every page before writing any, so a template failure can't
+	// leave a partial site (index.html present, play.html missing).
+	pages := []struct {
+		name  string
+		parse func() (*template.Template, error)
+	}{
+		{IndexFileName, ParseIndexTemplate},
+		{PlayFileName, ParseGameTemplate},
+		{NotFoundFileName, ParseNotFoundTemplate},
 	}
-	play, err := RenderPage(ParseGameTemplate, td)
-	if err != nil {
-		return err
+	rendered := make([][]byte, len(pages))
+	for i, p := range pages {
+		if rendered[i], err = RenderPage(p.parse, td); err != nil {
+			return err
+		}
 	}
-	if err := e.site.write(filepath.Join(e.outputDir, IndexFileName), index); err != nil {
-		return err
+	for i, p := range pages {
+		if err := e.site.write(filepath.Join(e.outputDir, p.name), rendered[i]); err != nil {
+			return err
+		}
 	}
-	return e.site.write(filepath.Join(e.outputDir, PlayFileName), play)
+	return nil
 }
 
 // writeJSON writes minified JSON (no indentation). Indentation is pure weight

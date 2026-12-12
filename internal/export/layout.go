@@ -6,9 +6,11 @@ import "path/filepath"
 // layout, `pvmt serve` routes it, and `pvmt check-site` audits it, all by
 // these names.
 const (
-	// IndexFileName and PlayFileName are the two pages.
-	IndexFileName = "index.html"
-	PlayFileName  = "play.html"
+	// IndexFileName and PlayFileName are the two pages, and NotFoundFileName
+	// the page a static host serves for a path the site does not have.
+	IndexFileName    = "index.html"
+	PlayFileName     = "play.html"
+	NotFoundFileName = "404.html"
 	// NojekyllFileName is the empty marker that stops GitHub Pages running
 	// the site through Jekyll.
 	NojekyllFileName = ".nojekyll"
@@ -20,11 +22,11 @@ const (
 	CitiesDirName = "cities"
 )
 
-// SiteRootFiles are the files every site root carries: the pages, the
-// .nojekyll marker and the browser assets. A site from a binary that vendored
+// SiteRootFiles are the files every site root carries: the pages, the 404
+// page, the .nojekyll marker and the browser assets. A site from a binary that vendored
 // the third-party libraries (Assets.Vendored) also carries those.
 func SiteRootFiles() []string {
-	return append([]string{IndexFileName, PlayFileName, NojekyllFileName}, assetNames...)
+	return append([]string{IndexFileName, PlayFileName, NotFoundFileName, NojekyllFileName}, assetNames...)
 }
 
 // CityDataDir is where a multi-city site under root keeps slug's data files.

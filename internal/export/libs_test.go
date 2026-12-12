@@ -58,7 +58,7 @@ func TestLibsIntegrity(t *testing.T) {
 }
 
 // TestPageLibs: vendored, each page loads its libs from the site root by the
-// names Assets writes, with no SRI; otherwise from the pinned CDN URLs with
+// names Assets writes (with their content-hash query), with no SRI; otherwise from the pinned CDN URLs with
 // SRI. The play page has no charts.
 func TestPageLibs(t *testing.T) {
 	files := map[string][]byte{}
@@ -73,15 +73,15 @@ func TestPageLibs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, parse := range map[string]func() ([]byte, error){
-		"index": func() ([]byte, error) { return RenderPage(ParseIndexTemplate, TemplateData{Vendored: a.Vendored()}) },
-		"play":  func() ([]byte, error) { return RenderPage(ParseGameTemplate, TemplateData{Vendored: a.Vendored()}) },
+		"index": func() ([]byte, error) { return RenderPage(ParseIndexTemplate, TemplateData{Assets: a}) },
+		"play":  func() ([]byte, error) { return RenderPage(ParseGameTemplate, TemplateData{Assets: a}) },
 	} {
 		page, err := parse()
 		if err != nil {
 			t.Fatalf("render %s: %v", name, err)
 		}
 		for _, l := range libs {
-			loads := strings.Contains(string(page), `"`+l.File()+`"`)
+			loads := strings.Contains(string(page), `"`+a.URL(l.File())+`"`)
 			if want := name == "index" || l.Game; loads != want {
 				t.Errorf("%s vendored: loads %s = %v, want %v", name, l.File(), loads, want)
 			}

@@ -11,6 +11,18 @@ page's theme.
 {{define "lib_tags"}}{{range .}}
     {{if .Style}}<link rel="stylesheet" href="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}>{{else}}<script src="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}></script>{{end}}{{end}}{{end}}
 
+{{/* page_meta is a page's <title>, the description and Open Graph tags a
+     search result or link preview shows (export.PageMeta), and the site
+     icon, inline so it costs no request. */}}
+{{define "page_meta"}}<title>{{.Title}}</title>
+    <meta name="description" content="{{.Description}}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Solvent Streets">
+    <meta property="og:title" content="{{or .PreviewTitle .Title}}">
+    <meta property="og:description" content="{{.Description}}">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='%23f59e0b'/%3E%3Cpath d='M16 10v12' stroke='%230f172a' stroke-width='2' stroke-dasharray='3 2'/%3E%3C/svg%3E">{{end}}
+
 {{define "error_banner_styles"}}
         .error-banner {
             position: fixed;

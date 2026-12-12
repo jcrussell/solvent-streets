@@ -201,6 +201,23 @@ func TestCheckSite_DanglingReference(t *testing.T) {
 	assertFails(t, dir, chkReferences, "demo-ca", "missing.js")
 }
 
+// TestCheckSite_HashedReferences: the pages load their assets by
+// content-hashed URLs (app.js?v=…); the query is not part of the file name,
+// so such a reference resolves, and one to a missing file is still caught.
+func TestCheckSite_HashedReferences(t *testing.T) {
+	dir := buildValidSite(t)
+	idx := filepath.Join(dir, "demo-ca", "index.html")
+	writeFile(t, idx, `<html><script src="../app.js?v=0123456789ab"></script>`+
+		`<link rel="stylesheet" href="../maplibre-gl.css?v=0123456789ab"></html>`)
+	writeFile(t, filepath.Join(dir, "maplibre-gl.css"), "/* css */")
+	out, _ := run(t, dir, false)
+	if len(find(out, "PASS", chkReferences, "demo-ca")) != 1 || len(find(out, "FAIL", chkReferences)) != 0 {
+		t.Errorf("hashed references should resolve:\n%s", out)
+	}
+	writeFile(t, idx, `<html><script src="../gone.js?v=0123456789ab"></script></html>`)
+	assertFails(t, dir, chkReferences, "demo-ca", "gone.js")
+}
+
 func TestCheckSite_TamperedWasm(t *testing.T) {
 	dir := buildValidSite(t)
 	writeFile(t, filepath.Join(dir, "pvmt.wasm"), "tampered")
@@ -665,6 +682,7 @@ func buildValidSite(t *testing.T) string {
 	}
 	writeFile(t, filepath.Join(dir, "index.html"), `<html><body>landing</body></html>`)
 	writeFile(t, filepath.Join(dir, "play.html"), `<html><body>play</body></html>`)
+	writeFile(t, filepath.Join(dir, "404.html"), `<html><body>not found</body></html>`)
 	if err := os.WriteFile(filepath.Join(dir, ".nojekyll"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -693,12 +711,14 @@ func buildValidRootSite(t *testing.T) string {
 	for _, name := range assets.Names() {
 		writeFile(t, filepath.Join(dir, name), string(assets.Bytes(name)))
 	}
-	// Root index.html references WASM in the same directory,
-	// exactly as the consolidated dashboard does.
+	// Root index.html references its scripts in the same directory, by
+	// their content-hashed URLs, exactly as the consolidated dashboard does.
 	writeFile(t, filepath.Join(dir, "index.html"),
-		`<html><head><script src="wasm_exec.js"></script>`+
+		`<html><head><script src="app.js?v=0123456789ab"></script>`+
+			`<script src="wasm_exec.js"></script>`+
 			`<script>script.src = 'pvmt.wasm';</script></head><body>map</body></html>`)
 	writeFile(t, filepath.Join(dir, "play.html"), `<html><body>play</body></html>`)
+	writeFile(t, filepath.Join(dir, "404.html"), `<html><body>not found</body></html>`)
 	if err := os.WriteFile(filepath.Join(dir, ".nojekyll"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
