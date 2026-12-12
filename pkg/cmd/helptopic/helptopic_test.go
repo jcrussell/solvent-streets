@@ -67,6 +67,15 @@ func TestRelink(t *testing.T) {
 	}
 }
 
+// TestDropComments: a generated region's markers do not reach the reader,
+// and the text around them keeps its paragraphs.
+func TestDropComments(t *testing.T) {
+	got := dropComments("a\n\n<!-- BEGIN x -->\n\n| t |\n\n<!-- END x -->\n\nb\nc <!-- inline --> d\n")
+	if want := "a\n\n| t |\n\nb\nc <!-- inline --> d\n"; got != want {
+		t.Errorf("dropComments = %q, want %q", got, want)
+	}
+}
+
 // TestParse_SectionsNest: a section runs to the next heading of its level
 // or above, so it holds its subsections.
 func TestParse_SectionsNest(t *testing.T) {

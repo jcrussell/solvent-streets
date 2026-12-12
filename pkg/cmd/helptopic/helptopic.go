@@ -148,7 +148,7 @@ func pageTopic(ios *iostreams.IOStreams, page, markdown string) (*cobra.Command,
 func topic(ios *iostreams.IOStreams, name, short, page, markdown string) *cobra.Command {
 	cmd := &cobra.Command{Use: name, Short: short, Annotations: map[string]string{annotation: page}}
 	cmd.SetHelpFunc(func(c *cobra.Command, _ []string) {
-		fmt.Fprint(c.OutOrStdout(), Render(ios, relink(markdown, page)))
+		fmt.Fprint(c.OutOrStdout(), Render(ios, relink(dropComments(markdown), page)))
 	})
 	return cmd
 }
@@ -277,6 +277,30 @@ func Anchor(title string) string {
 		}
 	}
 	return b.String()
+}
+
+// dropComments removes the lines of markdown that are an HTML comment and
+// nothing else, with the blank line after one that a blank line precedes:
+// the markers of a generated region (cmd/genvalidation) are for whoever
+// edits the page, not for its reader.
+func dropComments(markdown string) string {
+	lines := strings.Split(markdown, "\n")
+	out := make([]string, 0, len(lines))
+	skipBlank := false
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "<!--") && strings.HasSuffix(t, "-->") {
+			skipBlank = len(out) > 0 && out[len(out)-1] == ""
+			continue
+		}
+		if skipBlank && t == "" {
+			skipBlank = false
+			continue
+		}
+		skipBlank = false
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
 }
 
 // relink rewrites the links of a page for a reader with no repository

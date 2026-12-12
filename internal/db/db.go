@@ -582,6 +582,25 @@ func (r *RootStore) ListCities(ctx context.Context) ([]City, error) {
 		})
 }
 
+// ErrCityNotFound says no city is stored under a slug and config_id.
+var ErrCityNotFound = errors.New("city not stored")
+
+// LookupCity returns the id of the city stored under slug and configID. It
+// only reads, so it works on a database opened with OpenReadOnly, where
+// EnsureCity would fail; a city never stored is ErrCityNotFound.
+func (r *RootStore) LookupCity(ctx context.Context, slug, configID string) (int64, error) {
+	var id int64
+	err := r.db.QueryRowContext(ctx,
+		`SELECT id FROM cities WHERE slug = ? AND config_id = ?`, slug, configID).Scan(&id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, fmt.Errorf("city %q of config %q: %w", slug, configID, ErrCityNotFound)
+	case err != nil:
+		return 0, fmt.Errorf("look up city %q: %w", slug, err)
+	}
+	return id, nil
+}
+
 // ForCity returns a city-scoped Store. The returned store shares the
 // underlying *sql.DB connection pool, which is safe for concurrent use.
 // WAL mode (set at open time) allows concurrent readers.

@@ -7,23 +7,6 @@ import (
 	"testing"
 )
 
-// budgetedBacktest is testdata/mtc_budgeted_backtest.json: six Bay Area
-// cities with a cited roads budget, their MTC PCI in 2019 and 2024, and their
-// city-maintained road classes from a compute of examples/bay-area-ca.
-type budgetedBacktest struct {
-	Cities []struct {
-		Slug          string  `json:"slug"`
-		PCI2019       float64 `json:"pci_2019"`
-		PCI2024       float64 `json:"pci_2024"`
-		CurrentBudget float64 `json:"current_budget"`
-		GrowthRate    float64 `json:"growth_rate"`
-		Cohorts       []struct {
-			Classification string  `json:"classification"`
-			Area           float64 `json:"area"`
-		} `json:"cohorts"`
-	} `json:"cities"`
-}
-
 // TestBacktest_BudgetedFiveYears runs each city worst-first at its cited
 // budget for five years from its 2019 PCI, as the dashboard's "Today's budget"
 // line would, and compares the result with the audited 2024 PCI
@@ -40,7 +23,7 @@ func TestBacktest_BudgetedFiveYears(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var bt budgetedBacktest
+	var bt BudgetedBacktest
 	if err := json.Unmarshal(raw, &bt); err != nil {
 		t.Fatal(err)
 	}
@@ -49,15 +32,7 @@ func TestBacktest_BudgetedFiveYears(t *testing.T) {
 	}
 	var sse, bias float64
 	for _, c := range bt.Cities {
-		inputs := make([]CohortInput, len(c.Cohorts))
-		for i, k := range c.Cohorts {
-			inputs[i] = CohortInput{Classification: k.Classification, Area: k.Area}
-		}
-		cohorts := CohortsFromInputs(inputs, c.PCI2019, 0)
-		p := NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1)
-		r := Simulate(Scenario{Strategy: StrategyWorstFirst, AnnualBudget: c.CurrentBudget}, cohorts, 5, p)
-		dn := Simulate(Scenario{Strategy: StrategyDoNothing}, cohorts, 5, p)
-		got, gotDN := r.Years[4].PCI, dn.Years[4].PCI
+		got, gotDN := c.Run()
 		resid := got - c.PCI2024
 		t.Logf("%-14s 2019 %2.0f -> %5.1f (do-nothing %5.1f), audited %2.0f, residual %+5.1f", c.Slug, c.PCI2019, got, gotDN, c.PCI2024, resid)
 		sse += resid * resid

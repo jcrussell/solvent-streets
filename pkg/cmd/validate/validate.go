@@ -28,11 +28,11 @@ import (
 //go:embed reference.json
 var referenceJSON []byte
 
-// referenceCity is one committed row: a real city with published condition and
+// ReferenceCity is one committed row: a real city with published condition and
 // budget figures. See reference.json's _comment for what is cited and what is
 // derived — notably PavedAreaSqM is derived from the tool's own output and is
 // therefore NOT independent evidence about geometry.
-type referenceCity struct {
+type ReferenceCity struct {
 	Slug                     string   `json:"slug"`
 	Name                     string   `json:"name"`
 	PCI                      float64  `json:"pci"`
@@ -43,16 +43,20 @@ type referenceCity struct {
 	Sources                  []string `json:"sources"`
 }
 
-type yardstick struct {
+// Yardstick is the cited hold-steady cost per m² a year and its bracket.
+type Yardstick struct {
 	Value  float64 `json:"value"`
 	Low    float64 `json:"low"`
 	High   float64 `json:"high"`
 	Source string  `json:"source"`
 }
 
-type referenceData struct {
-	Yardstick yardstick       `json:"yardstick_per_sqm_year"`
-	Cities    []referenceCity `json:"cities"`
+// Reference is reference.json, less its _comment: field order and tags are
+// the file's layout, which cmd/genvalidation reproduces when it regenerates
+// the paved areas.
+type Reference struct {
+	Yardstick Yardstick       `json:"yardstick_per_sqm_year"`
+	Cities    []ReferenceCity `json:"cities"`
 }
 
 // Result.Status values. A city is gated only when it publishes an independent
@@ -204,11 +208,17 @@ func Run(_ context.Context, opts *Options) error {
 // Exported so a test — or a future dashboard — can assert on the numbers
 // without going through the CLI.
 func Evaluate(tolerance float64) (Report, error) {
-	var data referenceData
+	var data Reference
 	if err := json.Unmarshal(referenceJSON, &data); err != nil {
 		return Report{}, fmt.Errorf("parse embedded reference data: %w", err)
 	}
+	return EvaluateReference(data, tolerance), nil
+}
 
+// EvaluateReference is Evaluate over data in place of the embedded reference,
+// so cmd/genvalidation reports what the gate will print once data is
+// committed.
+func EvaluateReference(data Reference, tolerance float64) Report {
 	report := Report{Tolerance: tolerance}
 	for _, c := range data.Cities {
 		report.Results = append(report.Results, evaluateCity(c, tolerance))
@@ -224,10 +234,10 @@ func Evaluate(tolerance float64) (Report, error) {
 			report.ContextCount++
 		}
 	}
-	return report, nil
+	return report
 }
 
-func evaluateCity(c referenceCity, tolerance float64) Result {
+func evaluateCity(c ReferenceCity, tolerance float64) Result {
 	// Spread the mean PCI exactly as the shipped export/CLI/WASM paths do, so
 	// this measures the real pipeline rather than a flat-average shortcut. The
 	// spread is load-bearing for the Berkeley match (§4 Resolution): without it

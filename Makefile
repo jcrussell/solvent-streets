@@ -130,6 +130,16 @@ pre-commit: fmt vet lint lint-js
 gendocs:
 	go run ./cmd/gendocs
 
+# The validation figures that come from a computed database: the paved areas
+# of pkg/cmd/validate/reference.json, the cohorts of the budgeted backtest
+# fixture and the generated tables of docs/validation.md (cmd/genvalidation).
+# Reads the database read-only, from the newest snapshot; review the diff.
+# GENVALIDATION_FLAGS passes flags through, e.g. --snapshot NAME, --latest or
+# --check (write nothing, exit 1 if a file would change).
+.PHONY: validation-figures
+validation-figures:
+	go run ./cmd/genvalidation $(GENVALIDATION_FLAGS)
+
 release-dry-run:
 	goreleaser release --snapshot --clean --skip=publish
 

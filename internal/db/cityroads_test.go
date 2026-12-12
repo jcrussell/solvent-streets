@@ -119,6 +119,12 @@ func TestOpenReadOnly(t *testing.T) {
 	if err != nil || len(cities) != 1 || cities[0].Slug != "testville" {
 		t.Errorf("cities %+v, %v; want Testville", cities, err)
 	}
+	if id, err := ro.LookupCity(ctx, "testville", "a"); err != nil || id != cities[0].ID {
+		t.Errorf("LookupCity = %d, %v; want %d", id, err, cities[0].ID)
+	}
+	if _, err := ro.LookupCity(ctx, "testville", "b"); !errors.Is(err, ErrCityNotFound) {
+		t.Errorf("LookupCity under another config = %v; want ErrCityNotFound", err)
+	}
 	if _, err := ro.EnsureCity(ctx, "other", "Other", "a"); err == nil {
 		t.Error("a read-only database took a write")
 	}

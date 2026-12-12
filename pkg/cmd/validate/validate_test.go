@@ -97,7 +97,7 @@ func TestEvaluate_TightToleranceCanFail(t *testing.T) {
 // reader can check where its targets came from. An uncited row is a number
 // someone made up.
 func TestReferenceData_EveryRowIsCited(t *testing.T) {
-	var data referenceData
+	var data Reference
 	if err := json.Unmarshal(referenceJSON, &data); err != nil {
 		t.Fatalf("parse reference.json: %v", err)
 	}
