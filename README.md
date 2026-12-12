@@ -5,14 +5,15 @@
 [![Go Version](https://img.shields.io/github/go-mod/go-version/jcrussell/solvent-streets)](go.mod)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
 
-Can a city afford the streets it has? `pvmt` measures how much pavement a city
-maintains — roads, parking, sidewalks — from OpenStreetMap and agency GIS data,
-forecasts how it deteriorates and what keeping it up costs, and publishes the
-result as an interactive map and financial dashboard. It is a single pure-Go
-binary with a local SQLite database, and it handles many cities side by side.
+Can a city afford the streets it has? `pvmt` measures how much pavement a
+city maintains (roads, parking, sidewalks) from OpenStreetMap and agency GIS
+data, forecasts how it deteriorates and what keeping it up costs, and
+publishes the result as an interactive map and financial dashboard. It is one
+pure-Go binary with a local SQLite database, and it handles many cities side
+by side.
 
-**Live showcase:** <https://joncrussell.com/solvent-streets/> — 407 US cities,
-built from the configs in [`examples/`](examples/).
+**Showcase:** <https://joncrussell.com/solvent-streets/>, built from the
+configs in [`examples/`](examples/README.md).
 
 ## Install
 
@@ -24,15 +25,15 @@ sudo apt install ./pvmt_<version>_linux_amd64.deb   # Debian/Ubuntu: binary, com
 tar -xzf pvmt_<version>_<os>_<arch>.tar.gz && sudo mv pvmt /usr/local/bin/   # anywhere else
 ```
 
-On macOS, a tarball downloaded with a browser is quarantined, so clear it
-before the first run with `xattr -d com.apple.quarantine pvmt`. To build from
-source, clone the repo and run `make install`, which installs to
-`~/.local/bin` (with the Go version `go.mod` names; see [CONTRIBUTING.md](CONTRIBUTING.md)). `go install
-github.com/jcrussell/solvent-streets/cmd/pvmt@latest` also works, but builds
-without the in-browser forecast, so it can't export or serve a dashboard (see
-[troubleshooting](docs/troubleshooting.md#export-errnowasm)).
+- **macOS:** a tarball downloaded with a browser is quarantined. Clear it
+  before the first run with `xattr -d com.apple.quarantine pvmt`.
+- **From source:** clone the repo and run `make install`, which installs to
+  `~/.local/bin` ([CONTRIBUTING](CONTRIBUTING.md#build-test-lint)).
+- **`go install github.com/jcrussell/solvent-streets/cmd/pvmt@latest`** works
+  but builds without the in-browser forecast, so it cannot export or serve a
+  dashboard.
 
-Every release file is signed in the release workflow with
+Every release file is signed with
 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/), and
 its signature is the `.cosign.bundle` file beside it. To check a download,
 fetch `checksums.txt` and its bundle too:
@@ -68,46 +69,32 @@ pvmt serve                    # http://localhost:8080; publishes the newest snap
 pvmt export                   # or: a static site in ./site for any web host
 ```
 
-The data does not live beside `pvmt.toml`: every config on the machine shares
-one database and one download cache (see
-[Files and directories](docs/configuration.md#files-and-directories)).
+Three things to know:
 
-Roads are buffered to a width. Until a city's streets are measured it takes
-the mean width of each road class across other cities, which runs about 7%
-high and is off by about 11% for a typical city. For a city in the United
-States, measure them from public aerial imagery between the ingest and the
-compute:
-
-```
-pvmt widths measure                                    # read street widths off USDA NAIP imagery, about two minutes a city
-pvmt widths status --extremes extremes.csv             # what became of each city, and the widths to look at
-pvmt widths review --streets extremes.csv --out review # look at those; decide keep or blank in the list
-pvmt widths review --record extremes.csv               # give the decisions back
-pvmt widths import                                     # store the widths; then pvmt all compute
-```
-
-`import` holds back a city with a width outside 3.5 to 25 m that has no
-decision ([running it](docs/widths.md#running-it)). [Widths](docs/widths.md)
-says how the widths are read, how far to trust them, and where there is no
-imagery.
-
-`pvmt forecast` prints the same deterioration and cost projections in the
-terminal. The forecast is simulated whenever it is read, so tuning `[forecast]`
-never needs a recompute.
+- The data does not live beside `pvmt.toml`. Every config on the machine
+  shares one database and one download cache
+  ([where](docs/configuration.md#files-and-directories)).
+- The forecast is simulated whenever it is read, so tuning `[forecast]` never
+  needs a recompute. `pvmt forecast` prints it in the terminal.
+- Road area depends on street widths. Until a US city's streets are measured
+  from aerial imagery with `pvmt widths`, it takes other cities' mean widths,
+  which is less accurate ([widths](docs/widths.md)).
 
 ## Where next
 
-Every command documents itself: `pvmt help <command>`, or `man pvmt-<command>`
-once the `.deb` is installed (the tarballs carry the same manpages).
-[Configuration](docs/configuration.md) covers every `pvmt.toml` setting, and [examples](examples/README.md) holds real multi-city
-configs to start from. When something fails, the error's hint has a matching
-section in [troubleshooting](docs/troubleshooting.md); when a release needs
-action from you, [upgrading](docs/upgrading.md) says what. The
-[methodology](docs/methodology.md) explains the models behind
-the dashboard (whose About tab is a short summary of it), and
-[validation](docs/validation.md) tests them against published city data. To
-work on the code, start with [CONTRIBUTING.md](CONTRIBUTING.md) and
-[architecture](docs/architecture.md).
+`pvmt help <command>` documents every command, as does `man pvmt-<command>`
+once the `.deb` is installed. `pvmt help <page>` prints a page of `docs/`
+below in the terminal, and `pvmt help <page> <section>` one section of it.
+The widths page is `pvmt help street-widths`, since `widths` is a command.
+
+- [Configuration](docs/configuration.md): every `pvmt.toml` setting.
+- [Examples](examples/README.md): real multi-city configs to start from.
+- [Troubleshooting](docs/troubleshooting.md): errors and their fixes.
+- [Methodology](docs/methodology.md): the models behind the dashboard.
+  [Validation](docs/validation.md) and [widths](docs/widths.md) test them
+  against published city data.
+- [CONTRIBUTING](CONTRIBUTING.md) and [architecture](docs/architecture.md):
+  working on the code.
 
 ## License
 

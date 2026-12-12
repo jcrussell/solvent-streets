@@ -1,11 +1,9 @@
 # Livermore, CA — simple single-city example
 #
 # Livermore takes its roads, parking and sidewalks from OpenStreetMap
-# (Overpass). It is in Alameda County, whose ArcGIS street centerlines
-# FeatureServer is kept below as a commented-out arcgis_url: a city that sets
-# both is still measured on its OSM roads alone (docs/configuration.md, "One
-# road source per city").
-# This is a good starting point for new users.
+# (Overpass). Alameda County's ArcGIS street centerlines are the alternative
+# road source, shown commented out: a city that sets both is still measured
+# on its OSM roads alone (docs/configuration.md, "One road source per city").
 
 config_id = "livermore-ca"
 

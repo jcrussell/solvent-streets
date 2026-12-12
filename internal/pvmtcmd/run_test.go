@@ -96,8 +96,9 @@ func TestRun_HelpStillWorks(t *testing.T) {
 			if got := run(context.Background(), f, args); got != 0 {
 				t.Fatalf("got exit code %d, want 0\nstderr: %s", got, errOut)
 			}
-			if !strings.Contains(out.String(), "Usage:") {
-				t.Errorf("stdout = %q, want help text", out.String())
+			// A help topic prints its docs page, which opens with the title.
+			if !strings.Contains(out.String(), "Usage:") && !strings.HasPrefix(out.String(), "# ") {
+				t.Errorf("stdout = %.200q, want help text", out.String())
 			}
 		})
 	}

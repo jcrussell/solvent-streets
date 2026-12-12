@@ -49,7 +49,7 @@ forest.
 --samples is the points file of a city in a run's work directory
 (along.csv, or all.csv for a city read in full).`,
 		Example: `  pvmt widths polygons --samples work/austin-tx/along.csv \
-      --layer https://example.gov/arcgis/rest/services/Pavement/FeatureServer/0/query \
+      --layer https://example.gov/arcgis/Pavement/FeatureServer/0/query \
       --where "TYPE = 'ROAD'" --out polygons-austin-tx.csv`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := opts.Validate(); err != nil {

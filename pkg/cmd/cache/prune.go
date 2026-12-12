@@ -91,8 +91,7 @@ Three sweeps run, in order:
 
   - Incomplete entries. Each cache entry is a body/metadata file pair;
     a crash between the two writes, or a leftover temp file, leaves
-    bytes that can never be served, and uncompressed .json bodies are
-    never read either. These are always removed.
+    bytes that can never be served. These are always removed.
   - Age. Entries untouched for longer than --max-age are removed.
     Entries are revalidated every [cache] ttl (a week by default), so
     a month-old entry has gone at least four windows without being
@@ -107,14 +106,13 @@ An entry's age is the more recent of its two files, so an entry that a
 304 refreshed an hour ago is treated as an hour old even when its body
 was downloaded months ago.
 
-No stored data is lost: pruning only discards downloaded responses. It
-is not free, though — every removed entry is re-fetched from Overpass /
-ArcGIS / Nominatim / TIGERweb on next use, so the cost is bandwidth and load on
+No stored data is lost: pruning only discards downloaded responses. It is
+not free, though — every removed entry is re-fetched from Overpass / ArcGIS
+/ Nominatim / TIGERweb on next use, so the cost is bandwidth and load on
 community-funded endpoints. Unlike gc, this command reads no config and
 opens no database, so it works when either is broken.
 
-Pass 0 to disable a cap (--max-age=0 skips age pruning, --max-size=0
-skips size pruning); incomplete entries are still swept.
+With both caps at 0, incomplete entries are still swept.
 
 ` + cmdutil.ConfirmHelp("delete"),
 		Example: `  # Report what would be reclaimed, without deleting or prompting
@@ -154,7 +152,7 @@ skips size pruning); incomplete entries are still swept.
 		"Remove entries not written or revalidated within this duration (0 disables)")
 	cmd.Flags().StringVar(&opts.MaxSize, "max-size", defaultMaxSizeFlag,
 		"Ceiling on the total size of managed cache entries, e.g. 500mb or 2g; binary units (0 disables)")
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Report what would be removed without removing or prompting")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunDeleteUsage)
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Emit the report as JSON instead of text")
 

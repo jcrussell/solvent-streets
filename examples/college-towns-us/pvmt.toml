@@ -48,9 +48,8 @@
 # Shared with other examples: Davis (sacramento-ca), Boulder
 # (denver-metro-co), Berkeley (bay-area-ca) and Tallahassee
 # (state-capitals-us). Each carries the hex_edge_m and growth_rate of that
-# example (marked "= <example>"), because examples/all merges it first and a
-# different value would be a new merge warning; in examples/all each appears
-# under both of its groups. Madison, WI (18.0%), Lawrence, KS (24.7%) and
+# example (marked "= <example>"), so examples/all merges the two without a
+# warning. Madison, WI (18.0%), Lawrence, KS (24.7%) and
 # Charlottesville, VA (22.2%) fall under the 25% cut.
 #
 # Caveats:
@@ -59,17 +58,10 @@
 #     (Madison is 18.0%).
 #   - Urbana and Champaign both host the University of Illinois and both
 #     qualify on their own.
-#   - A standalone ingest fetches again the four shared towns under this
-#     config_id, the same accepted trade as the other rollups.
 #   - Forecasts ride the package defaults apart from the low growth rate:
 #     no town's PCI or street budget is cited here.
 #
-# To run:
-#   cd examples/college-towns-us
-#   pvmt all ingest      # 59 Nominatim + 59 Overpass pulls; takes hours
-#   pvmt all compute
-#   pvmt snapshots create <name>
-#   pvmt serve
+# Ingest fetches 59 cities from Nominatim and Overpass, which takes hours.
 
 config_id = "college-towns-us"
 

@@ -8,7 +8,7 @@
 #   - [display].units = "metric" for metric output everywhere.
 #   - hex_edge_m = 80 (a middle-ground grid resolution).
 #
-# Overpass-only. Expect ~7 Nominatim + Overpass pulls for `pvmt all ingest`.
+# Ingest fetches 7 cities from Nominatim and Overpass.
 
 config_id = "portland-metro-or"
 

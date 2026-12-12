@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"io"
 	"log/slog"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/helptopic"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/root"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // TestCobraTree_SubcommandRouting is the wiring smoke for the pvmt
@@ -178,6 +181,11 @@ func collectCommandPaths(rootCmd *cobra.Command) []string {
 			if sub.Name() == "completion" && sub.Parent() == rootCmd {
 				continue
 			}
+			// The docs pages, as help topics: generated from docs/, not
+			// wired by hand, and tested in pkg/cmd/helptopic.
+			if helptopic.Is(sub) {
+				continue
+			}
 			walk(sub)
 		}
 	}
@@ -267,5 +275,95 @@ func TestCobraTree_ExamplesNameRealCommands(t *testing.T) {
 				t.Fatalf("%q: flags do not parse: %v", ex, err)
 			}
 		})
+	}
+}
+
+// TestCobraTree_HelpFitsTheTerminal checks what no command can check of
+// its own help: that every line of prose is within cmdutil.HelpWidth (root
+// wraps each Long once the tree is built), that an example line fits an
+// 80-column terminal, and that a Short is short enough for its line in the
+// parent's command list to fit too, and is written as the other Shorts are.
+func TestCobraTree_HelpFitsTheTerminal(t *testing.T) {
+	const exampleWidth = 78
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		path := cmd.CommandPath()
+		for line := range strings.SplitSeq(cmd.Long, "\n") {
+			if len(line) > cmdutil.HelpWidth {
+				t.Errorf("%s: help line is %d columns, over %d: %q", path, len(line), cmdutil.HelpWidth, line)
+			}
+		}
+		for line := range strings.SplitSeq(cmd.Example, "\n") {
+			if len(line) > exampleWidth {
+				t.Errorf("%s: example line is %d columns, over %d: %q", path, len(line), exampleWidth, line)
+			}
+		}
+		if !helptopic.Is(cmd) {
+			short := cmd.Short
+			switch {
+			case short == "":
+				t.Errorf("%s: no Short", path)
+			case cmd.HasParent() && listed(cmd) > cmdutil.HelpWidth:
+				t.Errorf("%s: its line in the command list of %s is %d columns, over %d: shorten Short %q",
+					path, cmd.Parent().CommandPath(), listed(cmd), cmdutil.HelpWidth, short)
+			case strings.HasSuffix(short, "."):
+				t.Errorf("%s: Short ends in a period: %q", path, short)
+			case short[0] < 'A' || short[0] > 'Z':
+				t.Errorf("%s: Short does not start with a capital: %q", path, short)
+			}
+		}
+		for _, sub := range cmd.Commands() {
+			walk(sub)
+		}
+	}
+	walk(newTestRoot(t))
+}
+
+// listed is the width of cmd's line in its parent's command list, as cobra's
+// usage template lays it out: two spaces, the name padded to the longest
+// sibling's, a space, the Short.
+func listed(cmd *cobra.Command) int {
+	return 2 + max(cmd.NamePadding(), len(cmd.Name())) + 1 + len(cmd.Short)
+}
+
+// TestCobraTree_HelpTopicRefsResolve checks how help text points at the
+// docs: by a 'pvmt help <page> [section]' topic (cmdutil.HelpTopic), never
+// by a path into the repository, which names nothing in a man page; and
+// every such reference names a topic.
+func TestCobraTree_HelpTopicRefsResolve(t *testing.T) {
+	ref := regexp.MustCompile(`'pvmt help ([a-z-]+)(?: ([a-z0-9_-]+))?'`)
+	barePath := regexp.MustCompile(`(^|[^/\w])docs/[a-z]+\.md`)
+	root := newTestRoot(t)
+
+	found := 0
+	var walk func(cmd *cobra.Command)
+	walk = func(cmd *cobra.Command) {
+		text := cmd.Short + "\n" + cmd.Long + "\n" + cmd.Example
+		cmd.LocalFlags().VisitAll(func(f *pflag.Flag) { text += "\n" + f.Usage })
+		if barePath.MatchString(text) {
+			t.Errorf("%s: help names a docs/ path; use cmdutil.HelpTopic", cmd.CommandPath())
+		}
+		for _, m := range ref.FindAllStringSubmatch(text, -1) {
+			args := []string{m[1]}
+			if m[2] != "" {
+				args = append(args, m[2])
+			}
+			topic, rest, err := root.Find(args)
+			if err != nil || len(rest) > 0 || topic == root || topic.Runnable() {
+				if c, _, _ := root.Find(args[:1]); c != nil && c != root && c.Runnable() {
+					continue // 'pvmt help <command>', not a topic
+				}
+				t.Errorf("%s: help points at %s, which is no help topic", cmd.CommandPath(), m[0])
+				continue
+			}
+			found++
+		}
+		for _, sub := range cmd.Commands() {
+			walk(sub)
+		}
+	}
+	walk(root)
+	if found == 0 {
+		t.Fatal("found no help topic references in help; the walk is broken")
 	}
 }

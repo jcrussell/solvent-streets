@@ -148,10 +148,6 @@ func TestWidthUncertainty_QuotesTheDoc(t *testing.T) {
 			pct(widthSampleErrorSmall), widthSampleSmallKm, pct(widthSampleErrorMid), widthSampleSmallKm, widthSampleLargeKm, pct(widthSampleErrorLarge)),
 		"off by " + pct(widthPriorError) + " rms of city road area",
 		"+" + pct(widthPriorBias) + " on average, and high in",
-		// The sampling figures are for a draw of 120 streets, of which the
-		// stored cities read 95 or more: the floor is under that and over
-		// the 60 whose figure is half as large again.
-		"95 to 110 of each city's 120 were read",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("docs/widths.md no longer says %q; the site's width uncertainty quotes it (internal/export/widths.go)", want)

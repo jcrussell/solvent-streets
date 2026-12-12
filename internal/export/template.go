@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"net/url"
 	"path"
-	"regexp"
 	"sync"
 
 	"github.com/yuin/goldmark"
@@ -36,27 +35,16 @@ var templatesFS embed.FS
 var aboutMarkdown []byte
 
 // repoURL is the project's GitHub repository.
-const repoURL = "https://github.com/jcrussell/solvent-streets"
+const repoURL = build.RepoURL
 
 // aboutDir is about.md's directory in the repository: its relative links
 // (../../../docs/methodology.md#color-by, ../../../README.md) resolve against it, as they
 // do when GitHub renders the file.
 const aboutDir = "internal/export/docs"
 
-// releaseVersion matches a build of a release tag (v0.4.1). A development
-// build's version (v0.4.1-532-gb5bbc142, v0.4.1-dirty, dev) does not, and
-// its docs links point at main.
-var releaseVersion = regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
-
 // repoRef is the git ref the dashboard's links into the repository use for
-// a build of version: the release tag, so a released site links the docs it
-// was built from, or main otherwise.
-func repoRef(version string) string {
-	if releaseVersion.MatchString(version) {
-		return version
-	}
-	return "main"
-}
+// a build of version (build.RepoRef).
+func repoRef(version string) string { return build.RepoRef(version) }
 
 // aboutHTMLOnce lazily renders the embedded About markdown against this
 // binary's repoRef. Lazy so that programs which import internal/export but

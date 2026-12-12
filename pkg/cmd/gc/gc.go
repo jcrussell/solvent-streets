@@ -47,9 +47,9 @@ func NewCmdGC(f *cmdutil.Factory, runF func(context.Context, *Options) error) *c
 	cmd := &cobra.Command{
 		Use:   "gc",
 		Args:  cobra.NoArgs,
-		Short: "Sweep orphaned rows that snapshots prune and delete can't reach",
-		Long: `Garbage-collect database rows that 'pvmt snapshots prune' and
-'pvmt snapshots delete' structurally cannot reach:
+		Short: "Delete unreferenced runs and rows of unconfigured sources",
+		Long: `Delete the database rows that 'pvmt snapshots prune' and
+'pvmt snapshots delete' leave behind:
 
   - Roads, parking and sidewalks rows whose source_api is not a source
     this city resolves from config (e.g. arcgis_url was removed from
@@ -63,19 +63,17 @@ func NewCmdGC(f *cmdutil.Factory, runF func(context.Context, *Options) error) *c
     committed. Runs younger than a day are never swept, because they may
     belong to a compute that is still running.
   - Latest computes made by an older pvmt whose compute logic differs
-    (a lower ComputeEpoch). No config can produce their hash again, so
+    (an older compute epoch). No config can produce their hash again, so
     they are dropped and their runs swept as above, unless a snapshot
     holds them. Another config's latest compute is kept.
 
-Scope: all configured cities by default; restrict to one with --city.
-
-Limitation: a source that is still configured but has been emptied
-upstream (the partial-re-ingest residual) is NOT gc-detectable — gc
-cannot distinguish stale-but-valid rows from current ones. That case
-is cured by a successful full re-ingest, not by gc.
+Rows of a source that is still configured are never swept, even when
+upstream has since dropped the features: gc cannot tell them from current
+rows. A successful re-ingest replaces them. Sweeping a source's rows changes
+what the city's computes read, so 'pvmt status' then shows them stale.
 
 ` + cmdutil.ConfirmHelp("delete"),
-		Example: `  # Report what would be collected, without deleting
+		Example: `  # Report what would be deleted, without deleting or prompting
   pvmt gc --dry-run
 
   # Garbage-collect a single city (prompts)
@@ -97,7 +95,7 @@ is cured by a successful full re-ingest, not by gc.
 		},
 	}
 
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Report what would be deleted without deleting")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunDeleteUsage)
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	cmd.Flags().BoolVar(&opts.SweepDisabledSources, "sweep-disabled-sources", false,
 		"Also delete rows from a source that is switched off for the city (e.g. overpass=false)")

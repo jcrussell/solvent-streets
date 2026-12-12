@@ -134,11 +134,11 @@ them. Each row flags a changed hex edge, boundary or config hash, and gives
 both snapshots' compute epochs (a pvmt release that computes differently).
 A city in only one snapshot is listed as added or removed.
 
-Rows are sorted by the largest relative change in combined paved area. Use
---city to compare one city, and --json for every measure. Exits 3 when no
+Rows are sorted by the largest relative change in combined paved area, and
+--json has every measure. Exits 3 when no
 city is in both snapshots. A hex-by-hex comparison is not offered: two
 snapshots at different hex edges have no hexes in common.`,
-		Example: `  # Compare a release with the one before it
+		Example: `  # Compare a snapshot with the one before it
   pvmt snapshots diff 2026-11 2027-02
 
   # One city

@@ -73,7 +73,8 @@ again and the id changed) stays stored and is not used.`,
 		Example: `  pvmt attributes list
 
   # One city's, as JSON
-  pvmt --city berkeley-ca attributes list --json attribute,value_count,matched_count`,
+  pvmt --city berkeley-ca attributes list \
+      --json attribute,value_count,matched_count`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmdutil.ForEachCityRows(cmd.Context(), f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]listRow) error {
 				cityOpts := *opts

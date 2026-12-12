@@ -20,6 +20,7 @@ import (
 	"github.com/jcrussell/solvent-streets/pkg/cmd/export"
 	forecastcmd "github.com/jcrussell/solvent-streets/pkg/cmd/forecast"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/gc"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/helptopic"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/parking"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/roads"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/serve"
@@ -102,8 +103,8 @@ func logLevelEnv() (name, value string) {
 func NewCmdRoot(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "pvmt",
-		Short:         "Pavement data ingestion & forecasting tool",
-		Long:          cmdutil.Reflow("pvmt ingests pavement (roads, parking lots, sidewalks) from OpenStreetMap and ArcGIS, fire stations from OpenStreetMap and 2020 Census blocks from TIGERweb; computes per-hex paved area, fire response coverage and population; forecasts maintenance cost; and exports or serves the results as a MapLibre dashboard.", cmdutil.HelpWidth),
+		Short:         "Ingest pavement data, compute coverage and forecast cost",
+		Long:          "pvmt ingests pavement (roads, parking lots, sidewalks) from OpenStreetMap and ArcGIS, fire stations from OpenStreetMap and 2020 Census blocks from TIGERweb; computes per-hex paved area, fire response coverage and population; forecasts maintenance cost; and exports or serves the results as a MapLibre dashboard.",
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		Version:       build.Current().Short(),
@@ -164,8 +165,20 @@ func NewCmdRoot(f *cmdutil.Factory) *cobra.Command {
 	addSubcommands(cmd, f)
 	cmdutil.DefaultNoFileCompletion(cmd)
 	refuseUnknownHelpTopics(cmd)
+	reflowHelp(cmd)
 
 	return cmd
+}
+
+// reflowHelp wraps the Long of cmd and of every command under it to
+// cmdutil.HelpWidth. It runs once over the finished tree, so no command
+// wraps its own help and a phrase substituted into a Long cannot push a
+// line over the width.
+func reflowHelp(cmd *cobra.Command) {
+	cmd.Long = cmdutil.Reflow(cmd.Long, cmdutil.HelpWidth)
+	for _, c := range cmd.Commands() {
+		reflowHelp(c)
+	}
 }
 
 // completionCmdName is the name cobra gives the completion command it adds.
@@ -317,4 +330,10 @@ func addSubcommands(cmd *cobra.Command, f *cmdutil.Factory) {
 	addGroupedCommand(cmd, cachecmd.NewCmdCache(f), groupMaintenance)
 	addGroupedCommand(cmd, configcmd.NewCmdConfig(f), groupInfo)
 	addGroupedCommand(cmd, version.NewCmdVersion(f, nil), groupInfo)
+
+	// The docs pages, as help topics. They are embedded and parsed at
+	// startup; helptopic's tests hold that this cannot fail.
+	if topics, err := helptopic.Commands(f.IOStreams); err == nil {
+		cmd.AddCommand(topics...)
+	}
 }

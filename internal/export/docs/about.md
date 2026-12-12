@@ -14,16 +14,15 @@ paving budget into a game.
 ### Where the data comes from
 
 - **Streets, parking lots and sidewalks:** OpenStreetMap, the volunteer-built
-  map of the world. That data is ©
-  [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
-  available under the Open Database License.
-  A city can be set up to use its own agency's published street centerlines
-  instead.
+  map of the world. That data is © [OpenStreetMap
+  contributors](https://www.openstreetmap.org/copyright), available under the
+  Open Database License. A city can be set up to use its own agency's
+  published street centerlines instead.
 - **Street widths:** read curb to curb off public aerial imagery (NAIP, US
-  Department of Agriculture) where a city's streets have been measured, and
-  otherwise the mean measured width of each street class across 30 cities.
-  The Data tab says which, under Roads, and how far off the result
-  could be.
+  Department of Agriculture) where a city's streets have been measured.
+  Otherwise its main and side streets take the mean measured width of their
+  class across 30 cities, and other roads a width from their map tags. The
+  Data tab says which, under Roads, and how far off the result could be.
 - **City boundaries:** OpenStreetMap's administrative boundaries, with open
   water removed.
 - **Fire stations:** OpenStreetMap, plus any a city's settings add.
@@ -57,35 +56,18 @@ The **Solvency Score** puts that share on a scale of 0 to 100. A score of
 would need twice today's budget. A city that cites no budget cannot be
 scored and shows N/A.
 
-A city that falls far enough behind reaches its **tipping point**: the
-year its postponed repairs add up to a full repair cycle of work, a whole
-network's worth, more than it could catch up on. The headline names that
-year only when it comes within the forecast.
-[How both are computed](../../../docs/methodology.md#solvency-metrics-streetsroads-only).
+A city that falls far enough behind reaches its **tipping point**: the year
+its postponed repairs add up to a full repair cycle of work, a whole network's
+worth, more than it could catch up on. The headline names that year only when
+it comes within the forecast. [How both are
+computed](../../../docs/methodology.md#solvency-metrics-streetsroads-only).
 
 ### Map colorings
 
-The map's **Color by** menu shades each hexagon by one measure, and its
-legend says what that measure is.
-
-- **Maintained share** (the default): how much of the hexagon is road, parking
-  lot or sidewalk.
-- **Maintained area**: that pavement's area, as the forecast prices it.
-- **Parking spaces**: estimated parking spaces.
-- **Year-1 need**: what the first year of repairs would cost, backlog
-  included.
-- **Road width**: how wide the roads in the hexagon are on average, curb to
-  curb.
-- **Width measured nearby**: how much of the hexagon's road length has a
-  width measured on that street or on streets close by, rather than taken
-  from an average.
-- **Population**, **Housing units** and **Population density**: from the
-  2020 Census.
-- **Fire response time**: the estimated time for a fire engine to arrive
-  from the nearest station.
-
-The pavement colorings follow the layers switched on under the gear menu.
-[How each is computed](../../../docs/methodology.md#color-by).
+The map's **Color by** menu shades each hexagon by one measure, and its legend
+says what that measure is. The pavement colorings follow the layers switched
+on under the gear menu. [How each is
+computed](../../../docs/methodology.md#color-by).
 
 ### Keep in mind
 
@@ -105,8 +87,9 @@ limitations](../../../docs/methodology.md#assumptions-and-limitations).
 
 ### Learn more
 
-- [Full methodology](../../../docs/methodology.md): every model, setting and source.
+- [Full methodology](../../../docs/methodology.md): every model, setting and
+  source.
 - [Validation](../../../docs/validation.md): how the estimates compare with
   cities' published figures.
-- [README](../../../README.md) and the
-  [source code](https://github.com/jcrussell/solvent-streets) on GitHub.
+- [README](../../../README.md) and the [source
+  code](https://github.com/jcrussell/solvent-streets) on GitHub.

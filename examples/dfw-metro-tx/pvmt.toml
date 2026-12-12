@@ -9,9 +9,8 @@
 #
 # Techniques demonstrated:
 #   - Per-city forecast.growth_rate, each cited to the Census population
-#     change it is taken from. Every other metro sets one rate for all its
-#     cities; here a city growing at least 1%/yr gets its own rate, and the
-#     rest ride the default of 0.
+#     change it is taken from. A city growing at least 1%/yr gets its own rate,
+#     and the rest ride the default of 0.
 #   - hex_edge_m = 150 throughout, the sprawl calibration top-50-cities also
 #     gives Dallas and Fort Worth.
 #
@@ -42,15 +41,9 @@
 #   - Dallas and Fort Worth are also in top-50-cities. They carry no
 #     growth_rate here, so examples/all gives them that config's national
 #     0.005 without a merge warning; Fort Worth's own Census rate (11.9% over
-#     2020–2025, 0.023/yr) is noted at its entry rather than set. A
-#     standalone ingest fetches both cities again under this config_id.
+#     2020–2025, 0.023/yr) is noted at its entry rather than set.
 #
-# To run:
-#   cd examples/dfw-metro-tx
-#   pvmt all ingest      # 18 Nominatim + Overpass pulls
-#   pvmt all compute
-#   pvmt snapshots create <name>
-#   pvmt serve
+# Ingest fetches 18 cities from Nominatim and Overpass.
 
 config_id = "dfw-metro-tx"
 

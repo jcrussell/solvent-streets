@@ -1,24 +1,22 @@
 # Contributing to solvent-streets
 
-Thanks for your interest. This guide covers the workflow for changing the
-code: building and testing it, the rules for changes that alter stored
-results, commit messages, writing docs, and how a release and the showcase
-site go out. How the code is put together is in
+The workflow for changing the code: building and testing it, the rules for
+changes that alter stored results, commit messages, writing docs, and how a
+release and the showcase site go out. How the code is put together is in
 [docs/architecture.md](docs/architecture.md).
 
 ## Prerequisites
 
 You need Go at the release in the `go` line of [`go.mod`](go.mod). That line
 names the exact release CI uses, and with the default `GOTOOLCHAIN=auto` the
-go command downloads it for you. You also need
-golangci-lint at the version in [`.golangci-version`](.golangci-version) (see
-its [install guide](https://golangci-lint.run/welcome/install/#local-installation)),
+go command downloads it for you. You also need golangci-lint at the version in
+[`.golangci-version`](.golangci-version) (see its [install
+guide](https://golangci-lint.run/welcome/install/#local-installation)),
 `make`, and Node for the JavaScript lint and tests and for the map and chart
 libraries `make build` embeds (`npm ci`; without it the site loads them from
-their CDN). Nothing needs CGO: `pvmt`
-builds with `CGO_ENABLED=0`, and must keep doing so. SQL goes through
-`modernc.org/sqlite` and geometry through `peterstace/simplefeatures`; don't add
-CGO-backed replacements.
+their CDN). Nothing needs CGO: `pvmt` builds with `CGO_ENABLED=0`, and must
+keep doing so. SQL goes through `modernc.org/sqlite` and geometry through
+`peterstace/simplefeatures`; don't add CGO-backed replacements.
 
 ## Build, test, lint
 
@@ -28,13 +26,12 @@ green before a PR. `make help` lists the rest. To run one test, use
 installing it, use `go run ./cmd/pvmt <args>`.
 
 Always build with `make build`, not `go build ./cmd/pvmt`. The forecast WASM
-(`internal/export/wasm/pvmt.wasm`) is `go:embed`ed into the binary, and
-`make build` regenerates it first. A bare `go build` embeds whatever stale WASM
-is on disk, or on a fresh clone none at all. That binary's `export` and
-`serve` then refuse to run, and `check-site` fails its asset check
-(`export.ErrNoWasm`). Unit tests use
-fake assets (`exporttest.AssetFiles`), so only `integration/` needs the real
-WASM, and `make test` builds it.
+(`internal/export/wasm/pvmt.wasm`) is `go:embed`ed into the binary, and `make
+build` regenerates it first. A bare `go build` embeds whatever stale WASM is
+on disk, or on a fresh clone none at all. That binary's `export` and `serve`
+then refuse to run, and `check-site` fails its asset check
+(`export.ErrNoWasm`). Unit tests use fake assets (`exporttest.AssetFiles`), so
+only `integration/` needs the real WASM, and `make test` builds it.
 
 Unit tests never touch the network. Packages that talk to upstreams call
 `offlinetest.Main` from `TestMain`, which fails the run on any non-loopback
@@ -56,13 +53,11 @@ build regenerates them.
 
 ## Changes that affect stored results
 
-Computed results are stored per city under `Config.CityHash`
-(`internal/config/hash.go`). That is a hash of the resolved settings that
-change what a compute stores, plus a hand-maintained `ComputeEpoch`. Computes
-update the city's latest compute under its current hash, and
-`pvmt snapshots create <name>` freezes only that one. Users see this as the table in
-[configuration.md](docs/configuration.md#snapshots-and-the-config-hash).
-Two kinds of change have to keep that table true.
+Computed results are stored per city under a hash of the settings that change
+them, plus a hand-maintained `ComputeEpoch`
+([how](docs/database.md#config-hash)). Users see this as the table in
+[configuration.md](docs/configuration.md#snapshots-and-the-config-hash). Two
+kinds of change have to keep that table true.
 
 **Adding a config field.** `TestComputeInputs_EveryFieldClassified`
 (`internal/config/hash_test.go`) fails until the field is entered in
@@ -104,29 +99,27 @@ it: `TestCompute_NoStoredWidthsStoresTheSameRows` pins every row compute
 stores for a fixture, and beside that digest goes a digest of the rows less
 the new ones, equal to the digest before the change.
 
-Every city's latest compute under the new hash is then empty, so
-`pvmt snapshots create` has nothing to freeze until the city is recomputed,
-which is the point. Existing snapshots still export as created, with a
-warning that they were created under other settings. Don't bump it for ingest, forecast, export, serve, CLI,
-docs or test changes. Each bump costs every user a full recompute. Note the
-bump in the commit body.
+Every city's latest compute under the new hash is then empty, so `pvmt
+snapshots create` has nothing to freeze until the city is recomputed, which is
+the point. Existing snapshots still export as created, with a warning that
+they were created under other settings. Don't bump it for ingest, forecast,
+export, serve, CLI, docs or test changes. Each bump costs every user a full
+recompute. Note the bump in the commit body.
 
 ## Schema changes
 
-Released migrations are immutable. `internal/db/migrations/001_init.sql` is
-the v0.5.0 baseline, and every schema change is a new numbered migration in
-the same directory (`002_*.sql`, `003_*.sql`, ...). `migrateFS`
-(`internal/db/migrations.go`) applies the ones a database has not recorded in
-`schema_version`, in numeric order, each in its own transaction. A migration
-must carry an existing database forward: add tables, columns and indexes,
-and backfill them in the same file. Bump the expected version in
-`TestColdMigration_SchemaShape` and describe the change in
-[architecture.md](docs/architecture.md#database). Rewriting a shipped
-migration instead is a squash, a breaking change: it needs a
+Released migrations are immutable ([why](docs/database.md#migrations)). Every
+schema change is a new numbered migration in `internal/db/migrations/`.
+`migrateFS` (`internal/db/migrations.go`) applies the ones a database has not
+recorded in `schema_version`, in numeric order, each in its own transaction. A
+migration must carry an existing database forward: add tables, columns and
+indexes, and backfill them in the same file. Bump the expected version in
+`TestColdMigration_SchemaShape`, and describe the reason for the change in
+[database.md](docs/database.md) when it is not obvious from the SQL. Rewriting
+a shipped migration instead is a squash, a breaking change: it needs a
 `schemaGeneration` bump and a `!` commit, and every user's database is
-rebuilt. `TestReleasedMigrations_Unchanged` pins each shipped migration's
-hash to the generation; add a migration's hash there in the release that
-ships it.
+rebuilt. `TestReleasedMigrations_Unchanged` pins each shipped migration's hash
+to the generation; add a migration's hash there in the release that ships it.
 
 ## Commit messages
 
@@ -137,19 +130,18 @@ subjects, so write each subject for a reader of the release notes. It groups
 `style` and `build` (the filters are in [`.goreleaser.yaml`](.goreleaser.yaml)).
 Mark a breaking change with `!` in the subject (`feat(db)!: …`). GoReleaser
 matches subjects only, so a `BREAKING CHANGE:` footer alone is invisible to it.
-A breaking change that needs users to act also gets steps in the next
-release's section of [docs/upgrading.md](docs/upgrading.md).
+Breaking subjects lead the release notes in their own group, which is the
+only record of what a release breaks, so the subject must say it.
 
 To reference a bead, end the subject with its ID:
 `fix(ingest): page ArcGIS by exceededTransferLimit (solvent-streets-o9a3)`.
 
 The `.beads/hooks/commit-msg` hook checks the Conventional Commit subject (not
-the bead ID). It runs when `core.hooksPath` is `.beads/hooks`, which
-`bd hooks install` sets, or set it yourself with
-`git config core.hooksPath .beads/hooks`. The check is
-`scripts/check-commit-msg.sh`, and `make test-hooks` tests it. Dependabot
-commits as `chore(deps):` and `ci(deps):`, so dependency bumps stay out of the
-release notes.
+the bead ID). It runs when `core.hooksPath` is `.beads/hooks`, which `bd hooks
+install` sets, or set it yourself with `git config core.hooksPath
+.beads/hooks`. The check is `scripts/check-commit-msg.sh`, and `make
+test-hooks` tests it. Dependabot commits as `chore(deps):` and `ci(deps):`, so
+dependency bumps stay out of the release notes.
 
 ## Command-line conventions
 
@@ -172,11 +164,10 @@ Every command follows the same rules, so the CLI reads as one tool:
   `'pvmt like this'`. The fix goes in a hint (`hint.Withf`), not after a
   dash, and an unknown value lists the valid ones
   (`cmdutil.UnknownValueErrorf`). `internal/msgvoice` checks these rules.
-- **Exit codes.** A usage error (a bad flag, argument or `--city`) is a
-  `cmdutil.FlagError` and exits 2. A command that cannot run until another
-  has, or that has nothing to do, exits 3: return
-  `cmdutil.NeedsFirst(err, "pvmt ...")`, or `cmdutil.SkipNeedsFirst` to warn
-  and skip one city of many. Every other failure exits 1.
+- **Exit codes** ([what each means](docs/troubleshooting.md#exit-codes)). A
+  usage error is a `cmdutil.FlagError` (2). A command that needs an earlier
+  step, or has nothing to do, returns `cmdutil.NeedsFirst(err, "pvmt ...")`
+  (3), or `cmdutil.SkipNeedsFirst` to warn and skip one city of many.
 
 ## Writing documentation
 
@@ -185,12 +176,16 @@ it, so a change is made once and nothing drifts:
 
 - A command's or flag's behavior lives in its cobra `Short`, `Long` and
   `Example` and in the flag's usage string. Other pages name the command
-  and point at its `--help` (or `docs/reference/`).
+  and point at its `--help`.
 - Concepts and workflows live in `docs/`. Help text gives one sentence and
-  links there.
+  points there with `cmdutil.HelpTopic`: the pages are embedded in the binary
+  and printed by `pvmt help <page> [section]` (`pkg/cmd/helptopic`), so a
+  topic is the page and never a copy of it. A section that help points at
+  gets a short name in `sectionAliases`.
 - An error's hint owns its remediation. `troubleshooting.md` explains the
   error and quotes only enough of the hint to be searchable.
-- Docs describe the code as it is now.
+- Docs describe the code as it is now. History belongs in commit messages
+  and release notes.
 
 The pages and what each owns:
 
@@ -199,24 +194,31 @@ The pages and what each owns:
 | [README.md](README.md) | what pvmt is, install, quickstart, where to go next |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | the workflow: build, test, stored-results rules, commits, docs, releases |
 | [AGENTS.md](AGENTS.md) | only what is specific to coding agents |
+| [SECURITY.md](SECURITY.md) | reporting a vulnerability, and where pvmt may fetch from (the address guard) |
 | [docs/architecture.md](docs/architecture.md) | how the code is built and why |
+| [docs/database.md](docs/database.md) | the storage model: runs, snapshots, the config hash |
+| [docs/json.md](docs/json.md) | the vocabulary every JSON document shares |
 | [docs/configuration.md](docs/configuration.md) | every `pvmt.toml` setting, env var and directory, and what invalidates stored results |
 | [docs/troubleshooting.md](docs/troubleshooting.md) | errors, one section per hint, and silent symptoms |
-| [docs/upgrading.md](docs/upgrading.md) | the steps each release needs |
-| [methodology](docs/methodology.md) | what the models mean, in full |
-| [about](internal/export/docs/about.md) | the dashboard's About tab: a plain-language summary that links to the methodology |
+| [docs/methodology.md](docs/methodology.md) | what the models mean, in full |
+| [internal/export/docs/about.md](internal/export/docs/about.md) | the dashboard's About tab: a plain-language summary that links to the methodology |
 | [docs/validation.md](docs/validation.md) | the evidence that the models match real cities |
 | [docs/widths.md](docs/widths.md) | how street widths are measured from imagery, and what that has been checked against |
 | [examples/](examples/README.md) | which example to start from; each config's header comment describes that config |
 | `--help` (`make gendocs`) | each command's flags and usage |
 
-Open each page with the big picture, and let the detail follow or live behind
-a link. History belongs in commit messages,
-release notes and `upgrading.md`, so write no "now", "no longer" or
-"previously" notes, and keep no tables of superseded results. Don't list what
-`ls`, `--help` or `make help` already shows. A list or table earns its place
-only when it holds facts found nowhere else. When a change alters behavior,
-update the page that owns it in the same commit.
+Style:
+
+- Open each page with the big picture. Detail follows, or lives behind a
+  link.
+- Write short declarative sentences. Prefer a list to a long paragraph.
+- Write no "now", "no longer" or "previously" notes, and keep no dated run
+  results or tables of superseded ones.
+- Don't list what `ls`, `--help`, `make help`, the migrations or a registry
+  file already shows. A list or table earns its place only when it holds
+  facts found nowhere else.
+- When a change alters behavior, update the page that owns it in the same
+  commit.
 
 ## Issue tracking
 
@@ -235,23 +237,21 @@ Keep a PR to one change, with its tests. Architectural choices are explained in
 Pushing a `v*` tag releases. The release workflow first smoke-tests a snapshot
 build (`--version`, `--help`, and `status` in `examples/livermore-ca`, then an
 `export` there that must reach the snapshot check, which proves the forecast
-WASM is embedded), so that
-example's path is release-blocking; `TestShippedExamplesLoad` (`integration/`)
-pins it and checks that every example still loads. GoReleaser then builds Linux and macOS
-binaries (amd64 and arm64) and a `.deb`, and publishes them to GitHub Releases.
-Its notes link to that release's section of
-[docs/upgrading.md](docs/upgrading.md). `make release-dry-run` checks the build
-locally, but not the changelog filters.
+WASM is embedded), so that example's path is release-blocking;
+`TestShippedExamplesLoad` (`integration/`) pins it and checks that every
+example still loads. GoReleaser then builds Linux and macOS binaries (amd64
+and arm64) and a `.deb`, and publishes them to GitHub Releases. `make
+release-dry-run` checks the build locally, but not the changelog filters.
 
-The showcase at <https://joncrussell.com/solvent-streets/> is one `pvmt export`
-of [`examples/all/`](examples/all/pvmt.toml), which `[[include]]`s every other
-example and stores no data of its own: an ingest or compute run from it fills
-each example's data (see
-[Config identity](docs/configuration.md#config-identity-config_id)). Ingest and
-compute can't run in CI: the database runs to several gigabytes, and the upstream pulls are
-slow and rate-limited. So the site is built from a developer machine. To
-publish, from the repo root (the `pvmt` steps run in a subshell inside
-`examples/all`, and the `make` targets run from the root):
+The showcase at <https://joncrussell.com/solvent-streets/> is one `pvmt
+export` of [`examples/all/`](examples/all/pvmt.toml), which `[[include]]`s
+most of the other examples and stores no data of its own: an ingest or compute
+run from it fills each included example's data (see [Config
+identity](docs/configuration.md#config-identity-config_id)). Ingest and
+compute can't run in CI: the database runs to several gigabytes, and the
+upstream pulls are slow and rate-limited. So the site is built from a
+developer machine. To publish, from the repo root (the `pvmt` steps run in a
+subshell inside `examples/all`, and the `make` targets run from the root):
 
 ```
 (cd examples/all && pvmt all ingest && pvmt all compute)   # every city; hours (one city: --city <slug>)
@@ -261,22 +261,17 @@ make site-report   # pvmt check-site: per-city size budgets and the asset audit
 make deploy        # force-push ./site/ to gh-pages
 ```
 
-Ingest does not fetch measured street widths. Where a city has a width file
-([widths](docs/widths.md#running-it)), store it with
-`pvmt --city <slug> widths import` after the ingest and before the
-compute; ingesting a city's roads again afterward can leave its readings
-matching no road, which the compute warns of.
+Ingest does not fetch measured street widths. Import them after the ingest
+and before the compute ([widths](docs/widths.md#running-it)).
 
-`make site` never creates snapshots: publishing is the deliberate
-`snapshots create`, and rolling back is `pvmt snapshots delete` of the newest
-snapshot (a snapshot covers every city), which a create inside `make site`
-would undo.
-A city with no snapshot makes `make site` refuse, naming it. So does
-incomplete data: before exporting, `make site` runs
-`pvmt status --all --incomplete --exit-status` over `examples/all`, which
-lists each layer that was never ingested or whose newest attempt failed,
-with the command that retries it. Run those, or publish anyway with
-`SITE_ALLOW_INCOMPLETE=1 make site`. Run `make site`
-and `make site-report` before tagging a release that changes export output, so
-a city over its size budget is caught first. GitHub Pages
-serves the new commit on its next sync.
+`make site` never creates snapshots: publishing is the deliberate `snapshots
+create`, and rolling back is `pvmt snapshots delete` of the newest snapshot (a
+snapshot covers every city), which a create inside `make site` would undo. A
+city with no snapshot makes `make site` refuse, naming it. So does incomplete
+data: before exporting, `make site` runs `pvmt status --all --incomplete
+--exit-status` over `examples/all`, which lists each layer that was never
+ingested or whose newest attempt failed, with the command that retries it. Run
+those, or publish anyway with `SITE_ALLOW_INCOMPLETE=1 make site`. Run `make
+site` and `make site-report` before tagging a release that changes export
+output, so a city over its size budget is caught first. GitHub Pages serves
+the new commit on its next sync.

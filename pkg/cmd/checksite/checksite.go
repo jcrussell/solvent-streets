@@ -82,67 +82,45 @@ func NewCmdCheckSite(f *cmdutil.Factory, runF func(context.Context, *Options) er
 
 	cmd := &cobra.Command{
 		Use:   "check-site [dir]",
-		Short: "Validate a built static-site tree for publish-readiness",
-		Long: `Validate a built static-site tree (the output of 'pvmt export' or 'make site')
-before publishing it. This is a read-only audit — it never touches the
-database, network, or config — that mechanizes the manual publish-readiness
-review.
-
-A current 'pvmt export' writes one tree rooted at the given directory, so the
-audit normally runs against that single export; a tree that nests one export
-per subdirectory is discovered and audited per subdirectory.
-
-The following checks run over the given directory (default "site"):
+		Short: "Check an exported site before publishing it",
+		Long: `Check a site 'pvmt export' wrote, before publishing it. It reads only the
+files under the given directory (default "site"): no database, network or
+config.
 
   - STRUCTURE: the site root has its shared assets (index.html, play.html,
     .nojekyll, pvmt.wasm, wasm_exec.js, app.js, game.js, selectors.js,
-    common.js); a multi-city
-    tree has cities.json and the compare.json rollup; and every city
-    carries the expected data files (boundary.geojson, hexgrid.geojson,
-    meta.json, forecast_seed.json, forecast.json, hex-cost-summary.json,
-    scenarios.json; hex-metrics.json is optional).
-  - REFERENCES: every local asset referenced by index.html (pvmt.wasm,
-    wasm_exec.js, local .css/.js) resolves on disk.
-  - WASM FRESHNESS: the site's pvmt.wasm and wasm_exec.js match the
-    copies embedded in this binary (a stale site fails).
-  - HYGIENE: no text file leaks a host path (/home/, /Users/), an author
-    email, or an api-key/password/secret token.
-  - CONSTRAINTS: no single file exceeds 100 MB, .nojekyll is present and
-    zero-byte, and the total tree size is reported (warned over 1 GB).
-  - SIZES: where the bytes live — a total per data file name (plus *.html,
-    *.wasm, *.js and other buckets), largest first. Each per-city data
-    file carries a budget, enforced against the WORST city rather than
-    the mean: a mean lets one bloated city hide behind a hundred small
-    ones, and adding cities would un-trip an existing breach. So a WARN
-    names a single city that is over, and adding cities cannot cause one
-    on its own. The mean and tree total ride along as context. Shared
-    root assets (*.wasm, *.js, index.html) are a fixed cost and carry no
-    budget. Also available as 'make site-report'.
-  - REASONABLENESS: every meta.json has a plausible paved_share (a value
-    between 0 and 0.01 signals the near-zero-area bug, unless the city
-    still paves 10 m² or more per resident, which is a rural city and only
-    warned), and every
-    forecast.json baseline (baseline, and city_baseline when present) has
-    monotonically falling PCI and non-decreasing deferred backlog year over
-    year. A city whose meta.json lists
-    missing_resources (a layer with no ingested data) or a partial layer in
-    failing_sources (a configured source whose last ingest failed) is warned,
-    except a layer every source answered empty for (empty_sources):
-    upstream maps none, so re-ingesting cannot help, and it passes.
-  - CONSISTENCY: on a nested multi-export tree, a city slug shared across
-    exports reports the same paved area in each. (A single-root export has
-    one entry per slug, so nothing to cross-check.)
+    common.js); a multi-city tree has cities.json and the compare.json
+    rollup; and every city has its data files (boundary.geojson,
+    hexgrid.geojson, meta.json, forecast_seed.json, forecast.json,
+    hex-cost-summary.json, scenarios.json; hex-metrics.json is optional).
+  - REFERENCES: every local asset index.html references is on disk.
+  - WASM FRESHNESS: the site's pvmt.wasm and wasm_exec.js are the copies
+    embedded in this binary.
+  - HYGIENE: no text file holds a host path (/home/, /Users/), an author
+    email, or an api-key, password or secret token.
+  - CONSTRAINTS: no file exceeds 100 MB, .nojekyll is present and empty,
+    and the total size is reported (warned over 1 GB).
+  - SIZES: a total per data file name, largest first. Each per-city data
+    file has a budget, held against the largest city's file, so a warning
+    names the city that is over and adding cities cannot hide it. Shared
+    root assets have no budget.
+  - REASONABLENESS: every meta.json has a plausible paved_share (a positive
+    one under 0.01 fails, unless the city paves 10 m² or more per
+    resident, which is a rural city and only warned), and every
+    forecast.json baseline has falling PCI and a backlog that never
+    shrinks. A city with a layer
+    never ingested, or one whose last ingest failed, is warned, unless
+    every source answered with none.
+  - CONSISTENCY: where a tree holds several exports, a city in more than
+    one has the same paved area in each.
   - COVERAGE: once at least 10 populated cities have a resource, a city
-    whose paved area per resident for it is under 10% of the resource's
-    site median is warned as a likely OpenStreetMap mapping gap (unmapped
-    parking lots or sidewalks), which undercounts its per-resident
-    figures. A layer that is missing, partial or zero is left to the
-    warnings above.
-  - DECAY: each city's map and forecast agree on its road decay rate (the
-    road-area-weighted hex "k" against the seed's city cohorts, within 5%).
-    A gap means the roads compute predates a decay-rate change: recompute.
+    whose paved area per resident for it is under 10% of the site median
+    is warned as a likely OpenStreetMap mapping gap.
+  - DECAY: each city's map and forecast agree on its road decay rate
+    within 5%. A gap means the roads were computed under another decay
+    rate: recompute.
   - VERSIONS: hexgrid.geojson, hex-metrics.json and compare.json carry the
-    format version ("v") this binary's page reads; another fails: re-export.
+    format version this binary's page reads; another fails: re-export.
 
 Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
 		Example: `  # Validate the default ./site tree
@@ -155,7 +133,8 @@ Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
   pvmt check-site --strict
 
   # Only the warnings and failures, as JSON
-  pvmt check-site --json check,status,message --jq '.[] | select(.status != "pass")'`,
+  pvmt check-site --json check,status,message \
+      --jq '.[] | select(.status != "pass")'`,
 		Args: cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
 			if len(args) > 0 {

@@ -6,8 +6,7 @@
 // metrics, the page config's hex_metrics, `?metric=` and `pvmt snapshots
 // diff`.
 //
-// Registration enforces the JSON naming rule (docs/architecture.md, "JSON
-// conventions"), so a key cannot carry a unit the convention leaves out:
+// Registration enforces the JSON naming rule (docs/json.md), so a key cannot carry a unit the convention leaves out:
 //
 //   - keys are lowercase snake_case;
 //   - a key carries no unit suffix (areas are m², money dollars), except a

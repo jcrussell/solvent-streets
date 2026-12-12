@@ -36,7 +36,7 @@ func NewCmdPrune(f *cmdutil.Factory, runF func(context.Context, *PruneOptions) e
 	cmd := &cobra.Command{
 		Use:   "prune",
 		Args:  cobra.NoArgs,
-		Short: "Retain the N most recent snapshots",
+		Short: "Delete all but the N most recent snapshots",
 		Long: `Delete every snapshot beyond the N most recent, then every run neither a
 remaining snapshot nor a latest compute references, with the rows those
 runs wrote. The newest snapshot, the one export and serve publish, is
@@ -72,7 +72,7 @@ configured city.
 	}
 
 	cmd.Flags().IntVar(&opts.Keep, "keep", 0, "Number of most recent snapshots to retain (required)")
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Report what would be deleted without deleting or prompting")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunDeleteUsage)
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	_ = cmd.MarkFlagRequired("keep")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, deletedFields.Names())

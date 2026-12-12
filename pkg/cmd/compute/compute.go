@@ -92,17 +92,27 @@ func Short(noun string) string {
 
 // Long is the --help description of the coverage compute subcommand of the
 // command group named group, whose features are noun.
-func Long(group, noun string) string {
-	return cmdutil.Reflow(fmt.Sprintf(`Turn the stored %s of every configured city, or the one --city
-names, into paved surface (lines buffered to an estimated width, areas as
-mapped), clip it to the city boundary, and measure its area in each hex of
-the city's grid. Totals are kept for every jurisdiction and for the
-city-maintained subset. The result updates this resource's part of the
-city's latest compute, under the current config hash; run
-'pvmt snapshots create <name>' to publish it.
+func Long(group, noun string, rt resource.Source) string {
+	surface, also := "areas as mapped", ""
+	switch rt.Type() {
+	case resource.TypeRoads:
+		surface = "each road buffered to its measured width, or to one filled from measured roads or implied by its tags: " +
+			cmdutil.HelpTopic("methodology", "road-widths")
+	case resource.TypeSidewalks:
+		surface = "each line buffered to the width its tags imply"
+	case resource.TypeParking:
+		also = " Parking also stores an estimate of spaces."
+	case resource.TypeCombined:
+	}
+	return fmt.Sprintf(`Turn the stored %s of every configured city, or the one --city
+names, into paved surface (%s), clip it to the city boundary, and measure
+its area in each hex of the city's grid.%s Totals are kept for every
+jurisdiction and for the city-maintained subset. The result updates this
+resource's part of the city's latest compute, under the current config
+hash; run 'pvmt snapshots create <name>' to publish it.
 
 Needs a prior 'pvmt %s ingest'. Rerun after re-ingesting or after changing a
-setting that affects results.`, noun, group), cmdutil.HelpWidth)
+setting that affects results.`, noun, surface, also, group)
 }
 
 // Example is the --help example text for the coverage compute subcommand of
@@ -132,7 +142,7 @@ func NewCmdCompute(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 		Use:     "compute",
 		Args:    cobra.NoArgs,
 		Short:   Short(string(t)),
-		Long:    Long(string(t), string(t)),
+		Long:    Long(string(t), string(t), rt),
 		Example: Example(string(t), string(t)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if runF != nil {

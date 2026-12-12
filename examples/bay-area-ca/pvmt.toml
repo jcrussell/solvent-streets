@@ -10,18 +10,17 @@
 #
 # Techniques demonstrated:
 #   - Every city takes its roads from Overpass. The 14 Alameda County
-#     cities keep the county-wide ArcGIS street centerlines feed as a
-#     commented-out arcgis_url: a city that sets both is still measured on
-#     its OSM roads alone (docs/configuration.md, "One road source per
-#     city"). Other counties have no equivalent
-#     verified public service.
+#     cities show the county's ArcGIS street centerlines, the alternative
+#     road source, commented out: a city that sets both is still measured
+#     on its OSM roads alone (docs/configuration.md, "One road source per
+#     city").
 #   - Berkeley uses hex_edge_m = 75 (finer grid for a compact city).
 #   - San Jose uses hex_edge_m = 150 (sprawls to ~466 km²).
+#   - boundary_relation_id for Redwood City (see its entry).
+#   - A cited PCI for every city, and a cited budget where one was found
+#     (#@cite comments).
 #
-# Heads up: 98 Nominatim + 98 Overpass pulls — expect hours
-# for `pvmt all ingest`. The committed file ships the config only; run
-# `pvmt all ingest`, `pvmt all compute` and `pvmt snapshots create <name>`
-# before exporting.
+# Ingest fetches 98 cities from Nominatim and Overpass, which takes hours.
 
 config_id = "bay-area-ca"
 

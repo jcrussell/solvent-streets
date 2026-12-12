@@ -58,8 +58,8 @@ by, and whether the column is inside the marked curb.
 Without --folds, one forest is fitted and written to --out, with the
 confidence floor --conf-floor names.
 
-With --folds, --out is a directory. The file is a CSV with columns set,
-fold and floor. For each fold a forest is fitted without that fold's sets
+With --folds, --out is a directory, and --folds names a CSV with columns
+set, fold and floor. For each fold a forest is fitted without that fold's sets
 and reads their marked crops, so every set is read by a forest that never
 saw it; the report holds those readings against the marks. The confidence
 floor is the confidence the least sure fifth of the readings fall below,
@@ -74,7 +74,8 @@ again, so a stopped fit goes on where it stopped.
 The same labels, grids and flags give the same forest, byte for byte.`,
 		Example: `  pvmt widths fit --labels labels.csv --out fit --folds folds.csv \
       --set berkeley=grids/berkeley --set truth-austin-tx=grids/austin-tx \
-      --polygons truth-austin-tx=truth/truth-austin-tx.csv,runs/r1/work/austin-tx/along.csv \
+      --polygons \
+      truth-austin-tx=truth/austin-tx.csv,runs/r1/work/austin-tx/along.csv \
       --cap truth-austin-tx=600 --weight truth-austin-tx=2
   pvmt widths measure --model fit/forest.json --run trial`,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -32,15 +32,9 @@
 #
 # Forecasts ride the package defaults on purpose: these towns share no
 # climate or size story, and the variation is the point. Springfield, IL is
-# also in state-capitals-us; it rides the same 100 m default grid in both,
-# and a standalone ingest of each config fetches it once per config.
+# also in state-capitals-us, on the same 100 m default grid.
 #
-# To run:
-#   cd examples/springfields-us
-#   pvmt all ingest      # 21 Nominatim + Overpass pulls, mostly small towns
-#   pvmt all compute
-#   pvmt snapshots create <name>
-#   pvmt serve
+# Ingest fetches 21 cities, mostly small towns, from Nominatim and Overpass.
 
 config_id = "springfields-us"
 

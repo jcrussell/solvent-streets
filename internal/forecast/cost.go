@@ -8,10 +8,8 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
-// Default cost tiers ($/sq m) based on PCI ranges.
-// Updated to 2024 median urban municipal bid prices. Previous FHWA guidance
-// midpoints ($4.20/$13.78/$35.84) were 3-5x below current urban costs for
-// rehab and reconstruction. Preventive costs remain close to the FHWA range.
+// CostTier is one PCI band's treatment cost ($/sq m). The defaults are
+// bare-construction contractor bid prices (docs/validation.md §3).
 type CostTier struct {
 	MinPCI     float64 `json:"min_pci"` // inclusive
 	MaxPCI     float64 `json:"max_pci"` // exclusive; last tier uses 101 as sentinel so PCI=100 matches via pci < 101

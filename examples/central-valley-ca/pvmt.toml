@@ -1,9 +1,9 @@
-# Central Valley, CA — Highway 99 corridor, Overpass-only
+# Central Valley, CA — Highway 99 corridor
 #
 # A regional analysis across six Central Valley jurisdictions strung along
 # the Highway 99 corridor, from Bakersfield in the south to Stockton in the
 # north. Heavy agricultural truck traffic drives faster-than-average surface
-# wear. The Compare tab ranks these neighbors against one another.
+# wear.
 #
 # Note: these cities span a wide range of longitude, so they fall in
 # different UTM zones (roughly zone 10 for Stockton/Modesto, zone 11 for
@@ -14,10 +14,8 @@
 #   - Traffic-tuned decay_rate (0.035) for heavy truck loading.
 #   - Per-city hex_edge_m overrides for the two largest cities.
 #
-# Minimal config: every city runs on the top-level [forecast] defaults (no
-# per-city PCI/budget). Values below are illustrative regional tuning, not
-# cited measurements. Overpass-only. Expect ~6 Nominatim + Overpass pulls
-# for `pvmt all ingest`.
+# No city's PCI or budget is cited: the [forecast] values are illustrative
+# regional tuning. Ingest fetches 6 cities from Nominatim and Overpass.
 
 config_id = "central-valley-ca"
 

@@ -19,12 +19,10 @@ func NewCmdVersion(f *cmdutil.Factory, runF func(context.Context, *Options) erro
 	opts := &Options{IO: f.IOStreams}
 
 	return &cobra.Command{
-		Use:   "version",
-		Args:  cobra.NoArgs,
-		Short: "Show pvmt version information",
-		Long:  "Display version, commit, build date, Go version, and os/arch.",
-		Example: `  # Print build metadata (version, commit, date, go version, os/arch)
-  pvmt version`,
+		Use:     "version",
+		Args:    cobra.NoArgs,
+		Short:   "Print version and build information",
+		Example: `  pvmt version`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if runF != nil {
 				return runF(cmd.Context(), opts)

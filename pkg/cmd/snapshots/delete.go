@@ -97,7 +97,7 @@ snapshot, so deleting that one rolls every city back to the one before.
 		},
 	}
 
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Report what would be deleted without deleting or prompting")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunDeleteUsage)
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, deletedFields.Names())
 

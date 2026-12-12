@@ -23,6 +23,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/goldentest"
 	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/helptopic"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 
@@ -268,6 +269,10 @@ func TestCommandGroups_AllSubcommandsGrouped(t *testing.T) {
 	// behavior, not a regression.
 	exempt := map[string]bool{"help": true, "completion": true}
 	for _, sub := range cmd.Commands() {
+		// Help topics list under "Additional help topics", ungrouped.
+		if helptopic.Is(sub) {
+			continue
+		}
 		if exempt[sub.Name()] {
 			if sub.GroupID != "" {
 				t.Errorf("%q: expected no GroupID (cobra-owned), got %q", sub.Name(), sub.GroupID)
@@ -635,8 +640,7 @@ func TestJSONFields_SnakeCase(t *testing.T) {
 }
 
 // TestJSONTagsSnakeCase parses every non-test Go file pvmt owns and checks
-// each struct field's json tag name follows the JSON conventions in
-// docs/architecture.md: snake_case, and no pct_ keys (proportions are 0..1
+// each struct field's json tag name follows docs/json.md: snake_case, and no pct_ keys (proportions are 0..1
 // *_share fractions). Upstream formats (internal/ingest) and the on-disk HTTP
 // cache (internal/cache) keep their own names.
 func TestJSONTagsSnakeCase(t *testing.T) {

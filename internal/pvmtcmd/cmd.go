@@ -12,6 +12,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/factory"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/helptopic"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/root"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 )
@@ -48,6 +49,9 @@ func run(ctx context.Context, f *cmdutil.Factory, args []string) int {
 	rootCmd := root.NewCmdRoot(f)
 	root.RefuseUnknownShells(rootCmd)
 	rootCmd.SetArgs(args)
+	if err := helptopic.CheckArgs(rootCmd, args); err != nil {
+		return exitCode(err, f.IOStreams.ErrOut)
+	}
 	if err := rootCmd.ExecuteContext(ctx); err != nil {
 		return exitCode(err, f.IOStreams.ErrOut)
 	}

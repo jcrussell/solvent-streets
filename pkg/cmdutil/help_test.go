@@ -15,6 +15,9 @@ func TestReflow(t *testing.T) {
 	if got := Reflow("run 'pvmt snapshots create <name>' next", 20); got != "run\n'pvmt snapshots create <name>'\nnext" {
 		t.Errorf("Reflow split a quoted command:\n%s", got)
 	}
+	if got := Reflow("as it was ('pvmt gc --yes') then", 16); got != "as it was\n('pvmt gc --yes')\nthen" {
+		t.Errorf("Reflow split a quoted command in brackets:\n%s", got)
+	}
 	for line := range strings.SplitSeq(Reflow(strings.Repeat("word ", 40), HelpWidth), "\n") {
 		if len(line) > HelpWidth {
 			t.Errorf("line %q is longer than %d", line, HelpWidth)

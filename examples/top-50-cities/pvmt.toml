@@ -21,17 +21,13 @@
 # that is the consolidated Louisville Metro, not the pre-merger city; its
 # entry gives the areas to compare against.
 #
-# To run:
-#   cd examples/top-50-cities
-#   pvmt all ingest      # 50 Nominatim + 50 Overpass pulls; takes hours
-#   pvmt all compute
-#   pvmt snapshots create <name>
-#   pvmt serve           # or `make site` from the repo root to publish
+# Ingest fetches 50 cities from Nominatim and Overpass, which takes hours.
 
-# Database scoping key, set explicitly so this dataset keeps its rows if the
-# file is moved or renamed (see docs/configuration.md, "Config identity").
+# docs/configuration.md, "Config identity".
 config_id = "city-nerd"
 
+# The largest jurisdictions override this with 250-300 m hexes in their own
+# entries, to keep compute time and database size manageable.
 [grid]
 hex_edge_m = 150
 
@@ -50,7 +46,7 @@ coordinate_decimals = 4
 boundary_simplify_m = 25
 
 # Top 50 US cities by population, generated from Census SUB-IP-EST2025-ANNRNK.
-# Sorted by 2025 population (descending). Numbers in trailing comment are 2025 pop.
+# Sorted by 2025 population (descending). Each entry's comment gives its 2025 population.
 
 #  1.
 [[cities]]

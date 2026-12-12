@@ -93,7 +93,7 @@ var statusRowFields = cmdutil.Fields[statusRow]{
 // Short is the one-line help of the status subcommand of a command group
 // whose features are noun.
 func Short(noun string) string {
-	return "Show ingest and compute status for " + noun
+	return "Show ingest and compute progress for " + noun
 }
 
 // paved reports whether rt is a pavement resource, the only kind with an
@@ -108,14 +108,14 @@ func paved(rt resource.Source) bool {
 func Long(noun string, rt resource.Source) string {
 	area := ""
 	if paved(rt) {
-		area = ", and paved area in the active unit system"
+		area = ", its paved area in the active unit system"
 	}
-	return cmdutil.Reflow(fmt.Sprintf(`Report ingest and compute progress for %s in every configured city,
+	return fmt.Sprintf(`Report ingest and compute progress for %s in every configured city,
 or the one --city names, one row per city: ingested feature count
 (everything the bounding-box fetch returned, before the boundary clip),
-last-ingest and last-compute timestamps%s, from the city's latest compute,
-and the state of its part: current, stale (an input it read was ingested
-again since) or not computed.`, noun, area), cmdutil.HelpWidth)
+when it was last ingested and last computed%s, and the state of its part of
+the city's latest compute: current, stale (an input it read has changed
+since) or not computed.`, noun, area)
 }
 
 // Example is the --help example text for the status subcommand of the
@@ -162,21 +162,22 @@ func NewCmdStatus(f *cmdutil.Factory, rt resource.Source, runF func(context.Cont
 	}
 
 	use := "status"
-	short := "Show overall status"
-	long := `Report ingest and compute progress across every resource type for
-every configured city, or the one --city names, from each city's latest
-compute: ingested feature counts (everything the bounding-box fetch
-returned, before the boundary clip), last-ingest and last-compute
-timestamps, paved area totals in the active unit system, and each part's
-state: current, stale (an input it read was ingested again since) or not
-computed. Each city's table is followed by the combined pass, service
-coverage and census population, then how many parts of the latest compute
-are not yet snapshotted. On a TTY each city ends with a city-area summary
+	short := "Show ingest and compute progress for every resource"
+	long := `Report ingest and compute progress across every resource type for every
+configured city, or the one --city names, from each city's latest compute:
+ingested feature counts (everything the bounding-box fetch returned, before
+the boundary clip), last-ingest and last-compute timestamps, paved area
+totals in the active unit system, and each part's state: current, stale (an
+input it read has changed since: features or a boundary ingested with
+different data, or measured widths imported or deleted) or not computed.
+Each city's table is followed by the combined pass, service coverage and
+census population, then how many parts of the latest compute are not yet
+snapshotted. On a TTY each city ends with a city-area summary
 (paved-vs-total %, footnoted when the combined total is stale or missing)
 and its five most recent snapshots with their config hash, marking the
 published (newest) one and those created under the current settings. When
 nothing is computed under the current settings, a hint says why and how to
-recompute. --json emits one row per city and resource.`
+recompute.`
 	example := `  # Show feature and result counts across every resource and city
   pvmt status
 

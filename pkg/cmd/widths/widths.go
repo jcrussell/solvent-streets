@@ -27,7 +27,8 @@ func NewCmdWidths(f *cmdutil.Factory) *cobra.Command {
 		Short: "Measure street widths from aerial imagery and store them",
 		Long: `Measure the curb-to-curb width of a city's streets from aerial imagery and
 store the widths, so that 'pvmt roads compute' buffers each road to its
-measured width (docs/widths.md).
+measured width:
+` + cmdutil.HelpTopic("street-widths", "") + `
 
 A run measures cities one at a time and can be stopped and started again: a
 city that is done is skipped, and the imagery fetched is kept in one cache

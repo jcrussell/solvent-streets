@@ -28,16 +28,15 @@ func NewCmdServices(f *cmdutil.Factory) *cobra.Command {
 	cmd := resourcecmd.New(f, fac, resourcecmd.Spec{
 		Use:   "services",
 		Noun:  "service facilities",
-		Short: "Manage service facilities and response-time coverage",
+		Short: "Ingest service facilities and compute response coverage",
 		Long: `Ingest the facilities of a public service (fire stations, from
 OpenStreetMap), compute how long that service takes to reach each hex over
 the road network, and view status. The coverage lands as a per-hex metric
 (fire_response_s) that the dashboard offers under "Color by".
 
-Only the fire service is registered today: NFPA 1710 turnout (80 s) plus
-travel at posted or class-default road speeds. [[services]] in pvmt.toml
-overrides turnout_s / travel_threshold_s; [[cities.facilities]] adds
-hand-placed stations where OpenStreetMap coverage is poor.`,
+fire is the one registered service. [[services]] in pvmt.toml overrides its
+turnout and threshold, and [[cities.facilities]] adds hand-placed stations:
+` + cmdutil.HelpTopic("configuration", "services") + ``,
 		Example: `  # Pull fire stations from OpenStreetMap for every configured city
   pvmt services ingest
 

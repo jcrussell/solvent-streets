@@ -1,14 +1,12 @@
-# Los Angeles County, CA — 87 of the 88 incorporated cities, Overpass-only
+# Los Angeles County, CA — 87 of the 88 incorporated cities
 #
 # A county-wide analysis across every incorporated city in Los Angeles
 # County, from the City of LA (one of the largest municipal footprints in
 # the country) down to tiny enclaves like Vernon, Bradbury, and Rolling
-# Hills. This is the SoCal analogue to the bay-area-ca example: a big
-# multi-city config whose Compare tab ranks dozens of neighboring
-# jurisdictions against one another.
+# Hills.
 #
 # The county has 88 incorporated cities; 87 are listed here. Compton is
-# omitted because OpenStreetMap currently has no boundary polygon for it
+# omitted because OpenStreetMap has no boundary polygon for it
 # (see the note where it would otherwise appear, below).
 #
 # Techniques demonstrated:
@@ -16,17 +14,16 @@
 #   - Per-city hex_edge_m overrides sized to each jurisdiction: LA proper at
 #     300 m, the Antelope Valley cities (Palmdale, Lancaster) at 250 m, and
 #     the other large cities at 150-200 m; the many compact cities stay on
-#     the 125 m default.
+#     the file's 125 m.
 #   - boundary_relation_id for cities Nominatim mis-types as a suburb or
 #     returns only as a place node (Industry, La Habra Heights, the Palos
 #     Verdes/Rolling Hills enclaves, Rosemead) — the admin boundary is
 #     pinned to a specific OSM relation instead.
 #
-# Mostly a minimal config: most cities run on the top-level [forecast]
-# defaults (no per-city PCI/budget). A handful (Los Angeles, Long Beach,
-# Pasadena, Glendale, Burbank) keep cited PCI/budget values from earlier
-# revisions — see their #@cite comments. Overpass-only. Expect ~87
-# Nominatim + Overpass pulls for `pvmt all ingest`.
+# Most cities run on the top-level [forecast] values, with no PCI or budget
+# of their own. Los Angeles, Long Beach, Pasadena, Glendale and Burbank cite
+# theirs (see their #@cite comments). Ingest fetches 87 cities from
+# Nominatim and Overpass.
 
 config_id = "los-angeles-ca"
 
@@ -142,9 +139,8 @@ overpass = true
 
 # Compton is omitted: OpenStreetMap has no administrative boundary polygon
 # for it (it exists only as a place=city node), so neither the Nominatim
-# search nor a boundary_relation_id lookup can supply a footprint. Re-add it
-# here with a boundary_relation_id if OSM gains a boundary=administrative
-# relation for Compton, CA.
+# search nor a boundary_relation_id lookup can supply a footprint. It needs a
+# boundary=administrative relation in OSM.
 
 [[cities]]
 name = "Covina, CA"

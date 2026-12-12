@@ -13,9 +13,9 @@
 # Denver keeps the pin its other two configs carry.
 #
 # Grid: 100 m, with 400 m for Juneau. A city shared with an earlier example
-# (marked "= <example>") carries that example's hex_edge_m exactly, because
-# examples/all merges the earlier one first and a different value would be
-# a new merge warning. Boston and Denver match on the 100 m default.
+# (marked "= <example>") carries that example's hex_edge_m, so examples/all
+# merges the two without a warning. Boston and Denver match on the 100 m
+# default.
 #
 # Caveats:
 #   - Consolidated city-counties (Nashville-Davidson, Indianapolis, the
@@ -24,22 +24,14 @@
 #   - Honolulu has no incorporated city below the City and County of
 #     Honolulu. Its lookup resolves to urban Honolulu's place polygon:
 #     the Urban Honolulu CDP plus East Honolulu, not all of Oahu.
-#   - A standalone ingest fetches again the capitals that other examples
-#     already hold (Sacramento, Denver, Boston and the top-50 capitals)
-#     under this config_id, the same accepted trade as the bay-area-ca /
-#     top-50-cities overlap.
+#   - Other examples hold Sacramento, Denver, Boston and the top-50
+#     capitals too.
 #   - Forecasts ride the package defaults: no per-capital PCI or budget is
 #     cited.
 #
-# To run:
-#   cd examples/state-capitals-us
-#   pvmt all ingest      # 50 Nominatim + 50 Overpass pulls; takes hours
-#   pvmt all compute
-#   pvmt snapshots create <name>
-#   pvmt serve
+# Ingest fetches 50 cities from Nominatim and Overpass, which takes hours.
 
-# Database scoping key, set explicitly so this dataset keeps its rows if the
-# file is moved or renamed (see docs/configuration.md, "Config identity").
+# docs/configuration.md, "Config identity".
 config_id = "state-capitals-us"
 
 [grid]

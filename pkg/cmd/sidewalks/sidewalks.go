@@ -12,8 +12,7 @@ func NewCmdSidewalks(f *cmdutil.Factory) *cobra.Command {
 	return resourcecmd.New(f, &resource.Sidewalk{}, resourcecmd.Spec{
 		Use:   "sidewalks",
 		Noun:  "sidewalks",
-		Short: "Manage sidewalk data",
-		Long:  "Ingest, compute, and view status for sidewalk features.",
+		Short: "Ingest, compute and report on sidewalks",
 		Example: `  # Pull OSM sidewalk linestrings
   pvmt sidewalks ingest --source overpass
 

@@ -65,8 +65,7 @@ func (r importRow) ExportData(fields []string) map[string]any {
 	return importFields.Export(r, fields)
 }
 
-// importFields: a value that does not apply is left out (docs/architecture.md,
-// JSON conventions).
+// importFields: a value that does not apply is left out (docs/json.md).
 var importFields = cmdutil.Fields[importRow]{
 	cmdutil.Always("city", func(r importRow) any { return r.City }),
 	cmdutil.Always("run", func(r importRow) any { return r.Run }),
@@ -125,7 +124,7 @@ was stored make the city's computes stale: run 'pvmt all compute' after.`,
 		},
 	}
 	opts.add(cmd, f)
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Check the widths and report what would be stored without storing it")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunStoreUsage)
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, importFields.Names())
 	return cmd
 }

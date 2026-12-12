@@ -1,19 +1,16 @@
-# Sacramento area, CA — fast-growing capital region, Overpass-only
+# Sacramento area, CA — fast-growing capital region
 #
 # A regional analysis across eight Sacramento-area jurisdictions, spanning
 # the City of Sacramento and its rapidly expanding suburbs (Elk Grove,
-# Roseville, Folsom). The Compare tab ranks these neighbors against one
-# another.
+# Roseville, Folsom).
 #
 # Techniques demonstrated:
 #   - growth_rate (0.01) models the region's expanding road network in the
 #     forecast horizon.
 #   - Per-city hex_edge_m overrides for the two largest cities.
 #
-# Minimal config: every city runs on the top-level [forecast] defaults (no
-# per-city PCI/budget). Values below are illustrative regional tuning, not
-# cited measurements. Overpass-only. Expect ~8 Nominatim + Overpass pulls
-# for `pvmt all ingest`.
+# No city's PCI or budget is cited: the [forecast] values are illustrative
+# regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "sacramento-ca"
 

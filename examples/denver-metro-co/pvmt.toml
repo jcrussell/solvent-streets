@@ -10,7 +10,7 @@
 #   - boundary_relation_id for Denver, whose admin boundary Nominatim
 #     returns only as a place=city node (see the [[cities]] note below).
 #
-# Overpass-only. Expect ~8 Nominatim + Overpass pulls for `pvmt all ingest`.
+# Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "denver-metro-co"
 

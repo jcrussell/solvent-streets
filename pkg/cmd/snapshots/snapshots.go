@@ -16,14 +16,13 @@ import (
 func NewCmdSnapshots(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "snapshots",
-		Short: "Create and manage snapshots",
-		Long: `Create, list, show, delete, prune and compare snapshots. A snapshot is a
-named, immutable tag over every configured city, like a git tag: each
-city's complete computed state, one run per part, frozen with the hex edge
-and boundary it was computed on. create freezes every city's latest compute
-at once, after checking that every part was computed from the inputs stored
-now, or freezes nothing. Export and serve publish the newest snapshot;
---snapshot publishes another.`,
+		Short: "Create, list, compare and delete snapshots",
+		Long: `A snapshot is a named, immutable tag over every configured city, like a
+git tag: each city's computed results, frozen with the hex edge and
+boundary they were computed on. Export and serve publish the newest
+snapshot; --snapshot publishes another.
+
+` + cmdutil.HelpTopic("configuration", "snapshots") + ``,
 		Example: `  # Snapshot every configured city's latest compute
   pvmt snapshots create 2026-11
 

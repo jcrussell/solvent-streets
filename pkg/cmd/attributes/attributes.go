@@ -20,16 +20,17 @@ func NewCmdAttributes(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "attributes",
 		Short: "Load, list and delete measured values of single features",
-		Long: `Manage the values pvmt stores about single features that no ingest
-fetches. The first is width, a road's measured curb-to-curb width: where a
-city has widths, 'pvmt roads compute' buffers each road to its measured width
-and fills the roads without one from their measured namesakes and neighbors
-(docs/architecture.md, "Measured widths").
+		Long: `Manage the values pvmt stores about single features that no ingest fetches.
+The first is width, a road's measured curb-to-curb width: where a city has
+widths, 'pvmt roads compute' buffers each road to its measured width and
+fills the roads without one from their measured namesakes and neighbors:
+` + cmdutil.HelpTopic("methodology", "road-widths") + `
 
 Values are loaded from a CSV keyed by feature id (the id 'pvmt roads ingest'
 stored, such as osm:way:6386376), one attribute and one city at a time, and
 stay stored when the city is ingested again. Importing, changing or deleting
-an attribute a compute reads makes that compute stale; 'pvmt status' says so.`,
+an attribute a compute reads makes that compute stale; 'pvmt status' says
+so.`,
 		Example: `  # Load a city's measured road widths
   pvmt --city berkeley-ca attributes import width widths.csv \
       --source "hand survey of 2024" --observed 2024-05-15

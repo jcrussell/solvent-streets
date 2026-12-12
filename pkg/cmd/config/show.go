@@ -30,12 +30,8 @@ func NewCmdShow(f *cmdutil.Factory, runF func(context.Context, *Options) error) 
 		Use:   "show",
 		Args:  cobra.NoArgs,
 		Short: "Print the resolved configuration",
-		Long: `Print the resolved pvmt configuration.
-
-Without flags, emits TOML ready to paste back into pvmt.toml.
-With --sources, emits 'key = value (source)' lines so you can answer
-"why is this value X?". With --json, emits a JSON array (follows the
-standard --json <fields> pattern with --jq and --template).`,
+		Long: `Print the configuration as resolved from flags, environment, pvmt.toml
+and defaults, as TOML ready to paste back into pvmt.toml.`,
 		Example: `  # TOML view, ready to paste back into pvmt.toml
   pvmt config show
 

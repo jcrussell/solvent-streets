@@ -64,7 +64,7 @@ func NewCmdReview(f *cmdutil.Factory, runF func(context.Context, *ReviewOptions)
 	cmd := &cobra.Command{
 		Use:   "review",
 		Args:  cobra.NoArgs,
-		Short: "Draw streets of a run with the curbs the reader found, and record what you decide of them",
+		Short: "Review a run's streets against the curbs the reader found",
 		Long: `Write a page of the streets named in --streets: for each, up to 8 of its
 measuring points spread along it, each point's aerial crop with the ruler
 across the street and the two curbs the reader found, and what the reader
@@ -90,7 +90,8 @@ points would not be the ones the run read.`,
   pvmt widths review --record extremes.csv
 
   # or one street at a time
-  pvmt widths review --blank vallejo-ca=osm:way:8719748 --keep vallejo-ca=osm:way:8723292`,
+  pvmt widths review --blank vallejo-ca=osm:way:8719748 \
+      --keep vallejo-ca=osm:way:8723292`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := opts.Validate(); err != nil {
 				return err

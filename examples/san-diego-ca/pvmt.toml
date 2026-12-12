@@ -1,19 +1,16 @@
-# San Diego area, CA — coastal SoCal metro, Overpass-only
+# San Diego area, CA — coastal SoCal metro
 #
 # A regional analysis across ten San Diego County jurisdictions, from the
 # City of San Diego (one of the largest municipal footprints in the state)
-# down to compact inner-ring cities like La Mesa and National City. The
-# Compare tab ranks these neighbors against one another.
+# down to compact inner-ring cities like La Mesa and National City.
 #
 # Techniques demonstrated:
 #   - Per-city hex_edge_m overrides for size: San Diego at 300 m, Chula Vista
-#     at 150 m, everyone else on the 125 m default.
+#     at 150 m, everyone else on the file's 125 m.
 #   - A modest growth_rate (0.005) for steady coastal build-out.
 #
-# Minimal config: every city runs on the top-level [forecast] defaults (no
-# per-city PCI/budget). Values below are illustrative regional tuning, not
-# cited measurements. Overpass-only. Expect ~10 Nominatim + Overpass pulls
-# for `pvmt all ingest`.
+# No city's PCI or budget is cited: the [forecast] values are illustrative
+# regional tuning. Ingest fetches 10 cities from Nominatim and Overpass.
 
 config_id = "san-diego-ca"
 

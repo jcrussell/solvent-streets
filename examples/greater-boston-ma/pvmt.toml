@@ -12,7 +12,7 @@
 #   - Per-city hex_edge_m overrides (60 m for compact Cambridge/Somerville),
 #     each with a min_hex_area scaled to match.
 #
-# Overpass-only. Expect ~8 Nominatim + Overpass pulls for `pvmt all ingest`.
+# Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "greater-boston-ma"
 

@@ -1,9 +1,9 @@
-# Inland Empire, CA — hot, dry, fast-growing SoCal interior, Overpass-only
+# Inland Empire, CA — hot, dry, fast-growing SoCal interior
 #
 # A regional analysis across eight Inland Empire jurisdictions in Riverside
 # and San Bernardino counties. The region's intense summer heat and UV load
 # accelerate pavement aging, while rapid population growth keeps expanding
-# the road network. The Compare tab ranks these neighbors against one another.
+# the road network.
 #
 # Techniques demonstrated:
 #   - Climate-tuned decay_rate (0.035) for high heat / UV exposure.
@@ -12,10 +12,8 @@
 #   - min_hex_area scaled with hex area at both scopes: [grid] for the
 #     125 m grid, per city for the two larger edges.
 #
-# Minimal config: every city runs on the top-level [forecast] defaults (no
-# per-city PCI/budget). Values below are illustrative regional tuning, not
-# cited measurements. Overpass-only. Expect ~8 Nominatim + Overpass pulls
-# for `pvmt all ingest`.
+# No city's PCI or budget is cited: the [forecast] values are illustrative
+# regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "inland-empire-ca"
 

@@ -64,7 +64,10 @@ func NewCmdCities(f *cmdutil.Factory, runF func(context.Context, *Options) error
 		Use:   "cities",
 		Args:  cobra.NoArgs,
 		Short: "List cities in the database",
-		Long:  "List all cities stored in the shared pvmt database with per-resource ingested feature counts\n(everything the bounding-box fetch returned, before the boundary clip).\nWith no cities stored it exits 3 and names 'pvmt all ingest'; with --json it writes [] and exits 0.",
+		Long: `List every city stored in the shared pvmt database, with
+its ingested feature count per resource (everything the bounding-box fetch
+returned, before the boundary clip). With no cities stored it exits 3 and
+names 'pvmt all ingest'; with --json it writes [] and exits 0.`,
 		Example: `  # Table of cities with per-resource feature counts
   pvmt cities
 

@@ -47,13 +47,15 @@ func NewCmdExport(f *cmdutil.Factory, runF func(context.Context, *Options) error
 	cmd := &cobra.Command{
 		Use:   "export",
 		Args:  cobra.NoArgs,
-		Short: "Export a static HTML site with map and stats",
-		Long: `Generate a self-contained HTML site with MapLibre dashboard, hex heatmap, and
-summary stats from each city's newest snapshot (pvmt snapshots create <name>), as it
-was created, or from the snapshot --snapshot names. A city with no snapshot,
+		Short: "Write the dashboard as a static site",
+		Long: `Write the dashboard as static files, from each city's newest snapshot
+('pvmt snapshots create <name>') as it was created, or from the snapshot
+--snapshot names. A city with no snapshot,
 or one the named snapshot does not cover, refuses the whole export before
-anything is written (and before --clean); one created under other settings is
-exported with a warning. Deploy to GitHub Pages or any static host.
+anything is written (and before --clean); one created under other settings
+is exported with a warning. With several cities configured, one with neither
+a snapshot nor a boundary stored (never ingested) is left out instead. The
+files serve from any static host.
 
 --output must be missing or empty unless --clean is passed. Every export
 lists the files it wrote in the site's .pvmt-export manifest, and --clean
@@ -65,7 +67,7 @@ containing one of them.`,
 		Example: `  # Export the static site to ./site
   pvmt export
 
-  # Pick an output directory and overwrite an existing one
+  # Another output directory, removing a previous export's files first
   pvmt export --output build --clean
 
   # Reproduce the site of one snapshot
@@ -87,8 +89,8 @@ containing one of them.`,
 	cmd.Flags().StringVarP(&opts.OutputDir, "output", "o", "site", "Output directory")
 	_ = cmd.MarkFlagDirname("output")
 	cmd.Flags().BoolVar(&opts.Clean, "clean", false, "Remove the files a previous pvmt export wrote to the output directory (its .pvmt-export manifest) first")
-	cmdutil.AddSnapshotFlag(cmd, f, &opts.Snapshot, "Publish the snapshot with this name instead of each city's newest (pvmt snapshots list)")
-	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Emit a JSON manifest of written files to stdout instead of human chatter")
+	cmdutil.AddSnapshotFlag(cmd, f, &opts.Snapshot, "Publish the snapshot with this name instead of each city's newest ('pvmt snapshots list')")
+	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Print a JSON manifest of the files written")
 
 	return cmd
 }

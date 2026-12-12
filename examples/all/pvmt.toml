@@ -7,20 +7,11 @@
 # includes merge, and why the top-level [grid] and [forecast] stay empty, is in
 # docs/configuration.md, "Including other configs".
 #
-# Include order matters, because the first include to set a field wins it:
-# metros come first, then the national top-50 list, then the national category
-# rollups, so a city shared between them keeps the most local calibration.
-# Where two includes set the same field to different values, the load prints
-# one expected `warning:` per city naming the field, both values and both
-# includes. Reordering the includes changes which calibration those cities get.
-# The rollups add no such warning: every city they share with an earlier
-# include carries that include's values exactly, as their headers explain.
-#
-# To run (from this directory; every city, so it takes about a day):
-#   pvmt all ingest
-#   pvmt all compute
-#   pvmt snapshots create <name>
-# then `make site` from the repo root.
+# Include order matters: metros come first, then the national top-50 list,
+# then the national category rollups, so a city shared between them keeps the
+# most local calibration. The load prints one expected `warning:` per city
+# where two includes set a field differently. The rollups add none: every
+# city they share with an earlier include carries that include's values.
 
 [export]
 title = "Solvent Streets"
@@ -81,7 +72,7 @@ tags = ["College Towns"]
 path = "../springfields-us/pvmt.toml"
 tags = ["Springfields"]
 
-# The showcase ingest takes about a day for every city and is replayed after
+# The showcase ingest is long and is replayed after
 # ingest fixes (`pvmt all ingest --rebuild-boundary`), so keep upstream
 # responses for 30 days instead of the default (docs/configuration.md,
 # "HTTP cache").

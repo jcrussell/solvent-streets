@@ -72,8 +72,8 @@ func NewCmdImport(f *cmdutil.Factory, runF func(context.Context, *ImportOptions)
 		Args:  cobra.ExactArgs(2),
 		Short: "Replace one city's stored values of an attribute from a CSV",
 		Long: `Load the values of one attribute for one city from a CSV, replacing every
-value of that attribute the city has stored. The whole file is checked before
-anything is written, and a file that fails stores nothing.
+value of that attribute the city has stored. The whole file is checked
+before anything is written, and a file that fails stores nothing.
 
 The CSV needs a header row. Columns are found by name, in any order, and
 other columns are ignored:
@@ -129,7 +129,7 @@ what is stored makes the computes that read the attribute stale.`,
 	cmd.Flags().StringVar(&opts.Resource, "resource", string(resource.TypeRoads), "Resource the features belong to")
 	cmd.Flags().StringVar(&opts.Source, "source", "", "What the values came from, such as the reader and its imagery (required)")
 	cmd.Flags().StringVar(&opts.Observed, "observed", "", "Date the features were observed, YYYY-MM-DD, for rows without their own")
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Check the file and report what would be stored without storing it")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunStoreUsage)
 	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Emit the report as JSON instead of text")
 	_ = cmd.RegisterFlagCompletionFunc("resource", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return resourceNames(), cobra.ShellCompDirectiveNoFileComp

@@ -85,7 +85,7 @@ func NewCmdIngest(f *cmdutil.Factory, rt resource.Source, runF func(context.Cont
 	_ = cmd.RegisterFlagCompletionFunc("source", source.Completion())
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "Bypass the HTTP cache and re-fetch the city boundary")
 	cmd.Flags().BoolVar(&opts.RebuildBoundary, "rebuild-boundary", false, "Re-resolve the stored city boundary and its water strip, through the HTTP cache")
-	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, "Resolve sources and print the plan without fetching anything or storing features")
+	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunIngestUsage)
 
 	// --dry-run never fetches, so --force (bypass cache) is meaningless
 	// in that combination. Reject the typo with cobra's flag-group helper
@@ -133,29 +133,30 @@ func sourceName(source string) string {
 // whether rt has its own fixed source or reads the city's overpass /
 // arcgis_url settings.
 func Long(group, noun string, rt resource.Source) string {
-	var src string
+	var src, rows string
 	if own, ok := rt.(resource.OwnSourced); ok {
 		src = fmt.Sprintf("from %s (its only source; the city's overpass and arcgis_url settings do not apply)", sourceName(own.OwnSource()))
+		rows = "The rows fetched replace the stored ones; a failed fetch leaves them in place."
 	} else {
 		src = "from the city's configured sources: OpenStreetMap via Overpass when overpass = true, and the agency ArcGIS layer when arcgis_url is set"
+		rows = "Rows from each source that answered replace that source's previous rows; a source that fails leaves its rows in place."
 	}
-	return cmdutil.Reflow(fmt.Sprintf(`Fetch %s for every configured city, or the one --city names,
-%s, and store them in the local database. Rows from each
-source that answered replace that source's previous rows; a source that
-fails leaves its rows in place.
+	if _, ok := rt.(resource.Companioned); ok {
+		rows += " The roads around the city that 'pvmt " + group + " compute' routes over are fetched with them."
+	}
+	return fmt.Sprintf(`Fetch %s for every configured city, or the one --city names,
+%s, and store them in the local database. %s
 
-The city boundary is resolved first, from boundary_relation_id when set and
-otherwise by name from Nominatim, with open water stripped, and stored for
-every later step. Resolving a boundary also fetches the city's roads, from
-every configured source and over the unstripped boundary, as land evidence
-for the water strip, and stores them; a roads ingest then reports those
-instead of fetching again. HTTP responses are cached; --force bypasses the cache and
-re-fetches the boundary. --rebuild-boundary re-resolves a stored boundary
-through the cache without bypassing it, so a change to the water strip can
-be replayed; any request the cache does not hold (such as roads over an
-unstripped bbox no earlier ingest queried) goes upstream.
+The city boundary is resolved first, with open water stripped, and stored
+for every later step. Resolving a boundary also fetches and stores the
+city's roads, as land evidence for the strip:
+%s
 
-Run 'pvmt %s compute' next.`, noun, src, group), cmdutil.HelpWidth)
+HTTP responses are cached. A request the cache does not hold goes upstream,
+with --rebuild-boundary too.
+
+Run 'pvmt %s compute' next.`, noun, src, rows,
+		cmdutil.HelpTopic("architecture", "water-strip"), group)
 }
 
 // Example is the --help example text for the ingest subcommand of the

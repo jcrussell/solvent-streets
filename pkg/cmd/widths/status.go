@@ -84,7 +84,7 @@ func NewCmdStatus(f *cmdutil.Factory, runF func(context.Context, *StatusOptions)
 	cmd := &cobra.Command{
 		Use:   "status",
 		Args:  cobra.NoArgs,
-		Short: "Say what became of each city in a run, and check the run",
+		Short: "Report each city's outcome in a run and check the run",
 		Long: `Report a run of 'pvmt widths measure': how many cities ended in each
 status, the cities that are not done with the reason, and a check of the
 run's files against its status table (a done city with no width file, a
@@ -160,7 +160,7 @@ func statusCityOf(r streetwidth.CityRow) statusCity {
 }
 
 // jsonEnum is a status table value as JSON spells an enumerated value
-// (docs/architecture.md, JSON conventions): snake_case, where the table and
+// (docs/json.md): snake_case, where the table and
 // the text output keep their hyphens.
 func jsonEnum(v string) string { return strings.ReplaceAll(v, "-", "_") }
 

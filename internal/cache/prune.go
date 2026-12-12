@@ -87,8 +87,8 @@ type PruneReport struct {
 	// AgeRemoved and SizeRemoved break EntriesRemoved down by cause.
 	AgeRemoved  int
 	SizeRemoved int
-	// OrphansRemoved counts half-written entries, leftover temp files and
-	// pre-v0.5.0 uncompressed bodies reclaimed.
+	// OrphansRemoved counts half-written entries and leftover temp files
+	// reclaimed.
 	OrphansRemoved int
 	// BytesReclaimed is the on-disk size of everything removed, counting
 	// both files of a pair.

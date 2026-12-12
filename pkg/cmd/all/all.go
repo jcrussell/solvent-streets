@@ -25,23 +25,14 @@ import (
 func NewCmdAll(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "all",
-		Short: "Operate on all resource types",
-		Long: `Fan out the ingest or compute pipeline across every pavement resource
-(roads, parking, sidewalks) for every [[cities]] entry in pvmt.toml, then
-run the fire-station and Census steps ('pvmt services', 'pvmt census').
-'all ingest' keeps going past a failed step, so every other step and city
-still runs, then exits 1 and lists each failure with the command that
-retries it. 'all compute' runs the fire and Census steps best-effort: a
-failure there is warned about and does not fail the run. A city with
-census = false skips the Census steps.
-
-'all compute' also runs the combined paved-area pass, which unions the
-per-resource geometries to avoid double-counting overlap, before fire
-response coverage and per-hex population.`,
+		Short: "Ingest or compute every resource in order",
+		Long: `Run a pipeline stage for every resource of every configured city:
+roads, parking and sidewalks, then fire stations and Census blocks. A city
+with census = false skips the Census steps.`,
 		Example: `  # Ingest roads, parking, sidewalks, fire stations and Census blocks
   pvmt all ingest
 
-  # Compute pavement coverage, the combined paved area, fire coverage and population
+  # Compute paved area, fire coverage and population
   pvmt all compute`,
 	}
 
@@ -57,31 +48,22 @@ func newAllIngest(f *cmdutil.Factory) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ingest",
 		Args:  cobra.NoArgs,
-		Short: "Ingest data for all resource types",
-		Long: `Run every ingest step for every configured city, or the one --city names.
-The city boundary is resolved once; a city whose boundary cannot be had is
-skipped with a warning. A fresh boundary fetches the city's roads with it,
-as land evidence for its water strip, and the roads step reports those.
-Roads, parking and sidewalks are otherwise fetched from the city's sources,
-followed by fire stations and Census blocks. A step
-that fails, or a resource one of whose sources fails, is warned about and
-the run goes on; it then exits 1, and the error lists each failed step
-with the command that retries it.
+		Short: "Fetch every resource for each configured city",
+		Long: `Run every ingest step for every configured city, or the one --city names:
+the boundary once, then roads, parking and sidewalks from the city's
+sources, then fire stations and Census blocks. A city whose boundary cannot
+be had is skipped with a warning.
 
-Responses come from the HTTP cache while they are younger than the
-[cache] ttl (a week by default). --force bypasses the cache for every step
-and re-fetches the boundary, for data fresh from upstream.
---rebuild-boundary re-resolves a stored boundary through the cache without
-bypassing it, so a change to the water strip can be replayed; any request
-the cache does not hold (such as roads over an unstripped bbox no earlier
-ingest queried) goes upstream.
+A step that fails, or a resource one of whose sources fails, is warned
+about and the run goes on; it then exits 1, and the error lists each failed
+step with the command that retries it.
 
---dry-run prints every step's plan, as the per-resource --dry-run does,
-without fetching anything or storing features; each city's boundary plan
-is printed once. Unlike the per-resource ingest
-commands this takes no --source; use 'pvmt <resource> ingest' for that.
+--dry-run prints each city's boundary plan once, then every step's.
+
+This takes no --source; use 'pvmt <resource> ingest' for that, and see its
+help for the boundary and the HTTP cache.
 Run 'pvmt all compute' next.`,
-		Example: `  # Pull roads, parking, sidewalks, fire stations and Census blocks for every [[cities]] entry
+		Example: `  # Pull every resource for every [[cities]] entry
   pvmt all ingest
 
   # Re-fetch one city from upstream, bypassing the HTTP cache
@@ -107,7 +89,7 @@ Run 'pvmt all compute' next.`,
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "Bypass the HTTP cache for every step and re-fetch the city boundary")
 	cmd.Flags().BoolVar(&rebuild, "rebuild-boundary", false, "Re-resolve the stored city boundary and its water strip, through the HTTP cache")
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Resolve sources and print every step's plan without fetching anything or storing features")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, cmdutil.DryRunIngestUsage)
 	cmd.MarkFlagsMutuallyExclusive("force", "dry-run")
 	cmd.MarkFlagsMutuallyExclusive("rebuild-boundary", "dry-run")
 	return cmd
@@ -165,13 +147,13 @@ func newAllCompute(f *cmdutil.Factory) *cobra.Command {
 	return &cobra.Command{
 		Use:   "compute",
 		Args:  cobra.NoArgs,
-		Short: "Compute stats for all resource types",
+		Short: "Compute every resource for each configured city",
 		Long: `Run every compute step for every configured city, or the one --city names,
 on one shared hex grid: roads, parking and sidewalks coverage, the combined
 paved-area pass, then best-effort fire response coverage and per-hex
 population. All of a city's steps update its latest compute together; run
-'pvmt snapshots create <name>' to publish it. A failed pavement or combined step
-keeps its previous part and fails the run; a failed optional step only
+'pvmt snapshots create <name>' to publish it. A failed pavement or combined
+step keeps its previous part and fails the run; a failed optional step only
 warns. An interrupted run commits nothing.
 
 Needs a prior 'pvmt all ingest'. Rerun after re-ingesting or after changing

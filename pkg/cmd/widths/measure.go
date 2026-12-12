@@ -87,13 +87,16 @@ status table says what became of it:
   no-imagery           the service holds nothing of it
   held-partly-covered  imagery covers under 90% of its points
   failed-draw, failed-coverage, failed-fetch, failed-read
-                       with the reason; the next run tries the city again
+                       with the reason
+
+A later 'pvmt widths measure' of the run tries every city that is not done
+again.
 
 Without --run the newest run is gone on with, and the first run is named
 for the day it starts. The run can be stopped and run again: a city that is
-done is skipped, and tiles are kept. It stops by itself when --stop-after cities in a row fail on
-the imagery service, which is the service or the network and not the
-cities, and when under 2 GB of disk is free.
+done is skipped, and tiles are kept. It stops by itself when --stop-after
+cities in a row fail on the imagery service, which is the service or the
+network and not the cities, and when under 2 GB of disk is free.
 
 The command fails when a city failed, so that a script does not go on to
 import a run that is not whole; 'pvmt widths status' says which.

@@ -95,26 +95,23 @@ func NewCmdCompute(f *cmdutil.Factory, service *string, runF func(context.Contex
 		Use:   "compute",
 		Args:  cobra.NoArgs,
 		Short: "Compute response-time coverage per hex",
-		Long: `Build a routable graph from the stored roads (OpenStreetMap rows when
-present, joined to the routing roads fetched around the city with its
-facilities; else the agency centerlines), route from every facility at once,
-and store each hex's response time — turnout plus travel to the first point
-reached on any road inside the hex (motorways passing through do not count),
-or, for a hex with no road inside, to the nearest reachable point along a road
-from its center — as a per-hex metric.
+		Long: `Route from every facility over the stored roads and store each hex's
+response time, turnout plus travel, as a per-hex metric. How a hex is timed:
+` + cmdutil.HelpTopic("methodology", "fire-response") + `
+
 The result updates the service's own part of the city's latest compute, so
-a later roads compute leaves it in place; run 'pvmt snapshots create <name>' to
-publish it, and rerun this after re-ingesting roads or facilities. Hexes off
-the network carry no value; hexes on it that no facility reaches are recorded
-as unreachable, with no time, and count against the within-threshold share.
-When no facility reaches any hex (every one too far from a road, say), there
-is no share: the run is still stored, so the map shows no coverage, and the
-warnings say why.`,
+a later roads compute leaves it in place; run 'pvmt snapshots create <name>'
+to publish it, and rerun this after re-ingesting roads or facilities.
+
+When no facility reaches any hex (every one too far from a road, say), the
+run is still stored, so the map shows no coverage, and the warnings say
+why.`,
 		Example: `  # Fire response coverage for every configured city
   pvmt services compute
 
   # One city, as JSON
-  pvmt --city oakland-ca services compute --json city,hex_count,within_threshold_share`,
+  pvmt --city oakland-ca services compute \
+      --json city,hex_count,within_threshold_share`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if service != nil {
 				opts.Service = *service

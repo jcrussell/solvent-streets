@@ -51,7 +51,7 @@ func New(f *cmdutil.Factory, rt resource.Source, spec Spec) *cobra.Command {
 		cmd.AddCommand(spec.Compute(f, rt))
 	} else {
 		comp := compute.NewCmdCompute(f, rt, nil)
-		comp.Short, comp.Long, comp.Example = compute.Short(spec.Noun), compute.Long(spec.Use, spec.Noun), compute.Example(spec.Use, spec.Noun)
+		comp.Short, comp.Long, comp.Example = compute.Short(spec.Noun), compute.Long(spec.Use, spec.Noun, rt), compute.Example(spec.Use, spec.Noun)
 		cmd.AddCommand(comp)
 	}
 	st := status.NewCmdStatus(f, rt, nil)

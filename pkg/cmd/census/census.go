@@ -32,13 +32,11 @@ func NewCmdCensus(f *cmdutil.Factory) *cobra.Command {
 	return resourcecmd.New(f, blocks, resourcecmd.Spec{
 		Use:   "census",
 		Noun:  "Census blocks",
-		Short: "Manage 2020 Census blocks and per-hex population",
+		Short: "Ingest 2020 Census blocks and compute per-hex population",
 		Long: `Ingest 2020 Census blocks with their population and housing-unit counts
 (from the Census Bureau's TIGERweb service), apportion those counts onto the
-hex grid by area, and view status. The results land as per-hex metrics —
-population, housing_units, population_density — that the dashboard offers
-under "Color by", together with per-resident ratios (maintained area
-and year-1 need per resident) it derives from them.
+hex grid by area, and view status:
+` + cmdutil.HelpTopic("methodology", "population") + `
 
 US cities only: TIGERweb has no blocks elsewhere. Set census = false on a
 city to keep it out of every census step, here and in 'pvmt all'.`,
@@ -148,8 +146,8 @@ func NewCmdCompute(f *cmdutil.Factory, runF func(context.Context, *Options) erro
 		Short: "Apportion Census block counts onto the hex grid",
 		Long: `Spread each stored Census block's population and housing units onto the
 hexes it overlaps, in proportion to the overlapping area, and store per hex:
-population, housing_units and population_density (residents per m² of the hex's
-own boundary-clipped area). The result updates the census part of the
+population, housing_units and population_density (residents per m² of the
+hex's own boundary-clipped area). The result updates the census part of the
 city's latest compute, so a later roads compute leaves it in place; run
 'pvmt snapshots create <name>' to publish it. A city
 with census = false, or with no stored blocks, has its census part removed

@@ -12,8 +12,7 @@ func NewCmdParking(f *cmdutil.Factory) *cobra.Command {
 	return resourcecmd.New(f, &resource.Parking{}, resourcecmd.Spec{
 		Use:   "parking",
 		Noun:  "parking lots",
-		Short: "Manage parking lot data",
-		Long:  "Ingest, compute, and view status for parking lot features.",
+		Short: "Ingest, compute and report on parking lots",
 		Example: `  # Pull OSM parking polygons
   pvmt parking ingest --source overpass
 

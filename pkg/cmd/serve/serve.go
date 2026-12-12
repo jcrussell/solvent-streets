@@ -43,15 +43,16 @@ func NewCmdServe(f *cmdutil.Factory, runF func(context.Context, *Options) error)
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Args:  cobra.NoArgs,
-		Short: "Start the web server",
+		Short: "Serve the dashboard and its API",
 		Long: `Start the MapLibre visualization server with API endpoints. Each city is
-served from its newest snapshot, or from the snapshot --snapshot names, which
-must cover every configured city; the page's snapshot picker shows any other,
-and ?snapshot=latest shows the latest compute. A city with no snapshot is
-served from its latest compute, with a warning, so a draft can be previewed
-before 'pvmt snapshots create'. A city with neither is served empty, with a
-warning, but when no city has a snapshot or a latest compute, or none has a
-boundary stored, serve refuses to start and names the command to run.`,
+served from its newest snapshot, or from the snapshot --snapshot names,
+which must cover every configured city; the page's snapshot picker shows any
+other, and ?snapshot=latest shows the latest compute. A city with no
+snapshot is served from its latest compute, with a warning, so a draft can
+be previewed before 'pvmt snapshots create'. A city with neither is served
+empty, with a warning, but when no city has a snapshot or a latest compute,
+or none has a boundary stored, serve refuses to start and names the command
+to run.`,
 		Example: `  # Serve on the default :8080
   pvmt serve
 

@@ -119,6 +119,9 @@ func (s *IOStreams) SetStdinTTY(v bool) {
 	s.stdinIsTTY = v
 }
 
+// IsColorEnabled reports whether output to Out may carry color.
+func (s *IOStreams) IsColorEnabled() bool { return s.isColorEnabled }
+
 func (s *IOStreams) ColorScheme() *ColorScheme {
 	if s.colorScheme == nil {
 		s.colorScheme = NewColorScheme(s.isColorEnabled)

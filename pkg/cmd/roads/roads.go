@@ -12,8 +12,7 @@ func NewCmdRoads(f *cmdutil.Factory) *cobra.Command {
 	return resourcecmd.New(f, &resource.Pavement{}, resourcecmd.Spec{
 		Use:   "roads",
 		Noun:  "roads",
-		Short: "Manage road/pavement data",
-		Long:  "Ingest, compute, and view status for road and pavement features.",
+		Short: "Ingest, compute and report on roads",
 		Example: `  # Pull OSM road geometries for the configured cities
   pvmt roads ingest --source overpass
 
