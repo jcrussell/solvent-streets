@@ -182,6 +182,15 @@ SITE_CONFIG_DIR := examples/all
 # ingested, or one whose newest attempt failed (`pvmt status --all
 # --incomplete`, which prints each such layer with the command that retries
 # it). SITE_ALLOW_INCOMPLETE=1 builds it anyway.
+#
+# The gate leaves out --stale on purpose. --stale compares each city's latest
+# compute with its inputs, but the site exports the newest snapshot, which
+# `snapshots create` accepted as coherent when it froze it. Every row --stale
+# adds is about a later compute the site does not read: an ingest since the
+# snapshot, a hashed setting or ComputeEpoch change (old snapshots still
+# export, with a warning),
+# or an optional part (service coverage, census) the snapshot was allowed to
+# go without. Refusing those would block republishing a good snapshot.
 site: wasm
 	@if [ "$(SITE_ALLOW_INCOMPLETE)" = 1 ]; then \
 		echo "SITE_ALLOW_INCOMPLETE=1: building the site without the data-completeness check"; \
