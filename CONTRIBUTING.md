@@ -114,7 +114,9 @@ schema change is a new numbered migration in `internal/db/migrations/`.
 recorded in `schema_version`, in numeric order, each in its own transaction. A
 migration must carry an existing database forward: add tables, columns and
 indexes, and backfill them in the same file. Bump the expected version in
-`TestColdMigration_SchemaShape`, and describe the reason for the change in
+`TestColdMigration_SchemaShape`, give the migration a `sinceV050` entry
+that exercises it on the populated v0.5.0 database
+`TestUpgrade_PopulatedV050` builds, and describe the reason for the change in
 [database.md](docs/database.md) when it is not obvious from the SQL. Rewriting
 a shipped migration instead is a squash, a breaking change: it needs a
 `schemaGeneration` bump and a `!` commit, and every user's database is

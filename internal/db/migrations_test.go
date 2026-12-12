@@ -1115,6 +1115,13 @@ var releasedMigrations = struct {
 	},
 }
 
+// migrationSum is the sha256 releasedMigrations pins for a migration file's
+// contents. A checkout that converts line endings must not read as an edit.
+func migrationSum(data []byte) string {
+	sum := sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
+	return hex.EncodeToString(sum[:])
+}
+
 func TestReleasedMigrations_Unchanged(t *testing.T) {
 	if schemaGeneration != releasedMigrations.generation {
 		t.Fatalf("schemaGeneration = %d but releasedMigrations pins generation %d: a squash re-pins every shipped file for the new generation",
@@ -1126,9 +1133,7 @@ func TestReleasedMigrations_Unchanged(t *testing.T) {
 			t.Errorf("%s: %v (a shipped migration is never removed or renamed)", name, err)
 			continue
 		}
-		// A checkout that converts line endings must not read as an edit.
-		sum := sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))
-		if got := hex.EncodeToString(sum[:]); got != want {
+		if got := migrationSum(data); got != want {
 			t.Errorf("%s changed (sha256 %s, released %s). Released migrations are immutable: "+
 				"add a new numbered migration instead, or squash with a schemaGeneration bump (CONTRIBUTING.md, \"Schema changes\")",
 				name, got, want)
