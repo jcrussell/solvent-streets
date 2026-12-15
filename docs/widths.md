@@ -274,6 +274,18 @@ image statistic tried predicts.
   there than in the 60 cm cities. On three polygon cities with both flights of
   the same streets, the two read no differently in any consistent way, so the
   lean is not confirmed and not corrected for.
+- **Curves and junctions** cost little. On the 20 polygon cities a crop whose
+  street turns 20° or more is off by about 0.1 m more than a straight one, and
+  a side street in the crop makes no difference. A street's median is no worse
+  for having many bent crops. Every gate tried, leaving bent or junction crops
+  unread, made street medians slightly worse, so there is none.
+- **Widening pavement is left out.** Where a street widens inside a crop (a
+  turn pocket, a merge lane), the reader takes the through width: 82% of such
+  readings are at or under the narrow part. On the 20 polygon cities this
+  leaves out about 1.5% of road area overall, and 4 to 14% on the tenth of
+  streets with many widened crops. Point truth hides it, since points avoid
+  junctions. Not corrected; leaving widened crops unread does not help,
+  because the missing pavement is at the widened places themselves.
 
 ## From readings to a city
 
