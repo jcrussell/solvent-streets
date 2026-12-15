@@ -93,12 +93,18 @@ lint:
 	golangci-lint config verify
 	golangci-lint run
 
+# npm ci when node_modules is missing or older than the lockfile. npm writes
+# node_modules/.package-lock.json on every install, so a lockfile pulled in
+# after the last install (a Dependabot bump) is newer than it and reinstalls;
+# testing against a stale node_modules can pass or fail differently from CI.
+NPM_CI = @if [ ! -e node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci; fi
+
 # Lint + type-check the browser JS extracted from the export templates
-# (internal/export/templates/*.js). Installs the pinned devDeps on
-# first run only. typecheck is `tsc --checkJs` over the JSDoc-annotated sources
+# (internal/export/templates/*.js). Installs the pinned devDeps with $(NPM_CI).
+# typecheck is `tsc --checkJs` over the JSDoc-annotated sources
 # (see tsconfig.json); both are hard gates.
 lint-js:
-	@test -d node_modules || npm ci
+	$(NPM_CI)
 	npm run lint
 	npm run typecheck
 
@@ -109,7 +115,7 @@ lint-js:
 # node or node_modules are absent, which is why this is a separate target and a
 # separate CI job rather than part of `make test`.
 test-js:
-	@test -d node_modules || npm ci
+	$(NPM_CI)
 	go test -count=1 -run 'TestJS|TestLibs' ./internal/export/
 
 fmt:
