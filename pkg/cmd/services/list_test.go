@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -23,6 +25,7 @@ func runServicesList(t *testing.T, args ...string) (string, error) {
 	cfg.Cities = []config.CityConfig{city}
 	ios, _, stdout, _ := iostreams.Test()
 	f := cmdtest.Factory(ios, fixtureStore(nil), &city, cfg)
+	f.CityDB = func() (db.Store, error) { return nil, errors.New("services list opened the writing store") }
 	err := cmdtest.Run(NewCmdServices(f), args...)
 	return stdout.String(), err
 }
@@ -102,5 +105,18 @@ func TestServicesList_Errors(t *testing.T) {
 		if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
 			t.Errorf("%v: error %v, want a flag error", args, err)
 		}
+	}
+}
+
+func TestServicesList_NoFacilitiesIsNoResults(t *testing.T) {
+	ios, _, _, stderr := iostreams.Test()
+	cfg := testCfg()
+	f := cmdtest.Factory(ios, &dbtest.MockStore{}, testCity, cfg)
+	err := cmdtest.Run(NewCmdServices(f), "list")
+	if !errors.Is(err, cmdutil.ErrNoResults) {
+		t.Errorf("error %v, want ErrNoResults", err)
+	}
+	if !strings.Contains(stderr.String(), "services ingest") || !strings.Contains(stderr.String(), "[[cities.facilities]]") {
+		t.Errorf("stderr %q, want the ingest hint and the config alternative", stderr.String())
 	}
 }

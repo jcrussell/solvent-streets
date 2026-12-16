@@ -57,6 +57,8 @@ func newTestCity(t *testing.T, sys units.System) testCity {
 	ios, _, stdout, stderr := iostreams.Test()
 	f := cmdtest.Factory(ios, store, city, cmdtest.NewTestConfig(city))
 	f.UnitSystem = cmdtest.Units(sys)
+	// list only reads, through the store that writes nothing.
+	f.CityDB = func() (db.Store, error) { return nil, errors.New("list opened the writing store") }
 	return testCity{f: f, stdout: stdout, stderr: stderr}
 }
 
@@ -185,5 +187,58 @@ func TestList_NothingStored(t *testing.T) {
 	}
 	if !strings.Contains(c.stderr.String(), "pvmt --city test-city parking ingest") {
 		t.Errorf("stderr %q, want the ingest hint", c.stderr.String())
+	}
+}
+
+func TestList_Parking(t *testing.T) {
+	c := newTestCity(t, units.Metric)
+	store, err := c.f.ReadCityDB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lot := db.Feature{ID: "lot", SourceAPI: resource.SourceOverpass, Tags: map[string]string{"amenity": "parking", "parking": "surface"},
+		GeometryJSON: `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`}
+	if err := store.UpsertFeatures(context.Background(), resource.TypeParking, []db.Feature{lot}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.run(t, &resource.Parking{}, "--json", "id,class,area,width_m,oneway,length_m"); err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(c.stdout.String()), &rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0]["class"] != "surface" || rows[0]["area"].(float64) < 8000 {
+		t.Errorf("rows %v, want the lot with its polygon area", rows)
+	}
+	for _, k := range []string{"width_m", "oneway", "length_m"} {
+		if _, ok := rows[0][k]; ok {
+			t.Errorf("a lot has %s %v; it does not apply", k, rows[0][k])
+		}
+	}
+
+	for _, key := range []string{"oneway", "width-source"} {
+		err := c.run(t, &resource.Parking{}, "--group-by", "city,"+key)
+		if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok || !strings.Contains(err.Error(), "parking") {
+			t.Errorf("parking --group-by %s: error %v, want a flag error", key, err)
+		}
+	}
+}
+
+func TestList_TwoRoadNetworksWarns(t *testing.T) {
+	c := newTestCity(t, units.Metric)
+	store, err := c.f.ReadCityDB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	agency := db.Feature{ID: "a1", SourceAPI: resource.SourceArcGIS, GeometryJSON: line("37.878"), Tags: map[string]string{"highway": "residential"}}
+	if err := store.UpsertFeatures(context.Background(), resource.TypeRoads, []db.Feature{agency}, []string{resource.SourceArcGIS}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.run(t, &resource.Pavement{}, "--group-by", "source"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(c.stderr.String(), "two sources") {
+		t.Errorf("stderr %q, want a warning that one network is left out", c.stderr.String())
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/filter"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/units"
+	"github.com/jcrussell/solvent-streets/internal/warn"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -64,6 +65,9 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 			} else if err != nil {
 				return err
 			}
+			if err := checkKeysApply(rt, keys); err != nil {
+				return err
+			}
 			opts.GroupBy = keys
 			if runF != nil {
 				return runF(cmd.Context(), opts)
@@ -73,7 +77,7 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&opts.Filter.Jurisdiction, "jurisdiction", "", "Only features of this jurisdiction ("+strings.Join(jurisdictionNames(), ", ")+")")
-	fl.StringVar(&opts.Filter.Rule, "rule", "", "Only features this jurisdiction rule decided (default: no rule claimed it)")
+	fl.StringVar(&opts.Filter.Rule, "rule", "", "Only features this jurisdiction rule decided ("+strings.Join(ruleNames(), ", ")+`; "default" when no rule claimed it)`)
 	fl.StringVar(&opts.Filter.Source, "source", "", "Only features ingested from this source (overpass, arcgis, ...)")
 	fl.StringVar(&opts.Filter.Class, "class", "", "Only features of this class (a highway value, or a lot's parking value)")
 	fl.StringVar(&opts.Filter.Ref, "ref", "", "Only features with this ref tag")
@@ -104,16 +108,39 @@ func jurisdictionNames() []string {
 	return names
 }
 
+func ruleNames() []string {
+	var names []string
+	for _, r := range filter.Rules() {
+		names = append(names, string(r))
+	}
+	return names
+}
+
+// lineKeys are the group-by keys only a line (a road or sidewalk) has.
+var lineKeys = []string{featurelist.KeyOneway, featurelist.KeyWidthSource}
+
+// checkKeysApply refuses a group-by key rt's features do not have: a lot
+// has no direction and no width.
+func checkKeysApply(rt resource.Source, keys []string) error {
+	if rt.Type() != resource.TypeParking {
+		return nil
+	}
+	for _, k := range keys {
+		if slices.Contains(lineKeys, k) {
+			valid := slices.DeleteFunc(slices.Clone(featurelist.GroupKeys), func(k string) bool { return slices.Contains(lineKeys, k) })
+			return cmdutil.FlagErrorf("--group-by key %q does not apply to parking lots (valid: %s)", k, strings.Join(valid, ", "))
+		}
+	}
+	return nil
+}
+
 // validateFilter refuses a jurisdiction or rule no feature can have, which
 // would otherwise list nothing without saying why.
 func validateFilter(fl featurelist.Filter) error {
 	if names := jurisdictionNames(); fl.Jurisdiction != "" && !slices.Contains(names, fl.Jurisdiction) {
 		return cmdutil.UnknownValueErrorf("--jurisdiction", fl.Jurisdiction, names)
 	}
-	var rules []string
-	for _, r := range filter.Rules() {
-		rules = append(rules, string(r))
-	}
+	rules := ruleNames()
 	if fl.Rule != "" && !slices.Contains(rules, fl.Rule) {
 		return cmdutil.UnknownValueErrorf("--rule", fl.Rule, rules)
 	}
@@ -132,7 +159,9 @@ func Long(noun string, rt resource.Source) string {
 	size := `Each row is a feature compute measures: its city, id, source, class (a
 lot's parking tag), the jurisdiction this pvmt's rules give it and the rule
 that decided, its ref, and its projected polygon area.`
+	sums := "feature count and area"
 	if rt.Type() != resource.TypeParking {
+		sums = "feature count, length, area and mean width (weighted by length)"
 		size = `Each row is a feature compute measures: its city, id, source, class (its
 highway tag), the jurisdiction this pvmt's rules give it and the rule that
 decided, its ref and direction, the width compute buffers it to and where
@@ -155,12 +184,13 @@ nothing is clipped to the city; compute unions the shapes and clips them,
 so its area is smaller.
 
 --group-by adds the rows up by the keys it names, giving each group's
-feature count, length, area and mean width (weighted by length). Key tags
-groups by the tags the jurisdiction rules and the width inference read, so
-two features in one group are classified alike: run it before and after a
-rule change and join the rows to see what moved. Groups are sorted by their
-keys, and features come city by city, by id, so two runs diff cleanly.
-Without a terminal, output is tab-separated with no header.`, noun, size)
+%[3]s. Key tags groups by the tags the jurisdiction rules and the width
+inference read, so two features in one group are classified alike. To see
+what a rule change moves, save --group-by city,source,tags,jurisdiction,rule
+before and after it and join the two on their first three columns. Groups
+are sorted by their keys, and features come city by city, by id, so two
+runs diff cleanly. Without a terminal, output is tab-separated with no
+header.`, noun, size, sums)
 }
 
 // Example is the --help example text of the list subcommand of the group
@@ -182,8 +212,8 @@ func Example(group string, rt resource.Source) string {
   # Where widths come from, by class
   pvmt %[1]s list --group-by class,width-source
 
-  # What a rule change moves: run on two commits and compare
-  pvmt %[1]s list --group-by city,source,tags > before.tsv
+  # What a rule change moves: save on two commits, join on the first three
+  pvmt %[1]s list --group-by city,source,tags,jurisdiction,rule
 
   # One city's state-maintained %[1]s, as JSON
   pvmt --city berkeley-ca %[1]s list --jurisdiction state \
@@ -263,6 +293,17 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 	if loaded.Stored == 0 {
 		return nil, cmdutil.SkipNeedsFirst(opts.IO.ErrOut, fmt.Errorf("no %s stored for %s", t, city.Name),
 			fmt.Sprintf("pvmt --city %s %s ingest", city.Slug(), t))
+	}
+	// What compute leaves out, list leaves out too, and says so as compute
+	// does: a filter that matches only the left-out rows otherwise lists
+	// nothing without saying why.
+	if len(loaded.Features) == 0 {
+		warn.Fprint(opts.IO.ErrOut, fmt.Errorf("none of the %d %s features stored for %s is measured, so none is listed", loaded.Stored, t, city.Name))
+		return nil, cmdutil.ErrNoResults
+	}
+	if loaded.LeftOut > 0 {
+		warn.Fprint(opts.IO.ErrOut, fmt.Errorf("%s holds roads from two sources; listing its %d %s roads, which compute measures, and leaving out the %d others",
+			city.Name, len(loaded.Features), loaded.Source, loaded.LeftOut))
 	}
 	b, err := compute.LoadBoundary(ctx, store, city, nil)
 	if err != nil {

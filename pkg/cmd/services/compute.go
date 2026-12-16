@@ -231,7 +231,7 @@ func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, 
 	// FEATURES, so no roads compute is required.
 	roads, err := cityfeatures.Measured(ctx, store, resource.TypeRoads)
 	if err != nil {
-		return nil, fmt.Errorf("list roads: %w", err)
+		return nil, err
 	}
 	if roads.Stored == 0 {
 		return in, cmdutil.SkipNeedsFirst(errOut, fmt.Errorf("no roads stored for %s", city.Name),

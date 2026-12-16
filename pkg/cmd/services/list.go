@@ -119,6 +119,13 @@ func eachCityFacilities(f *cmdutil.Factory) func(context.Context, string, func(*
 			if err != nil {
 				return err
 			}
+			if len(fs) == 0 {
+				// As compute says it: a skip in a run over cities, exit 3
+				// alone.
+				return cmdutil.SkipNeedsFirst(f.IOStreams.ErrOut,
+					fmt.Errorf("no %s facilities stored for %s (or add [[cities.facilities]])", spec.Name, city.Name),
+					"pvmt --city "+city.Slug()+" services ingest")
+			}
 			fn(city, fs)
 			return nil
 		})
@@ -225,7 +232,8 @@ func writeFacilities(opts *ListOptions, rows []facilityRow) error {
 		return cmdutil.WriteRows(opts.IO, opts.Exporter, rows)
 	}
 	if len(rows) == 0 {
-		fmt.Fprintf(opts.IO.ErrOut, "No %s facilities. Run 'pvmt services ingest --service %s'.\n", opts.Service, opts.Service)
+		// Every city had facilities, so the filter left none.
+		fmt.Fprintf(opts.IO.ErrOut, "No %s facilities match.\n", opts.Service)
 		return nil
 	}
 	tp := iostreams.NewTablePrinter(opts.IO)

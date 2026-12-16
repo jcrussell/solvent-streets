@@ -290,7 +290,11 @@ var SignatureKeys = []string{
 	"oneway", "lanes", "width",
 	"parking:both", "parking:left", "parking:right",
 	"parking:lane:both", "parking:lane:left", "parking:lane:right",
+	"parking:lane:both:parallel", "parking:lane:both:diagonal", "parking:lane:both:perpendicular",
+	"parking:lane:left:parallel", "parking:lane:left:diagonal", "parking:lane:left:perpendicular",
+	"parking:lane:right:parallel", "parking:lane:right:diagonal", "parking:lane:right:perpendicular",
 	"bridge", "tunnel", "layer", "building", "building:levels", "parking:levels", "capacity",
+	"surface",
 }
 
 // Signature is the tags of SignatureKeys that tags holds, as a JSON object
