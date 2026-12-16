@@ -94,11 +94,13 @@ func TestRowsSidewalksAndLots(t *testing.T) {
 	}
 }
 
-// A feature stored by the boundary's bounding box but wholly outside the
-// city is not listed; one crossing the boundary is, whole.
-func TestRowsOutsideBoundary(t *testing.T) {
+// Features are stored by the boundary's bounding box; each is counted as
+// compute's summaries count it. A line counts the length of it inside the
+// city and is not listed with none; a lot is listed whole when its center
+// is inside, and not at all when it is not.
+func TestRowsInsideBoundary(t *testing.T) {
 	b := prepared(t)
-	rows := Rows(t.Context(), "c", resource.TypeRoads, []resource.Feature{
+	roads := Rows(t.Context(), "c", resource.TypeRoads, []resource.Feature{
 		{ID: "inside", GeometryJSON: line(37.87), Tags: map[string]string{"highway": "residential"}},
 		{ID: "outside", GeometryJSON: `{"type":"LineString","coordinates":[[-122.40,37.87],[-122.39,37.87]]}`,
 			Tags: map[string]string{"highway": "residential"}},
@@ -107,14 +109,28 @@ func TestRowsOutsideBoundary(t *testing.T) {
 		{ID: "broken", GeometryJSON: `{`, Tags: map[string]string{"highway": "residential"}},
 	}, b)
 	got := map[string]Row{}
-	for _, r := range rows {
+	for _, r := range roads {
 		got[r.ID] = r
 	}
-	if _, ok := got["outside"]; ok || len(rows) != 3 {
-		t.Fatalf("rows %v, want inside, crossing and broken", slices.Collect(maps.Keys(got)))
+	if _, ok := got["outside"]; ok || len(roads) != 3 {
+		t.Fatalf("roads %v, want inside, crossing and broken", slices.Collect(maps.Keys(got)))
 	}
-	if r := got["crossing"]; r.LengthM < 150 {
-		t.Errorf("crossing road: length %v, want its whole length (about 176 m)", r.LengthM)
+	// Half of the crossing road, about 88 m of its 176, is inside.
+	if r := got["crossing"]; math.Abs(r.LengthM-88) > 2 || math.Abs(r.Area-r.LengthM*r.WidthM) > 1e-9 {
+		t.Errorf("crossing road: length %v, area %v; want about 88 m inside, area = length x width", r.LengthM, r.Area)
+	}
+
+	lot := func(west float64) string {
+		w, e := ftoa(west), ftoa(west+0.002)
+		return `{"type":"Polygon","coordinates":[[[` + w + `,37.87],[` + e + `,37.87],[` + e + `,37.871],[` + w + `,37.871],[` + w + `,37.87]]]}`
+	}
+	tags := map[string]string{"amenity": "parking", "parking": "surface"}
+	lots := Rows(t.Context(), "c", resource.TypeParking, []resource.Feature{
+		{ID: "center-in", GeometryJSON: lot(-122.3005), Tags: tags},
+		{ID: "center-out", GeometryJSON: lot(-122.3015), Tags: tags},
+	}, b)
+	if len(lots) != 1 || lots[0].ID != "center-in" || lots[0].Area < 15000 {
+		t.Errorf("lots %+v, want center-in alone, whole (about 19,500 m²)", lots)
 	}
 }
 

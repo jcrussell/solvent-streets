@@ -165,8 +165,8 @@ that decided, its ref, and its projected polygon area.`
 		size = `Each row is a feature compute measures: its city, id, source, class (its
 highway tag), the jurisdiction this pvmt's rules give it and the rule that
 decided, its ref and direction, the width compute buffers it to and where
-that width comes from, its length, and its area: its length times its
-width.
+that width comes from, its length inside the city, and its area: that
+length times its width.
 
 A width source is read (the road's own reading), name or near (readings of
 roads of the same name, or nearby), class or prior (its class's), or
@@ -179,10 +179,11 @@ nothing.
 
 %[2]s
 
-A feature wholly outside the city's boundary is not listed. The area here
-counts each feature on its own, so overlaps count twice and a feature that
-crosses the boundary counts whole; compute unions the shapes and clips them
-to the city, so its area is smaller. A feature that is not pavement at ground level (an
+Only what lies inside the city's boundary is listed: a road or sidewalk
+by the length of it inside, and a lot, which cannot be cut so, whole when
+its center is inside. The area here counts each feature on its own, so
+overlaps count twice; compute unions the shapes and clips them to the city,
+so its area is smaller. A feature that is not pavement at ground level (an
 underground garage, a lot whose surface is unpaved) is listed with area 0,
 as compute adds no paved area for it.
 
@@ -326,7 +327,7 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 		return nil, err
 	}
 	if len(inside) == 0 {
-		warn.Fprint(opts.IO.ErrOut, fmt.Errorf("none of the %d %s features measured for %s touches its boundary, so none is listed", len(features), t, city.Name))
+		warn.Fprint(opts.IO.ErrOut, fmt.Errorf("none of the %d %s features measured for %s lies inside its boundary, so none is listed", len(features), t, city.Name))
 		return nil, cmdutil.ErrNoResults
 	}
 	var rows []featurelist.Row

@@ -39,25 +39,28 @@ type Row struct {
 	// (resource.TagWidthBasis). A sidewalk's is "tags"; a lot has neither.
 	WidthM      float64
 	WidthSource string
-	// LengthM is a line's projected length, and Area its length times
-	// WidthM; a lot's Area is its projected polygon's. Area is 0 for a
+	// LengthM is the projected length of a line inside the city boundary,
+	// and Area that length times WidthM; a lot's Area is its whole projected
+	// polygon's. Area is 0 for a
 	// feature that is not pavement at ground level (an underground garage,
 	// an unpaved lot: resource.PavedAtGround), which compute measures but
 	// adds no paved area for. Unlike compute, which unions the buffered
-	// shapes and clips them to the city, it counts overlaps twice, and the
-	// whole of a feature that crosses the boundary.
+	// shapes and clips them to the city, it counts overlaps twice, and a
+	// lot that crosses the boundary whole.
 	LengthM float64
 	Area    float64
 	Tags    map[string]string
 }
 
 // Rows is a row for each of a city's features of resource t (cityfeatures:
-// the features compute measures, at its widths) that touches its boundary
-// b, measured in b's projection. Features are stored by the boundary's
-// bounding box, so some lie wholly outside the city; compute clips them
-// away, and so they are not listed. A feature that crosses the boundary is
-// listed whole. A feature whose geometry does not parse is listed with no
-// size.
+// the features compute measures, at its widths) inside its boundary b,
+// measured in b's projection. Features are stored by the boundary's
+// bounding box, so some lie outside the city; each is counted as compute's
+// summaries count it (results.LengthInside, SummarizeParking): a line by
+// the length of it inside the boundary (geo.Boundary.LengthsInside), and
+// a polygon, which cannot be clipped so, whole when its center is inside.
+// A feature with nothing inside is not listed. A feature whose geometry
+// does not parse is listed with no size.
 func Rows(ctx context.Context, city string, t resource.Type, features []resource.Feature, b *geo.Boundary) []Row {
 	return geo.ParallelMap(ctx, features, func(_ int, f resource.Feature) []Row {
 		j, rule := filter.Classify(f.Tags)
@@ -67,9 +70,6 @@ func Rows(ctx context.Context, city string, t resource.Type, features []resource
 			Oneway: f.Tags["oneway"] == "yes", Tags: f.Tags,
 		}
 		g, _, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, b.Proj)
-		if err == nil && !b.Intersects(g) {
-			return nil
-		}
 		switch t.Bare() { //nolint:exhaustive // the three pavement resources list
 		case resource.TypeRoads:
 			r.WidthM, r.WidthSource = resource.BufferWidth(f), f.WidthFrom.String()
@@ -86,11 +86,16 @@ func Rows(ctx context.Context, city string, t resource.Type, features []resource
 		}
 		switch g.Type() {
 		case geom.TypeLineString, geom.TypeMultiLineString:
-			r.LengthM = g.Length()
+			r.LengthM = b.LengthInside(g)
+			if !(r.LengthM > 0) {
+				return nil
+			}
 			r.Area = r.LengthM * r.WidthM
-		case geom.TypePolygon, geom.TypeMultiPolygon:
+		case geom.TypePolygon, geom.TypeMultiPolygon, geom.TypePoint, geom.TypeMultiPoint, geom.TypeGeometryCollection:
+			if center := g.Centroid(); center.IsEmpty() || !b.Contains(center) {
+				return nil
+			}
 			r.Area = g.Area()
-		case geom.TypePoint, geom.TypeMultiPoint, geom.TypeGeometryCollection:
 		}
 		if !resource.PavedAtGround(f.Tags) {
 			// compute measures no paved area under it (resource.AtSurface),

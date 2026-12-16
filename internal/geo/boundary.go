@@ -119,87 +119,6 @@ func (b *Boundary) Contains(p geom.Point) bool {
 	return centerInside(p, b.segs, b.idx, b.maxX)
 }
 
-// Intersects reports whether g, in projected coordinates, has any point
-// inside the boundary or on its edge: the answer geom.Intersects gives,
-// without walking the whole boundary for each geometry. A part of g whose
-// first vertex is inside answers at once. Otherwise g meets the boundary
-// only where one of its segments meets an indexed boundary edge
-// (segmentCuts), or where a boundary ring lies wholly inside a polygon of
-// g, which a vertex of an edge in g's envelope then shows.
-func (b *Boundary) Intersects(g geom.Geometry) bool {
-	if g.IsEmpty() {
-		return false
-	}
-	parts := g.Dump()
-	for _, part := range parts {
-		if xy, ok := firstXY(part); ok && b.Contains(xy.AsPoint()) {
-			return true
-		}
-	}
-	ids := b.idx.SearchIDs(g.Envelope())
-	if len(ids) == 0 {
-		// No boundary edge near g: every part is wholly inside or
-		// outside, and none is inside.
-		return false
-	}
-	for _, part := range parts {
-		for _, seq := range partSequences(part) {
-			for i := 0; i+1 < seq.Length(); i++ {
-				a, c := seq.GetXY(i), seq.GetXY(i+1)
-				for _, id := range b.idx.SearchIDs(geom.NewEnvelope(a, c)) {
-					edge, ok := b.segs[id].AsLineString()
-					if !ok {
-						continue
-					}
-					es := edge.Coordinates()
-					if cuts, _ := segmentCuts(a, c, es.GetXY(0), es.GetXY(1), nil, nil); len(cuts) > 0 {
-						return true
-					}
-				}
-			}
-		}
-	}
-	if g.Dimension() < 2 {
-		return false
-	}
-	for _, id := range ids {
-		if xy, ok := firstXY(b.segs[id]); ok && geom.Intersects(xy.AsPoint().AsGeometry(), g) {
-			return true
-		}
-	}
-	return false
-}
-
-// firstXY is the first vertex of a part of a geometry (Dump's).
-func firstXY(part geom.Geometry) (geom.XY, bool) {
-	if pt, ok := part.AsPoint(); ok {
-		return pt.XY()
-	}
-	for _, seq := range partSequences(part) {
-		if seq.Length() > 0 {
-			return seq.GetXY(0), true
-		}
-	}
-	return geom.XY{}, false
-}
-
-// partSequences is the coordinates of a part of a geometry (Dump's): a
-// line's, or each of a polygon's rings.
-func partSequences(part geom.Geometry) []geom.Sequence {
-	if ls, ok := part.AsLineString(); ok {
-		return []geom.Sequence{ls.Coordinates()}
-	}
-	poly, ok := part.AsPolygon()
-	if !ok {
-		return nil
-	}
-	var seqs []geom.Sequence
-	for _, ring := range poly.DumpRings() {
-		seqs = append(seqs, ring.Coordinates())
-	}
-	return seqs
-}
-
 // PointsInside reports, for each lon/lat point, whether it lies inside the
 // boundary (Contains). Points are tested on every core. The boundary must
 // have a projection (PrepareBoundary).
@@ -225,19 +144,25 @@ func (b *Boundary) PointsInside(pts [][2]float64) []bool {
 // core; ctx cancellation returns the lengths done so far.
 func (b *Boundary) LengthsInside(ctx context.Context, lines []geom.Geometry) []float64 {
 	return ParallelMap(ctx, lines, func(_ int, line geom.Geometry) []float64 {
-		var l float64
-		var cuts []float64
-		for _, part := range line.Dump() {
-			ls, ok := part.AsLineString()
-			if !ok || ls.IsEmpty() {
-				continue
-			}
-			var in float64
-			in, cuts = b.lineStringInside(ls, cuts)
-			l += in
-		}
-		return []float64{l}
+		return []float64{b.LengthInside(line)}
 	}, nil)
+}
+
+// LengthInside is LengthsInside of one line, on the calling goroutine: for
+// a caller already spreading its features over every core.
+func (b *Boundary) LengthInside(line geom.Geometry) float64 {
+	var l float64
+	var cuts []float64
+	for _, part := range line.Dump() {
+		ls, ok := part.AsLineString()
+		if !ok || ls.IsEmpty() {
+			continue
+		}
+		var in float64
+		in, cuts = b.lineStringInside(ls, cuts)
+		l += in
+	}
+	return l
 }
 
 // lineStringInside is the length of ls inside the boundary (LengthsInside).
