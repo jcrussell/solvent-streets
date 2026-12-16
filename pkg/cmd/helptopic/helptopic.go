@@ -281,8 +281,7 @@ func Anchor(title string) string {
 
 // dropComments removes the lines of markdown that are an HTML comment and
 // nothing else, with the blank line after one that a blank line precedes:
-// the markers of a generated region (cmd/genvalidation) are for whoever
-// edits the page, not for its reader.
+// such a comment is for whoever edits the page, not for its reader.
 func dropComments(markdown string) string {
 	lines := strings.Split(markdown, "\n")
 	out := make([]string, 0, len(lines))

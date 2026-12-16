@@ -37,18 +37,13 @@ table. Cohort area does not depend on the hex edge.
 The solvency figures in §6 come from `pvmt validate`, which CI runs
 ([§7](#7-what-is-gated-and-what-remains-open)).
 
-The figures that come from the computed database are regenerated, not
-copied, by `make validation-figures`. It reads the newest snapshot of these
-cities, without writing to the database, and rewrites:
-
-- the paved areas `pvmt validate` prices (`pkg/cmd/validate/reference.json`);
-- the road classes of the budgeted backtest
-  (`internal/forecast/testdata/mtc_budgeted_backtest.json`);
-- the tables of §1 and §2's budgeted backtest on this page.
-
-It does not rewrite prose. It prints the figures the prose quotes (Berkeley's
-area, break-even and cost per m², the backtest's RMSE, the §1 range), and
-those are checked against the text by hand.
+The paved areas `pvmt validate` prices (`pkg/cmd/validate/reference.json`)
+and the road classes of the budgeted backtest
+(`internal/forecast/testdata/mtc_budgeted_backtest.json`) come from the
+newest snapshot of these cities. Integration tests check both against a
+computed database and rewrite them with `-update`; they also log the tables
+and figures on this page, which are kept up to date by hand
+([CONTRIBUTING.md](../CONTRIBUTING.md#releasing-and-publishing-the-showcase)).
 
 ## 1. Pavement area
 
@@ -58,8 +53,6 @@ pavement, which includes parking lanes, shoulders and turn pockets, so its
 area should come out somewhat larger.
 
 Tool area is each city's city-maintained road area.
-
-<!-- BEGIN GENERATED pavement-area (make validation-figures) -->
 
 | City | Tool area | MTC lane-mi | Implied ft/lane-mi | vs 12-ft travel lane | Streets measured |
 |---|---|---|---|---|---|
@@ -71,8 +64,6 @@ Tool area is each city's city-maintained road area.
 | Hayward | 65.6M sf | 681 | 18.3 | 1.52× | sample |
 | Dublin | 34.6M sf | 350 | 18.7 | 1.56× | sample |
 | Fremont | 110.4M sf | 1,095 | 19.1 | 1.59× | sample |
-
-<!-- END GENERATED pavement-area -->
 
 Tool area is 1.1–1.6× the bare travel-lane area, lowest in the dense grids
 (Oakland, Berkeley) and highest in the suburban networks, where streets carry
@@ -144,8 +135,6 @@ budget" line runs it, on its city-maintained road classes from the §1 compute
 (`internal/forecast/testdata/mtc_budgeted_backtest.json`, gated by
 `TestBacktest_BudgetedFiveYears`).
 
-<!-- BEGIN GENERATED budgeted-backtest (make validation-figures) -->
-
 | City | Budget | PCI 2019 | Predicted 2024 | Audited 2024 | Residual |
 |---|---|---|---|---|---|
 | Oakland | $60.0M | 53 | 52.0 | 58 | −6.0 |
@@ -156,8 +145,6 @@ budget" line runs it, on its city-maintained road classes from the §1 compute
 | Dublin | $3.7M | 85 | 83.8 | 78 | +5.8 |
 
 RMSE 4.1 PCI.
-
-<!-- END GENERATED budgeted-backtest -->
 
 Every city runs below its hold-steady need here, so this tests the
 partial-funding response: how much of a year's decay a budget short of need

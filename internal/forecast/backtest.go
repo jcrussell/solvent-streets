@@ -5,8 +5,9 @@ package forecast
 // PCI in 2019 and 2024, and their city-maintained road classes from a compute
 // of examples/bay-area-ca. Its committed copy is
 // testdata/mtc_budgeted_backtest.json, which TestBacktest_BudgetedFiveYears
-// gates and cmd/genvalidation regenerates from a computed database. The
-// file's _comment is not a field: the generator carries it over as it is.
+// gates and TestIntegration_BacktestCohorts checks against a computed
+// database (and rewrites with -update). The file's _comment is not a field:
+// a rewrite carries it over as it is (corpustest.Golden).
 type BudgetedBacktest struct {
 	Cities []BacktestCity `json:"cities"`
 }

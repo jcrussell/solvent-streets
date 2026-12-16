@@ -52,8 +52,8 @@ type Yardstick struct {
 }
 
 // Reference is reference.json, less its _comment: field order and tags are
-// the file's layout, which cmd/genvalidation reproduces when it regenerates
-// the paved areas.
+// the file's layout, which TestIntegration_ReferencePavedAreas reproduces
+// when it rewrites the paved areas.
 type Reference struct {
 	Yardstick Yardstick       `json:"yardstick_per_sqm_year"`
 	Cities    []ReferenceCity `json:"cities"`
@@ -216,8 +216,7 @@ func Evaluate(tolerance float64) (Report, error) {
 }
 
 // EvaluateReference is Evaluate over data in place of the embedded reference,
-// so cmd/genvalidation reports what the gate will print once data is
-// committed.
+// so a test can report what the gate will print once data is committed.
 func EvaluateReference(data Reference, tolerance float64) Report {
 	report := Report{Tolerance: tolerance}
 	for _, c := range data.Cities {

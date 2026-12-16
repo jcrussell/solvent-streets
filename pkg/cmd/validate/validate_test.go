@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/internal/corpustest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -214,5 +216,22 @@ func TestNewCmdValidate_JQOverTheReport(t *testing.T) {
 	}
 	if got, want := strings.TrimSpace(out.String()), strconv.Itoa(len(report.Results)); got != want {
 		t.Errorf("--jq '.results | length' printed %q, want %q", got, want)
+	}
+}
+
+// TestReference_RoundTrips: encoding the committed reference.json as
+// corpustest.Golden does changes no byte, so an -update of the integration
+// test (TestIntegration_ReferencePavedAreas) diffs only figures that moved.
+func TestReference_RoundTrips(t *testing.T) {
+	var ref Reference
+	if err := json.Unmarshal(referenceJSON, &ref); err != nil {
+		t.Fatal(err)
+	}
+	got, err := corpustest.MarshalWithComment(referenceJSON, ref, "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, referenceJSON) {
+		t.Errorf("reference.json does not round-trip:\n%s", got)
 	}
 }

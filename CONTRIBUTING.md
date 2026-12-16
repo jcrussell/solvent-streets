@@ -302,7 +302,8 @@ subshell inside `examples/all`, and the `make` targets run from the root):
 ```
 (cd examples/all && pvmt all ingest && pvmt all compute)   # every city; hours (one city: --city <slug>)
 (cd examples/all && pvmt snapshots create 2026-11)         # freeze every city's latest compute
-make validation-figures   # regenerate the validation figures from that snapshot
+PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration -p 1 \
+  ./pkg/cmd/validate ./internal/forecast -run TestIntegration_ -update -v   # the validation figures
 make site          # render ./site/ from each city's newest snapshot
 make site-report   # pvmt check-site: per-city size budgets and the asset audit
 make deploy        # force-push ./site/ to gh-pages
@@ -314,13 +315,14 @@ site-report` first, so a site that fails the check-site audit is not pushed.
 Ingest does not fetch measured street widths. Import them after the ingest
 and before the compute ([widths](docs/widths.md#running-it)).
 
-`make validation-figures` rewrites the figures of
-[validation.md](docs/validation.md#method) that come from the computed
-database, and the reference data and backtest fixture the validation gates
-read. Review its diff and commit it: a change there is a change to what the
-gates measure, so `make test` and `pvmt validate` must still pass. It prints
-the figures the page's prose quotes; update the prose by hand where they
-moved.
+The `-update` run rewrites what the validation gates read from the computed
+database: the paved areas in `pkg/cmd/validate/reference.json` and the road
+classes in the budgeted backtest fixture. Review its diff and commit it: a
+change there is a change to what the gates measure, so `make test` and `pvmt
+validate` must still pass. It logs the tables and figures
+[validation.md](docs/validation.md#method) quotes; update the page by hand
+where they moved. Without `-update` the same tests fail when a committed
+figure no longer matches the snapshot.
 
 `make site` never creates snapshots: publishing is the deliberate `snapshots
 create`, and rolling back is `pvmt snapshots delete` of the newest snapshot (a
