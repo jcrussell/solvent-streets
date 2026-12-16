@@ -76,12 +76,12 @@ GOVULNCHECK_VERSION := v1.9.0
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
-# Real-network e2e. Gated by PVMT_E2E_NETWORK=1 so `make test` stays
+# Real-network e2e, built only with the e2e tag so `make test` stays
 # hermetic. Hits Overpass and friends; 429/504 from upstream is flakiness,
 # not a code bug. -timeout sits above the test's own 20-minute budget so a
 # slow upstream fails with the stage it ran out in.
 e2e:
-	PVMT_E2E_NETWORK=1 go test -race -timeout=25m -run TestE2ENetwork ./integration/...
+	go test -tags e2e -race -timeout=25m -run TestE2ENetwork ./integration/...
 
 # Pinned floor lives in .golangci-version; CI pins the action to that same
 # version. Local installs that drift warn but do not fail (CI is the gate).
@@ -153,7 +153,7 @@ release-dry-run:
 # ships is pinned in releasedMigrations (internal/db/migrations_test.go). The
 # release workflow runs this before publishing.
 release-check:
-	PVMT_RELEASE_CHECK=1 go test -count=1 -run '^TestReleasedMigrations_' ./internal/db
+	go test -tags release -count=1 -run '^TestReleasedMigrations_' ./internal/db
 
 clean:
 	rm -f $(BINARY) coverage.out

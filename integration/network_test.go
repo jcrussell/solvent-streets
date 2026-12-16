@@ -1,3 +1,5 @@
+//go:build e2e
+
 package integration
 
 import (
@@ -28,7 +30,7 @@ import (
 // is the only test that exercises the network path; pipeline_test.go
 // short-circuits ingest with fixtures.
 //
-// Gated by PVMT_E2E_NETWORK=1 so `make test` and CI stay hermetic. Run
+// Built only with the e2e tag, so `make test` and CI stay hermetic. Run
 // with `make e2e`. Failure on a 429/504 from Overpass is upstream
 // flakiness, not a regression — re-run before investigating code.
 //
@@ -42,9 +44,6 @@ import (
 // uneven, so a hard assertion on sidewalks would make this test flake
 // on real-world upstream data. Sidewalks count is logged for visibility.
 func TestE2ENetwork_Livermore(t *testing.T) {
-	if os.Getenv("PVMT_E2E_NETWORK") != "1" {
-		t.Skip("set PVMT_E2E_NETWORK=1 to run the network-fed e2e test")
-	}
 	if testing.Short() {
 		t.Skip("network e2e: skipped in -short mode")
 	}

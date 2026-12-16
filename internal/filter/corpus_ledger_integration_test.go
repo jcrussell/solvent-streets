@@ -1,10 +1,11 @@
+//go:build integration
+
 package filter
 
 import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"testing"
 
@@ -28,20 +29,19 @@ var ledgerKeys = []string{
 	"bridge", "tunnel", "layer", "building", "building:levels", "parking:levels", "capacity",
 }
 
-// TestCorpusLedger logs one tab-separated row per distinct (resource, city,
+// TestIntegration_Ledger logs one tab-separated row per distinct (resource, city,
 // source, rule-relevant tags) among the features compute measures
 // (corpustest.ScanSized): the bucket and rung the classifier gives it, how
 // many features share it, their summed length in meters (lines) or area in
 // square meters (polygons), and that size times the width compute infers
 // from their tags (resource.TagWidth; a sidewalk's from its own rule). Run it
-// on two commits with PVMT_LEDGER=1 as well as the corpus database, keep the
-// rows (each log line after its file:line prefix) and join them on the first
-// four columns to see, by size and not by argument, what a rule change
-// moved. It reads every stored geometry, so it takes minutes, and the other
-// corpus tests run without it.
-func TestCorpusLedger(t *testing.T) {
-	if os.Getenv("PVMT_LEDGER") == "" {
-		t.Skip("set PVMT_LEDGER=1 as well as " + corpustest.EnvDB + " for the ledger, which takes minutes")
+// on two commits, keep the rows (each log line after its file:line prefix)
+// and join them on the first four columns to see, by size and not by
+// argument, what a rule change moved. It reads every stored geometry, so it
+// takes minutes; -short skips it.
+func TestIntegration_Ledger(t *testing.T) {
+	if testing.Short() {
+		t.Skip("the ledger reads every stored geometry, which takes minutes")
 	}
 	type entry struct {
 		bucket, rule      string

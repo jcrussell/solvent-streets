@@ -2,7 +2,8 @@
 // must never reach Overpass, Nominatim, ArcGIS or any other upstream: a live
 // call is slow, flaky, rude to a free public service, and in a sandbox with
 // no route out it hangs until the go test timeout.
-// Network tests belong in integration/, behind PVMT_E2E_NETWORK.
+// The one live-network test is integration/network_test.go, built only with
+// the e2e tag (make e2e).
 //
 // Call Main from TestMain in every package whose code talks to an upstream:
 //

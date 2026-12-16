@@ -1,4 +1,4 @@
-//go:build corpus
+//go:build integration
 
 package filter
 
@@ -13,13 +13,13 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/corpustest"
 )
 
-// The corpus tests print what the rules in this package do to a real ingested
-// database; see corpustest for how to run them. Lines are tab-separated and
+// The integration tests print what the rules in this package do to a real
+// ingested database; see corpustest for how to run them. Lines are tab-separated and
 // sorted so two runs diff cleanly.
 
-// TestCorpusJurisdictionDump prints, for roads and for parking lots, the
+// TestIntegration_JurisdictionDump prints, for roads and for parking lots, the
 // feature count per city and bucket, and the count each ladder rung decided.
-func TestCorpusJurisdictionDump(t *testing.T) {
+func TestIntegration_JurisdictionDump(t *testing.T) {
 	for _, resourceType := range []string{"roads", "parking"} {
 		t.Run(resourceType, func(t *testing.T) {
 			type counts map[Jurisdiction]int
@@ -60,11 +60,11 @@ func TestCorpusJurisdictionDump(t *testing.T) {
 	}
 }
 
-// TestCorpusRefShapeDump lists every road ref that no ladder rung claimed, with
+// TestIntegration_RefShapeDump lists every road ref that no ladder rung claimed, with
 // its highway class and feature count, largest first. These are the refs
 // billed to the city: a route designator among them is a shape the ref rules
 // do not recognize yet.
-func TestCorpusRefShapeDump(t *testing.T) {
+func TestIntegration_RefShapeDump(t *testing.T) {
 	type key struct{ ref, highway string }
 	unclaimed := map[key]int{}
 	corpustest.Scan(t, "roads", func(f corpustest.Feature) {

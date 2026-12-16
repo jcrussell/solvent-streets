@@ -1,4 +1,4 @@
-//go:build corpus
+//go:build integration
 
 package resource_test
 
@@ -13,7 +13,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
-// TestCorpusWidthDump prints what geo.InferWidth does to the roads of a real
+// TestIntegration_WidthDump prints what geo.InferWidth does to the roads of a real
 // ingested database (see corpustest for how to run it): per highway class,
 // how many features take their width from each source, split by oneway, with
 // the mean inferred width; then the count of every on-street parking tag and
@@ -21,7 +21,7 @@ import (
 //
 // The means weight every feature equally, not by length, so they show which
 // way a rule change moves widths rather than the area it moves.
-func TestCorpusWidthDump(t *testing.T) {
+func TestIntegration_WidthDump(t *testing.T) {
 	type group struct {
 		n        int
 		widthSum float64

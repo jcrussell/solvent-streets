@@ -1,9 +1,11 @@
 // Package corpustest lets a test measure a rule over a real ingested
 // database, so a rule change is checked against measured movement instead of
-// reasoning. Tests built on it are skipped unless PVMT_CORPUS_DB names a
-// database, and the log-only dumps among them build only with the corpus tag:
+// reasoning. Tests built on it are integration tests (CONTRIBUTING.md,
+// "Testing"): they live in *_integration_test.go files built only with the
+// integration tag, their package's TestMain calls Main, which opens the
+// database once, and they skip unless PVMT_CORPUS_DB names a database:
 //
-//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags corpus -p 1 ./internal/filter ./internal/resource -run Corpus -v
+//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration -p 1 ./... -run TestIntegration_ -v
 //
 // Run them before and after a change and diff the output. The database is
 // opened read-only (db.OpenReadOnly); -p 1 runs the packages one at a time,
@@ -11,7 +13,9 @@
 package corpustest
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 
@@ -24,6 +28,51 @@ import (
 
 // EnvDB is the environment variable naming the corpus database.
 const EnvDB = "PVMT_CORPUS_DB"
+
+// shared is the database Main opened for the package's tests: nil when EnvDB
+// is unset.
+var shared struct {
+	root *db.RootStore
+	path string
+	main bool
+}
+
+// Main is TestMain for a package of integration tests: it opens the database
+// EnvDB names once, read-only, runs the tests, closes it and exits. With
+// EnvDB unset it opens nothing, and every test that asks for the database
+// skips.
+//
+//	func TestMain(m *testing.M) { corpustest.Main(m) }
+func Main(m *testing.M) {
+	os.Exit(run(m))
+}
+
+func run(m *testing.M) int {
+	shared.main = true
+	if path := os.Getenv(EnvDB); path != "" {
+		root, err := db.OpenReadOnly(context.Background(), path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "corpustest: %v\n", err)
+			return 1
+		}
+		defer func() { _ = root.Close() }() // a read-only handle
+		shared.root, shared.path = root, path
+	}
+	return m.Run()
+}
+
+// DB is the database Main opened. It skips the test when EnvDB is unset, and
+// fails it when the package's TestMain does not call Main.
+func DB(t *testing.T) *db.RootStore {
+	t.Helper()
+	if !shared.main {
+		t.Fatal("call corpustest.Main from the package's TestMain")
+	}
+	if shared.root == nil {
+		t.Skip("set " + EnvDB + " to a pvmt.db to run the integration tests over a real corpus")
+	}
+	return shared.root
+}
 
 // Feature is one distinct (city, source, tags) group of a resource in the
 // corpus, with the number of stored features sharing it. City is the city's
@@ -45,8 +94,8 @@ type Feature struct {
 // Scan calls fn for every distinct (city, source, tags) group of
 // resourceType that compute measures (resource.MeasuredFeatures: for roads,
 // the carriageways of the one network a city is measured on), and returns
-// the number of features seen. It skips the test when EnvDB is unset and
-// fails it when the database holds no such features.
+// the number of features seen. It skips the test when EnvDB is unset (see DB)
+// and fails it when the database holds no such features.
 func Scan(t *testing.T, resourceType string, fn func(Feature)) int {
 	t.Helper()
 	return scan(t, resource.Type(resourceType), false, fn)
@@ -61,16 +110,8 @@ func ScanSized(t *testing.T, resourceType string, fn func(Feature)) int {
 
 func scan(t *testing.T, rt resource.Type, sized bool, fn func(Feature)) int {
 	t.Helper()
-	path := os.Getenv(EnvDB)
-	if path == "" {
-		t.Skip("set " + EnvDB + " to a pvmt.db to measure the rules over a real corpus")
-	}
+	root := DB(t)
 	ctx := t.Context()
-	root, err := db.OpenReadOnly(ctx, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() }) // best-effort close of a read-only handle
 	cities, err := root.ListCities(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +121,7 @@ func scan(t *testing.T, rt resource.Type, sized bool, fn func(Feature)) int {
 		scanned += scanCity(t, root.ForCity(city.ID), city, rt, sized, fn)
 	}
 	if scanned == 0 {
-		t.Fatalf("no %s features in %s -- wrong database?", rt, path)
+		t.Fatalf("no %s features in %s -- wrong database?", rt, shared.path)
 	}
 	return scanned
 }
