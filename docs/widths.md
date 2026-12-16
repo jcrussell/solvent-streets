@@ -459,7 +459,8 @@ gzip -n -9 -c fit/forest.json > <repo>/internal/streetwidth/model/forest.json.gz
   the flags and files mean is in `pvmt widths fit --help`.
 
 The built-in forest is that fit's (sha256 of its JSON `f3aec8b038ae...`).
-`TestLoadModel_EmbeddedIsTheOneTheDocDescribes` holds this page to it.
+`TestLoadModel_EmbeddedIsPinned` pins it, so a new fit fails that test until
+the pin, and this page, are updated.
 
 **A new polygon city.** Measure it in a run with `--keep-grids`, then
 `pvmt widths polygons` on its `work/<slug>/along.csv` gives its curbs. Add

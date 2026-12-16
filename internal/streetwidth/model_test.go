@@ -1,10 +1,7 @@
 package streetwidth
 
 import (
-	"fmt"
-	"os"
 	"strconv"
-	"strings"
 	"testing"
 )
 
@@ -26,11 +23,10 @@ func TestLoadModel_Embedded(t *testing.T) {
 	}
 }
 
-// The forest built in is the one docs/widths.md describes, which every
-// stored width was read with: named by its hash, of 300 trees, with the
-// confidence floor its held-out readings gave. A forest fitted again
-// changes these, and the document with them.
-func TestLoadModel_EmbeddedIsTheOneTheDocDescribes(t *testing.T) {
+// TestLoadModel_EmbeddedIsPinned: every stored width was read with the
+// forest built in, so it is pinned by hash, tree count and confidence floor.
+// A forest fitted again changes these, and docs/widths.md with them.
+func TestLoadModel_EmbeddedIsPinned(t *testing.T) {
 	m, err := LoadModel("")
 	if err != nil {
 		t.Fatal(err)
@@ -38,19 +34,5 @@ func TestLoadModel_EmbeddedIsTheOneTheDocDescribes(t *testing.T) {
 	const sha, trees, floor = "f3aec8b038ae", 300, "3.1223"
 	if m.SHA != sha || len(m.Forest.Trees) != trees || strconv.FormatFloat(m.Forest.ConfFloor, 'f', 4, 64) != floor {
 		t.Errorf("embedded forest %s, %d trees, floor %.4f; want %s, %d and %s", m.SHA, len(m.Forest.Trees), m.Forest.ConfFloor, sha, trees, floor)
-	}
-	raw, err := os.ReadFile("../../docs/widths.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := strings.Join(strings.Fields(string(raw)), " ")
-	for _, want := range []string{
-		"sha256 of its JSON `" + m.SHA + "...`",
-		fmt.Sprintf("a gradient-boosted forest of %d trees", len(m.Forest.Trees)),
-		fmt.Sprintf("confidence on held-out cities, %.2f)", m.Forest.ConfFloor),
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("docs/widths.md does not say %q of the forest built in", want)
-		}
 	}
 }

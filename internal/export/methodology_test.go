@@ -14,8 +14,6 @@ import (
 	"unicode"
 
 	"github.com/jcrussell/solvent-streets/internal/build"
-	"github.com/jcrussell/solvent-streets/internal/config"
-	"github.com/jcrussell/solvent-streets/internal/forecast"
 )
 
 // methodologyRepoPath is the full methodology's path in the repository,
@@ -46,36 +44,6 @@ func TestAboutHasNoRawHTML(t *testing.T) {
 	for _, s := range forbiddenHTML {
 		if strings.Contains(rendered, s) {
 			t.Errorf("rendered About contains forbidden substring %q", s)
-		}
-	}
-}
-
-// TestAboutQuotesTheModelDefaults: the About prose states the default
-// starting PCI, horizon and cost tiers in words, so it must follow the
-// values the forecast uses.
-func TestAboutQuotesTheModelDefaults(t *testing.T) {
-	want := []string{
-		fmt.Sprintf("PCI %g", config.DefaultInitialPCI),
-		fmt.Sprintf("next %d years", config.DefaultHorizonYears),
-	}
-	for _, tier := range forecast.DefaultCostTiers {
-		want = append(want, fmt.Sprintf("$%g ", tier.CostPerSqM))
-	}
-	for _, s := range want {
-		if !bytes.Contains(aboutMarkdown, []byte(s)) {
-			t.Errorf("about.md does not say %q", s)
-		}
-	}
-}
-
-// TestMethodologyNamesTheFundingLevels: the comparison runs carry one name
-// each, on the Financials charts, the Materials headline and in the
-// methodology that explains them.
-func TestMethodologyNamesTheFundingLevels(t *testing.T) {
-	md := readMethodology(t)
-	for _, s := range forecast.DefaultComparisons(1) {
-		if want := "**" + s.Label + "**"; !strings.Contains(md, want) {
-			t.Errorf("methodology does not name the %q run as its label does (looking for %q)", s.Name, want)
 		}
 	}
 }

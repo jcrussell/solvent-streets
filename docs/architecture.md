@@ -243,8 +243,7 @@ The export writes the city summary into `meta.json` as `widths`:
   widths were arrived at: every street measured, a sample of 90 streets or
   more, or other cities' means. The figures are the ones
   [widths](widths.md) reports, kept in one block of
-  `internal/export/widths.go` and held to that page by
-  `TestWidthUncertainty_QuotesTheDoc`. They are spreads against agents'
+  `internal/export/widths.go`. They are spreads against agents'
   readings of the same imagery, not against surveyed widths. A city that fits
   none of the three kinds has no `uncertainty`.
 - The readings' sources and imagery dates are included only when

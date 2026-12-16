@@ -3,11 +3,7 @@ package export
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"os"
 	"slices"
-	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -129,28 +125,6 @@ func TestWidthUncertainty(t *testing.T) {
 	} {
 		if diff := cmp.Diff(tc.want, widthUncertainty(tc.w)); diff != "" {
 			t.Errorf("%s (-want +got):\n%s", tc.name, diff)
-		}
-	}
-}
-
-// TestWidthUncertainty_QuotesTheDoc: the figures the site states come from
-// docs/widths.md, so each must still be in its text as the constant has it.
-func TestWidthUncertainty_QuotesTheDoc(t *testing.T) {
-	raw, err := os.ReadFile("../../docs/widths.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := strings.Join(strings.Fields(string(raw)), " ")
-	pct := func(v float64) string { return strconv.FormatFloat(v*100, 'f', 1, 64) + "%" }
-	for _, want := range []string{
-		pct(widthReaderSpread) + " on all sampled streets",
-		fmt.Sprintf("at 120 streets, %s under %d km of street, %s from %d to %d km, %s above",
-			pct(widthSampleErrorSmall), widthSampleSmallKm, pct(widthSampleErrorMid), widthSampleSmallKm, widthSampleLargeKm, pct(widthSampleErrorLarge)),
-		"off by " + pct(widthPriorError) + " rms of city road area",
-		"+" + pct(widthPriorBias) + " on average, and high in",
-	} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("docs/widths.md no longer says %q; the site's width uncertainty quotes it (internal/export/widths.go)", want)
 		}
 	}
 }

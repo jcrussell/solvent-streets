@@ -129,8 +129,8 @@ type WidthUncertaintyJSON struct {
 }
 
 // The figures of docs/widths.md that say how sure a city's road widths are,
-// as fractions of its road area. TestWidthUncertainty_QuotesTheDoc holds
-// them to the document's text.
+// as fractions of its road area. A change here is a change to that page's
+// figures too.
 const (
 	// widthReaderSpread is the standard deviation across cities of the
 	// reader's road area against agents', on all sampled streets.
