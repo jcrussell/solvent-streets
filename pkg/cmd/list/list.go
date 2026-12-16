@@ -158,9 +158,9 @@ so its area is smaller.
 feature count, length, area and mean width (weighted by length). Key tags
 groups by the tags the jurisdiction rules and the width inference read, so
 two features in one group are classified alike: run it before and after a
-rule change and join the rows to see what moved. Rows are sorted, so two
-runs diff cleanly. Without a terminal, output is tab-separated with no
-header.`, noun, size)
+rule change and join the rows to see what moved. Groups are sorted by their
+keys, and features come city by city, by id, so two runs diff cleanly.
+Without a terminal, output is tab-separated with no header.`, noun, size)
 }
 
 // Example is the --help example text of the list subcommand of the group
@@ -191,19 +191,63 @@ func Example(group string, rt resource.Source) string {
 
 func runList(ctx context.Context, opts *Options) error {
 	t := opts.ResourceType.Type()
-	var rows []featurelist.Row
+	lines := t != resource.TypeParking
+	// Rows are not held across cities, which would take every feature of
+	// a large config into memory: groups are added up a city at a time, and
+	// a table is printed a city at a time. Only --json of ungrouped rows,
+	// one document, keeps them, and then their tags only when asked for.
+	var (
+		grouper *featurelist.Grouper
+		kept    []featureRow
+		matched int
+	)
+	if len(opts.GroupBy) > 0 {
+		grouper = featurelist.NewGrouper(opts.GroupBy)
+	}
+	withTags := opts.Exporter != nil && slices.Contains(opts.Exporter.Fields(), "tags")
 	err := opts.EachCity(ctx, func(ctx context.Context, city *config.CityConfig, store db.Store) error {
-		cityRows, err := cityRows(ctx, opts, t, city, store)
-		rows = append(rows, cityRows...)
+		rows, err := cityRows(ctx, opts, t, city, store)
+		matched += len(rows)
+		if grouper != nil {
+			grouper.Add(rows)
+			return err
+		}
+		featurelist.Sort(rows)
+		switch {
+		case opts.Exporter != nil:
+			for _, r := range rows {
+				if !withTags {
+					r.Tags = nil
+				}
+				kept = append(kept, featureRow{r, lines})
+			}
+		case len(rows) > 0:
+			err = errors.Join(err, featureTable(opts, rows, lines))
+		}
 		return err
 	})
-	if err != nil && len(rows) == 0 {
+	if err != nil && matched == 0 {
 		return err
 	}
-	if werr := write(opts, t, rows); werr != nil {
-		return errors.Join(err, werr)
+	var werr error
+	switch {
+	case matched == 0 && opts.Exporter == nil:
+		fmt.Fprintf(opts.IO.ErrOut, "No %s match.\n", t)
+	case grouper != nil:
+		groups := grouper.Groups()
+		if opts.Exporter == nil {
+			werr = groupTable(opts, groups, lines)
+			break
+		}
+		out := make([]groupRow, len(groups))
+		for i, g := range groups {
+			out[i] = groupRow{g, lines}
+		}
+		werr = cmdutil.WriteRows(opts.IO, opts.Exporter, out)
+	case opts.Exporter != nil:
+		werr = cmdutil.WriteRows(opts.IO, opts.Exporter, kept)
 	}
-	return err
+	return errors.Join(err, werr)
 }
 
 // cityRows is the rows of city's features of t that pass the filter.
@@ -231,35 +275,6 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 		}
 	}
 	return rows, ctx.Err()
-}
-
-// write prints rows, or their groups, as JSON or a table.
-func write(opts *Options, t resource.Type, rows []featurelist.Row) error {
-	lines := t != resource.TypeParking
-	if len(opts.GroupBy) > 0 {
-		groups := featurelist.GroupRows(rows, opts.GroupBy)
-		if opts.Exporter != nil {
-			out := make([]groupRow, len(groups))
-			for i, g := range groups {
-				out[i] = groupRow{g, lines}
-			}
-			return cmdutil.WriteRows(opts.IO, opts.Exporter, out)
-		}
-		return groupTable(opts, groups, lines)
-	}
-	featurelist.Sort(rows)
-	if opts.Exporter == nil && len(rows) == 0 {
-		fmt.Fprintf(opts.IO.ErrOut, "No %s match.\n", t)
-		return nil
-	}
-	if opts.Exporter != nil {
-		out := make([]featureRow, len(rows))
-		for i, r := range rows {
-			out[i] = featureRow{r, lines}
-		}
-		return cmdutil.WriteRows(opts.IO, opts.Exporter, out)
-	}
-	return featureTable(opts, rows, lines)
 }
 
 // featureRow is a Row for --json; lines says it is a road or sidewalk, with

@@ -200,30 +200,45 @@ func (g Group) MeanWidthM() float64 {
 	return g.widthLength / g.LengthM
 }
 
-// GroupRows adds rows up by keys (ParseGroupBy's), ordered by the keys'
-// values in turn so that two runs give the same order.
-func GroupRows(rows []Row, keys []string) []Group {
-	byKey := map[string]*Group{}
+// Grouper adds rows up by keys (ParseGroupBy's) as they come, so rows can
+// be added a city at a time and dropped.
+type Grouper struct {
+	keys  []string
+	byKey map[string]*Group
+}
+
+// NewGrouper is a Grouper over keys.
+func NewGrouper(keys []string) *Grouper {
+	return &Grouper{keys: keys, byKey: map[string]*Group{}}
+}
+
+// Add counts rows into their groups.
+func (gr *Grouper) Add(rows []Row) {
+	values := make([]any, len(gr.keys))
+	parts := make([]string, len(gr.keys))
 	for _, r := range rows {
-		values := make([]any, len(keys))
-		parts := make([]string, len(keys))
-		for i, k := range keys {
+		for i, k := range gr.keys {
 			values[i] = value(r, k)
 			parts[i] = fmt.Sprint(values[i])
 		}
 		id := strings.Join(parts, "\x00")
-		g := byKey[id]
+		g := gr.byKey[id]
 		if g == nil {
-			g = &Group{Keys: keys, Values: values}
-			byKey[id] = g
+			g = &Group{Keys: gr.keys, Values: slices.Clone(values)}
+			gr.byKey[id] = g
 		}
 		g.FeatureCount++
 		g.LengthM += r.LengthM
 		g.Area += r.Area
 		g.widthLength += r.LengthM * r.WidthM
 	}
-	groups := make([]Group, 0, len(byKey))
-	for _, g := range byKey {
+}
+
+// Groups is the groups so far, ordered by the keys' values in turn so that
+// two runs give the same order.
+func (gr *Grouper) Groups() []Group {
+	groups := make([]Group, 0, len(gr.byKey))
+	for _, g := range gr.byKey {
 		groups = append(groups, *g)
 	}
 	slices.SortFunc(groups, func(a, b Group) int {
@@ -235,6 +250,13 @@ func GroupRows(rows []Row, keys []string) []Group {
 		return 0
 	})
 	return groups
+}
+
+// GroupRows adds rows up by keys: Grouper over one batch.
+func GroupRows(rows []Row, keys []string) []Group {
+	gr := NewGrouper(keys)
+	gr.Add(rows)
+	return gr.Groups()
 }
 
 // compareValues orders two values of one key: strings as strings, false
