@@ -20,6 +20,10 @@ func NewCmdParking(f *cmdutil.Factory) *cobra.Command {
   pvmt parking compute
 
   # Show last-ingested / last-computed timestamps
-  pvmt parking status`,
+  pvmt parking status
+
+  # Count each city's lots by jurisdiction
+  pvmt parking list --group-by city,jurisdiction`,
+		List: true,
 	})
 }

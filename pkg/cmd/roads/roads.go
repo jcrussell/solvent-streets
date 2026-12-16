@@ -20,6 +20,10 @@ func NewCmdRoads(f *cmdutil.Factory) *cobra.Command {
   pvmt roads compute
 
   # Print current row counts and last-compute timestamp
-  pvmt roads status`,
+  pvmt roads status
+
+  # Count each city's roads by jurisdiction
+  pvmt roads list --group-by city,jurisdiction`,
+		List: true,
 	})
 }

@@ -20,6 +20,10 @@ func NewCmdSidewalks(f *cmdutil.Factory) *cobra.Command {
   pvmt sidewalks compute
 
   # Show last-ingested / last-computed timestamps
-  pvmt sidewalks status`,
+  pvmt sidewalks status
+
+  # Count each city's sidewalks by jurisdiction
+  pvmt sidewalks list --group-by city,jurisdiction`,
+		List: true,
 	})
 }
