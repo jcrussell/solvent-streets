@@ -1167,6 +1167,15 @@ const (
 	RuleDefault Rule = "default"
 )
 
+// Rules lists every rung in ladder order, then RuleDefault.
+func Rules() []Rule {
+	out := make([]Rule, 0, len(ladder)+1)
+	for _, r := range ladder {
+		out = append(out, r.name)
+	}
+	return append(out, RuleDefault)
+}
+
 // ladderRule is one rung: the first whose match reports true decides the
 // feature's jurisdiction.
 type ladderRule struct {

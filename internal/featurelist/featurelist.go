@@ -1,0 +1,289 @@
+// Package featurelist is what `pvmt roads|parking|sidewalks list` shows: one
+// row per feature compute measures (cityfeatures), classified by the
+// jurisdiction rules of this binary and sized at the width compute buffers
+// it to, and the same rows narrowed by a Filter and added up by Group. It
+// shows what the next compute would do, so a rule change can be seen, by
+// size, before it is run: list `--group-by tags` on two commits and join the
+// rows.
+package featurelist
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/jcrussell/solvent-streets/internal/filter"
+	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/resource"
+
+	"github.com/peterstace/simplefeatures/geom"
+)
+
+// Row is one feature as list shows it.
+type Row struct {
+	City   string
+	ID     string
+	Source string // the API it was ingested from (resource.SourceOverpass, ...)
+	// Class is a road's or sidewalk's highway tag, or a lot's parking tag.
+	Class        string
+	Jurisdiction string
+	Rule         string // the ladder rung that decided Jurisdiction
+	Ref          string
+	Oneway       bool // oneway=yes, as the width priors read it
+	// WidthM is the width compute buffers a road or sidewalk to, and
+	// WidthSource where it comes from: a resource.WidthSource label, or for
+	// a width from tags "tags:" and the tag it is read from
+	// (resource.TagWidthBasis). A sidewalk's is "tags"; a lot has neither.
+	WidthM      float64
+	WidthSource string
+	// LengthM is a line's projected length, and Area its length times
+	// WidthM; a lot's Area is its projected polygon's. Unlike compute, which
+	// unions the buffered shapes and clips them to the city, it counts
+	// overlaps twice and what lies outside the boundary.
+	LengthM float64
+	Area    float64
+	Tags    map[string]string
+}
+
+// Rows is a row for each of a city's features of resource t (cityfeatures:
+// the features compute measures, at its widths), measured in proj. A
+// feature whose geometry does not parse is listed with no size.
+func Rows(ctx context.Context, city string, t resource.Type, features []resource.Feature, proj geo.Projector) []Row {
+	return geo.ParallelMap(ctx, features, func(_ int, f resource.Feature) []Row {
+		j, rule := filter.Classify(f.Tags)
+		r := Row{
+			City: city, ID: f.ID, Source: f.SourceAPI, Class: f.Tags["highway"],
+			Jurisdiction: j.String(), Rule: string(rule), Ref: f.Tags["ref"],
+			Oneway: f.Tags["oneway"] == "yes", Tags: f.Tags,
+		}
+		g, _, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, proj)
+		switch t.Bare() { //nolint:exhaustive // the three pavement resources list
+		case resource.TypeRoads:
+			r.WidthM, r.WidthSource = resource.BufferWidth(f), f.WidthFrom.String()
+			if f.WidthFrom == resource.WidthFromTags {
+				r.WidthSource += ":" + resource.TagWidthBasis(f)
+			}
+		case resource.TypeSidewalks:
+			r.WidthM, r.WidthSource = geo.InferSidewalkWidth(f.Tags), resource.WidthFromTags.String()
+		case resource.TypeParking:
+			r.Class = f.Tags["parking"]
+		}
+		if err != nil {
+			return []Row{r}
+		}
+		switch g.Type() {
+		case geom.TypeLineString, geom.TypeMultiLineString:
+			r.LengthM = g.Length()
+			r.Area = r.LengthM * r.WidthM
+		case geom.TypePolygon, geom.TypeMultiPolygon:
+			r.Area = g.Area()
+		case geom.TypePoint, geom.TypeMultiPoint, geom.TypeGeometryCollection:
+		}
+		return []Row{r}
+	}, nil)
+}
+
+// Sort orders rows by city, then id.
+func Sort(rows []Row) {
+	slices.SortFunc(rows, func(a, b Row) int {
+		return cmp.Or(cmp.Compare(a.City, b.City), cmp.Compare(a.ID, b.ID))
+	})
+}
+
+// Filter narrows rows to those that match every field set ("" matches any).
+type Filter struct {
+	Jurisdiction, Rule, Source, Class, Ref string
+}
+
+// Match reports whether r passes the filter.
+func (f Filter) Match(r Row) bool {
+	return match(f.Jurisdiction, r.Jurisdiction) && match(f.Rule, r.Rule) &&
+		match(f.Source, r.Source) && match(f.Class, r.Class) && match(f.Ref, r.Ref)
+}
+
+func match(want, got string) bool { return want == "" || want == got }
+
+// The keys rows can be grouped on (Group), in the order help lists them.
+const (
+	KeyCity         = "city"
+	KeySource       = "source"
+	KeyClass        = "class"
+	KeyJurisdiction = "jurisdiction"
+	KeyRule         = "rule"
+	KeyRef          = "ref"
+	KeyOneway       = "oneway"
+	KeyWidthSource  = "width-source"
+	KeyTags         = "tags"
+)
+
+// GroupKeys lists the keys Group takes.
+var GroupKeys = []string{KeyCity, KeySource, KeyClass, KeyJurisdiction, KeyRule, KeyRef, KeyOneway, KeyWidthSource, KeyTags}
+
+// UnknownKeyError is ParseGroupBy's error for a key not in GroupKeys.
+type UnknownKeyError struct{ Key string }
+
+func (e *UnknownKeyError) Error() string {
+	return fmt.Sprintf("unknown group-by key %q (valid: %s)", e.Key, strings.Join(GroupKeys, ", "))
+}
+
+// ParseGroupBy splits a comma-separated list of GroupKeys, in the order
+// given, dropping blanks and repeats. An unknown key is an *UnknownKeyError.
+func ParseGroupBy(s string) ([]string, error) {
+	var keys []string
+	for k := range strings.SplitSeq(s, ",") {
+		k = strings.TrimSpace(k)
+		switch {
+		case k == "" || slices.Contains(keys, k):
+		case !slices.Contains(GroupKeys, k):
+			return nil, &UnknownKeyError{k}
+		default:
+			keys = append(keys, k)
+		}
+	}
+	return keys, nil
+}
+
+// value is r's value for key: a string, or for KeyOneway a bool.
+func value(r Row, key string) any {
+	switch key {
+	case KeyCity:
+		return r.City
+	case KeySource:
+		return r.Source
+	case KeyClass:
+		return r.Class
+	case KeyJurisdiction:
+		return r.Jurisdiction
+	case KeyRule:
+		return r.Rule
+	case KeyRef:
+		return r.Ref
+	case KeyOneway:
+		return r.Oneway
+	case KeyWidthSource:
+		return r.WidthSource
+	case KeyTags:
+		return Signature(r.Tags)
+	}
+	panic("featurelist: unknown group-by key " + key)
+}
+
+// Group is the rows that share a value for each of Keys.
+type Group struct {
+	Keys []string
+	// Values are the group's value for each of Keys, in order: a string, or
+	// for KeyOneway a bool. KeyTags's is the Signature.
+	Values       []any
+	FeatureCount int
+	LengthM      float64
+	Area         float64
+	widthLength  float64 // the sum of each row's length times its width
+}
+
+// Value is g's value for key, and whether g is grouped on it.
+func (g Group) Value(key string) (any, bool) {
+	if i := slices.Index(g.Keys, key); i >= 0 {
+		return g.Values[i], true
+	}
+	return nil, false
+}
+
+// MeanWidthM is the group's width, each row's weighted by its length: 0
+// for rows with no length (lots).
+func (g Group) MeanWidthM() float64 {
+	if g.LengthM <= 0 {
+		return 0
+	}
+	return g.widthLength / g.LengthM
+}
+
+// GroupRows adds rows up by keys (ParseGroupBy's), ordered by the keys'
+// values in turn so that two runs give the same order.
+func GroupRows(rows []Row, keys []string) []Group {
+	byKey := map[string]*Group{}
+	for _, r := range rows {
+		values := make([]any, len(keys))
+		parts := make([]string, len(keys))
+		for i, k := range keys {
+			values[i] = value(r, k)
+			parts[i] = fmt.Sprint(values[i])
+		}
+		id := strings.Join(parts, "\x00")
+		g := byKey[id]
+		if g == nil {
+			g = &Group{Keys: keys, Values: values}
+			byKey[id] = g
+		}
+		g.FeatureCount++
+		g.LengthM += r.LengthM
+		g.Area += r.Area
+		g.widthLength += r.LengthM * r.WidthM
+	}
+	groups := make([]Group, 0, len(byKey))
+	for _, g := range byKey {
+		groups = append(groups, *g)
+	}
+	slices.SortFunc(groups, func(a, b Group) int {
+		for i := range a.Values {
+			if c := compareValues(a.Values[i], b.Values[i]); c != 0 {
+				return c
+			}
+		}
+		return 0
+	})
+	return groups
+}
+
+// compareValues orders two values of one key: strings as strings, false
+// before true.
+func compareValues(a, b any) int {
+	if a, ok := a.(bool); ok {
+		b, _ := b.(bool)
+		return cmp.Compare(boolRank(a), boolRank(b))
+	}
+	as, _ := a.(string)
+	bs, _ := b.(string)
+	return cmp.Compare(as, bs)
+}
+
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// SignatureKeys are the tags Signature keeps: every tag the jurisdiction
+// rules and the width inference read. Two features that agree on all of
+// them are classified alike. (The marks of a MassGIS import, which drop a
+// width tag, are not among them: each feature's width is taken on its own
+// tags.)
+var SignatureKeys = []string{
+	"highway", "service", "footway", "amenity", "parking",
+	"ref", "operator", "network", "owner", "ownership", "operator:type",
+	"access", "motorcar", "motor_vehicle", "vehicle", "foot", "bicycle", "bus", "psv",
+	"oneway", "lanes", "width",
+	"parking:both", "parking:left", "parking:right",
+	"parking:lane:both", "parking:lane:left", "parking:lane:right",
+	"bridge", "tunnel", "layer", "building", "building:levels", "parking:levels", "capacity",
+}
+
+// Signature is the tags of SignatureKeys that tags holds, as a JSON object
+// with its keys sorted.
+func Signature(tags map[string]string) string {
+	kept := map[string]string{}
+	for _, k := range SignatureKeys {
+		if v, ok := tags[k]; ok {
+			kept[k] = v
+		}
+	}
+	// A map of strings always marshals; its keys marshal sorted.
+	b, err := json.Marshal(kept)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}

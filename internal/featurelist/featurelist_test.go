@@ -1,0 +1,214 @@
+package featurelist
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/resource"
+)
+
+// A boundary near Berkeley, and lines across it about 100 m long.
+const boundary = `{"type":"Polygon","coordinates":[[[-122.30,37.86],[-122.25,37.86],[-122.25,37.89],[-122.30,37.89],[-122.30,37.86]]]}`
+
+func line(lat float64) string {
+	return `{"type":"LineString","coordinates":[[-122.280,` + ftoa(lat) + `],[-122.27886,` + ftoa(lat) + `]]}`
+}
+
+func ftoa(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+
+func projector(t *testing.T) geo.Projector {
+	t.Helper()
+	_, proj, err := geo.ProjectorForBoundary(boundary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return proj
+}
+
+func TestRows(t *testing.T) {
+	proj := projector(t)
+	roads := []resource.Feature{
+		{ID: "city", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.870),
+			Tags: map[string]string{"highway": "residential", "oneway": "yes"}},
+		{ID: "interstate", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.872),
+			Tags: map[string]string{"highway": "motorway", "ref": "I 80"}},
+		{ID: "agency", SourceAPI: resource.SourceArcGIS, GeometryJSON: line(37.874),
+			Tags: map[string]string{"highway": "residential", "width": "36"}},
+		{ID: "read", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.876),
+			Tags: map[string]string{"highway": "residential"}, WidthM: 10, WidthFrom: resource.WidthFromRead},
+		{ID: "broken", SourceAPI: resource.SourceOverpass, GeometryJSON: `{`,
+			Tags: map[string]string{"highway": "residential", "lanes": "2"}},
+	}
+	rows := Rows(t.Context(), "berkeley-ca", resource.TypeRoads, roads, proj)
+	if len(rows) != len(roads) {
+		t.Fatalf("%d rows, want %d", len(rows), len(roads))
+	}
+	byID := map[string]Row{}
+	for _, r := range rows {
+		byID[r.ID] = r
+	}
+
+	city := byID["city"]
+	if city.City != "berkeley-ca" || city.Jurisdiction != "city" || city.Rule != "default" || !city.Oneway || city.Class != "residential" {
+		t.Errorf("city road: %+v", city)
+	}
+	if city.WidthSource != "tags:highway" || city.WidthM != geo.InferWidth(city.Tags) {
+		t.Errorf("city road: width %v from %q, want %v from tags:highway", city.WidthM, city.WidthSource, geo.InferWidth(city.Tags))
+	}
+	if math.Abs(city.LengthM-100) > 2 || math.Abs(city.Area-city.LengthM*city.WidthM) > 1e-9 {
+		t.Errorf("city road: length %v, area %v; want about 100 m, area = length x width", city.LengthM, city.Area)
+	}
+	if r := byID["interstate"]; r.Jurisdiction == "city" || r.Ref != "I 80" || r.Rule == "default" {
+		t.Errorf("interstate: %+v, want a non-city jurisdiction from a ref rule", r)
+	}
+	// compute does not read an agency's width tag, so neither does list.
+	if r := byID["agency"]; r.WidthSource != "tags:highway" || r.WidthM != byID["city"].WidthM {
+		t.Errorf("agency road: width %v from %q, want the class width from tags:highway", r.WidthM, r.WidthSource)
+	}
+	if r := byID["read"]; r.WidthSource != "read" || r.WidthM != 10 {
+		t.Errorf("read road: width %v from %q, want 10 from read", r.WidthM, r.WidthSource)
+	}
+	if r := byID["broken"]; r.LengthM != 0 || r.Area != 0 || r.WidthSource != "tags:lanes" {
+		t.Errorf("broken geometry: %+v, want listed with no size", r)
+	}
+}
+
+func TestRowsSidewalksAndLots(t *testing.T) {
+	proj := projector(t)
+	sw := Rows(t.Context(), "c", resource.TypeSidewalks, []resource.Feature{{ID: "s", GeometryJSON: line(37.87),
+		Tags: map[string]string{"highway": "footway", "footway": "sidewalk"}}}, proj)
+	if sw[0].WidthM != geo.InferSidewalkWidth(sw[0].Tags) || sw[0].WidthSource != "tags" || sw[0].Area <= 0 {
+		t.Errorf("sidewalk: %+v", sw[0])
+	}
+	lot := Rows(t.Context(), "c", resource.TypeParking, []resource.Feature{{ID: "l",
+		GeometryJSON: `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`,
+		Tags:         map[string]string{"amenity": "parking", "parking": "surface"}}}, proj)
+	if r := lot[0]; r.Class != "surface" || r.WidthM != 0 || r.WidthSource != "" || r.LengthM != 0 || r.Area < 8000 || r.Area > 10000 {
+		t.Errorf("lot: %+v, want class surface and the polygon's area (about 9,800 m²)", r)
+	}
+}
+
+func TestFilter(t *testing.T) {
+	r := Row{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Ref: "A"}
+	for _, tt := range []struct {
+		f    Filter
+		want bool
+	}{
+		{Filter{}, true},
+		{Filter{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Ref: "A"}, true},
+		{Filter{Jurisdiction: "state"}, false},
+		{Filter{Rule: "trunk"}, false},
+		{Filter{Source: "arcgis"}, false},
+		{Filter{Class: "primary"}, false},
+		{Filter{Ref: "B"}, false},
+	} {
+		if got := tt.f.Match(r); got != tt.want {
+			t.Errorf("%+v.Match = %v, want %v", tt.f, got, tt.want)
+		}
+	}
+}
+
+func TestParseGroupBy(t *testing.T) {
+	got, err := ParseGroupBy(" class, jurisdiction,,class,width-source")
+	if err != nil || !slices.Equal(got, []string{"class", "jurisdiction", "width-source"}) {
+		t.Errorf("ParseGroupBy = %v, %v", got, err)
+	}
+	if got, err := ParseGroupBy(""); err != nil || got != nil {
+		t.Errorf("ParseGroupBy(\"\") = %v, %v; want none", got, err)
+	}
+	_, err = ParseGroupBy("class,bucket")
+	var unknown *UnknownKeyError
+	if !errors.As(err, &unknown) || unknown.Key != "bucket" {
+		t.Errorf("ParseGroupBy(bucket) error = %v, want an UnknownKeyError for bucket", err)
+	}
+}
+
+func TestGroupRows(t *testing.T) {
+	rows := []Row{
+		{City: "b", Jurisdiction: "city", LengthM: 10, WidthM: 6, Area: 60},
+		{City: "a", Jurisdiction: "state", LengthM: 5, WidthM: 10, Area: 50, Oneway: true},
+		{City: "a", Jurisdiction: "city", LengthM: 30, WidthM: 10, Area: 300},
+		{City: "a", Jurisdiction: "city", LengthM: 10, WidthM: 6, Area: 60, Oneway: true},
+	}
+	groups := GroupRows(rows, []string{"jurisdiction"})
+	if len(groups) != 2 {
+		t.Fatalf("%d groups, want 2", len(groups))
+	}
+	c := groups[0]
+	if v, _ := c.Value("jurisdiction"); v != "city" || c.FeatureCount != 3 || c.LengthM != 50 || c.Area != 420 {
+		t.Errorf("city group: %+v", c)
+	}
+	if got, want := c.MeanWidthM(), (10*6+30*10+10*6)/50.0; math.Abs(got-want) > 1e-9 {
+		t.Errorf("city mean width %v, want the length-weighted %v", got, want)
+	}
+	if _, ok := c.Value("city"); ok {
+		t.Error("Value(city) reported a key the rows were not grouped on")
+	}
+
+	// Keys sort in turn; false before true.
+	groups = GroupRows(rows, []string{"city", "oneway"})
+	var order []string
+	for _, g := range groups {
+		order = append(order, fmt.Sprint(g.Values[0])+"/"+fmt.Sprint(g.Values[1]))
+	}
+	if want := []string{"a/false", "a/true", "b/false"}; !slices.Equal(order, want) {
+		t.Errorf("order %v, want %v", order, want)
+	}
+	if g := groups[1]; g.FeatureCount != 2 {
+		t.Errorf("a/true: %d features, want 2", g.FeatureCount)
+	}
+
+	// Values that concatenate alike are still apart.
+	split := GroupRows([]Row{{City: "ab", Ref: "c"}, {City: "a", Ref: "bc"}}, []string{"city", "ref"})
+	if len(split) != 2 {
+		t.Errorf("%d groups for (ab, c) and (a, bc), want 2", len(split))
+	}
+}
+
+func TestGroupRowsByTags(t *testing.T) {
+	rows := []Row{
+		{Tags: map[string]string{"highway": "residential", "name": "A St"}},
+		{Tags: map[string]string{"highway": "residential", "name": "B St"}},
+		{Tags: map[string]string{"highway": "residential", "ref": "CA 13"}},
+	}
+	groups := GroupRows(rows, []string{"tags"})
+	if len(groups) != 2 {
+		t.Fatalf("%d groups, want 2: name is not a signature key", len(groups))
+	}
+	if v, _ := groups[1].Value("tags"); v != `{"highway":"residential"}` || groups[1].FeatureCount != 2 {
+		t.Errorf("second group %v with %d features", v, groups[1].FeatureCount)
+	}
+}
+
+func TestSignature(t *testing.T) {
+	tags := map[string]string{"width": "8", "highway": "primary", "name": "Main", "ref": "CA 13"}
+	got := Signature(tags)
+	if want := `{"highway":"primary","ref":"CA 13","width":"8"}`; got != want {
+		t.Errorf("Signature = %s, want %s", got, want)
+	}
+	for range 10 {
+		if again := Signature(tags); again != got {
+			t.Fatalf("Signature changed between calls: %s, then %s", got, again)
+		}
+	}
+	if got := Signature(nil); got != "{}" {
+		t.Errorf("Signature(nil) = %s, want {}", got)
+	}
+}
+
+func TestSort(t *testing.T) {
+	rows := []Row{{City: "b", ID: "1"}, {City: "a", ID: "2"}, {City: "a", ID: "1"}}
+	Sort(rows)
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.City+r.ID)
+	}
+	if want := []string{"a1", "a2", "b1"}; !slices.Equal(got, want) {
+		t.Errorf("Sort = %v, want %v", got, want)
+	}
+}

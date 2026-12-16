@@ -1221,3 +1221,13 @@ func TestIsCityAndOwners(t *testing.T) {
 		t.Errorf("Owners = %v, want %v", got, want)
 	}
 }
+
+func TestRules(t *testing.T) {
+	rules := Rules()
+	if rules[0] != RuleForeignRef || rules[len(rules)-1] != RuleDefault {
+		t.Errorf("Rules() = %v, want ladder order from %s, ending in %s", rules, RuleForeignRef, RuleDefault)
+	}
+	if !slices.Contains(rules, RulePrivate) {
+		t.Errorf("Rules() = %v, missing %s", rules, RulePrivate)
+	}
+}

@@ -45,6 +45,12 @@ func pavementWidth(f Feature) float64 {
 	return geo.InferWidth(f.Tags)
 }
 
+// BufferWidth is the width compute buffers carriageway f to: its measured
+// width, else its tags' less an agency's width (withoutAgencyWidth).
+func BufferWidth(f Feature) float64 {
+	return pavementWidth(withoutAgencyWidth(f))
+}
+
 // TagWidth is the width f's tags imply as compute reads them: geo.InferWidth
 // over its tags less a width that is an agency's figure (withoutAgencyWidth).
 func TagWidth(f Feature) float64 {
