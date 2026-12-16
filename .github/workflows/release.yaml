@@ -51,60 +51,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Smoke-test binary (--version, --help, status, embedded WASM)
-        run: |
-          set -euo pipefail
-          bin="$(find "$PWD/dist" -type f -name pvmt -perm -u+x | head -n1)"
-          if [ -z "$bin" ]; then
-            echo "::error::pvmt binary not found under dist/"
-            exit 1
-          fi
-          echo "Smoke-testing $bin"
-          version_out="$("$bin" --version)"
-          echo "$version_out"
-          # pvmt's --version template is "pvmt {{.Version}}\n" (pkg/cmd/root/root.go).
-          # .goreleaser.yaml injects internal/build.Version=v{{.Version}}, which
-          # for this snapshot build is v<latest tag>-SNAPSHOT-<shortcommit>. Assert
-          # the -SNAPSHOT- suffix, not just a semver: if the ldflags symbol path
-          # drifts, internal/build falls back to the module version Go stamps
-          # from git (a tag or pseudo-version, never -SNAPSHOT-), so a bare
-          # semver check would pass with the ldflags silently ignored.
-          if ! echo "$version_out" | grep -qE '^pvmt v[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT-'; then
-            echo "::error::--version output '$version_out' lacks the ldflags-injected v<semver>-SNAPSHOT- version — ldflags injection broken?"
-            exit 1
-          fi
-          "$bin" --help > /dev/null
-          # Proves the shipped binary decodes a real pvmt.toml, links
-          # modernc.org/sqlite under CGO_ENABLED=0 + -trimpath (nothing in
-          # ci.yaml builds with release flags), resolves its XDG data dir on a
-          # cold machine, and exits 0.
-          #
-          # Runs against a shipped example rather than a config invented here,
-          # which would sit unmaintained while config validation moves on and
-          # then block a release. examples/livermore-ca is pinned by name in
-          # integration/examples_test.go, which also loads every shipped
-          # example — so a rename or a new validation rule fails on the PR
-          # rather than at tag time.
-          #
-          # No scratch dir needed: `status` finds pvmt.toml by walking up from
-          # cwd (config.FindAndLoad) and opens its SQLite file under the XDG
-          # data dir, not cwd (pkg/cmd/factory/default.go) — the checkout stays
-          # clean.
-          (cd examples/livermore-ca && "$bin" status)
-          # Proves the forecast WASM is embedded. export loads its assets before
-          # the database, so a binary built without the WASM fails there with
-          # export.ErrNoWasm (exit 1). With it, export reaches the snapshot
-          # check and, on this empty database, refuses with exit 3 before
-          # writing anything.
-          set +e
-          export_err="$(cd examples/livermore-ca && "$bin" export -o "$RUNNER_TEMP/smoke-site" 2>&1)"
-          export_status=$?
-          set -e
-          echo "$export_err"
-          if [ "$export_status" -ne 3 ] || echo "$export_err" | grep -q 'without the forecast WASM'; then
-            echo "::error::pvmt export exited $export_status, want 3 (no snapshot): is the forecast WASM embedded?"
-            exit 1
-          fi
+      # --version, --help, status and export of the binary just built
+      # (integration/release_smoke_test.go says what each proves).
+      - name: Smoke-test binary
+        run: go test -tags release -count=1 -run TestReleaseSmoke ./integration
 
   release:
     name: Release
