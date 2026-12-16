@@ -338,7 +338,7 @@ func RoadWidths(f Feature, proj geo.Projector) (length, width, tagWidth, x, y fl
 	if !ok || length <= 0 {
 		return 0, 0, 0, 0, 0, false
 	}
-	f = withoutAgencyWidth(f)
+	f = WithoutAgencyWidth(f)
 	width, tagWidth = pavementWidth(f), geo.InferWidth(f.Tags)
 	if !(width > 0) || !(tagWidth > 0) || math.IsInf(width, 0) || math.IsInf(tagWidth, 0) {
 		return 0, 0, 0, 0, 0, false

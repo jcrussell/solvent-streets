@@ -299,15 +299,15 @@ func cityCarriageways(ctx context.Context, roads Roads, name string) (map[string
 // row that is not a carriageway. Its points slice is non-nil when it is one
 // of the city's own streets of a sampled class.
 func carriageway(city string, road db.Feature) (candidate, bool) {
-	tags := road.Tags
-	if !resource.IsCarriageway(tags) {
+	if !resource.IsCarriageway(road.Tags) {
 		return candidate{}, false
 	}
-	if road.SourceAPI == resource.SourceArcGIS {
-		// An agency's width is not read, by compute or by the street model:
-		// the forest was fitted on no width of that kind.
-		delete(tags, "width")
-	}
+	// An agency's width (an ArcGIS row's, or a MassGIS import's right of
+	// way) is dropped as compute drops it, so InferWidthM is the width
+	// compute gives the street and the model reads no width of that kind.
+	// The model's own MassGIS check (StreetValues) stays as the forest was
+	// fitted; this one also takes a way marked only by its attribution.
+	tags := resource.WithoutAgencyWidth(resource.Feature{SourceAPI: road.SourceAPI, Tags: road.Tags}).Tags
 	// The tags as they are stored, keys sorted, which is how a samples file
 	// and the street model (orderedTags) take them.
 	tagsJSON, err := json.Marshal(tags)

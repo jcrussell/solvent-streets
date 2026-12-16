@@ -30,7 +30,7 @@ out geom;`, OverpassTimeoutS, bbox[0], bbox[1], bbox[2], bbox[3])
 func (p *Pavement) BufferFeaturesPaired(ctx context.Context, features []Feature, proj geo.Projector) []BufferedFeature {
 	carriageways := Carriageways(features)
 	for i, f := range carriageways {
-		carriageways[i] = withoutAgencyWidth(f)
+		carriageways[i] = WithoutAgencyWidth(f)
 	}
 	return bufferFeaturesPaired(ctx, carriageways, proj, pavementWidth)
 }
@@ -46,24 +46,24 @@ func pavementWidth(f Feature) float64 {
 }
 
 // BufferWidth is the width compute buffers carriageway f to: its measured
-// width, else its tags' less an agency's width (withoutAgencyWidth).
+// width, else its tags' less an agency's width (WithoutAgencyWidth).
 func BufferWidth(f Feature) float64 {
-	return pavementWidth(withoutAgencyWidth(f))
+	return pavementWidth(WithoutAgencyWidth(f))
 }
 
 // TagWidth is the width f's tags imply as compute reads them: geo.InferWidth
-// over its tags less a width that is an agency's figure (withoutAgencyWidth).
+// over its tags less a width that is an agency's figure (WithoutAgencyWidth).
 func TagWidth(f Feature) float64 {
-	return geo.InferWidth(withoutAgencyWidth(f).Tags)
+	return geo.InferWidth(WithoutAgencyWidth(f).Tags)
 }
 
 // TagWidthBasis names the tag TagWidth reads f's width from: "width", or
 // "lanes", or else "highway", its class's default (geo.InferWidth's order).
 func TagWidthBasis(f Feature) string {
-	return geo.InferWidthBasis(withoutAgencyWidth(f).Tags)
+	return geo.InferWidthBasis(WithoutAgencyWidth(f).Tags)
 }
 
-// withoutAgencyWidth returns f without a "width" tag that is an agency's
+// WithoutAgencyWidth returns f without a "width" tag that is an agency's
 // figure rather than a pavement width, so the road is measured on its class:
 //
 //   - an ArcGIS row's: an agency layer's attributes are stored as tags, and
@@ -76,7 +76,7 @@ func TagWidthBasis(f Feature) string {
 //     Massachusetts corpus cities. The measured-width fill already replaces
 //     it on the four classes with a prior; this is for the rest
 //     (unclassified, links, service), about 0.3-1.5% of each city's area.
-func withoutAgencyWidth(f Feature) Feature {
+func WithoutAgencyWidth(f Feature) Feature {
 	if f.SourceAPI != SourceArcGIS && !massGISImport(f.Tags) {
 		return f
 	}
