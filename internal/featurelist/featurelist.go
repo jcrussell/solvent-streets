@@ -3,8 +3,8 @@
 // jurisdiction rules of this binary and sized at the width compute buffers
 // it to, and the same rows narrowed by a Filter and added up by Group. It
 // shows what the next compute would do, so a rule change can be seen, by
-// size, before it is run: list `--group-by tags` on two commits and join the
-// rows.
+// size, before it is run: list `--group-by rule-tags` on two commits and
+// join the rows.
 package featurelist
 
 import (
@@ -131,11 +131,11 @@ const (
 	KeyRef          = "ref"
 	KeyOneway       = "oneway"
 	KeyWidthSource  = "width-source"
-	KeyTags         = "tags"
+	KeyRuleTags     = "rule-tags"
 )
 
 // GroupKeys lists the keys Group takes.
-var GroupKeys = []string{KeyCity, KeySource, KeyClass, KeyJurisdiction, KeyRule, KeyRef, KeyOneway, KeyWidthSource, KeyTags}
+var GroupKeys = []string{KeyCity, KeySource, KeyClass, KeyJurisdiction, KeyRule, KeyRef, KeyOneway, KeyWidthSource, KeyRuleTags}
 
 // UnknownKeyError is ParseGroupBy's error for a key not in GroupKeys.
 type UnknownKeyError struct{ Key string }
@@ -180,7 +180,7 @@ func value(r Row, key string) any {
 		return r.Oneway
 	case KeyWidthSource:
 		return r.WidthSource
-	case KeyTags:
+	case KeyRuleTags:
 		return Signature(r.Tags)
 	}
 	panic("featurelist: unknown group-by key " + key)
@@ -190,7 +190,7 @@ func value(r Row, key string) any {
 type Group struct {
 	Keys []string
 	// Values are the group's value for each of Keys, in order: a string, or
-	// for KeyOneway a bool. KeyTags's is the Signature.
+	// for KeyOneway a bool. KeyRuleTags's is the Signature.
 	Values       []any
 	FeatureCount int
 	LengthM      float64

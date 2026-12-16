@@ -187,12 +187,12 @@ underground garage, a lot whose surface is unpaved) is listed with area 0,
 as compute adds no paved area for it.
 
 --group-by adds the rows up by the keys it names, giving each group's
-%[3]s. Key tags groups by the tags the jurisdiction rules and the width
-inference read, so two features in one group are classified alike. To see
-what a rule change moves, save --group-by city,source,tags,jurisdiction,rule
-before and after it and join the two on their first three columns. Groups
-are sorted by their keys, and features come city by city, by id, so two
-runs diff cleanly. Without a terminal, output is tab-separated with no
+%[3]s. Key rule-tags groups by the tags the jurisdiction rules and the
+width inference read, so two features in one group are classified alike.
+To see what a rule change moves, save
+--group-by city,source,rule-tags,jurisdiction,rule before and after it and
+join the two on their first three columns. Groups are sorted by their
+keys, and features come city by city, by id, so two runs diff cleanly. Without a terminal, output is tab-separated with no
 header.
 
 Features are printed a city at a time, as table rows or --json, so a large
@@ -221,7 +221,7 @@ func Example(group string, rt resource.Source) string {
   pvmt %[1]s list --group-by class,width-source
 
   # What a rule change moves: save on two commits, join on the first three
-  pvmt %[1]s list --group-by city,source,tags,jurisdiction,rule
+  pvmt %[1]s list --group-by city,source,rule-tags,jurisdiction,rule
 
   # One city's state-maintained %[1]s, as JSON
   pvmt --city berkeley-ca %[1]s list --jurisdiction state \
@@ -382,7 +382,7 @@ func (r groupRow) ExportData(fields []string) map[string]any { return groupField
 func keyField(key string) cmdutil.Field[groupRow] {
 	return cmdutil.Field[groupRow]{Name: jsonName(key), Get: func(r groupRow) (any, bool) {
 		v, ok := r.Value(key)
-		if s, isString := v.(string); ok && isString && key == featurelist.KeyTags {
+		if s, isString := v.(string); ok && isString && key == featurelist.KeyRuleTags {
 			return json.RawMessage(s), true
 		}
 		return v, ok

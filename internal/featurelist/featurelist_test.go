@@ -223,11 +223,11 @@ func TestGroupRowsByTags(t *testing.T) {
 		{Tags: map[string]string{"highway": "residential", "name": "B St"}},
 		{Tags: map[string]string{"highway": "residential", "ref": "CA 13"}},
 	}
-	groups := GroupRows(rows, []string{"tags"})
+	groups := GroupRows(rows, []string{"rule-tags"})
 	if len(groups) != 2 {
 		t.Fatalf("%d groups, want 2: name is not a signature key", len(groups))
 	}
-	if v, _ := groups[1].Value("tags"); v != `{"highway":"residential"}` || groups[1].FeatureCount != 2 {
+	if v, _ := groups[1].Value("rule-tags"); v != `{"highway":"residential"}` || groups[1].FeatureCount != 2 {
 		t.Errorf("second group %v with %d features", v, groups[1].FeatureCount)
 	}
 }

@@ -136,14 +136,17 @@ func TestList_GroupBy(t *testing.T) {
 		t.Errorf("first group has class %v; it is not grouped on it", city["class"])
 	}
 
-	rows = newTestCity(t, units.Metric).json(t, "--group-by", "tags", "--json", "tags,feature_count")
+	rows = newTestCity(t, units.Metric).json(t, "--group-by", "rule-tags", "--json", "rule_tags,feature_count")
 	if len(rows) != 4 {
 		t.Fatalf("%d tag groups, want 4", len(rows))
 	}
 	for _, r := range rows {
-		tags, ok := r["tags"].(map[string]any)
+		if _, ok := r["tags"]; ok {
+			t.Errorf("group %v has tags, the feature field", r)
+		}
+		tags, ok := r["rule_tags"].(map[string]any)
 		if !ok {
-			t.Fatalf("tags %v is not an object", r["tags"])
+			t.Fatalf("rule_tags %v is not an object", r["rule_tags"])
 		}
 		if _, named := tags["name"]; named {
 			t.Errorf("tags %v keeps name, which no rule reads", tags)
