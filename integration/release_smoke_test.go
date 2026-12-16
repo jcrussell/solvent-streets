@@ -5,6 +5,7 @@ package integration
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,34 +43,38 @@ func TestReleaseSmoke(t *testing.T) {
 		t.Setenv(v, t.TempDir())
 	}
 
-	run := func(dir string, args ...string) (string, int) {
+	// run returns the command's stdout, its stdout and stderr together, and
+	// its exit code.
+	run := func(dir string, args ...string) (string, string, int) {
 		t.Helper()
 		cmd := exec.Command(bin, args...)
 		cmd.Dir = dir
-		var out bytes.Buffer
-		cmd.Stdout, cmd.Stderr = &out, &out
+		var stdout, out bytes.Buffer
+		cmd.Stdout, cmd.Stderr = io.MultiWriter(&stdout, &out), &out
 		err := cmd.Run()
 		var exit *exec.ExitError
 		switch {
 		case err == nil:
-			return out.String(), 0
+			return stdout.String(), out.String(), 0
 		case errors.As(err, &exit):
-			return out.String(), exit.ExitCode()
+			return stdout.String(), out.String(), exit.ExitCode()
 		}
 		t.Fatalf("run %s %v: %v", bin, args, err)
-		return "", 0
+		return "", "", 0
 	}
 
-	if out, code := run(root, "--version"); code != 0 || !regexp.MustCompile(`^pvmt v\d+\.\d+\.\d+-SNAPSHOT-`).MatchString(out) {
-		t.Errorf("--version = %q (exit %d), want the ldflags-injected v<semver>-SNAPSHOT- version", out, code)
+	// The version is matched on stdout alone: a warning on stderr must not
+	// hide it, nor stand in for it.
+	if stdout, out, code := run(root, "--version"); code != 0 || !regexp.MustCompile(`^pvmt v\d+\.\d+\.\d+-SNAPSHOT-`).MatchString(stdout) {
+		t.Errorf("--version = %q (exit %d), want the ldflags-injected v<semver>-SNAPSHOT- version on stdout", out, code)
 	}
-	if out, code := run(root, "--help"); code != 0 {
+	if _, out, code := run(root, "--help"); code != 0 {
 		t.Errorf("--help exited %d:\n%s", code, out)
 	}
-	if out, code := run(example, "status"); code != 0 {
+	if _, out, code := run(example, "status"); code != 0 {
 		t.Errorf("status in examples/livermore-ca exited %d:\n%s", code, out)
 	}
-	out, code := run(example, "export", "-o", t.TempDir())
+	_, out, code := run(example, "export", "-o", t.TempDir())
 	if code != 3 || strings.Contains(out, "without the forecast WASM") {
 		t.Errorf("export exited %d, want 3 (no snapshot): is the forecast WASM embedded?\n%s", code, out)
 	}

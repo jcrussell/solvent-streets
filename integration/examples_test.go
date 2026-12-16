@@ -12,20 +12,23 @@ import (
 // externalExampleConsumers names the example directories something outside
 // examples/ depends on by path, and who depends on them. A rename is otherwise
 // silent here: TestShippedExamplesLoad enumerates whatever directories exist,
-// so it would happily pass on the renamed dir while the release smoke job
-// broke at tag time — which is the failure shape this file exists to kill.
+// so it would happily pass on the renamed dir while the release smoke test
+// broke at release time — which is the failure shape this file exists to
+// kill.
 var externalExampleConsumers = map[string]string{
-	"livermore-ca": "the release smoke job (.github/workflows/release.yaml) and TestE2ENetwork_Livermore",
-	"all":          "`make site` (SITE_CONFIG_DIR in the Makefile)",
+	"livermore-ca": "TestReleaseSmoke (integration/release_smoke_test.go) and TestE2ENetwork_Livermore",
+	"all":          "`make site` (SITE_PVMT in the Makefile)",
+	"bay-area-ca":  "TestIntegration_ReferencePavedAreas and TestIntegration_BacktestCohorts (corpustest)",
 }
 
 // TestShippedExamplesLoad: every example under
 // examples/ must survive config.Load, so a validation rule that outdates a
 // shipped config fails on the PR that adds the rule.
 //
-// The release smoke job runs against examples/livermore-ca, and only on tag
-// push, so a validation rule that broke it would go unnoticed until a
-// release. This test loads it, along with every other example, on every PR.
+// The release smoke test runs against examples/livermore-ca, and only in the
+// release workflow, so a validation rule that broke it would go unnoticed
+// until a release. This test loads it, along with every other example, on
+// every PR.
 //
 // Load, not LoadFS: examples/all is built entirely from [[include]], which
 // LoadFS rejects outright, so going through Load also catches a broken or
