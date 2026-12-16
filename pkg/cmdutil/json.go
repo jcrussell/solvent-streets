@@ -107,6 +107,86 @@ func WriteRows[T RowExporter](ios *iostreams.IOStreams, e Exporter, rows []T) er
 	return e.Write(ios, out)
 }
 
+// RowStream writes an Exporter's rows a batch at a time, so a command that
+// produces them a city at a time need not hold them all. Its output is
+// byte for byte what one Write of every row would print: --json's array is
+// opened by the first row and closed by Close, and --template runs once per
+// row anyway. --jq takes the whole array as its input, so under --jq the
+// rows are held until Close. Nothing is printed before the first row or
+// Close, so a command that fails before either prints nothing.
+type RowStream struct {
+	ios  *iostreams.IOStreams
+	e    Exporter
+	n    int              // rows printed into --json's array
+	held []map[string]any // --jq's rows
+}
+
+// NewRowStream is a RowStream through e.
+func NewRowStream(ios *iostreams.IOStreams, e Exporter) *RowStream {
+	return &RowStream{ios: ios, e: e}
+}
+
+// StreamRows writes rows to s, shaped as WriteRows shapes them.
+func StreamRows[T RowExporter](s *RowStream, rows []T) error {
+	out := make([]map[string]any, len(rows))
+	for i, r := range rows {
+		out[i] = r.ExportData(s.e.Fields())
+	}
+	return s.Write(out)
+}
+
+// Write prints rows, or under --jq holds them.
+func (s *RowStream) Write(rows []map[string]any) error {
+	switch s.e.(type) {
+	case *jsonExporter:
+		for _, row := range rows {
+			// MarshalIndent of the whole array indents each element by one
+			// level more and starts it on its own line.
+			out, err := json.MarshalIndent(row, "  ", "  ")
+			if err != nil {
+				return fmt.Errorf("marshal JSON: %w", err)
+			}
+			sep := ",\n  "
+			if s.n == 0 {
+				sep = "[\n  "
+			}
+			if _, err := fmt.Fprint(s.ios.Out, sep, string(out)); err != nil {
+				return err
+			}
+			s.n++
+		}
+		return nil
+	case *templateExporter:
+		return s.e.Write(s.ios, rows)
+	default:
+		s.held = append(s.held, rows...)
+		return nil
+	}
+}
+
+// Close ends the output: closes --json's array (an empty one if no row
+// came), or runs --jq over every row held.
+func (s *RowStream) Close() error {
+	switch s.e.(type) {
+	case *jsonExporter:
+		end := "\n]\n"
+		if s.n == 0 {
+			end = "[]\n"
+		}
+		_, err := fmt.Fprint(s.ios.Out, end)
+		return err
+	case *templateExporter:
+		return nil
+	default:
+		held := s.held
+		if held == nil {
+			held = []map[string]any{}
+		}
+		s.held = nil
+		return s.e.Write(s.ios, held)
+	}
+}
+
 // JSONFieldsAnnotation is the cobra annotation key under which AddJSONFlags
 // records a command's comma-joined --json field list.
 const JSONFieldsAnnotation = "json_fields"

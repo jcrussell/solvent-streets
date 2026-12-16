@@ -193,7 +193,12 @@ what a rule change moves, save --group-by city,source,tags,jurisdiction,rule
 before and after it and join the two on their first three columns. Groups
 are sorted by their keys, and features come city by city, by id, so two
 runs diff cleanly. Without a terminal, output is tab-separated with no
-header.`, noun, size, sums)
+header.
+
+Features are printed a city at a time, as table rows or --json, so a large
+config does not hold them all. --jq reads the whole array, so under --jq
+every feature listed is held in memory: narrow it with --city or
+--group-by.`, noun, size, sums)
 }
 
 // Example is the --help example text of the list subcommand of the group
@@ -228,17 +233,18 @@ func runList(ctx context.Context, opts *Options) error {
 	lines := t != resource.TypeParking
 	// Rows are not held across cities, which would take every feature of
 	// a large config into memory: groups are added up a city at a time, and
-	// a table is printed a city at a time. Only --json of ungrouped rows,
-	// one document, keeps them, and then their tags only when asked for.
+	// a table or --json's array is printed a city at a time (under --jq,
+	// which reads the whole array, RowStream holds the rows).
 	var (
 		grouper *featurelist.Grouper
-		kept    []featureRow
+		stream  *cmdutil.RowStream
 		matched int
 	)
 	if len(opts.GroupBy) > 0 {
 		grouper = featurelist.NewGrouper(opts.GroupBy)
+	} else if opts.Exporter != nil {
+		stream = cmdutil.NewRowStream(opts.IO, opts.Exporter)
 	}
-	withTags := opts.Exporter != nil && slices.Contains(opts.Exporter.Fields(), "tags")
 	err := opts.EachCity(ctx, func(ctx context.Context, city *config.CityConfig, store db.Store) error {
 		rows, err := cityRows(ctx, opts, t, city, store)
 		matched += len(rows)
@@ -248,13 +254,12 @@ func runList(ctx context.Context, opts *Options) error {
 		}
 		featurelist.Sort(rows)
 		switch {
-		case opts.Exporter != nil:
-			for _, r := range rows {
-				if !withTags {
-					r.Tags = nil
-				}
-				kept = append(kept, featureRow{r, lines})
+		case stream != nil:
+			out := make([]featureRow, len(rows))
+			for i, r := range rows {
+				out[i] = featureRow{r, lines}
 			}
+			err = errors.Join(err, cmdutil.StreamRows(stream, out))
 		case len(rows) > 0:
 			err = errors.Join(err, featureTable(opts, rows, lines))
 		}
@@ -269,8 +274,8 @@ func runList(ctx context.Context, opts *Options) error {
 		return err
 	case grouper != nil:
 		return errors.Join(err, writeGroups(opts, grouper.Groups(), lines))
-	case opts.Exporter != nil:
-		return errors.Join(err, cmdutil.WriteRows(opts.IO, opts.Exporter, kept))
+	case stream != nil:
+		return errors.Join(err, stream.Close())
 	}
 	return err
 }

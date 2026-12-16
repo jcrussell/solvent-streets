@@ -3,6 +3,7 @@ package cmdutil
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -482,5 +483,53 @@ func TestFields_OmitNil(t *testing.T) {
 	got := fs.Export(row{Share: &v}, []string{"share"})
 	if want := map[string]any{"share": 0.5}; !maps.Equal(got, want) {
 		t.Errorf("Export(share) = %v, want %v", got, want)
+	}
+}
+
+// A RowStream prints what one Write of every row prints, however the rows
+// come in batches.
+func TestRowStreamMatchesWrite(t *testing.T) {
+	validFields := []string{"id", "n", "tags"}
+	row := func(i int) map[string]any {
+		return map[string]any{"id": fmt.Sprint("r", i), "n": i * 1500000, "tags": map[string]string{"highway": "residential"}}
+	}
+	batchings := map[string][][]int{
+		"none":                {},
+		"one empty batch":     {{}},
+		"one row":             {{0}},
+		"one batch":           {{0, 1, 2}},
+		"batches, some empty": {{}, {0}, {}, {1, 2}, {3}},
+	}
+	filters := map[string][2]string{"json": {"", ""}, "jq": {".[].id", ""}, "template": {"", "{{.id}}={{.n}}"}}
+	for fname, f := range filters {
+		for bname, batches := range batchings {
+			var e Exporter
+			if err := buildExporter("id,n,tags", f[0], f[1], validFields, &e); err != nil {
+				t.Fatal(err)
+			}
+			all := []map[string]any{}
+			ios, _, streamed, _ := iostreams.Test()
+			s := NewRowStream(ios, e)
+			for _, b := range batches {
+				var rows []map[string]any
+				for _, i := range b {
+					rows = append(rows, row(i))
+				}
+				all = append(all, rows...)
+				if err := s.Write(rows); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			ios, _, whole, _ := iostreams.Test()
+			if err := e.Write(ios, all); err != nil {
+				t.Fatal(err)
+			}
+			if streamed.String() != whole.String() {
+				t.Errorf("%s, %s: streamed\n%s\nwant\n%s", fname, bname, streamed, whole)
+			}
+		}
 	}
 }
