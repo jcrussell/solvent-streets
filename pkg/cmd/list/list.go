@@ -229,25 +229,28 @@ func runList(ctx context.Context, opts *Options) error {
 	if err != nil && matched == 0 {
 		return err
 	}
-	var werr error
 	switch {
 	case matched == 0 && opts.Exporter == nil:
 		fmt.Fprintf(opts.IO.ErrOut, "No %s match.\n", t)
+		return err
 	case grouper != nil:
-		groups := grouper.Groups()
-		if opts.Exporter == nil {
-			werr = groupTable(opts, groups, lines)
-			break
-		}
-		out := make([]groupRow, len(groups))
-		for i, g := range groups {
-			out[i] = groupRow{g, lines}
-		}
-		werr = cmdutil.WriteRows(opts.IO, opts.Exporter, out)
+		return errors.Join(err, writeGroups(opts, grouper.Groups(), lines))
 	case opts.Exporter != nil:
-		werr = cmdutil.WriteRows(opts.IO, opts.Exporter, kept)
+		return errors.Join(err, cmdutil.WriteRows(opts.IO, opts.Exporter, kept))
 	}
-	return errors.Join(err, werr)
+	return err
+}
+
+// writeGroups prints groups as JSON or a table.
+func writeGroups(opts *Options, groups []featurelist.Group, lines bool) error {
+	if opts.Exporter == nil {
+		return groupTable(opts, groups, lines)
+	}
+	out := make([]groupRow, len(groups))
+	for i, g := range groups {
+		out[i] = groupRow{g, lines}
+	}
+	return cmdutil.WriteRows(opts.IO, opts.Exporter, out)
 }
 
 // cityRows is the rows of city's features of t that pass the filter.
