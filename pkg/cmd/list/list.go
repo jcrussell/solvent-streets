@@ -179,9 +179,10 @@ nothing.
 
 %[2]s
 
-The area here counts each feature on its own, so overlaps count twice and
-nothing is clipped to the city; compute unions the shapes and clips them,
-so its area is smaller. A feature that is not pavement at ground level (an
+A feature wholly outside the city's boundary is not listed. The area here
+counts each feature on its own, so overlaps count twice and a feature that
+crosses the boundary counts whole; compute unions the shapes and clips them
+to the city, so its area is smaller. A feature that is not pavement at ground level (an
 underground garage, a lot whose surface is unpaved) is listed with area 0,
 as compute adds no paved area for it.
 
@@ -199,13 +200,13 @@ header.`, noun, size, sums)
 // named group.
 func Example(group string, rt resource.Source) string {
 	if rt.Type() == resource.TypeParking {
-		return fmt.Sprintf(`  # Lots by jurisdiction, in each city
+		return fmt.Sprintf(`  # How each city's lots split by jurisdiction
   pvmt %[1]s list --group-by city,jurisdiction
 
   # The lots no rule claimed, by class
   pvmt %[1]s list --rule default --group-by class`, group)
 	}
-	return fmt.Sprintf(`  # Each city's %[1]s by jurisdiction
+	return fmt.Sprintf(`  # How each city's %[1]s split by jurisdiction
   pvmt %[1]s list --group-by city,jurisdiction
 
   # Refs no rule claimed, billed to the city
@@ -315,13 +316,21 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 	if err != nil {
 		return nil, err
 	}
+	inside := featurelist.Rows(ctx, city.Slug(), t, features, b)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(inside) == 0 {
+		warn.Fprint(opts.IO.ErrOut, fmt.Errorf("none of the %d %s features measured for %s touches its boundary, so none is listed", len(features), t, city.Name))
+		return nil, cmdutil.ErrNoResults
+	}
 	var rows []featurelist.Row
-	for _, r := range featurelist.Rows(ctx, city.Slug(), t, features, b.Proj) {
+	for _, r := range inside {
 		if opts.Filter.Match(r) {
 			rows = append(rows, r)
 		}
 	}
-	return rows, ctx.Err()
+	return rows, nil
 }
 
 // featureRow is a Row for --json; lines says it is a road or sidewalk, with

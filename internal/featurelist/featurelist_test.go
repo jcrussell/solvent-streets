@@ -3,6 +3,7 @@ package featurelist
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -21,17 +22,17 @@ func line(lat float64) string {
 
 func ftoa(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
-func projector(t *testing.T) geo.Projector {
+func prepared(t *testing.T) *geo.Boundary {
 	t.Helper()
-	_, proj, err := geo.ProjectorForBoundary(boundary)
+	b, err := geo.PrepareBoundary(boundary)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return proj
+	return b
 }
 
 func TestRows(t *testing.T) {
-	proj := projector(t)
+	b := prepared(t)
 	roads := []resource.Feature{
 		{ID: "city", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.870),
 			Tags: map[string]string{"highway": "residential", "oneway": "yes"}},
@@ -44,7 +45,7 @@ func TestRows(t *testing.T) {
 		{ID: "broken", SourceAPI: resource.SourceOverpass, GeometryJSON: `{`,
 			Tags: map[string]string{"highway": "residential", "lanes": "2"}},
 	}
-	rows := Rows(t.Context(), "berkeley-ca", resource.TypeRoads, roads, proj)
+	rows := Rows(t.Context(), "berkeley-ca", resource.TypeRoads, roads, b)
 	if len(rows) != len(roads) {
 		t.Fatalf("%d rows, want %d", len(rows), len(roads))
 	}
@@ -79,37 +80,61 @@ func TestRows(t *testing.T) {
 }
 
 func TestRowsSidewalksAndLots(t *testing.T) {
-	proj := projector(t)
+	b := prepared(t)
 	sw := Rows(t.Context(), "c", resource.TypeSidewalks, []resource.Feature{{ID: "s", GeometryJSON: line(37.87),
-		Tags: map[string]string{"highway": "footway", "footway": "sidewalk"}}}, proj)
+		Tags: map[string]string{"highway": "footway", "footway": "sidewalk"}}}, b)
 	if sw[0].WidthM != geo.InferSidewalkWidth(sw[0].Tags) || sw[0].WidthSource != "tags" || sw[0].Area <= 0 {
 		t.Errorf("sidewalk: %+v", sw[0])
 	}
 	lot := Rows(t.Context(), "c", resource.TypeParking, []resource.Feature{{ID: "l",
 		GeometryJSON: `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`,
-		Tags:         map[string]string{"amenity": "parking", "parking": "surface"}}}, proj)
+		Tags:         map[string]string{"amenity": "parking", "parking": "surface"}}}, b)
 	if r := lot[0]; r.Class != "surface" || r.WidthM != 0 || r.WidthSource != "" || r.LengthM != 0 || r.Area < 8000 || r.Area > 10000 {
 		t.Errorf("lot: %+v, want class surface and the polygon's area (about 9,800 m²)", r)
+	}
+}
+
+// A feature stored by the boundary's bounding box but wholly outside the
+// city is not listed; one crossing the boundary is, whole.
+func TestRowsOutsideBoundary(t *testing.T) {
+	b := prepared(t)
+	rows := Rows(t.Context(), "c", resource.TypeRoads, []resource.Feature{
+		{ID: "inside", GeometryJSON: line(37.87), Tags: map[string]string{"highway": "residential"}},
+		{ID: "outside", GeometryJSON: `{"type":"LineString","coordinates":[[-122.40,37.87],[-122.39,37.87]]}`,
+			Tags: map[string]string{"highway": "residential"}},
+		{ID: "crossing", GeometryJSON: `{"type":"LineString","coordinates":[[-122.301,37.87],[-122.299,37.87]]}`,
+			Tags: map[string]string{"highway": "residential"}},
+		{ID: "broken", GeometryJSON: `{`, Tags: map[string]string{"highway": "residential"}},
+	}, b)
+	got := map[string]Row{}
+	for _, r := range rows {
+		got[r.ID] = r
+	}
+	if _, ok := got["outside"]; ok || len(rows) != 3 {
+		t.Fatalf("rows %v, want inside, crossing and broken", slices.Collect(maps.Keys(got)))
+	}
+	if r := got["crossing"]; r.LengthM < 150 {
+		t.Errorf("crossing road: length %v, want its whole length (about 176 m)", r.LengthM)
 	}
 }
 
 // A feature compute adds no paved area for (resource.AtSurface) is listed,
 // with area 0: an underground garage of any resource, or an unpaved lot.
 func TestRowsNotPavedAtGround(t *testing.T) {
-	proj := projector(t)
+	b := prepared(t)
 	poly := `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`
 	lots := Rows(t.Context(), "c", resource.TypeParking, []resource.Feature{
 		{ID: "paved", GeometryJSON: poly, Tags: map[string]string{"amenity": "parking", "parking": "surface", "surface": "asphalt"}},
 		{ID: "gravel", GeometryJSON: poly, Tags: map[string]string{"amenity": "parking", "parking": "surface", "surface": "gravel"}},
 		{ID: "underground", GeometryJSON: poly, Tags: map[string]string{"amenity": "parking", "parking": "underground"}},
-	}, proj)
+	}, b)
 	for _, r := range lots {
 		if want := r.ID == "paved"; (r.Area > 0) != want {
 			t.Errorf("lot %s: area %v, want area > 0 %v", r.ID, r.Area, want)
 		}
 	}
 	road := Rows(t.Context(), "c", resource.TypeRoads, []resource.Feature{{ID: "r", GeometryJSON: line(37.87),
-		Tags: map[string]string{"highway": "service", "parking": "underground"}}}, proj)
+		Tags: map[string]string{"highway": "service", "parking": "underground"}}}, b)
 	if r := road[0]; r.Area != 0 || r.LengthM <= 0 || r.WidthM <= 0 {
 		t.Errorf("underground road: %+v, want its length and width, area 0", r)
 	}
