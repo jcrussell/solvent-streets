@@ -4,56 +4,26 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 DATE    ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-# go.mod declares the floor Go version. WASM builds embedded into the
-# main binary via go:embed must use a matching toolchain or runtime
-# semantics may drift between cmd/wasm/pvmt and cmd/pvmt.
-GO_MOD_VERSION := $(shell awk '/^go /{print $$2; exit}' go.mod)
-
 LDFLAGS := -X github.com/jcrussell/solvent-streets/internal/build.Version=$(VERSION) \
 	-X github.com/jcrussell/solvent-streets/internal/build.Commit=$(COMMIT) \
 	-X github.com/jcrussell/solvent-streets/internal/build.Date=$(DATE)
 
-.PHONY: build test test-js e2e clean wasm vendor lint lint-js gendocs release-dry-run release-check site site-clean site-report deploy \
-	fmt vet tidy cover help install pre-commit vuln test-hooks
+.PHONY: build test test-js e2e clean wasm lint lint-js gendocs release-dry-run release-check site site-clean site-report deploy \
+	fmt vet tidy cover install pre-commit vuln test-hooks
 
 # wasm_exec.js is copied with install -m, not cp: a module-cache toolchain's
 # GOROOT is read-only (0444), and cp would carry that mode over and fail the
 # next build's copy.
 wasm:
-	@want="$(GO_MOD_VERSION)"; \
-	  host=$$(go env GOVERSION | sed 's/^go//'); \
-	  if [ "$${host%.*}" != "$${want%.*}" ]; then \
-	    echo "warning: go.mod declares go $$want; host has go $$host — WASM may drift from main build"; \
-	  fi
 	@mkdir -p internal/export/wasm
 	GOOS=js GOARCH=wasm go build -o internal/export/wasm/pvmt.wasm ./cmd/wasm/pvmt
 	install -m 0644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" internal/export/wasm/wasm_exec.js
 
-# The pages' third-party libraries (internal/export/libs.go), copied from
-# node_modules so the binary serves them and a site loads without a CDN.
-# Without node_modules this warns and the binary falls back to the CDN copies.
-# Their license texts go with them in one file (export.LibLicensesFile), which
-# the site and the release archives carry: a section per package, headed by
-# its name. A file missing from an installed package fails the build: a
-# partial set would build a binary whose export refuses to run.
-VENDOR_FILES := maplibre-gl/dist/maplibre-gl.js maplibre-gl/dist/maplibre-gl.css chart.js/dist/chart.umd.js
-VENDOR_LICENSES := maplibre-gl/LICENSE.txt chart.js/LICENSE.md
-VENDOR_LICENSES_OUT := internal/export/vendor/THIRD-PARTY-LICENSES.txt
-vendor:
-	@if [ -d node_modules/maplibre-gl ] && [ -d node_modules/chart.js ]; then \
-	  for f in $(VENDOR_FILES); do \
-	    install -m 0644 node_modules/$$f internal/export/vendor/ || { echo "ERROR: node_modules/$$f is missing; fix VENDOR_FILES or the package version"; exit 1; }; \
-	  done; \
-	  { echo "Licenses of the third-party libraries this site and pvmt carry."; \
-	    for f in $(VENDOR_LICENSES); do \
-	      printf '\n========================================\n%s\n========================================\n\n' "$${f%%/*}"; \
-	      cat node_modules/$$f || { echo "ERROR: node_modules/$$f is missing; fix VENDOR_LICENSES or the package version" >&2; exit 1; }; \
-	    done; } > $(VENDOR_LICENSES_OUT) || exit 1; \
-	else \
-	  echo "warning: node_modules missing (run 'npm ci'); the site will load its libraries from their CDN"; \
-	fi
-
-build: wasm vendor
+# go generate vendors the pages' map and chart libraries from node_modules
+# (internal/export/internal/libsgen); without node_modules the site loads
+# them from their CDN.
+build: wasm
+	go generate ./internal/export
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/pvmt
 
 install: build
@@ -83,13 +53,8 @@ vuln:
 e2e:
 	go test -tags e2e -race -timeout=25m -run TestE2ENetwork ./integration/...
 
-# Pinned floor lives in .golangci-version; CI pins the action to that same
-# version. Local installs that drift warn but do not fail (CI is the gate).
+# The version CI runs is in .golangci-version.
 lint:
-	@floor=$$(cat .golangci-version); installed=$$(golangci-lint --version 2>/dev/null | awk '{print $$4}'); \
-		if [ -n "$$installed" ] && [ "v$$installed" != "$$floor" ]; then \
-			echo "warning: golangci-lint v$$installed installed, floor is $$floor (.golangci-version)"; \
-		fi
 	golangci-lint config verify
 	golangci-lint run
 
@@ -148,35 +113,6 @@ release-check:
 clean:
 	rm -f $(BINARY) coverage.out
 	rm -rf dist/ bin/
-
-help:
-	@echo "Targets:"
-	@echo "  build         build WASM + binary (default for releases)"
-	@echo "  install       build and install to \$$PREFIX/bin (default: ~/.local/bin)"
-	@echo "  test          go test -race ./..."
-	@echo "  test-hooks    table test for scripts/check-commit-msg.sh (the commit-msg hook)"
-	@echo "  vuln          govulncheck (pinned) over ./... with the go.mod toolchain"
-	@echo "  lint          golangci-lint run (pinned in .golangci-version)"
-	@echo "  lint-js       eslint + tsc --checkJs the export template JS (app.js/game.js)"
-	@echo "  test-js       executing jsdom tests for app.js (needs node + npm ci)"
-	@echo "  fmt           gofmt -w on cmd/internal/pkg"
-	@echo "  vet           go vet ./..."
-	@echo "  tidy          go mod tidy"
-	@echo "  cover         coverage report (writes coverage.out)"
-	@echo "  pre-commit    fmt + vet + lint + lint-js (run by hand; not a git hook)"
-	@echo "  wasm          rebuild forecast WASM (embedded into binary)"
-	@echo "  e2e           live-network tests in integration/ (slow; needs the upstreams)"
-	@echo "  gendocs       regenerate docs/reference/, manpages/ and completions/ from cobra"
-	@echo "  release-dry-run  goreleaser snapshot build into dist/, nothing published"
-	@echo "  release-check    checks a release needs that CI skips (every migration hash pinned)"
-	@echo "  site          render the combined tagged static site to \$$SITE_DIR (refuses incomplete data; SITE_ALLOW_INCOMPLETE=1 overrides)"
-	@echo "                from each city's newest snapshot; never creates one (needs each included"
-	@echo "                example ingested, computed and snapshotted: pvmt snapshots create <name>)"
-	@echo "  site-clean    remove \$$SITE_DIR"
-	@echo "  site-report   per-file size totals and per-city budgets over \$$SITE_DIR"
-	@echo "  deploy        push existing \$$SITE_DIR to gh-pages (run 'make site' first; refuses a"
-	@echo "                dirty tree or a site that fails site-report)"
-	@echo "  clean         remove build outputs"
 
 SITE_DIR := site
 # Directory holding the combined [[include]] config that unions every example

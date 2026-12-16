@@ -16,8 +16,8 @@ import (
 )
 
 // TestLibsMatchPackageLock: each lib's version is the one package-lock.json
-// resolves, so a Dependabot bump of package.json fails here until libs.go
-// (and its hashes: node scripts/sync-libs.mjs) follows.
+// resolves, and it has a hash, so a Dependabot bump of package.json fails
+// here until `npm ci && go generate ./internal/export` updates libs_gen.go.
 func TestLibsMatchPackageLock(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(goldentest.RepoRoot(t), "package-lock.json"))
 	if err != nil {
@@ -33,7 +33,10 @@ func TestLibsMatchPackageLock(t *testing.T) {
 	}
 	for _, l := range libs {
 		if got := lock.Packages["node_modules/"+l.Pkg].Version; got != l.Version {
-			t.Errorf("%s: libs.go pins %s, package-lock.json has %q; run node scripts/sync-libs.mjs", l.Pkg, l.Version, got)
+			t.Errorf("%s: libs_gen.go pins %q, package-lock.json has %q; run 'npm ci && go generate ./internal/export'", l.Pkg, l.Version, got)
+		}
+		if l.Integrity == "" {
+			t.Errorf("%s/%s: libs_gen.go pins no hash; run 'npm ci && go generate ./internal/export'", l.Pkg, l.Dist)
 		}
 	}
 }
@@ -52,7 +55,7 @@ func TestLibsIntegrity(t *testing.T) {
 		}
 		sum := sha512.Sum384(data)
 		if want := "sha384-" + base64.StdEncoding.EncodeToString(sum[:]); l.Integrity != want {
-			t.Errorf("%s/%s: Integrity = %s, want %s; run node scripts/sync-libs.mjs", l.Pkg, l.Dist, l.Integrity, want)
+			t.Errorf("%s/%s: Integrity = %s, want %s; run 'go generate ./internal/export'", l.Pkg, l.Dist, l.Integrity, want)
 		}
 	}
 }
@@ -134,19 +137,19 @@ func TestNewAssets_LibsAllOrNone(t *testing.T) {
 	}
 }
 
-// TestLibsLicenses_CoverEveryLib: the license file `make vendor` wrote has a
-// section for each library's package. Skipped before `make vendor`.
+// TestLibsLicenses_CoverEveryLib: the license file `go generate` wrote has a
+// section for each library's package. Skipped before it has run.
 func TestLibsLicenses_CoverEveryLib(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(goldentest.RepoRoot(t), "internal", "export", "vendor", LibLicensesFile))
 	if os.IsNotExist(err) {
-		t.Skipf("%s missing; run 'npm ci && make vendor'", LibLicensesFile)
+		t.Skipf("%s missing; run 'npm ci && go generate ./internal/export'", LibLicensesFile)
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range libs {
 		if !strings.Contains(string(data), "\n"+l.Pkg+"\n") {
-			t.Errorf("%s has no section for %s; add its license to the Makefile's VENDOR_LICENSES", LibLicensesFile, l.Pkg)
+			t.Errorf("%s has no section for %s; run 'go generate ./internal/export'", LibLicensesFile, l.Pkg)
 		}
 	}
 }

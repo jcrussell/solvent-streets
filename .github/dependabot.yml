@@ -31,7 +31,7 @@ updates:
   # (maplibre-gl, chart.js; internal/export/libs.go), embedded by `make build`
   # and served from the site, or from their CDN when a binary was built
   # without node_modules. A bump fails the tests until
-  # `node scripts/sync-libs.mjs` updates libs.go; check the map and charts
+  # `npm ci && go generate ./internal/export` updates libs_gen.go; check the map and charts
   # before merging. "devDependencies" are lint/typecheck/test tooling only.
   - package-ecosystem: npm
     directory: /

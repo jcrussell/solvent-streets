@@ -8,7 +8,7 @@ before:
     - make wasm
     # Embed the pages' map and chart libraries, so released sites need no CDN.
     - npm ci
-    - make vendor
+    - go generate ./internal/export
     - go run ./cmd/gendocs
 
 builds:
@@ -44,7 +44,7 @@ archives:
     files:
       - README.md
       - LICENSE*
-      # The embedded map and chart libraries' licenses (make vendor).
+      # The embedded map and chart libraries' licenses (go generate ./internal/export).
       - src: internal/export/vendor/THIRD-PARTY-LICENSES.txt
         strip_parent: true
       - completions/*

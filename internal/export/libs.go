@@ -1,19 +1,26 @@
 package export
 
-import "path"
+import (
+	"path"
+	"slices"
+)
+
+//go:generate go run ./internal/libsgen
 
 // Lib is a third-party browser library the pages load: a file from an npm
 // package's dist directory. A binary built with node_modules present embeds
-// the file (`make vendor`) and the site serves it from its own root, so the
-// site loads without reaching a CDN; a binary built without it points the
-// pages at the CDN copy, pinned by Integrity (subresource integrity).
+// the file (`go generate`, which `make build` runs, copies it into vendor/)
+// and the site serves it from its own root, so the site loads without
+// reaching a CDN; a binary built without it points the pages at the CDN
+// copy, pinned by Integrity (subresource integrity).
 //
-// Version must equal package.json's pin (TestLibsMatchPackageLock), so a
-// Dependabot bump of package.json fails the tests until this table, and its
-// hashes, are updated (node scripts/sync-libs.mjs).
+// Version and Integrity come from libs_gen.go, which `go generate` writes
+// from node_modules. Version must equal package-lock.json's
+// (TestLibsMatchPackageLock), so a Dependabot bump fails the tests until
+// `npm ci && go generate ./internal/export` updates the pins.
 type Lib struct {
 	Pkg     string // npm package name
-	Version string // exact version, as pinned in package.json
+	Version string // exact version, as installed from package-lock.json
 	Dist    string // file path within the package
 	// CDN is the base URL the package is served from, ending in "/";
 	// the file's URL is CDN + Pkg@Version + "/" + Dist.
@@ -24,30 +31,25 @@ type Lib struct {
 	Game bool
 }
 
-const (
-	maplibreVersion = "5.24.1"
-	chartVersion    = "4.6.3"
-)
-
 // libs are the pages' third-party libraries, in load order: a stylesheet
 // before the scripts that use it.
-var libs = []Lib{
-	{
-		Pkg: "maplibre-gl", Version: maplibreVersion, Dist: "dist/maplibre-gl.css",
-		CDN: "https://unpkg.com/", Game: true,
-		Integrity: "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK",
-	},
-	{
-		Pkg: "maplibre-gl", Version: maplibreVersion, Dist: "dist/maplibre-gl.js",
-		CDN: "https://unpkg.com/", Game: true,
-		Integrity: "sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL",
-	},
-	{
-		Pkg: "chart.js", Version: chartVersion, Dist: "dist/chart.umd.js",
-		CDN:       "https://cdn.jsdelivr.net/npm/",
-		Integrity: "sha384-TX/f1lZ1ZdNiOfK82U+1WdqZ2ROz/gZ1YoyFc8Dpf0ufPTgbFQHjAG1Ef1U5hGGo",
-	},
+var libs = pinned([]Lib{
+	{Pkg: "maplibre-gl", Dist: "dist/maplibre-gl.css", CDN: "https://unpkg.com/", Game: true},
+	{Pkg: "maplibre-gl", Dist: "dist/maplibre-gl.js", CDN: "https://unpkg.com/", Game: true},
+	{Pkg: "chart.js", Dist: "dist/chart.umd.js", CDN: "https://cdn.jsdelivr.net/npm/"},
+})
+
+// pinned sets each lib's Version and Integrity from libs_gen.go.
+func pinned(ls []Lib) []Lib {
+	for i, l := range ls {
+		ls[i].Version = libVersions[l.Pkg]
+		ls[i].Integrity = libIntegrity[l.Pkg+"/"+l.Dist]
+	}
+	return ls
 }
+
+// Libs is the pages' third-party libraries, in load order, for libsgen.
+func Libs() []Lib { return slices.Clone(libs) }
 
 // File is the lib's site-root file name, the dist file's base name.
 func (l Lib) File() string { return path.Base(l.Dist) }
@@ -68,11 +70,11 @@ type LibTag struct {
 }
 
 // LibLicensesFile is the site-root file with the license text of every
-// library in libs, which `make vendor` writes beside them: a binary and a
+// library in libs, which `go generate` writes beside them: a binary and a
 // site that carry the libraries carry their licenses.
 const LibLicensesFile = "THIRD-PARTY-LICENSES.txt"
 
-// vendoredFileNames are the files `make vendor` writes, all embedded or none:
+// vendoredFileNames are the files `go generate` writes, all embedded or none:
 // the libs in load order, then their licenses.
 func vendoredFileNames() []string {
 	out := make([]string, 0, len(libs)+1)

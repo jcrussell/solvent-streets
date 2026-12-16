@@ -131,7 +131,7 @@ func (a *Assets) WriteTo(dir string, write func(path string, data []byte) error)
 //go:embed wasm
 var wasmFS embed.FS
 
-// vendorFS holds the third-party libraries (libs) when `make vendor` copied
+// vendorFS holds the third-party libraries (libs) when `go generate` copied
 // them from node_modules; like wasm/, the directory's README is its one
 // tracked file. Without them the pages load the libraries from their CDN.
 //

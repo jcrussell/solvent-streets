@@ -21,9 +21,10 @@ keep doing so. SQL goes through `modernc.org/sqlite` and geometry through
 ## Build, test, lint
 
 `make build`, `make test` and `make lint` are the loop, and all three must be
-green before a PR. `make help` lists the rest. To run one test, use
-`go test -race ./internal/geo -run TestHexGrid`. To run the binary without
-installing it, use `go run ./cmd/pvmt <args>`.
+green before a PR. Each `Makefile` target is a command or two under a
+comment that says what it is for. To run one test, use `go test -race
+./internal/geo -run TestHexGrid`. To run the binary without installing it,
+use `go run ./cmd/pvmt <args>`.
 
 Always build with `make build`, not `go build ./cmd/pvmt`. The forecast WASM
 (`internal/export/wasm/pvmt.wasm`) is `go:embed`ed into the binary, and `make
@@ -258,7 +259,7 @@ Style:
 - Write short declarative sentences. Prefer a list to a long paragraph.
 - Write no "now", "no longer" or "previously" notes, and keep no dated run
   results or tables of superseded ones.
-- Don't list what `ls`, `--help`, `make help`, the migrations or a registry
+- Don't list what `ls`, `--help`, the `Makefile`, the migrations or a registry
   file already shows. A list or table earns its place only when it holds
   facts found nowhere else.
 - When a change alters behavior, update the page that owns it in the same
