@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 
+	"github.com/jcrussell/solvent-streets/internal/cityfeatures"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/geo"
@@ -228,11 +229,11 @@ func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, 
 	// Empty inputs are ErrNoResults (a quiet skip in `pvmt all`): a city with
 	// no roads or no stations is not a failure. Coverage routes over the road
 	// FEATURES, so no roads compute is required.
-	roadRows, err := store.ListFeatures(ctx, resource.TypeRoads)
+	roads, err := cityfeatures.Measured(ctx, store, resource.TypeRoads)
 	if err != nil {
 		return nil, fmt.Errorf("list roads: %w", err)
 	}
-	if len(roadRows) == 0 {
+	if roads.Stored == 0 {
 		return in, cmdutil.SkipNeedsFirst(errOut, fmt.Errorf("no roads stored for %s", city.Name),
 			"pvmt --city "+city.Slug()+" roads ingest")
 	}
@@ -251,11 +252,11 @@ func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, 
 	in.proj, in.grid = target.Proj, target.Grid
 	// The roads the pavement compute measures: no demolished, planned or
 	// otherwise undrivable ways, and one network.
-	in.roads, in.source, _ = resource.MeasuredFeatures(resource.TypeRoads, db.ResourceFeatures(roadRows))
+	in.roads, in.source = roads.Features, roads.Source
 	if len(in.roads) == 0 {
 		// Rows are stored, but none is a road to drive on: the same as none,
 		// as the roads compute treats it.
-		warn.Fprintf(errOut, "none of the %d roads stored for %s is a road surface, so there is nothing to route over", len(roadRows), city.Name)
+		warn.Fprintf(errOut, "none of the %d roads stored for %s is a road surface, so there is nothing to route over", roads.Stored, city.Name)
 		return in, cmdutil.ErrNoResults
 	}
 	routingRows, err := store.ListFeatures(ctx, resource.TypeRoutingRoads)

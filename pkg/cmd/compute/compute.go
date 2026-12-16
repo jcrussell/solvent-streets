@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/cityfeatures"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/filter"
@@ -513,31 +514,30 @@ func (c *computer) loadResourceFeatures(ctx context.Context) ([]resource.Feature
 	c.notify.PhaseStart(phaseProcess)
 	t := c.opts.ResourceType.Type()
 	fmt.Fprintf(c.progress, "Loading %s features from database...\n", t)
-	dbFeatures, err := c.store.ListFeatures(ctx, t)
+	loaded, err := cityfeatures.Measured(ctx, c.store, t)
 	if err != nil {
 		c.notify.PhaseDone(phaseProcess, err)
-		return nil, fmt.Errorf("list features: %w", err)
+		return nil, err
 	}
-	if len(dbFeatures) == 0 {
+	if loaded.Stored == 0 {
 		c.notify.PhaseDone(phaseProcess, errors.New("no features"))
 		return nil, cmdutil.SkipNeedsFirst(c.errOut, fmt.Errorf("no %s features stored for %s", t, c.city.Name),
 			fmt.Sprintf("pvmt --city %s %s ingest", c.city.Slug(), t))
 	}
-	features, source, leftOut := resource.MeasuredFeatures(t, db.ResourceFeatures(dbFeatures))
-	if len(features) == 0 {
+	if len(loaded.Features) == 0 {
 		// Rows are stored, but none is pavement to measure: the same as none,
 		// except that another ingest would fetch the same rows.
 		c.notify.PhaseDone(phaseProcess, errors.New("no features"))
 		warn.Fprint(c.errOut, hint.With(
-			fmt.Errorf("none of the %d %s features stored for %s is a road surface", len(dbFeatures), t, c.city.Name),
+			fmt.Errorf("none of the %d %s features stored for %s is a road surface", loaded.Stored, t, c.city.Name),
 			"check the highway values its source gives; platforms, closed and planned ways are not measured"))
 		return nil, cmdutil.ErrNoResults
 	}
-	if leftOut > 0 {
+	if loaded.LeftOut > 0 {
 		warn.Fprint(c.errOut, fmt.Errorf("%s holds roads from two sources; measuring its %d %s roads and leaving out the %d others",
-			c.city.Name, len(features), source, leftOut))
+			c.city.Name, len(loaded.Features), loaded.Source, loaded.LeftOut))
 	}
-	features, basis, err := measuredWidths(ctx, c.store, t, features, c.proj)
+	features, basis, err := cityfeatures.Widths(ctx, c.store, t, loaded.Features, c.proj)
 	if err != nil {
 		c.notify.PhaseDone(phaseProcess, err)
 		return nil, err

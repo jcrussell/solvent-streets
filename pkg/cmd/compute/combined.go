@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/jcrussell/solvent-streets/internal/cityfeatures"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/filter"
@@ -143,16 +144,8 @@ var errNoValidGeoms = errors.New("no valid geometries to process")
 // measures (and warns about), at the same widths; none when nothing is stored
 // or none of it is pavement to measure.
 func combinedFeatures(ctx context.Context, store db.Store, t resource.Type, proj geo.Projector) ([]resource.Feature, error) {
-	dbFeatures, err := store.ListFeatures(ctx, t)
-	if err != nil {
-		return nil, fmt.Errorf("list features: %w", err)
-	}
-	features, _, _ := resource.MeasuredFeatures(t, db.ResourceFeatures(dbFeatures))
-	if len(features) == 0 {
-		return nil, nil
-	}
-	features, _, err = measuredWidths(ctx, store, t, features, proj)
-	return features, err
+	loaded, err := cityfeatures.Load(ctx, store, t, proj)
+	return loaded.Features, err
 }
 
 // bufferAllResources loads and buffers the features of each source, returning

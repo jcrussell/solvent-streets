@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jcrussell/solvent-streets/internal/cityfeatures"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/featattr"
@@ -258,7 +259,7 @@ func TestMeasuredWidths_Represents(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, basis, err := measuredWidths(ctx, store, resource.TypeRoads, db.ResourceFeatures(rows), geo.NewUTMProjector(-121.77, 37.68))
+	got, basis, err := cityfeatures.Widths(ctx, store, resource.TypeRoads, db.ResourceFeatures(rows), geo.NewUTMProjector(-121.77, 37.68))
 	if err != nil {
 		t.Fatal(err)
 	}

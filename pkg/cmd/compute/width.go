@@ -3,49 +3,13 @@ package compute
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
-	"github.com/jcrussell/solvent-streets/internal/featattr"
 	"github.com/jcrussell/solvent-streets/internal/filter"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 )
-
-// measuredWidths gives the features of resource t their measured widths
-// (resource.ResolveWidths over the city's stored width readings, which may
-// be none), and reports where each road's width comes from. A resource with
-// no width attribute gets features back untouched and a zero basis.
-//
-// The roads compute and the combined pass both call it on the same features,
-// so they buffer the same widths. It reads the widths only of a resource
-// whose compute lists them among its inputs (db.ProducerAttributes), so a
-// stored width is never read without its digest being recorded with the run;
-// both read the digest before this reads the rows.
-func measuredWidths(ctx context.Context, store db.Store, t resource.Type, features []resource.Feature, proj geo.Projector) ([]resource.Feature, resource.WidthBasis, error) {
-	if !slices.Contains(db.ProducerAttributes(t), featattr.Width) {
-		return features, resource.WidthBasis{}, nil
-	}
-	rows, err := store.ListFeatureAttributes(ctx, t, featattr.Width)
-	if err != nil {
-		return nil, resource.WidthBasis{}, fmt.Errorf("list measured widths: %w", err)
-	}
-	read := make(map[string]resource.WidthReading, len(rows))
-	for _, r := range rows {
-		// Only a width measured on the road itself is a reading; any other
-		// method is someone else's fill, which ResolveWidths does itself.
-		if r.Method == featattr.MethodRead {
-			reading := resource.WidthReading{WidthM: r.Value}
-			if r.Represents != nil {
-				reading.RepresentsM = *r.Represents
-			}
-			read[r.FeatureID] = reading
-		}
-	}
-	resolved, basis := resource.ResolveWidths(features, read, proj)
-	return resolved, basis, nil
-}
 
 // widthBasisLine is the progress line for a resource whose widths are measured.
 func widthBasisLine(b resource.WidthBasis) string {
