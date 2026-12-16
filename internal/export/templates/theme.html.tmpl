@@ -47,8 +47,7 @@
     --map-ctrl-fg: #0f172a;
     --map-ctrl-border: #e2e8f0;
     /* Lines drawn over the basemap (the city limit, the hex outlines) and
-       the ring around a facility point. The basemap is the same in both
-       themes, so these are too. */
+       the ring around a facility point. */
     --map-outline: #333333;
     --map-point-ring: #ffffff;
     --tooltip-bg: rgba(15,23,42,0.92);
@@ -76,10 +75,12 @@
        the darkest the worst, and a road closed to gravel in this gray,
        which no stop of that ramp passes for in either theme. */
     --play-gravel: #6b7280;
-    /* Chart colors, one group per job. Green, amber and red (--good,
-       --fair, --poor) mean good to bad and nothing else, anywhere. A
-       resource is always its own color (from Go, ResourceColors). Within
-       one tab no color means two things. */
+    /* Chart colors, one group per chart family, which keeps its colors on
+       every page it appears on. Green, amber and red (--good, --fair,
+       --poor) mean good to bad and nothing else, anywhere. A resource is
+       always its own color (from Go, ResourceColors). Within one tab no
+       color means two things. Every color token has a dark value below,
+       even where it equals the light one. */
     --status-unknown: #9ca3af;
     /* Which scenario: by identity, never by list position. Blues, since
        no resource is charted on the tabs that show scenarios. */
@@ -151,9 +152,21 @@
     --code-bg: #1e293b;
     --code-fg: #93c5fd;
     --link: #93c5fd;
-    /* The map's basemap is light in both themes, so the ramp keeps its
-       direction and a hex of no value its pale gray; the deep end is
-       lifted to show on the dark legend. */
+    /* Good to bad read on the dark page as they are, as marks and on the
+       map's tiers. */
+    --good: #059669;
+    --fair: #f59e0b;
+    --poor: #dc2626;
+    /* The map's basemap and the Play board are light in both themes, so
+       what is drawn on them keeps its light value: the outlines, the point
+       ring, the pale end of the ramp, a hex of no value, the gravel and an
+       unknown tier. The deep end of the ramp is lifted to show on the dark
+       legend. */
+    --map-outline: #333333;
+    --map-point-ring: #ffffff;
+    --metric-seq-1: #fff7bc;
+    --metric-seq-2: #fec44f;
+    --metric-seq-3: #fe9929;
     --metric-seq-4: #e06c1a;
     --metric-seq-5: #b0440a;
     --metric-seq-6: #7f2f08;
@@ -163,11 +176,15 @@
     --metric-div-4: #6b4a3a;
     --metric-div-5: #e07b39;
     --metric-div-6: #ff6b6b;
+    --metric-none: #c7c7c7;
+    --play-gravel: #6b7280;
+    --status-unknown: #9ca3af;
     --scenario-baseline: #cbd5e1;
     --scenario-full: #0e64e5;
     --scenario-today: #52a9fe;
     --scenario-whatif: #b565b8;
     --series: #c4b5fd;
+    --series-muted: #94a3b8;
     --ord-1: #5e41a2;
     --ord-2: #7257ba;
     --ord-3: #876dd3;

@@ -1,5 +1,5 @@
-// The site's chart colors: every one a theme token, each group doing one
-// job, and the groups told apart by readers with a color vision deficiency
+// The site's chart colors: every one a theme token with a light and a dark
+// value, grouped by chart family, and the groups told apart by readers with a color vision deficiency
 // as well as without. The separation is measured, not judged by eye:
 // distance in OKLab (x100) between two colors as seen, and as simulated for
 // protanopia and deuteranopia (Machado, Oliveira & Fernandes 2009).
@@ -19,7 +19,15 @@ function tokens(selector) {
   return Object.fromEntries(Array.from(block.slice(0, block.indexOf('\n}')).matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6});/g), (m) => [m[1], m[2]]));
 }
 const LIGHT = tokens(':root');
-const THEMES = { light: LIGHT, dark: { ...LIGHT, ...tokens(':root[data-theme="dark"]') } };
+const DARK = tokens(':root[data-theme="dark"]');
+const THEMES = { light: LIGHT, dark: { ...LIGHT, ...DARK } };
+
+// Every color scheme has a light and a dark value, written out even where
+// the two are equal, so the dark theme never inherits a color by omission.
+test('every color token has a dark value', () => {
+  const missing = Object.keys(LIGHT).filter((n) => !(n in DARK));
+  assert.deepEqual(missing, [], `no dark value for ${missing.join(', ')}`);
+});
 
 const linear = (hex) => [1, 3, 5].map((i) => {
   const c = parseInt(hex.slice(i, i + 2), 16) / 255;

@@ -320,17 +320,24 @@ second where clipping against the whole boundary takes tens of seconds
 
 ## Site colors
 
-Every color on a chart or the map does one job, under three rules:
+The colors on the charts and the map come in chart families, each with its
+own color scheme. A family keeps its colors on every page it appears on; a
+color need not mean the same thing in two families that never share a tab.
+Three rules hold across them:
 
 - Green, amber and red mean good to bad and nothing else, anywhere.
 - A resource is always its own color wherever resources are shown.
 - Within one tab no color means two things.
 
-The colors are theme tokens in `internal/export/templates/theme.html.tmpl`,
-with a dark value wherever the light one would not read on the dark page. The
-page script reads them and holds no color of its own.
+The colors are theme tokens in `internal/export/templates/theme.html.tmpl`.
+Every color scheme has a light and a dark value: each token has a dark entry,
+written out even where it equals the light one. The map's basemap and the
+Play board are light in both themes, so most of what is drawn on them keeps
+its light value. The page script reads the tokens and holds no color of its
+own. The resource colors are the exception for now: they come from Go
+(`export.ResourceColors`) and have no dark value (solvent-streets-no9z).
 
-| Job | Colors |
+| Chart family | Colors |
 |---|---|
 | Which resource | gray, blue, amber |
 | Good to bad: condition, cost tier, target met | green, amber, red |
@@ -358,10 +365,11 @@ one way in lightness, which a green, amber and red ramp cannot do and still
 read with a red-green deficiency. A road closed to gravel is a gray of its
 own (`--play-gravel`).
 
-`internal/export/templates/__tests__/palette.test.mjs` measures the groups in
-both themes: colors of a group are told apart with and without a color vision
-deficiency, no scenario or series color passes for a condition, no series
-color for a resource, and each ramp runs one way in lightness. A new or
+`internal/export/templates/__tests__/palette.test.mjs` checks that every
+token has a dark value and measures the groups in both themes: colors of a
+group are told apart with and without a color vision deficiency, no scenario
+or series color passes for a condition, no series color for a resource, and
+each ramp runs one way in lightness. A new or
 changed token has to pass it, and so do the Play board's colors, as the
 page paints them.
 
