@@ -10,9 +10,12 @@
 //     of each library (committed: a binary built without node_modules points
 //     the pages at the pinned CDN copies).
 //
-// Without node_modules it warns and changes nothing, so the build falls back
-// to the CDN. A file missing from an installed package is an error: a
-// partial set would build a binary whose export refuses to run.
+// Without node_modules, or with a library's package not installed, it warns
+// and changes nothing, so the build falls back to the CDN. A file missing
+// from an installed package is an error: a partial set would build a binary
+// whose export refuses to run. So is a package whose installed version is
+// not the one package-lock.json locks: pinning a stale node_modules would
+// move libs_gen.go back to an old version.
 package main
 
 import (
@@ -51,11 +54,27 @@ func run(dir string) error {
 		return nil
 	}
 	libs := export.Libs()
-	vendor := filepath.Join(dir, "vendor")
-
-	versions := map[string]string{}
-	integrity := map[string]string{}
 	var pkgs []string
+	for _, l := range libs {
+		if !slices.Contains(pkgs, l.Pkg) {
+			pkgs = append(pkgs, l.Pkg)
+		}
+	}
+	// A package not installed at all is node_modules from before it was
+	// added: like no node_modules, the build falls back to the CDN.
+	for _, pkg := range pkgs {
+		if _, err := os.Stat(filepath.Join(modules, pkg)); errors.Is(err, fs.ErrNotExist) {
+			fmt.Fprintf(os.Stderr, "libsgen: warning: node_modules/%s missing (run 'npm ci'); the site will load its libraries from their CDN\n", pkg)
+			return nil
+		}
+	}
+	versions, err := installedVersions(modules, pkgs)
+	if err != nil {
+		return err
+	}
+
+	vendor := filepath.Join(dir, "vendor")
+	integrity := map[string]string{}
 	for _, l := range libs {
 		data, err := os.ReadFile(filepath.Join(modules, l.Pkg, l.Dist))
 		if err != nil {
@@ -66,12 +85,6 @@ func run(dir string) error {
 		}
 		sum := sha512.Sum384(data)
 		integrity[l.Pkg+"/"+l.Dist] = "sha384-" + base64.StdEncoding.EncodeToString(sum[:])
-		if _, ok := versions[l.Pkg]; !ok {
-			if versions[l.Pkg], err = packageVersion(filepath.Join(modules, l.Pkg)); err != nil {
-				return err
-			}
-			pkgs = append(pkgs, l.Pkg)
-		}
 	}
 
 	licenses, err := licenseFile(modules, pkgs)
@@ -107,6 +120,56 @@ func findNodeModules(dir string) (string, error) {
 			return "", fmt.Errorf("no go.mod above %s", abs)
 		}
 	}
+}
+
+// installedVersions is the installed version of each of pkgs. A version
+// other than the one package-lock.json (beside node_modules) locks is an
+// error: node_modules is stale, and pinning it would move libs_gen.go back
+// to an old version.
+func installedVersions(modules string, pkgs []string) (map[string]string, error) {
+	locked, err := lockedVersions(filepath.Join(filepath.Dir(modules), "package-lock.json"))
+	if err != nil {
+		return nil, err
+	}
+	versions := map[string]string{}
+	for _, pkg := range pkgs {
+		v, err := packageVersion(filepath.Join(modules, pkg))
+		if err != nil {
+			return nil, err
+		}
+		if want, ok := locked[pkg]; ok && want != v {
+			return nil, fmt.Errorf("node_modules/%s is %s, but package-lock.json locks %s; run 'npm ci'", pkg, v, want)
+		}
+		versions[pkg] = v
+	}
+	return versions, nil
+}
+
+// lockedVersions is the version package-lock.json at path locks for each
+// installed package, by name; none when there is no lockfile.
+func lockedVersions(path string) (map[string]string, error) {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var lock struct {
+		Packages map[string]struct {
+			Version string `json:"version"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(raw, &lock); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	out := map[string]string{}
+	for k, p := range lock.Packages {
+		if name, ok := strings.CutPrefix(k, "node_modules/"); ok {
+			out[name] = p.Version
+		}
+	}
+	return out, nil
 }
 
 // packageVersion is the version in an installed package's package.json.

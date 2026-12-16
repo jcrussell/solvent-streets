@@ -43,7 +43,7 @@ dist/
 internal/export/wasm/pvmt.wasm
 internal/export/wasm/wasm_exec.js
 
-# Vendored browser libraries (copied from node_modules by `make vendor`)
+# Vendored browser libraries (copied from node_modules by `go generate ./internal/export`)
 internal/export/vendor/*
 !internal/export/vendor/README.md
 
