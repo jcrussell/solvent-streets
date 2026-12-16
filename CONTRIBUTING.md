@@ -310,8 +310,9 @@ make site-report   # pvmt check-site: per-city size budgets and the asset audit
 make deploy        # force-push ./site/ to gh-pages
 ```
 
-`make deploy` refuses a working tree with uncommitted changes, and runs `make
-site-report` first, so a site that fails the check-site audit is not pushed.
+`make deploy` runs `make site-report` first, so a site that fails the
+check-site audit is not pushed, and refuses a working tree with uncommitted
+changes.
 
 Ingest does not fetch measured street widths. Import them after the ingest
 and before the compute ([widths](docs/widths.md#running-it)).
@@ -332,7 +333,7 @@ city with no snapshot makes `make site` refuse, naming it. So does incomplete
 data: before exporting, `make site` runs `pvmt status --all --incomplete
 --exit-status` over `examples/all`, which lists each layer that was never
 ingested or whose newest attempt failed, with the command that retries it. Run
-those, or publish anyway with `SITE_ALLOW_INCOMPLETE=1 make site`. Run `make
+those, or publish anyway with `make site-unchecked`. Run `make
 site` and `make site-report` before tagging a release that changes export
 output, so a city over its size budget is caught first. GitHub Pages serves
 the new commit on its next sync.

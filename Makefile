@@ -8,7 +8,7 @@ LDFLAGS := -X github.com/jcrussell/solvent-streets/internal/build.Version=$(VERS
 	-X github.com/jcrussell/solvent-streets/internal/build.Commit=$(COMMIT) \
 	-X github.com/jcrussell/solvent-streets/internal/build.Date=$(DATE)
 
-.PHONY: build test test-js e2e clean wasm lint lint-js gendocs release-dry-run release-check site site-clean site-report deploy \
+.PHONY: build test test-js e2e clean wasm lint lint-js gendocs release-dry-run release-check site site-unchecked site-clean site-report deploy \
 	fmt vet tidy cover install pre-commit vuln test-hooks
 
 # wasm_exec.js is copied with install -m, not cp: a module-cache toolchain's
@@ -114,80 +114,40 @@ clean:
 	rm -f $(BINARY) coverage.out
 	rm -rf dist/ bin/
 
-SITE_DIR := site
-# Directory holding the combined [[include]] config that unions every example
-# into one tagged site (see examples/all/pvmt.toml). `pvmt` resolves its config
-# from the working directory, so `make site` runs the exporter from there.
-SITE_CONFIG_DIR := examples/all
+# The site is always ./site: deploy runs git inside it. override keeps a
+# command-line SITE_DIR from pointing that at the repository itself.
+override SITE_DIR := site
+# The combined [[include]] config that unions every example into one tagged
+# site (examples/all/pvmt.toml). pvmt resolves its config from the working
+# directory, so the site's pvmt commands run from there.
+SITE_PVMT := cd examples/all && go run -ldflags "$(LDFLAGS)" $(CURDIR)/cmd/pvmt
 
-# The site refuses to build while a city's data is incomplete: a layer never
-# ingested, or one whose newest attempt failed (`pvmt status --all
-# --incomplete`, which prints each such layer with the command that retries
-# it). SITE_ALLOW_INCOMPLETE=1 builds it anyway.
-#
-# The gate leaves out --stale on purpose. --stale compares each city's latest
-# compute with its inputs, but the site exports the newest snapshot, which
-# `snapshots create` accepted as coherent when it froze it. Every row --stale
-# adds is about a later compute the site does not read: an ingest since the
-# snapshot, a hashed setting or ComputeEpoch change (old snapshots still
-# export, with a warning),
-# or an optional part (service coverage, census) the snapshot was allowed to
-# go without. Refusing those would block republishing a good snapshot.
+# Refuses incomplete data first: status exits 1 listing each layer never
+# ingested, or whose newest attempt failed, with the command that retries it.
+# To publish anyway, run `make site-unchecked`. The check leaves out --stale on
+# purpose: the site exports the newest snapshot, which `snapshots create`
+# accepted as coherent, and every row --stale adds is about a later compute
+# the site does not read.
 site: wasm
-	@if [ "$(SITE_ALLOW_INCOMPLETE)" = 1 ]; then \
-		echo "SITE_ALLOW_INCOMPLETE=1: building the site without the data-completeness check"; \
-	else \
-		out=$$(cd $(SITE_CONFIG_DIR) && go run -ldflags "$(LDFLAGS)" $(CURDIR)/cmd/pvmt status --all --incomplete --exit-status 2>&1); rc=$$?; \
-		printf '%s\n' "$$out"; \
-		if [ $$rc -eq 1 ] && printf '%s\n' "$$out" | grep -qE '^[1-9][0-9]* of [0-9]+ cities incomplete$$'; then \
-			echo "ERROR: the layers above are incomplete. Run their retry commands, or build anyway with SITE_ALLOW_INCOMPLETE=1 make site"; \
-			exit 1; \
-		elif [ $$rc -ne 0 ]; then \
-			echo "ERROR: the data-completeness check itself failed (pvmt status exited $$rc); fix that before building the site"; \
-			exit $$rc; \
-		fi; \
-	fi
-	cd $(SITE_CONFIG_DIR) && go run -ldflags "$(LDFLAGS)" $(CURDIR)/cmd/pvmt export -o "$(CURDIR)/$(SITE_DIR)" --clean
+	$(SITE_PVMT) status --all --incomplete --exit-status
+	$(SITE_PVMT) export -o "$(CURDIR)/$(SITE_DIR)" --clean
+
+# make site without the data-completeness check.
+site-unchecked: wasm
+	$(SITE_PVMT) export -o "$(CURDIR)/$(SITE_DIR)" --clean
 
 site-clean:
 	rm -rf $(SITE_DIR)
 
-# Where the site's bytes live: the SIZES check of `pvmt check-site`, which
-# reports a per-city figure for each data file against its budget and a total
-# for the shared assets. The rest of the audit runs too (it is read-only and
-# cheap), so this target exits with check-site's own status — a tree that FAILs
-# the audit must not report success just because the size lines printed. The
-# full output is dumped whenever the run failed or the size report is missing.
+# The pre-publish audit of the exported site, including each city's file
+# sizes against their budgets.
 site-report:
-	@if [ ! -d "$(SITE_DIR)" ]; then \
-		echo "ERROR: $(SITE_DIR)/ does not exist — run 'make site' first"; exit 1; \
-	fi
-	@out=$$(go run ./cmd/pvmt check-site "$(SITE_DIR)" 2>&1); rc=$$?; \
-		if printf '%s\n' "$$out" | grep 'sizes:'; then \
-			[ $$rc -eq 0 ] || printf '%s\n' "$$out"; \
-		else \
-			printf '%s\n' "$$out"; [ $$rc -ne 0 ] || rc=1; \
-		fi; \
-		exit $$rc
+	go run ./cmd/pvmt check-site $(SITE_DIR)
 
-# Publishes only a site built from committed code that passes the site gate:
-# it refuses a working tree with uncommitted changes (make site stamps git
-# describe --dirty into the page), then runs site-report, whose check-site
-# audit must pass.
-deploy:
-	@if [ "$(SITE_DIR)" = "." ] || [ "$(SITE_DIR)" = ".." ] || [ "$(SITE_DIR)" = "/" ]; then \
-		echo "ERROR: SITE_DIR must not be '.', '..', or '/'"; exit 1; \
-	fi
-	@if [ ! -d "$(SITE_DIR)" ]; then \
-		echo "ERROR: $(SITE_DIR)/ does not exist — run 'make site' first"; exit 1; \
-	fi
-	@st=$$(git status --porcelain) || exit 1; \
-		if [ -n "$$st" ]; then \
-			printf '%s\n' "$$st"; \
-			echo "ERROR: the working tree has uncommitted changes; commit them, then rebuild with 'make site' before deploying"; \
-			exit 1; \
-		fi
-	@$(MAKE) --no-print-directory site-report
+# Publishes only a site built from committed code (make site stamps git
+# describe --dirty into the page) that passes the check-site audit.
+deploy: site-report
+	@test -z "$$(git status --porcelain)" || { git status --short; echo "commit, then rebuild with 'make site' before deploying"; exit 1; }
 	@cd $(SITE_DIR) && \
 		git init -q && \
 		git remote add origin "$$(git -C .. remote get-url origin)" && \
