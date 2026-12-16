@@ -20,6 +20,12 @@ func (f *Factory) CityScope() CityScope {
 	return CityScope{Config: f.Config, CurrentCity: f.CurrentCity, CityDB: f.CityDB}
 }
 
+// ReadCityScope is CityScope with the store a command that only reads uses
+// (ReadCityDB), which writes nothing.
+func (f *Factory) ReadCityScope() CityScope {
+	return CityScope{Config: f.Config, CurrentCity: f.CurrentCity, CityDB: f.ReadCityDB}
+}
+
 // Load resolves the config, the city and the city's store, in that order,
 // and stops at the first error.
 func (s CityScope) Load() (*config.Config, *config.CityConfig, db.Store, error) {

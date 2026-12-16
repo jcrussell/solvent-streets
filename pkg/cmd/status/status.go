@@ -156,7 +156,7 @@ func fieldsFor(rt resource.Source) []string {
 func NewCmdStatus(f *cmdutil.Factory, rt resource.Source, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
 		IO:           f.IOStreams,
-		CityScope:    f.CityScope(),
+		CityScope:    f.ReadCityScope(),
 		UnitSystem:   f.UnitSystem,
 		ResourceType: rt,
 	}
@@ -268,7 +268,7 @@ func runStatusAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options) 
 	}
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]statusRow) error {
 		cityOpts := *opts
-		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
+		cityOpts.CityScope, cityOpts.rows = cf.ReadCityScope(), rows
 		return runStatus(ctx, &cityOpts)
 	})
 }

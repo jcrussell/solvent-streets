@@ -455,6 +455,7 @@ func (m *MockStore) Close() error {
 // It implements db.RootStorer.
 type MockRootStore struct {
 	EnsureCityFunc     func(context.Context, string, string, string) (int64, error)
+	LookupCityFunc     func(context.Context, string, string) (int64, error)
 	ListCitiesFunc     func(context.Context) ([]db.City, error)
 	ForCityFunc        func(id int64) db.Store
 	CreateSnapshotFunc func(context.Context, string, int, []db.SnapshotRequest) (*db.Snapshot, error)
@@ -467,6 +468,18 @@ type MockRootStore struct {
 func (m *MockRootStore) EnsureCity(ctx context.Context, slug, name, configID string) (int64, error) {
 	if m.EnsureCityFunc != nil {
 		return m.EnsureCityFunc(ctx, slug, name, configID)
+	}
+	return 1, nil
+}
+
+// LookupCity uses LookupCityFunc, else EnsureCityFunc (so a test that stubs
+// how cities are stored also stubs how they are looked up), else returns 1.
+func (m *MockRootStore) LookupCity(ctx context.Context, slug, configID string) (int64, error) {
+	switch {
+	case m.LookupCityFunc != nil:
+		return m.LookupCityFunc(ctx, slug, configID)
+	case m.EnsureCityFunc != nil:
+		return m.EnsureCityFunc(ctx, slug, "", configID)
 	}
 	return 1, nil
 }

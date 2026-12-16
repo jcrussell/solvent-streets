@@ -308,7 +308,7 @@ func boardCities(ctx context.Context, f *cmdutil.Factory) ([]boardCity, error) {
 	}
 	out := make([]boardCity, 0, len(cities))
 	for _, city := range cities {
-		store, err := cmdutil.EnsureCityStore(ctx, root, f.Config, &city)
+		store, err := cmdutil.LookupCityStore(ctx, root, f.Config, &city)
 		if err != nil {
 			return nil, err
 		}

@@ -155,7 +155,7 @@ func coveringSnapshots(ctx context.Context, opts *ListOptions, root db.RootStore
 	}
 	covers := map[int64]bool{}
 	for _, city := range cities {
-		store, err := cmdutil.EnsureCityStore(ctx, root, opts.Config, &city)
+		store, err := cmdutil.LookupCityStore(ctx, root, opts.Config, &city)
 		if err != nil {
 			return nil, err
 		}

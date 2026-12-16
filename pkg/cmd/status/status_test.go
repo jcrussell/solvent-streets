@@ -26,9 +26,10 @@ var rtRoads = resource.TypeRoads
 // eachResourceTotals is a city-total fixture giving every pavement resource
 // 30000 m².
 
-// storeFactory is a Factory over ios whose CityDB is store, in sys units.
+// storeFactory is a Factory over ios whose CityDB and ReadCityDB are store,
+// in sys units.
 func storeFactory(ios *iostreams.IOStreams, store db.Store, sys units.System) *cmdutil.Factory {
-	return &cmdutil.Factory{IOStreams: ios, UnitSystem: cmdtest.Units(sys), CityDB: cmdtest.Const(store)}
+	return &cmdutil.Factory{IOStreams: ios, UnitSystem: cmdtest.Units(sys), CityDB: cmdtest.Const(store), ReadCityDB: cmdtest.Const(store)}
 }
 
 func eachResourceTotals() []db.CityMetric {

@@ -78,7 +78,7 @@ again and the id changed) stays stored and is not used.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmdutil.ForEachCityRows(cmd.Context(), f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]listRow) error {
 				cityOpts := *opts
-				cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
+				cityOpts.CityScope, cityOpts.rows = cf.ReadCityScope(), rows
 				if runF != nil {
 					return runF(ctx, &cityOpts)
 				}

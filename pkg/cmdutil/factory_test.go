@@ -569,3 +569,44 @@ func TestPinnedCityStore(t *testing.T) {
 		t.Errorf("without a config the store must stay unpinned, got %q", pinned)
 	}
 }
+
+// ReadCityStore writes nothing: a city never stored stays unstored, and reads
+// as a city with nothing stored; a stored city reads its own rows, pinned to
+// its settings hash.
+func TestReadCityStore(t *testing.T) {
+	ctx := context.Background()
+	root := dbtest.OpenRoot(t)
+	cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Stored"}, {Name: "Never Stored"}}}
+	loadConfig := func() (*config.Config, error) { return cfg, nil }
+	stored, never := &cfg.Cities[0], &cfg.Cities[1]
+	ensured, err := cmdutil.EnsureCityStore(ctx, root, loadConfig, stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ensured.SaveBoundary(ctx, `{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}`, "test"); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := cmdutil.ReadCityStore(ctx, root, loadConfig, never)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := store.GetBoundary(ctx); err != nil || b != "" {
+		t.Errorf("a never-stored city's boundary = %q, %v; want none", b, err)
+	}
+	cities, err := root.ListCities(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cities) != 1 {
+		t.Errorf("ReadCityStore stored a city: %d cities, want only the one ensured", len(cities))
+	}
+
+	store, err = cmdutil.ReadCityStore(ctx, root, loadConfig, stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := store.GetBoundary(ctx); err != nil || b == "" {
+		t.Errorf("a stored city's boundary = %q, %v; want its own", b, err)
+	}
+}

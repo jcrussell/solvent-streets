@@ -1,6 +1,7 @@
 package factory
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -546,14 +547,16 @@ func New() *cmdutil.Factory {
 		return &c.Cities[0], nil
 	}
 
-	f.CityDB = buildCityDB(f)
+	f.CityDB = buildCityDB(f, cmdutil.PinnedCityStore)
+	f.ReadCityDB = buildCityDB(f, cmdutil.ReadCityStore)
 
 	return f
 }
 
-// buildCityDB returns a CityDB closure that resolves the current city and
-// returns its cmdutil.PinnedCityStore.
-func buildCityDB(f *cmdutil.Factory) func() (db.Store, error) {
+// buildCityDB returns a closure that resolves the current city and returns
+// its store as open gives it: cmdutil.PinnedCityStore for CityDB,
+// cmdutil.ReadCityStore for ReadCityDB.
+func buildCityDB(f *cmdutil.Factory, open func(context.Context, db.RootStorer, func() (*config.Config, error), *config.CityConfig) (db.Store, error)) func() (db.Store, error) {
 	return func() (db.Store, error) {
 		city, err := f.CurrentCity()
 		if err != nil {
@@ -566,6 +569,6 @@ func buildCityDB(f *cmdutil.Factory) func() (db.Store, error) {
 		// Honor the per-invocation context installed by the root command's
 		// PersistentPreRunE. Falls back to Background when no
 		// request ctx was set (e.g. a command exempt from PersistentPreRunE).
-		return cmdutil.PinnedCityStore(f.RequestContext(), root, f.Config, city)
+		return open(f.RequestContext(), root, f.Config, city)
 	}
 }

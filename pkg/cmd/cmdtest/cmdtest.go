@@ -51,13 +51,14 @@ func Units(s units.System) func() units.System {
 	return func() units.System { return s }
 }
 
-// Factory returns a Factory over ios whose CityDB, CurrentCity and Config
-// return store, city and cfg, and whose UnitSystem is metric. Set any other
-// field on the result.
+// Factory returns a Factory over ios whose CityDB and ReadCityDB,
+// CurrentCity and Config return store, city and cfg, and whose UnitSystem is
+// metric. Set any other field on the result.
 func Factory(ios *iostreams.IOStreams, store db.Store, city *config.CityConfig, cfg *config.Config) *cmdutil.Factory {
 	return &cmdutil.Factory{
 		IOStreams:   ios,
 		CityDB:      Const(store),
+		ReadCityDB:  Const(store),
 		CurrentCity: Const(city),
 		Config:      Const(cfg),
 		UnitSystem:  Units(units.Metric),
@@ -175,5 +176,6 @@ func NewRoadsCity(t *testing.T) *RoadsCity {
 		Config:      Const(cfg),
 		CurrentCity: Const(city),
 		CityDB:      Const[db.Store](store),
+		ReadCityDB:  Const[db.Store](store),
 	}}
 }

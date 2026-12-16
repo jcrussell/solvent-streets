@@ -48,6 +48,9 @@ type Factory struct {
 	Config      func() (*config.Config, error)
 	CurrentCity func() (*config.CityConfig, error)
 	CityDB      func() (db.Store, error)
+	// ReadCityDB is CityDB for a command that only reads: it looks the city
+	// up instead of storing it (ReadCityStore), so it writes nothing.
+	ReadCityDB  func() (db.Store, error)
 	CityFlagSet func() bool
 	UnitSystem  func() units.System
 	Paths       func() (*paths.Paths, error)
@@ -449,6 +452,36 @@ func PinnedCityStore(ctx context.Context, root db.RootStorer, loadConfig func() 
 	return store, nil
 }
 
+// LookupCityStore is EnsureCityStore for a command that only reads: it
+// looks the city up (RootStorer.LookupCity) instead of storing it, so a
+// report writes nothing. A city never stored reads as a city with nothing
+// stored: its store is over no city row (id 0), so every read comes back
+// empty, and a write through it fails on the cities foreign key. Like
+// EnsureCityStore it applies no config-hash pin.
+func LookupCityStore(ctx context.Context, root db.RootStorer, loadConfig func() (*config.Config, error), city *config.CityConfig) (db.Store, error) {
+	id, err := root.LookupCity(ctx, city.Slug(), ResolveConfigID(loadConfig, city))
+	switch {
+	case errors.Is(err, db.ErrCityNotFound):
+		id = 0
+	case err != nil:
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	return root.ForCity(id), nil
+}
+
+// ReadCityStore is LookupCityStore pinned as PinnedCityStore pins: the store
+// behind Factory.ReadCityDB.
+func ReadCityStore(ctx context.Context, root db.RootStorer, loadConfig func() (*config.Config, error), city *config.CityConfig) (db.Store, error) {
+	store, err := LookupCityStore(ctx, root, loadConfig, city)
+	if err != nil {
+		return nil, err
+	}
+	if hash := ResolveCityHash(loadConfig, city); hash != "" {
+		store = store.WithLatestCompute(hash)
+	}
+	return store, nil
+}
+
 func withCity(ctx context.Context, f *Factory, city *config.CityConfig) *Factory {
 	cp := *f
 	c := *city
@@ -476,6 +509,13 @@ func withCity(ctx context.Context, f *Factory, city *config.CityConfig) *Factory
 		return cache.get(key, func() (db.Store, error) {
 			return PinnedCityStore(ctx, root, f.Config, &c)
 		})
+	}
+	cp.ReadCityDB = func() (db.Store, error) {
+		root, err := f.RootDB()
+		if err != nil {
+			return nil, err
+		}
+		return ReadCityStore(ctx, root, f.Config, &c)
 	}
 	return &cp
 }

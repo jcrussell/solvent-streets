@@ -378,6 +378,9 @@ func CityStore(ctx context.Context, root RootStorer, slug, name, configID string
 // RootStorer is the interface for managing cities and providing city-scoped stores.
 type RootStorer interface {
 	EnsureCity(ctx context.Context, slug, name, configID string) (int64, error)
+	// LookupCity is the id of the city stored under slug and configID,
+	// without storing it: a city never stored is ErrCityNotFound.
+	LookupCity(ctx context.Context, slug, configID string) (int64, error)
 	ListCities(ctx context.Context) ([]City, error)
 	ForCity(id int64) Store
 	// CreateSnapshot freezes every city in cities into one new snapshot
