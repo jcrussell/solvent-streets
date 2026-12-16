@@ -228,6 +228,7 @@ func factoryFor(cfg *config.Config, city *config.CityConfig, store db.Store, roo
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(city),
 		CityDB:      func() (db.Store, error) { return store.WithLatestCompute(cfg.CityHash(city)), nil },
+		ReadCityDB:  func() (db.Store, error) { return store.WithLatestCompute(cfg.CityHash(city)), nil },
 		RootDB:      cmdtest.Const(root),
 		CityFlagSet: func() bool { return true },
 	}

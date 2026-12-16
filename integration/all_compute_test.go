@@ -148,6 +148,7 @@ func allFixtureFactory(ios *iostreams.IOStreams, root *db.RootStore, store db.St
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(&city),
 		CityDB:      cmdtest.Const[db.Store](store),
+		ReadCityDB:  cmdtest.Const[db.Store](store),
 		CityFlagSet: func() bool { return true },
 	}
 }
