@@ -422,3 +422,25 @@ func TestResolveWidths_ExtremeWeights(t *testing.T) {
 		}
 	}
 }
+
+func TestWidthSourceLocalAndString(t *testing.T) {
+	for _, tt := range []struct {
+		src   WidthSource
+		local bool
+		label string
+	}{
+		{WidthFromRead, true, "read"},
+		{WidthFromName, true, "name"},
+		{WidthFromNear, true, "near"},
+		{WidthFromClass, false, "class"},
+		{WidthFromPrior, false, "prior"},
+		{WidthFromTags, false, "tags"},
+	} {
+		if got := tt.src.Local(); got != tt.local {
+			t.Errorf("%s.Local() = %v, want %v", tt.label, got, tt.local)
+		}
+		if got := tt.src.String(); got != tt.label {
+			t.Errorf("String() = %q, want %q", got, tt.label)
+		}
+	}
+}

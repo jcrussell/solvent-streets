@@ -146,6 +146,18 @@ func InferWidth(tags map[string]string) float64 {
 	return 5.5 + parkingAddon(tags)
 }
 
+// InferWidthBasis names the tag InferWidth reads its width from: "width",
+// "lanes", or "highway" for its class's default (or the residential one).
+func InferWidthBasis(tags map[string]string) string {
+	if _, ok := parseOSMWidth(tags["width"]); ok {
+		return "width"
+	}
+	if v, err := strconv.ParseFloat(tags["lanes"], 64); err == nil && v > 0 {
+		return "lanes"
+	}
+	return "highway"
+}
+
 // Default sidewalk widths by highway classification (meters)
 var defaultSidewalkWidths = map[string]float64{
 	"footway":    1.5,

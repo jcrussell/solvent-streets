@@ -195,10 +195,10 @@ func widthUncertainty(t results.RoadWidth) *WidthUncertaintyJSON {
 	return nil
 }
 
-// WidthBasis is how the widths of a city whose roads total is t were arrived
+// UncertaintyBasis is how the widths of a city whose roads total is t were arrived
 // at, as meta.json's uncertainty basis names it ("full", "sample" or "none"),
 // or "" when the city fits none of them.
-func WidthBasis(t results.RoadWidth) string {
+func UncertaintyBasis(t results.RoadWidth) string {
 	if u := widthUncertainty(t); u != nil {
 		return u.Basis
 	}

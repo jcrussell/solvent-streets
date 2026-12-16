@@ -79,7 +79,7 @@ func logPavementArea(t *testing.T, snap *corpustest.Snapshot) {
 	for slug, lm := range laneMiles {
 		r := snap.CityRoads(t, slug)
 		sqft := units.SqMToSqFt(r.Area)
-		rows = append(rows, row{slug, r.WidthBasis, sqft, sqft / (lm * feetPerMile)})
+		rows = append(rows, row{slug, r.UncertaintyBasis, sqft, sqft / (lm * feetPerMile)})
 	}
 	slices.SortFunc(rows, func(a, b row) int {
 		return cmp.Or(cmp.Compare(a.ftPerLaneMi, b.ftPerLaneMi), strings.Compare(a.slug, b.slug))

@@ -51,6 +51,12 @@ func TagWidth(f Feature) float64 {
 	return geo.InferWidth(withoutAgencyWidth(f).Tags)
 }
 
+// TagWidthBasis names the tag TagWidth reads f's width from: "width", or
+// "lanes", or else "highway", its class's default (geo.InferWidth's order).
+func TagWidthBasis(f Feature) string {
+	return geo.InferWidthBasis(withoutAgencyWidth(f).Tags)
+}
+
 // withoutAgencyWidth returns f without a "width" tag that is an agency's
 // figure rather than a pavement width, so the road is measured on its class:
 //

@@ -218,3 +218,22 @@ func TestPavement_MeasuredWidthIsTheWholeWidth(t *testing.T) {
 		t.Errorf("no measured width covers %.1f m², want the inferred width's %.1f", got, want)
 	}
 }
+
+func TestTagWidthBasis(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		src  string
+		tags map[string]string
+		want string
+	}{
+		{"width", SourceOverpass, map[string]string{"highway": "residential", "width": "8", "lanes": "2"}, "width"},
+		{"unparsable width falls to lanes", SourceOverpass, map[string]string{"highway": "residential", "width": "wide", "lanes": "2"}, "lanes"},
+		{"class", SourceOverpass, map[string]string{"highway": "residential"}, "highway"},
+		{"an agency's width is not read", SourceArcGIS, map[string]string{"highway": "residential", "width": "36"}, "highway"},
+	} {
+		f := Feature{SourceAPI: tt.src, Tags: tt.tags}
+		if got := TagWidthBasis(f); got != tt.want {
+			t.Errorf("%s: TagWidthBasis = %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}

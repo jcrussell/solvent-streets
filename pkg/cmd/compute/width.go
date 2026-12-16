@@ -53,10 +53,8 @@ func (c *computer) widthHexRows(ctx context.Context, buffered []resource.Buffere
 			continue
 		}
 		var local float64
-		switch b.Feature.WidthFrom {
-		case resource.WidthFromRead, resource.WidthFromName, resource.WidthFromNear:
+		if b.Feature.WidthFrom.Local() {
 			local = length
-		case resource.WidthFromClass, resource.WidthFromPrior, resource.WidthFromTags:
 		}
 		scopes := 1
 		if filter.IsCity(b.Feature.Tags) {

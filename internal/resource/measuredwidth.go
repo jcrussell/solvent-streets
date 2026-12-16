@@ -97,6 +97,25 @@ const (
 	WidthFromPrior WidthSource = "prior" // widthPrior alone
 )
 
+// Local reports whether a width from s was measured on the city's own
+// streets: the road's reading, or readings of its namesakes or neighbors.
+func (s WidthSource) Local() bool {
+	switch s {
+	case WidthFromRead, WidthFromName, WidthFromNear:
+		return true
+	case WidthFromClass, WidthFromPrior, WidthFromTags:
+	}
+	return false
+}
+
+// String is s as a label: its value, or "tags" for WidthFromTags.
+func (s WidthSource) String() string {
+	if s == WidthFromTags {
+		return "tags"
+	}
+	return string(s)
+}
+
 // WidthBasis counts the roads ResolveWidths looked at by where each one's
 // width comes from.
 type WidthBasis struct {

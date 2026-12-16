@@ -52,9 +52,9 @@ type Roads struct {
 	// (results.Load, as export.BuildScopedCohorts reads them), ordered by
 	// class.
 	Cohorts []forecast.BacktestCohort
-	// WidthBasis is how the roads' widths were arrived at (export.WidthBasis):
+	// UncertaintyBasis is how the roads' widths were arrived at (export.UncertaintyBasis):
 	// "full", "sample", "none" or "".
-	WidthBasis string
+	UncertaintyBasis string
 }
 
 // CityRoads reads the city-maintained roads of the city slug names.
@@ -115,7 +115,7 @@ func readRoads(t *testing.T, store db.Store) (Roads, error) {
 		return strings.Compare(a.Classification, b.Classification)
 	})
 	if i := slices.IndexFunc(widths, func(w results.RoadWidth) bool { return w.Class == "" }); i >= 0 {
-		r.WidthBasis = export.WidthBasis(widths[i])
+		r.UncertaintyBasis = export.UncertaintyBasis(widths[i])
 	}
 	return r, nil
 }
