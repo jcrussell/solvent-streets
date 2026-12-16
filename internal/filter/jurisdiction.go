@@ -342,7 +342,8 @@ var (
 	// Colorado is still safe. The 33 distinct ^CO refs in the corpus (12118
 	// features, "CO 121" 2377, "CO 30" 1398) are all the "CO <digits>" shape,
 	// and a digit can never match the designator alternation, whose members
-	// are all words. Verified in the corpus dump.
+	// are all words. Verified over the corpus with
+	// 'pvmt roads list --group-by ref'.
 	//
 	// The shared \b after the shared alternation is load-bearing the same way stateWordRefRe's
 	// trailing \d is: without it "CO ROUTED", "COUNTY ROADWAY 4" or a street
@@ -1146,9 +1147,10 @@ func isMunicipalOwner(in classifyInput) bool {
 	return strings.ToLower(strings.TrimSpace(in.tags["ownership"])) == "municipal"
 }
 
-// Rule names one rung of the classification ladder. Tests and the corpus dump
-// read it to tell which rung decided a feature, so that a feature reaching the
-// right bucket through the wrong rung is visible.
+// Rule names one rung of the classification ladder. Tests and
+// 'pvmt roads list --group-by rule' read it to tell which rung decided a
+// feature, so that a feature reaching the right bucket through the wrong rung
+// is visible.
 type Rule string
 
 // The ladder's rungs, in the order ClassifyJurisdiction tries them.

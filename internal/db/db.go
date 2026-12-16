@@ -521,8 +521,8 @@ func Open(ctx context.Context, path string) (retStore *RootStore, retErr error) 
 // creates nothing, runs no migration and writes no data (SQLite may still
 // open a WAL database's -wal and -shm files), so it can read a
 // database another pvmt is using. A database of a schema generation Open
-// would refuse is refused. A test that measures rules over a real corpus
-// (internal/corpustest) reads through it.
+// would refuse is refused. The integration tests over a real corpus
+// (internal/corpustest) read through it.
 func OpenReadOnly(ctx context.Context, path string) (*RootStore, error) {
 	if strings.Contains(path, "?") {
 		return nil, fmt.Errorf("open sqlite: db path must not contain '?': %q", path)

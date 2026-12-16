@@ -51,7 +51,7 @@ behind a build tag, so the default suite never needs a flag to stay green.
 | Suite | Run with | What it tests |
 |---|---|---|
 | unit | `go test -race ./...` | domain logic, parsing, SQL, migrations and persistence, HTTP clients |
-| `integration` | `go test -tags integration -p 1 ./...` with `PVMT_CORPUS_DB` | rules measured over a real ingested and computed database |
+| `integration` | `go test -tags integration -p 1 ./...` with `PVMT_CORPUS_DB` | the validation figures, checked against a real ingested and computed database |
 | `e2e` | `make e2e` | the live upstreams, by hand, to catch an upstream that changed |
 | `release` | `make release-check` | what only a release must hold (every shipped migration pinned) |
 
@@ -146,6 +146,12 @@ the point. Existing snapshots still export as created, with a warning that
 they were created under other settings. Don't bump it for ingest, forecast,
 export, serve, CLI, docs or test changes. Each bump costs every user a full
 recompute. Note the bump in the commit body.
+
+To see what a jurisdiction or width rule change moves before anyone
+recomputes, run `pvmt roads list --group-by city,source,tags` (or `parking`,
+`sidewalks`) from `examples/all` on the commits before and after the change,
+and join the two outputs. It reads the stored features, classifies them with
+the binary's own rules and writes nothing.
 
 ## Schema changes
 
