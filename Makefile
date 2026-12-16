@@ -147,7 +147,8 @@ site-report:
 # Publishes only a site built from committed code (make site stamps git
 # describe --dirty into the page) that passes the check-site audit.
 deploy: site-report
-	@test -z "$$(git status --porcelain)" || { git status --short; echo "commit, then rebuild with 'make site' before deploying"; exit 1; }
+	@st=$$(git status --porcelain) || exit 1; \
+		test -z "$$st" || { git status --short; echo "commit, then rebuild with 'make site' before deploying"; exit 1; }
 	@cd $(SITE_DIR) && \
 		git init -q && \
 		git remote add origin "$$(git -C .. remote get-url origin)" && \
