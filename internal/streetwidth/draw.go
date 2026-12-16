@@ -321,7 +321,7 @@ func carriageway(city string, road db.Feature) (candidate, bool) {
 		InferWidthM: geo.InferWidth(tags), Tags: string(tagsJSON), Line: decodeLine(road.GeometryJSON),
 	}
 	if slices.Contains(SampleClasses, c.Class) {
-		if filter.ClassifyJurisdiction(tags) == filter.JurisdictionCity {
+		if filter.IsCity(tags) {
 			c.points = []Point{}
 		}
 	}

@@ -188,7 +188,7 @@ func bufferAllResources(ctx context.Context, store db.Store, sources []resource.
 			// since another owner's road can claim pavement a city street
 			// shares, and the city's other pavement is laid over them
 			// (cityFootprint).
-			city := filter.ClassifyJurisdiction(bf.Feature.Tags) == filter.JurisdictionCity
+			city := filter.IsCity(bf.Feature.Tags)
 			switch {
 			case rt.HasCohorts():
 				bufs.roads = append(bufs.roads, bf)
@@ -281,13 +281,9 @@ type combinedPass struct {
 // roads, parking and sidewalks: where a city street crosses a state road of
 // a higher class, the crossing is the state's in both.
 func cityFootprint(ctx context.Context, bufs combinedBuffers, hexes []geo.Hex) float64 {
-	owners := make([]string, len(bufs.roads))
-	for i, bf := range bufs.roads {
-		owners[i] = filter.ClassifyJurisdiction(bf.Feature.Tags).String()
-	}
 	var area float64
 	city := filter.JurisdictionCity.String()
-	for _, sh := range resource.PartitionRoadAreasUnder(ctx, bufs.cityOver, bufs.roads, owners, filter.RoadOwnerPrecedence(), hexes, nil) {
+	for _, sh := range resource.PartitionRoadAreasUnder(ctx, bufs.cityOver, bufs.roads, filter.Owners(bufs.roads), filter.RoadOwnerPrecedence(), hexes, nil) {
 		if sh.Owner == city || sh.Owner == resource.OverRoadsOwner {
 			area += sh.Area
 		}

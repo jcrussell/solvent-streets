@@ -315,7 +315,7 @@ func TestCityFootprint_NeverExceedsTheCityParts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bufferAllResources: %v", err)
 	}
-	if filter.ClassifyJurisdiction(state.Tags) == filter.JurisdictionCity || filter.ClassifyJurisdiction(roadFeature.Tags) != filter.JurisdictionCity {
+	if filter.IsCity(state.Tags) || !filter.IsCity(roadFeature.Tags) {
 		t.Fatal("fixture: the crossing road must be another owner's and the street the city's")
 	}
 

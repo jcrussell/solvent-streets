@@ -1208,3 +1208,16 @@ func TestRoadOwnerPrecedence(t *testing.T) {
 		t.Errorf("precedence %v does not name each jurisdiction %v once", want, all)
 	}
 }
+
+func TestIsCityAndOwners(t *testing.T) {
+	city := map[string]string{"highway": "residential"}
+	state := map[string]string{"highway": "primary", "ref": "CA 13"}
+	if !IsCity(city) || IsCity(state) {
+		t.Fatalf("IsCity(city) = %v, IsCity(state) = %v; want true, false", IsCity(city), IsCity(state))
+	}
+	got := Owners([]resource.BufferedFeature{{Feature: resource.Feature{Tags: city}}, {Feature: resource.Feature{Tags: state}}})
+	want := []string{JurisdictionCity.String(), JurisdictionState.String()}
+	if !slices.Equal(got, want) {
+		t.Errorf("Owners = %v, want %v", got, want)
+	}
+}

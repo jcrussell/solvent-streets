@@ -387,7 +387,7 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 
 	var cityFeatures []resource.Feature
 	for _, f := range resFeatures {
-		if filter.ClassifyJurisdiction(f.Tags) == filter.JurisdictionCity {
+		if filter.IsCity(f.Tags) {
 			cityFeatures = append(cityFeatures, f)
 		}
 	}
@@ -405,11 +405,7 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 // city's shares alone, so a class can never hold more city-maintained area
 // than all-owner area and each scope's classes sum to its total.
 func partitionRoads(ctx context.Context, buffered []resource.BufferedFeature, hexes []geo.Hex, counter *atomic.Int64) []resource.RoadShare {
-	owners := make([]string, len(buffered))
-	for i, bf := range buffered {
-		owners[i] = filter.ClassifyJurisdiction(bf.Feature.Tags).String()
-	}
-	return resource.PartitionRoadAreas(ctx, buffered, owners, filter.RoadOwnerPrecedence(), hexes, counter)
+	return resource.PartitionRoadAreas(ctx, buffered, filter.Owners(buffered), filter.RoadOwnerPrecedence(), hexes, counter)
 }
 
 // cityShares returns the city-maintained shares, in order.

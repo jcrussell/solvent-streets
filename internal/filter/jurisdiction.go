@@ -1227,6 +1227,22 @@ func ClassifyJurisdiction(tags map[string]string) Jurisdiction {
 	return j
 }
 
+// IsCity reports whether the city maintains a feature with these tags.
+func IsCity(tags map[string]string) bool {
+	return ClassifyJurisdiction(tags) == JurisdictionCity
+}
+
+// Owners is the jurisdiction of each buffered feature, as a name, in order:
+// the owners resource.PartitionRoadAreas splits road area among, which
+// RoadOwnerPrecedence ranks.
+func Owners(bufs []resource.BufferedFeature) []string {
+	owners := make([]string, len(bufs))
+	for i, bf := range bufs {
+		owners[i] = ClassifyJurisdiction(bf.Feature.Tags).String()
+	}
+	return owners
+}
+
 // Classify is ClassifyJurisdiction that also names the rung that decided: the
 // first ladder rule that matches, or RuleDefault with JurisdictionCity when
 // none does.

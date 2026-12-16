@@ -59,7 +59,7 @@ func (c *computer) widthHexRows(ctx context.Context, buffered []resource.Buffere
 		case resource.WidthFromClass, resource.WidthFromPrior, resource.WidthFromTags:
 		}
 		scopes := 1
-		if filter.ClassifyJurisdiction(b.Feature.Tags) == filter.JurisdictionCity {
+		if filter.IsCity(b.Feature.Tags) {
 			scopes = 2
 		}
 		for s := range scopes {
