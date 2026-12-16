@@ -181,7 +181,9 @@ nothing.
 
 The area here counts each feature on its own, so overlaps count twice and
 nothing is clipped to the city; compute unions the shapes and clips them,
-so its area is smaller.
+so its area is smaller. A feature that is not pavement at ground level (an
+underground garage, a lot whose surface is unpaved) is listed with area 0,
+as compute adds no paved area for it.
 
 --group-by adds the rows up by the keys it names, giving each group's
 %[3]s. Key tags groups by the tags the jurisdiction rules and the width

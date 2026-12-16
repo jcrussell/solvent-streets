@@ -40,9 +40,12 @@ type Row struct {
 	WidthM      float64
 	WidthSource string
 	// LengthM is a line's projected length, and Area its length times
-	// WidthM; a lot's Area is its projected polygon's. Unlike compute, which
-	// unions the buffered shapes and clips them to the city, it counts
-	// overlaps twice and what lies outside the boundary.
+	// WidthM; a lot's Area is its projected polygon's. Area is 0 for a
+	// feature that is not pavement at ground level (an underground garage,
+	// an unpaved lot: resource.PavedAtGround), which compute lists but adds
+	// no paved area for. Unlike compute, which unions the buffered shapes
+	// and clips them to the city, it counts overlaps twice and what lies
+	// outside the boundary.
 	LengthM float64
 	Area    float64
 	Tags    map[string]string
@@ -81,6 +84,11 @@ func Rows(ctx context.Context, city string, t resource.Type, features []resource
 		case geom.TypePolygon, geom.TypeMultiPolygon:
 			r.Area = g.Area()
 		case geom.TypePoint, geom.TypeMultiPoint, geom.TypeGeometryCollection:
+		}
+		if !resource.PavedAtGround(f.Tags) {
+			// compute measures no paved area under it (resource.AtSurface),
+			// though a lot's spaces still count.
+			r.Area = 0
 		}
 		return []Row{r}
 	}, nil)

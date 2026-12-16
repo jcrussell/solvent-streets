@@ -142,7 +142,7 @@ func ParkingLots(buffered []BufferedFeature) []ParkingLot {
 		}
 		lot := ParkingLot{Kind: ParkingKind(b.Feature.Tags)}
 		lot.Spaces, lot.Source = EstimateParkingSpaces(b.Feature.Tags, area)
-		if pavedAtGround(b.Feature.Tags) && area > 0 && stats.IsFinite(area) {
+		if PavedAtGround(b.Feature.Tags) && area > 0 && stats.IsFinite(area) {
 			lot.Ground = area
 		}
 		lots[i] = lot
@@ -205,25 +205,25 @@ func overlapArea(lot geom.Geometry, structures []structure) float64 {
 }
 
 // AtSurface returns the buffered features whose footprint is pavement at
-// ground level, in order (pavedAtGround). An underground garage is not: its
+// ground level, in order (PavedAtGround). An underground garage is not: its
 // outline is whatever stands above it. Nor is a parking lot whose surface
 // tag says it is unpaved (gravel, dirt, grass). Both hold spaces but add no
 // paved area.
 func AtSurface(buffered []BufferedFeature) []BufferedFeature {
 	out := make([]BufferedFeature, 0, len(buffered))
 	for _, b := range buffered {
-		if pavedAtGround(b.Feature.Tags) {
+		if PavedAtGround(b.Feature.Tags) {
 			out = append(out, b)
 		}
 	}
 	return out
 }
 
-// pavedAtGround reports whether a feature's footprint is pavement at ground
+// PavedAtGround reports whether a feature's footprint is pavement at ground
 // level: it is not an underground garage, nor a parking lot
 // (amenity=parking) of an unpaved surface (unpavedSurface). Roads and
 // sidewalks are judged by the first rule alone.
-func pavedAtGround(tags map[string]string) bool {
+func PavedAtGround(tags map[string]string) bool {
 	if tags["parking"] == "underground" {
 		return false
 	}

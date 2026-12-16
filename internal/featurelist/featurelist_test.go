@@ -93,6 +93,28 @@ func TestRowsSidewalksAndLots(t *testing.T) {
 	}
 }
 
+// A feature compute adds no paved area for (resource.AtSurface) is listed,
+// with area 0: an underground garage of any resource, or an unpaved lot.
+func TestRowsNotPavedAtGround(t *testing.T) {
+	proj := projector(t)
+	poly := `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`
+	lots := Rows(t.Context(), "c", resource.TypeParking, []resource.Feature{
+		{ID: "paved", GeometryJSON: poly, Tags: map[string]string{"amenity": "parking", "parking": "surface", "surface": "asphalt"}},
+		{ID: "gravel", GeometryJSON: poly, Tags: map[string]string{"amenity": "parking", "parking": "surface", "surface": "gravel"}},
+		{ID: "underground", GeometryJSON: poly, Tags: map[string]string{"amenity": "parking", "parking": "underground"}},
+	}, proj)
+	for _, r := range lots {
+		if want := r.ID == "paved"; (r.Area > 0) != want {
+			t.Errorf("lot %s: area %v, want area > 0 %v", r.ID, r.Area, want)
+		}
+	}
+	road := Rows(t.Context(), "c", resource.TypeRoads, []resource.Feature{{ID: "r", GeometryJSON: line(37.87),
+		Tags: map[string]string{"highway": "service", "parking": "underground"}}}, proj)
+	if r := road[0]; r.Area != 0 || r.LengthM <= 0 || r.WidthM <= 0 {
+		t.Errorf("underground road: %+v, want its length and width, area 0", r)
+	}
+}
+
 func TestFilter(t *testing.T) {
 	r := Row{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Ref: "A"}
 	for _, tt := range []struct {
