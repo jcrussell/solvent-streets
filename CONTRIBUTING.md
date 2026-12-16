@@ -33,16 +33,6 @@ then refuse to run, and `check-site` fails its asset check
 (`export.ErrNoWasm`). Unit tests use fake assets (`exporttest.AssetFiles`), so
 only `integration/` needs the real WASM, and `make test` builds it.
 
-Unit tests never touch the network. Packages that talk to upstreams call
-`offlinetest.Main` from `TestMain`, which fails the run on any non-loopback
-dial. Inject a fake fetcher or use an `httptest` server instead. Live-network
-tests live in `integration/` behind `make e2e`.
-
-Corpus tests measure a rule over a real database and skip unless
-`PVMT_CORPUS_DB` names one (see `internal/corpustest`); the log-only dumps
-among them are behind the `corpus` build tag, so run them with
-`go test -tags corpus`.
-
 `make pre-commit` runs fmt, vet, lint and the JavaScript lint. Run it by hand:
 git takes its hooks from `.beads/hooks`, so a `.git/hooks/pre-commit` would
 never run.
@@ -50,6 +40,56 @@ never run.
 Don't commit generated output. The WASM and the CLI reference (`make gendocs`:
 `docs/reference/`, `manpages/`, `completions/`) are gitignored, and the release
 build regenerates them.
+
+## Testing
+
+`go test -race ./...` (`make test`) is the default suite. It runs offline, in
+seconds, with no service to start. Anything slower or less hermetic sits
+behind a build tag, so the default suite never needs a flag to stay green.
+
+| Suite | Run with | What it tests |
+|---|---|---|
+| unit | `go test -race ./...` | domain logic, parsing, SQL, migrations and persistence, HTTP clients |
+| `integration` | `go test -tags integration -p 1 ./...` with `PVMT_CORPUS_DB` | rules measured over a real ingested and computed database |
+| `e2e` | `make e2e` | the live upstreams, by hand, to catch an upstream that changed |
+| `release` | `make release-check` | what only a release must hold (every shipped migration pinned) |
+
+**Databases.** SQLite runs in-process (`modernc.org/sqlite`), so the default
+suite tests queries, migrations and persistence against a real database file
+in a temp dir (`internal/db/dbtest`). Don't mock `sql.DB` or a store, and
+don't add a container: there is no server to run.
+
+**Integration tests** need a corpus, the multi-gigabyte database a full
+ingest and compute builds, which only a developer machine has. Each one:
+
+- lives in a file named `*_integration_test.go` whose first line is
+  `//go:build integration`, followed by a blank line;
+- is named `TestIntegration_…`;
+- reads the database through `internal/corpustest`, which opens it once per
+  package from `TestMain` and skips every test when `PVMT_CORPUS_DB` is unset.
+
+The `integration/` directory is not that suite: it runs the whole pipeline
+over fixtures and in-process SQLite, and is part of the default suite.
+
+**HTTP.** Tests never reach a live server. Packages that talk to upstreams
+call `offlinetest.Main` from `TestMain`, which fails the run on any
+non-loopback dial. A fetcher takes its endpoint as a `baseURL` parameter
+(defaulting to the real one), and its test points it at an
+`httptest.NewServer` that replays a response captured in the package's
+`testdata/`. Fetcher tests check the `User-Agent` and the handling of `429`
+and `5xx`. Load payloads with `os.ReadFile("testdata/…")` rather than
+inlining large JSON, XML or SQL in a `_test.go` file. A `testdata/` directory
+that holds OpenStreetMap responses carries a `README.md` with the attribution
+`Data © OpenStreetMap contributors, licensed under ODbL 1.0.`
+
+**JavaScript.** The jsdom specs (`make test-js`) test UI state, events and
+rendering through accessible queries (role, label). They mock the network at
+the HTTP boundary with the same JSON the Go side writes, and never
+re-implement Go logic in JavaScript.
+
+**Style.** Table-driven tests with `t.Run(tt.name, …)` for edge cases,
+`t.Helper()` first in every helper, and small consumer-defined interfaces
+with in-memory fakes rather than a mocking library.
 
 ## Changes that affect stored results
 
