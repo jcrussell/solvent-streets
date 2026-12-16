@@ -56,9 +56,12 @@ behind a build tag, so the default suite never needs a flag to stay green.
 | `release` | `make release-check` | what only a release must hold (every shipped migration pinned) |
 
 **Databases.** SQLite runs in-process (`modernc.org/sqlite`), so the default
-suite tests queries, migrations and persistence against a real database file
-in a temp dir (`internal/db/dbtest`). Don't mock `sql.DB` or a store, and
-don't add a container: there is no server to run.
+suite tests queries, migrations and persistence against a real database in a
+temp dir or in memory (`dbtest.OpenRoot`, `dbtest.OpenCity`). Never mock
+`sql.DB`, and don't add a container: there is no server to run. A command's
+own logic (flags, output, which store calls it makes) may run over
+`dbtest.MockStore` or `MockRootStore` instead; anything that depends on what
+the SQL does needs the real database.
 
 **Integration tests** need a corpus, the multi-gigabyte database a full
 ingest and compute builds, which only a developer machine has. Each one:
