@@ -6,6 +6,12 @@ version: "2"
 run:
   concurrency: 4
   timeout: 5m
+  # Lint the tagged suites too (CONTRIBUTING.md, "Testing"): without the
+  # tags their files are neither linted nor format-checked.
+  build-tags:
+    - integration
+    - e2e
+    - release
 
 linters:
   default: none
