@@ -106,6 +106,7 @@ func TestSystemExhaustiveness_FormatHelpers(t *testing.T) {
 				"FormatAreaVeryLarge": FormatAreaVeryLarge(sqm, sys),
 				"AreaLabel":           AreaLabel(sys),
 				"AreaLargeLabel":      AreaLargeLabel(sys),
+				"LengthLabel":         LengthLabel("Length", sys),
 				"String":              sys.String(),
 			}
 			for name, got := range stringHelpers {
@@ -116,6 +117,7 @@ func TestSystemExhaustiveness_FormatHelpers(t *testing.T) {
 			floatHelpers := map[string]float64{
 				"AreaValue":      AreaValue(sqm, sys),
 				"AreaLargeValue": AreaLargeValue(sqm, sys),
+				"LengthValue":    LengthValue(sqm, sys),
 			}
 			for name, got := range floatHelpers {
 				if got == 0 {
@@ -145,5 +147,20 @@ func TestIsKnown(t *testing.T) {
 		if IsKnown(s) {
 			t.Errorf("IsKnown(%q) = true, want false", s)
 		}
+	}
+}
+
+func TestLength(t *testing.T) {
+	if got := LengthValue(3.048, Imperial); math.Abs(got-10) > 1e-9 {
+		t.Errorf("LengthValue(3.048 m, imperial) = %v, want 10", got)
+	}
+	if got := LengthValue(5, Metric); got != 5 {
+		t.Errorf("LengthValue(5 m, metric) = %v, want 5", got)
+	}
+	if got := LengthLabel("Width", Imperial); got != "Width (ft)" {
+		t.Errorf("LengthLabel = %q, want \"Width (ft)\"", got)
+	}
+	if got := LengthLabel("Width", Metric); got != "Width (m)" {
+		t.Errorf("LengthLabel = %q, want \"Width (m)\"", got)
 	}
 }

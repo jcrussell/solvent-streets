@@ -3,13 +3,12 @@ package geo
 import (
 	"strconv"
 	"strings"
+
+	"github.com/jcrussell/solvent-streets/internal/units"
 )
 
-// metersPerFoot / metersPerInch convert imperial OSM width notations to meters.
-const (
-	metersPerFoot = 0.3048
-	metersPerInch = 0.0254
-)
+// metersPerInch converts the inches of an imperial OSM width to meters.
+const metersPerInch = 0.0254
 
 // parseOSMWidth parses an OSM width tag value into meters. OSM width values
 // are commonly bare meters ("5", "5.5"), explicitly meters ("5 m", "5m"), or
@@ -34,9 +33,9 @@ func parseOSMWidth(raw string) (float64, bool) {
 	lower := strings.ToLower(s)
 	switch {
 	case strings.HasSuffix(lower, "ft"):
-		return parseScaled(s[:len(s)-len("ft")], metersPerFoot)
+		return parseScaled(s[:len(s)-len("ft")], units.MetersPerFoot)
 	case strings.HasSuffix(lower, "feet"):
-		return parseScaled(s[:len(s)-len("feet")], metersPerFoot)
+		return parseScaled(s[:len(s)-len("feet")], units.MetersPerFoot)
 	case strings.HasSuffix(lower, "\""): // inches: 16"
 		return parseScaled(s[:len(s)-1], metersPerInch)
 	case strings.HasSuffix(lower, "in"):
@@ -66,7 +65,7 @@ func parseFeetInches(s string, apostropheIdx int) (float64, bool) {
 	if err != nil || feet < 0 {
 		return 0, false
 	}
-	meters := feet * metersPerFoot
+	meters := feet * units.MetersPerFoot
 
 	rest := strings.TrimSpace(s[apostropheIdx+1:])
 	rest = strings.TrimSuffix(rest, "\"")

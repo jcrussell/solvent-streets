@@ -34,11 +34,12 @@ func FormatDollars(v float64) string { return fmt.Sprintf("$%.0f", v) }
 
 // Conversion constants.
 const (
-	SqFtPerSqM   = 10.763910417
-	SqMPerHa     = 10_000.0
-	SqMPerSqKm   = 1_000_000.0
-	SqFtPerAcre  = 43_560.0
-	AcresPerSqMi = 640.0
+	SqFtPerSqM    = 10.763910417
+	SqMPerHa      = 10_000.0
+	SqMPerSqKm    = 1_000_000.0
+	SqFtPerAcre   = 43_560.0
+	AcresPerSqMi  = 640.0
+	MetersPerFoot = 0.3048
 )
 
 // --- Area conversions (from internal sq m) ---
@@ -89,6 +90,23 @@ func AreaLargeLabel(sys System) string {
 		return "Area (acres)"
 	}
 	return "Area (ha)"
+}
+
+// LengthLabel is the header of a length column in meters or feet; what
+// names the length ("Length", "Width").
+func LengthLabel(what string, sys System) string {
+	if sys == Imperial {
+		return what + " (ft)"
+	}
+	return what + " (m)"
+}
+
+// LengthValue returns a length in meters in the base unit for the system.
+func LengthValue(m float64, sys System) float64 {
+	if sys == Imperial {
+		return m / MetersPerFoot
+	}
+	return m
 }
 
 // AreaValue returns the area numeric value in the base unit for the system.

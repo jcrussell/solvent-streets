@@ -44,18 +44,21 @@ func New(f *cmdutil.Factory, rt resource.Source, spec Spec) *cobra.Command {
 	// The subcommands' help names the group (`pvmt census ingest`), not
 	// rt.Type(), which for census and services is a storage name
 	// ("layer-census-blocks", "facility-fire") rather than a command.
-	ing := ingest.NewCmdIngest(f, rt, nil)
-	ing.Short, ing.Long, ing.Example = ingest.Short(spec.Noun), ingest.Long(spec.Use, spec.Noun, rt), ingest.Example(spec.Use, spec.Noun, rt)
-	cmd.AddCommand(ing)
+	cmd.AddCommand(withHelp(ingest.NewCmdIngest(f, rt, nil),
+		ingest.Short(spec.Noun), ingest.Long(spec.Use, spec.Noun, rt), ingest.Example(spec.Use, spec.Noun, rt)))
 	if spec.Compute != nil {
 		cmd.AddCommand(spec.Compute(f, rt))
 	} else {
-		comp := compute.NewCmdCompute(f, rt, nil)
-		comp.Short, comp.Long, comp.Example = compute.Short(spec.Noun), compute.Long(spec.Use, spec.Noun, rt), compute.Example(spec.Use, spec.Noun)
-		cmd.AddCommand(comp)
+		cmd.AddCommand(withHelp(compute.NewCmdCompute(f, rt, nil),
+			compute.Short(spec.Noun), compute.Long(spec.Use, spec.Noun, rt), compute.Example(spec.Use, spec.Noun)))
 	}
-	st := status.NewCmdStatus(f, rt, nil)
-	st.Short, st.Long, st.Example = status.Short(spec.Noun), status.Long(spec.Noun, rt), status.Example(spec.Use, rt)
-	cmd.AddCommand(st)
+	cmd.AddCommand(withHelp(status.NewCmdStatus(f, rt, nil),
+		status.Short(spec.Noun), status.Long(spec.Noun, rt), status.Example(spec.Use, rt)))
+	return cmd
+}
+
+// withHelp sets cmd's help text to the group's and returns it.
+func withHelp(cmd *cobra.Command, short, long, example string) *cobra.Command {
+	cmd.Short, cmd.Long, cmd.Example = short, long, example
 	return cmd
 }
