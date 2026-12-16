@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"math"
 	"os"
 	"slices"
@@ -29,8 +30,9 @@ const bayAreaConfig = "../../../examples/bay-area-ca/pvmt.toml"
 // rewrites the file; every other field is published and kept as it is.
 //
 // It logs the figures docs/validation.md quotes, so a maintainer can bring
-// the page's tables and prose up to date by hand: the §1 pavement-area rows
-// and each city's break-even budget as `pvmt validate` will report it.
+// the page's tables and prose up to date by hand: the §1 pavement-area rows,
+// Berkeley's area against its published one, and each city's break-even
+// budget as `pvmt validate` will report it, against its published figure.
 func TestIntegration_ReferencePavedAreas(t *testing.T) {
 	snap := corpustest.NewestSnapshot(t, bayAreaConfig)
 	raw, err := os.ReadFile("reference.json")
@@ -47,11 +49,22 @@ func TestIntegration_ReferencePavedAreas(t *testing.T) {
 	corpustest.Golden(t, "reference.json", ref, "  ", *update)
 
 	logPavementArea(t, snap)
+	berkeley := snap.CityRoads(t, "berkeley-ca").Area
+	t.Logf("§1 Berkeley: %.2fM m², %+.1f%% against its published %.1fM m²",
+		berkeley/1e6, 100*(berkeley/berkeleyPublishedSqM-1), berkeleyPublishedSqM/1e6)
 	report := validate.EvaluateReference(ref, validate.DefaultTolerance)
 	for _, r := range report.Results {
-		t.Logf("%s: break-even $%.1fM, $%.2f/m²·yr, %s", r.Name, r.BreakEvenBudget/1e6, r.BreakEvenPerSqM, r.Status)
+		residual := ""
+		if r.Residual != nil {
+			residual = fmt.Sprintf(", %+.1f%% against the published $%.1fM", 100**r.Residual, r.PublishedBreakEvenBudget/1e6)
+		}
+		t.Logf("§6 %s: break-even $%.1fM, $%.2f/m²·yr%s, %s", r.Name, r.BreakEvenBudget/1e6, r.BreakEvenPerSqM, residual, r.Status)
 	}
 }
+
+// berkeleyPublishedSqM is the curb-to-curb area Berkeley publishes, the one
+// city that does (docs/validation.md §1).
+const berkeleyPublishedSqM = 3.3e6
 
 // laneMiles are the "Total Lane Miles" MTC's 2024 PCI table gives the §1
 // cities of docs/validation.md (its source 2).
