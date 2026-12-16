@@ -97,6 +97,8 @@ func TestImport_StoresADoneCity(t *testing.T) {
 func TestImport_DryRunStoresNothing(t *testing.T) {
 	fx := newFixture(t)
 	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeFull, Streets: 3, StreetsRead: 2}, fullWidths)
+	// A dry run reads through the store that writes nothing.
+	fx.F.CityDB = func() (db.Store, error) { return nil, errors.New("a dry run opened the writing store") }
 	if err := fx.run("import", "--dry-run"); err != nil {
 		t.Fatal(err)
 	}

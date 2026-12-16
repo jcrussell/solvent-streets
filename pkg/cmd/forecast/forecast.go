@@ -72,7 +72,7 @@ var forecastFields = cmdutil.Fields[forecastRow]{
 func NewCmdForecast(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
 		IO:         f.IOStreams,
-		CityScope:  f.CityScope(),
+		CityScope:  f.ReadCityScope(),
 		UnitSystem: f.UnitSystem,
 	}
 
@@ -250,7 +250,7 @@ func runForecastAllCities(ctx context.Context, f *cmdutil.Factory, opts *Options
 	}
 	return cmdutil.ForEachCityRows(ctx, f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]forecastRow) error {
 		cityOpts := *opts
-		cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
+		cityOpts.CityScope, cityOpts.rows = cf.ReadCityScope(), rows
 		return runForecast(ctx, &cityOpts)
 	})
 }

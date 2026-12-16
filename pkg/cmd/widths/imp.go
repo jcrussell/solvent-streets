@@ -116,6 +116,10 @@ was stored make the city's computes stale: run 'pvmt all compute' after.`,
 			return cmdutil.ForEachCityRows(cmd.Context(), f, opts.IO, opts.Exporter, func(ctx context.Context, cf *cmdutil.Factory, rows *[]importRow) error {
 				cityOpts := *opts
 				cityOpts.CityScope, cityOpts.rows = cf.CityScope(), rows
+				if opts.DryRun {
+					// A dry run only reads: it must not store the city either.
+					cityOpts.CityScope = cf.ReadCityScope()
+				}
 				if runF != nil {
 					return runF(ctx, &cityOpts)
 				}
