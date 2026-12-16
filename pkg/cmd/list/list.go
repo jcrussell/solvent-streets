@@ -185,8 +185,9 @@ func Example(group string, rt resource.Source) string {
   # What a rule change moves: run on two commits and compare
   pvmt %[1]s list --group-by city,source,tags > before.tsv
 
-  # One city's state roads, as JSON
-  pvmt --city berkeley-ca %[1]s list --jurisdiction state --json id,ref,length_m`, group)
+  # One city's state-maintained %[1]s, as JSON
+  pvmt --city berkeley-ca %[1]s list --jurisdiction state \
+      --json id,ref,length_m`, group)
 }
 
 func runList(ctx context.Context, opts *Options) error {
