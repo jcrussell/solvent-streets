@@ -1,5 +1,5 @@
 // Package services implements `pvmt services`: facility ingest, response-time
-// coverage compute and status for a service (fire stations first), built on
+// coverage compute, status and list for a service (fire stations first), built on
 // the same resource command group as roads/parking/sidewalks.
 package services
 
@@ -44,11 +44,15 @@ turnout and threshold, and [[cities.facilities]] adds hand-placed stations:
   pvmt services compute
 
   # Show station counts and last ingest
-  pvmt services status`,
+  pvmt services status
+
+  # List the stations compute routes from
+  pvmt services list`,
 		Compute: func(f *cmdutil.Factory, _ resource.Source) *cobra.Command {
 			return NewCmdCompute(f, &service, nil)
 		},
 	})
+	cmd.AddCommand(NewCmdList(f, &service, nil))
 	cmd.PersistentFlags().StringVar(&service, "service", services.DefaultService,
 		"Service to act on ("+strings.Join(services.Names(), "|")+")")
 	_ = cmd.RegisterFlagCompletionFunc("service", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
