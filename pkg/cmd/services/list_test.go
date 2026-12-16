@@ -3,6 +3,7 @@ package services
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func runServicesList(t *testing.T, args ...string) (string, error) {
 }
 
 func TestServicesList(t *testing.T) {
-	out, err := runServicesList(t, "list", "--json", "city,service,id,name,source,lon,lat,facility_count")
+	out, err := runServicesList(t, "list", "--json", "city,service,id,name,source,position,facility_count")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func TestServicesList(t *testing.T) {
 	if osm := sources["osm"]; osm["id"] != "osm:node:9" || osm["name"] != "Station 9" || osm["service"] != "fire" || osm["city"] != testCity.Slug() {
 		t.Errorf("osm row: %v", osm)
 	}
-	if conf := sources["config"]; conf["name"] != "Station 2" || conf["lon"] != -121.76 || !strings.HasPrefix(conf["id"].(string), "config:fire:") {
+	if conf := sources["config"]; conf["name"] != "Station 2" || fmt.Sprint(conf["position"]) != "[-121.76 37.68]" || !strings.HasPrefix(conf["id"].(string), "config:fire:") {
 		t.Errorf("config row: %v", conf)
 	}
 }

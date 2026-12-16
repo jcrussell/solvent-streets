@@ -52,7 +52,8 @@ func NewCmdList(f *cmdutil.Factory, service *string, runF func(context.Context, 
 		Long: `List a service's facilities in every configured city, or the one --city
 names: the stations compute routes from, both the ones ingested from
 OpenStreetMap (source osm) and the hand-placed [[cities.facilities]]
-entries (source config), with each one's id, name and position. It reads
+entries (source config), with each one's id, name and position ([lon,
+lat] in --json). It reads
 the stored facilities and writes nothing.
 
 --group-by city, source or both counts the facilities instead.`,
@@ -63,7 +64,7 @@ the stored facilities and writes nothing.
   pvmt services list --group-by city,source
 
   # The hand-placed ones, as JSON
-  pvmt services list --source config --json city,name,lon,lat`,
+  pvmt services list --source config --json city,name,position`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if opts.Source != "" && !slices.Contains(facilitySources, opts.Source) {
 				return cmdutil.UnknownValueErrorf("--source", opts.Source, facilitySources)
@@ -162,8 +163,7 @@ var facilityFields = cmdutil.Fields[facilityRow]{
 	facilityField("id", "", func(r facilityRow) any { return r.ID }),
 	facilityField("name", "", func(r facilityRow) any { return r.Name }),
 	facilityField("source", keySource, func(r facilityRow) any { return r.Source }),
-	facilityField("lon", "", func(r facilityRow) any { return r.Lon }),
-	facilityField("lat", "", func(r facilityRow) any { return r.Lat }),
+	facilityField("position", "", func(r facilityRow) any { return [2]float64{r.Lon, r.Lat} }),
 	{Name: "facility_count", Get: func(r facilityRow) (any, bool) { return r.Count, r.Keys != nil }},
 }
 
