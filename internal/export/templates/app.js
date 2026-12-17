@@ -1769,7 +1769,7 @@
         // PARKING_SPACE_SQM is the ground one parked car takes, aisles
         // included, as the space estimate assumes (methodology, Parking
         // space estimate; resource.ParkingSpaceAreaM2).
-        const PARKING_SPACE_SQM = PVMT_CONFIG.parking ? PVMT_CONFIG.parking.space_m2 : NaN;
+        const PARKING_SPACE_SQM = PVMT_CONFIG.parking ? PVMT_CONFIG.parking.space_area : NaN;
 
         // renderDataPavement fills the first sub-tab, the overview: how much
         // of each resource there is, and how long the sidewalks are. Roads

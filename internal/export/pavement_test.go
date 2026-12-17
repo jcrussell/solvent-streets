@@ -160,7 +160,7 @@ func TestIndexConfigJSON_Parking(t *testing.T) {
 		t.Fatalf("unmarshal IndexConfigJSON: %v", err)
 	}
 	if cfg.Parking.SpaceM2 != resource.ParkingSpaceAreaM2 {
-		t.Errorf("parking.space_m2 = %v, want %v", cfg.Parking.SpaceM2, resource.ParkingSpaceAreaM2)
+		t.Errorf("parking.space_area = %v, want %v", cfg.Parking.SpaceM2, resource.ParkingSpaceAreaM2)
 	}
 	seen := map[string]int{}
 	for _, g := range cfg.Parking.Kinds {

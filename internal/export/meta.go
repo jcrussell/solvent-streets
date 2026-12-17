@@ -334,7 +334,7 @@ func ResourceColorsJS() template.JS { return resourceColorsJSOnce() }
 // one parked car takes, aisles included (resource.ParkingSpaceAreaM2), and
 // Kinds groups meta.json's kinds of parking for a reader, in the order shown.
 type parkingConfig struct {
-	SpaceM2 float64            `json:"space_m2"`
+	SpaceM2 float64            `json:"space_area"`
 	Kinds   []parkingKindGroup `json:"kinds"`
 }
 

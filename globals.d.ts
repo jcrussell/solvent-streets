@@ -156,7 +156,7 @@ interface PvmtConfig {
   compare_version?: number; // index page only: the compare.json "v" (export.CompareFileVersion)
   forecast_seed?: any; // index page only: the play board fetches its city's seed
   // index page only: the Data tab's parking view (export.parkingPageConfig)
-  parking?: { space_m2: number; kinds: { label: string; kinds: string[] }[] };
+  parking?: { space_area: number; kinds: { label: string; kinds: string[] }[] };
   // The Go-owned forecast settings (export.ForecastDefaults), for a value a
   // city's seed omits.
   forecast_defaults: {
