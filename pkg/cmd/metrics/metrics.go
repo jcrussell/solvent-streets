@@ -39,6 +39,9 @@ type Options struct {
 	Hex     string
 }
 
+// totalClass is the class of a city's total: the stored class "".
+const totalClass = "total"
+
 // scopes are the --scope values, in the order rows come.
 var scopes = []resource.Scope{resource.ScopeAll, resource.ScopeCity}
 
@@ -67,7 +70,7 @@ func NewCmdMetrics(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&metricList, "metric", "", "Only these comma-separated city-wide metrics (paved_area, road_length, ...)")
-	fl.StringVar(&opts.Class, "class", "", `Only rows of this class (a highway value, a lot kind, or "all" for the totals)`)
+	fl.StringVar(&opts.Class, "class", "", `Only rows of this class (a highway value, a lot kind, or "total")`)
 	fl.StringVar(&opts.Scope, "scope", "", "Only this scope: all (every owner) or city (what the city maintains)")
 	fl.StringVar(&opts.Hex, "hex", "", "Read this metric per hex instead (paved_area, paved_share, ...)")
 	cmd.MarkFlagsMutuallyExclusive("hex", "metric")
@@ -97,7 +100,7 @@ func (o *Options) parse(metricList string) error {
 		}
 		return nil
 	}
-	for _, m := range strings.Split(metricList, ",") {
+	for m := range strings.SplitSeq(metricList, ",") {
 		if m = strings.TrimSpace(m); m == "" {
 			continue
 		}
@@ -133,7 +136,7 @@ nothing; they are what 'pvmt export' publishes. Run 'pvmt %[2]s status' to see
 whether that compute is current.
 
 The scope is all (every owner's %[1]s) or city (what the city maintains).
-The class is "all" for the city's total, or %[3]s. Areas and lengths are
+The class is "total" for the city's total, or %[3]s. Areas and lengths are
 shown in the active unit system; --json gives each value in the metric's
 own unit (m2, m, count, share).
 
@@ -154,7 +157,7 @@ func Example(group string, rt resource.Source) string {
   pvmt --city berkeley-ca %[1]s metrics --metric paved_area --scope city
 
   # Paved area over every configured city
-  pvmt %[1]s metrics --metric paved_area --class all --scope all \
+  pvmt %[1]s metrics --metric paved_area --class total --scope all \
       --json value --jq 'map(.value) | add'
 
   # Each hex's paved share, as JSON
@@ -251,7 +254,7 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 		r := row{City: city.Slug(), Scope: resource.Type(m.Subject).Scope().Name(), Class: m.Class,
 			Metric: m.Metric, Value: m.Value, RunID: m.RunID, ComputedAt: m.ComputedAt}
 		if r.Class == "" {
-			r.Class = "all"
+			r.Class = totalClass
 		}
 		if opts.keep(r) {
 			rows = append(rows, r)

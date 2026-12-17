@@ -110,7 +110,7 @@ func keys(rows []map[string]any) string {
 func TestMetrics_PavedAreaByScopeAndClass(t *testing.T) {
 	c := newTestCity(t, units.Metric, true)
 	rows := c.json(t, "--metric", "paved_area", "--json", "city,scope,class,metric,value,unit,run_id")
-	if got, want := keys(rows), "all/all/paved_area all/primary/paved_area all/residential/paved_area city/all/paved_area"; got != want {
+	if got, want := keys(rows), "all/total/paved_area all/primary/paved_area all/residential/paved_area city/total/paved_area"; got != want {
 		t.Fatalf("rows %s, want %s", got, want)
 	}
 	if r := rows[0]; r["value"] != 1000.0 || r["unit"] != "m2" || r["city"] != "test-city" || r["run_id"] == 0.0 {
@@ -123,8 +123,8 @@ func TestMetrics_PavedAreaByScopeAndClass(t *testing.T) {
 
 func TestMetrics_Filters(t *testing.T) {
 	c := newTestCity(t, units.Metric, true)
-	rows := c.json(t, "--scope", "all", "--class", "all", "--metric", "paved_area,feature_count,mean_width", "--json", "scope,class,metric")
-	if got, want := keys(rows), "all/all/feature_count all/all/mean_width all/all/paved_area"; got != want {
+	rows := c.json(t, "--scope", "all", "--class", "total", "--metric", "paved_area,feature_count,mean_width", "--json", "scope,class,metric")
+	if got, want := keys(rows), "all/total/feature_count all/total/mean_width all/total/paved_area"; got != want {
 		t.Errorf("rows %s, want %s", got, want)
 	}
 }
@@ -169,13 +169,13 @@ func TestMetrics_NeverComputed(t *testing.T) {
 
 func TestMetrics_TableInImperial(t *testing.T) {
 	c := newTestCity(t, units.Imperial, true)
-	if err := c.run("--metric", "paved_area,road_length,feature_count", "--scope", "all", "--class", "all"); err != nil {
+	if err := c.run("--metric", "paved_area,road_length,feature_count", "--scope", "all", "--class", "total"); err != nil {
 		t.Fatal(err)
 	}
 	want := strings.Join([]string{
-		"test-city\tall\tall\tfeature_count\t4\tcount",
-		"test-city\tall\tall\tpaved_area\t10763.9\tsq ft",
-		"test-city\tall\tall\troad_length\t328.08\tft",
+		"test-city\tall\ttotal\tfeature_count\t4\tcount",
+		"test-city\tall\ttotal\tpaved_area\t10763.9\tsq ft",
+		"test-city\tall\ttotal\troad_length\t328.08\tft",
 	}, "\n") + "\n"
 	if got := c.stdout.String(); got != want {
 		t.Errorf("table:\n%s\nwant:\n%s", got, want)
