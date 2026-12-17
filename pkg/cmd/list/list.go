@@ -17,6 +17,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/featurelist"
 	"github.com/jcrussell/solvent-streets/internal/filter"
+	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/internal/warn"
@@ -296,11 +297,7 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 		warn.Fprint(opts.IO.ErrOut, fmt.Errorf("%s holds roads from two sources; listing its %d %s roads, which compute measures, and leaving out the %d others",
 			city.Name, len(loaded.Features), loaded.Source, loaded.LeftOut))
 	}
-	b, err := compute.LoadBoundary(ctx, store, city, nil)
-	if err != nil {
-		return nil, err
-	}
-	features, _, err := cityfeatures.Widths(ctx, store, t, loaded.Features, b.Proj)
+	features, b, err := atWidths(ctx, store, t, city, loaded)
 	if err != nil {
 		return nil, err
 	}
@@ -319,6 +316,18 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 		}
 	}
 	return rows, nil
+}
+
+// atWidths is loaded's features (cityfeatures.Measured) at the widths
+// compute buffers them to, with the city boundary they are measured
+// against, in whose projection the widths are resolved.
+func atWidths(ctx context.Context, store db.Store, t resource.Type, city *config.CityConfig, loaded cityfeatures.Loaded) ([]resource.Feature, *geo.Boundary, error) {
+	b, err := compute.LoadBoundary(ctx, store, city, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	features, _, err := cityfeatures.Widths(ctx, store, t, loaded.Features, b.Proj)
+	return features, b, err
 }
 
 // featureRow is a Row for --json; lines says it is a road or sidewalk, with
