@@ -339,6 +339,7 @@ func onLines(name string, get func(featureRow) any) cmdutil.Field[featureRow] {
 var featureFields = cmdutil.Fields[featureRow]{
 	cmdutil.Always("city", func(r featureRow) any { return r.City }),
 	cmdutil.Always("id", func(r featureRow) any { return r.ID }),
+	cmdutil.OmitZero("name", func(r featureRow) string { return r.Name }),
 	cmdutil.Always("source", func(r featureRow) any { return r.Source }),
 	cmdutil.OmitZero("class", func(r featureRow) string { return r.Class }),
 	cmdutil.Always("jurisdiction", func(r featureRow) any { return r.Jurisdiction }),

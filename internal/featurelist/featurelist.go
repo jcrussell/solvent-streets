@@ -26,6 +26,7 @@ import (
 type Row struct {
 	City   string
 	ID     string
+	Name   string // the stored feature's name ("" when it has none)
 	Source string // the API it was ingested from (resource.SourceOverpass, ...)
 	// Class is a road's or sidewalk's highway tag, or a lot's parking tag.
 	Class        string
@@ -53,57 +54,66 @@ type Row struct {
 }
 
 // Rows is a row for each of a city's features of resource t (cityfeatures:
-// the features compute measures, at its widths) inside its boundary b,
-// measured in b's projection. Features are stored by the boundary's
-// bounding box, so some lie outside the city; each is counted as compute's
-// summaries count it (results.LengthInside, SummarizeParking): a line by
-// the length of it inside the boundary (geo.Boundary.LengthsInside), and
-// a polygon, which cannot be clipped so, whole when its center is inside.
-// A feature with nothing inside is not listed. A feature whose geometry
-// does not parse is listed with no size.
+// the features compute measures, at its widths) inside its boundary b
+// (RowOf), measured in b's projection.
 func Rows(ctx context.Context, city string, t resource.Type, features []resource.Feature, b *geo.Boundary) []Row {
 	return geo.ParallelMap(ctx, features, func(_ int, f resource.Feature) []Row {
-		j, rule := filter.Classify(f.Tags)
-		r := Row{
-			City: city, ID: f.ID, Source: f.SourceAPI, Class: f.Tags["highway"],
-			Jurisdiction: j.String(), Rule: string(rule), Ref: f.Tags["ref"],
-			Oneway: f.Tags["oneway"] == "yes", Tags: f.Tags,
-		}
-		g, _, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, b.Proj)
-		switch t.Bare() { //nolint:exhaustive // the three pavement resources list
-		case resource.TypeRoads:
-			r.WidthM, r.WidthSource = resource.BufferWidth(f), f.WidthFrom.String()
-			if f.WidthFrom == resource.WidthFromTags {
-				r.WidthSource += ":" + resource.TagWidthBasis(f)
-			}
-		case resource.TypeSidewalks:
-			r.WidthM, r.WidthSource = geo.InferSidewalkWidth(f.Tags), resource.WidthFromTags.String()
-		case resource.TypeParking:
-			r.Class = f.Tags["parking"]
-		}
-		if err != nil {
+		if r, inside := RowOf(city, t, f, b); inside {
 			return []Row{r}
 		}
-		switch g.Type() {
-		case geom.TypeLineString, geom.TypeMultiLineString:
-			r.LengthM = b.LengthInside(g)
-			if !(r.LengthM > 0) {
-				return nil
-			}
-			r.Area = r.LengthM * r.WidthM
-		case geom.TypePolygon, geom.TypeMultiPolygon, geom.TypePoint, geom.TypeMultiPoint, geom.TypeGeometryCollection:
-			if center := g.Centroid(); center.IsEmpty() || !b.Contains(center) {
-				return nil
-			}
-			r.Area = g.Area()
-		}
-		if !resource.PavedAtGround(f.Tags) {
-			// compute measures no paved area under it (resource.AtSurface),
-			// though a lot's spaces still count.
-			r.Area = 0
-		}
-		return []Row{r}
+		return nil
 	}, nil)
+}
+
+// RowOf is feature f of resource t as a row, measured in b's projection,
+// and whether any of it lies inside the boundary b. Features are stored by
+// the boundary's bounding box, so some lie outside the city; each is
+// counted as compute's summaries count it (results.LengthInside,
+// SummarizeParking): a line by the length of it inside the boundary
+// (geo.Boundary.LengthInside), and a polygon, which cannot be clipped so,
+// whole when its center is inside. A feature whose geometry does not parse
+// is inside, with no size.
+func RowOf(city string, t resource.Type, f resource.Feature, b *geo.Boundary) (Row, bool) {
+	j, rule := filter.Classify(f.Tags)
+	r := Row{
+		City: city, ID: f.ID, Name: f.Name, Source: f.SourceAPI, Class: f.Tags["highway"],
+		Jurisdiction: j.String(), Rule: string(rule), Ref: f.Tags["ref"],
+		Oneway: f.Tags["oneway"] == "yes", Tags: f.Tags,
+	}
+	g, _, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, b.Proj)
+	switch t.Bare() { //nolint:exhaustive // the three pavement resources list
+	case resource.TypeRoads:
+		r.WidthM, r.WidthSource = resource.BufferWidth(f), f.WidthFrom.String()
+		if f.WidthFrom == resource.WidthFromTags {
+			r.WidthSource += ":" + resource.TagWidthBasis(f)
+		}
+	case resource.TypeSidewalks:
+		r.WidthM, r.WidthSource = geo.InferSidewalkWidth(f.Tags), resource.WidthFromTags.String()
+	case resource.TypeParking:
+		r.Class = f.Tags["parking"]
+	}
+	if err != nil {
+		return r, true
+	}
+	switch g.Type() {
+	case geom.TypeLineString, geom.TypeMultiLineString:
+		r.LengthM = b.LengthInside(g)
+		if !(r.LengthM > 0) {
+			return r, false
+		}
+		r.Area = r.LengthM * r.WidthM
+	case geom.TypePolygon, geom.TypeMultiPolygon, geom.TypePoint, geom.TypeMultiPoint, geom.TypeGeometryCollection:
+		if center := g.Centroid(); center.IsEmpty() || !b.Contains(center) {
+			return r, false
+		}
+		r.Area = g.Area()
+	}
+	if !resource.PavedAtGround(f.Tags) {
+		// compute measures no paved area under it (resource.AtSurface),
+		// though a lot's spaces still count.
+		r.Area = 0
+	}
+	return r, true
 }
 
 // Sort orders rows by city, then id.

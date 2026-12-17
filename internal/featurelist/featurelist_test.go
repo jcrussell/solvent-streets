@@ -34,7 +34,7 @@ func prepared(t *testing.T) *geo.Boundary {
 func TestRows(t *testing.T) {
 	b := prepared(t)
 	roads := []resource.Feature{
-		{ID: "city", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.870),
+		{ID: "city", Name: "Oak Street", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.870),
 			Tags: map[string]string{"highway": "residential", "oneway": "yes"}},
 		{ID: "interstate", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.872),
 			Tags: map[string]string{"highway": "motorway", "ref": "I 80"}},
@@ -55,7 +55,7 @@ func TestRows(t *testing.T) {
 	}
 
 	city := byID["city"]
-	if city.City != "berkeley-ca" || city.Jurisdiction != "city" || city.Rule != "default" || !city.Oneway || city.Class != "residential" {
+	if city.City != "berkeley-ca" || city.Name != "Oak Street" || city.Jurisdiction != "city" || city.Rule != "default" || !city.Oneway || city.Class != "residential" {
 		t.Errorf("city road: %+v", city)
 	}
 	if city.WidthSource != "tags:highway" || city.WidthM != geo.InferWidth(city.Tags) {
@@ -131,6 +131,14 @@ func TestRowsInsideBoundary(t *testing.T) {
 	}, b)
 	if len(lots) != 1 || lots[0].ID != "center-in" || lots[0].Area < 15000 {
 		t.Errorf("lots %+v, want center-in alone, whole (about 19,500 m²)", lots)
+	}
+
+	// RowOf still classifies and sizes a feature that is outside, for show.
+	r, inside := RowOf("c", resource.TypeRoads, resource.Feature{ID: "outside",
+		GeometryJSON: `{"type":"LineString","coordinates":[[-122.40,37.87],[-122.39,37.87]]}`,
+		Tags:         map[string]string{"highway": "residential"}}, b)
+	if inside || r.ID != "outside" || r.Jurisdiction != "city" || r.WidthM <= 0 {
+		t.Errorf("RowOf outside: %+v inside %v, want a classified row, not inside", r, inside)
 	}
 }
 
