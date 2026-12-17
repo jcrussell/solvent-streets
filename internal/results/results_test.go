@@ -158,6 +158,49 @@ func TestPivot_NewerRunWins(t *testing.T) {
 	}
 }
 
+// NewestRun keeps each subject's rows of its newest run, so a subject an
+// older run wrote does not hide another's, and a newer run's rows are never
+// mixed with an older one's.
+func TestNewestRun(t *testing.T) {
+	row := func(subject, class string, run int64) db.CityMetric {
+		return db.CityMetric{Metric: "paved_area", Subject: subject, Class: class, RunID: run}
+	}
+	rows := []db.CityMetric{
+		row("roads", "", 1), row("roads", "", 2), row("roads", "primary", 1),
+		row("roads:city", "", 1), row("parking", "", 3),
+	}
+	want := []db.CityMetric{row("roads", "", 2), row("roads:city", "", 1), row("parking", "", 3)}
+	if diff := cmp.Diff(want, NewestRun(rows)); diff != "" {
+		t.Errorf("NewestRun (-want +got):\n%s", diff)
+	}
+}
+
+// LoadRoadWidths reads the newer run's summary when two runs write the
+// subject, the older run's classes included.
+func TestLoadRoadWidths_NewerRunWins(t *testing.T) {
+	var rows []db.CityMetric
+	for _, r := range []struct {
+		run     int64
+		classes []string
+	}{{1, []string{"", "primary", "service"}}, {2, []string{"", "primary"}}} {
+		var widths []RoadWidth
+		for _, c := range r.classes {
+			widths = append(widths, RoadWidth{Class: c, Length: float64(r.run)})
+		}
+		for _, m := range RoadWidthRows(roads, widths) {
+			m.RunID = r.run
+			rows = append(rows, m)
+		}
+	}
+	got, err := LoadRoadWidths(context.Background(), &dbtest.MockStore{CityMetrics: rows}, roads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Length != 2 || got[1].Class != "primary" || got[1].Length != 2 {
+		t.Errorf("LoadRoadWidths = %+v, want run 2's total and primary alone", got)
+	}
+}
+
 // PavedArea prefers the combined (de-duplicated) total in the asked scope and
 // otherwise sums that scope's per-resource totals.
 func TestPavedArea(t *testing.T) {

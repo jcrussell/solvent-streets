@@ -404,6 +404,24 @@ func setReadingStat(w *RoadWidth, key string, v float64) bool {
 	return false
 }
 
+// NewestRun is rows less those of a subject written by an older run than
+// its newest, in their order. A snapshot or latest compute holds one run
+// per part, so one run writes each subject; should two runs both write it,
+// the newer run's rows are the subject's.
+func NewestRun(rows []db.CityMetric) []db.CityMetric {
+	newest := map[string]int64{}
+	for _, m := range rows {
+		newest[m.Subject] = max(newest[m.Subject], m.RunID)
+	}
+	out := make([]db.CityMetric, 0, len(rows))
+	for _, m := range rows {
+		if m.RunID == newest[m.Subject] {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // LoadRoadWidths reads t's width summary from the resolved snapshot: the
 // total (Class "") first, then the classes in order. It is empty for a city
 // computed before the summary was stored.
@@ -417,17 +435,11 @@ func LoadRoadWidths(ctx context.Context, s CityMetricLister, t resource.Type) ([
 	for _, f := range roadWidthFields(&probe) {
 		known[f.metric] = true
 	}
-	// A snapshot holds one run per part; should two runs both write the
-	// subject, the newer one's rows are the summary, as in pivot.
-	var run int64
 	byClass := map[string]*RoadWidth{}
-	for _, m := range rows {
+	for _, m := range NewestRun(rows) {
 		var scratch RoadWidth
-		if (!known[m.Metric] && !setReadingStat(&scratch, m.Metric, 0)) || m.RunID < run {
+		if !known[m.Metric] && !setReadingStat(&scratch, m.Metric, 0) {
 			continue
-		}
-		if m.RunID > run {
-			run, byClass = m.RunID, map[string]*RoadWidth{}
 		}
 		w := byClass[m.Class]
 		if w == nil {
