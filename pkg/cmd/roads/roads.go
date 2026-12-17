@@ -24,6 +24,6 @@ func NewCmdRoads(f *cmdutil.Factory) *cobra.Command {
 
   # Count each city's roads by jurisdiction
   pvmt roads list --group-by city,jurisdiction`,
-		List: true,
+		Pavement: true,
 	})
 }

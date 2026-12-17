@@ -1,6 +1,7 @@
 // Package resourcecmd builds the per-resource command groups — `pvmt roads`,
 // `pvmt parking`, `pvmt sidewalks`, `pvmt services`, `pvmt census` — from one
-// description: ingest + compute + status (and list, for pavement) over a
+// description: ingest + compute + status (and list and metrics, for
+// pavement) over a
 // resource.Source, differing in help text and, where a group needs it, its
 // own compute command. It lives under pkg/cmd rather than pkg/cmdutil
 // because it imports the subcommands, which themselves import cmdutil.
@@ -11,6 +12,7 @@ import (
 	"github.com/jcrussell/solvent-streets/pkg/cmd/compute"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/ingest"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/list"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/metrics"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/status"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 
@@ -31,9 +33,10 @@ type Spec struct {
 	// the pavement coverage pass (compute.NewCmdCompute). Services use it for
 	// their routing-based coverage.
 	Compute func(f *cmdutil.Factory, rt resource.Source) *cobra.Command
-	// List adds the list subcommand (list.NewCmdList), for a pavement
-	// resource.
-	List bool
+	// Pavement adds the subcommands that read a pavement resource's
+	// features and results: list (list.NewCmdList) and metrics
+	// (metrics.NewCmdMetrics).
+	Pavement bool
 }
 
 // New builds the group: ingest, compute and status subcommands over rt.
@@ -58,9 +61,11 @@ func New(f *cmdutil.Factory, rt resource.Source, spec Spec) *cobra.Command {
 	}
 	cmd.AddCommand(withHelp(status.NewCmdStatus(f, rt, nil),
 		status.Short(spec.Noun), status.Long(spec.Noun, rt), status.Example(spec.Use, rt)))
-	if spec.List {
+	if spec.Pavement {
 		cmd.AddCommand(withHelp(list.NewCmdList(f, rt, nil),
 			list.Short(spec.Noun), list.Long(spec.Noun, rt), list.Example(spec.Use, rt)))
+		cmd.AddCommand(withHelp(metrics.NewCmdMetrics(f, rt, nil),
+			metrics.Short(spec.Noun), metrics.Long(spec.Noun, rt), metrics.Example(spec.Use, rt)))
 	}
 	return cmd
 }

@@ -31,7 +31,8 @@ subject, value) rows, so a new producer adds metric keys, not tables. A city
 row also carries a `class`, for the per-class split (a road class, or for
 parking the kind of parking), and a hex row a `ref`. Both are keyed by run and
 measure, which makes each row write-once. The keys are declared in
-`internal/metric/catalog.go`.
+`internal/metric/catalog.go`. `pvmt roads|parking|sidewalks metrics` prints
+a resource's rows from the latest compute (`--hex` for a hex metric).
 
 **Timestamps.** Every `*_at` column is an integer of unix seconds, UTC. Go
 writes each one and the columns have no SQL default, so a statement that
