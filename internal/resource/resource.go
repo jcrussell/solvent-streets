@@ -31,6 +31,14 @@ const (
 	ScopeCity Scope = ":city"
 )
 
+// Name is s as a word, as a --json scope field gives it: "all" or "city".
+func (s Scope) Name() string {
+	if s == ScopeAll {
+		return "all"
+	}
+	return strings.TrimPrefix(string(s), scopeSep)
+}
+
 // The data sources features are fetched from. Each name is the SourceAPI its
 // ingest stamps on a stored feature, the value `--source` takes, and what gc
 // and the road-graph builder match stored rows by, so all of them use these

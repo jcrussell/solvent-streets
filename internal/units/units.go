@@ -78,12 +78,15 @@ func FormatAreaVeryLarge(sqm float64, sys System) string {
 
 // --- Column header labels ---
 
-func AreaLabel(sys System) string {
+// AreaUnit is the name of the system's base area unit.
+func AreaUnit(sys System) string {
 	if sys == Imperial {
-		return "Area (sq ft)"
+		return "sq ft"
 	}
-	return "Area (sq m)"
+	return "sq m"
 }
+
+func AreaLabel(sys System) string { return "Area (" + AreaUnit(sys) + ")" }
 
 func AreaLargeLabel(sys System) string {
 	if sys == Imperial {
@@ -94,11 +97,14 @@ func AreaLargeLabel(sys System) string {
 
 // LengthLabel is the header of a length column in meters or feet; what
 // names the length ("Length", "Width").
-func LengthLabel(what string, sys System) string {
+func LengthLabel(what string, sys System) string { return what + " (" + LengthUnit(sys) + ")" }
+
+// LengthUnit is the name of the system's base length unit.
+func LengthUnit(sys System) string {
 	if sys == Imperial {
-		return what + " (ft)"
+		return "ft"
 	}
-	return what + " (m)"
+	return "m"
 }
 
 // LengthValue returns a length in meters in the base unit for the system.

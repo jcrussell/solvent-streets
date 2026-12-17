@@ -579,7 +579,7 @@ func (c *computer) saveAllJurisdictionsResult(ctx context.Context, features []re
 	if err := c.store.SaveCityMetrics(ctx, c.runID, rows); err != nil {
 		return fmt.Errorf("save result: %w", err)
 	}
-	c.recordRow("all", featureCount, area, spaces)
+	c.recordRow(resource.ScopeAll.Name(), featureCount, area, spaces)
 	if len(cohorts) > 0 && !c.opts.MaintainedOnly && c.opts.ResourceType.HasCohorts() {
 		printCohortBreakdown(c.out, c.city.Slug(), "Cohort breakdown", cohorts, area, c.sys)
 	}
@@ -697,7 +697,7 @@ func (c *computer) processCityResults(ctx context.Context, cityFeatures []resour
 	if err := c.store.SaveCityMetrics(ctx, c.runID, rows); err != nil {
 		return fmt.Errorf("save city result: %w", err)
 	}
-	c.recordRow("city", featureCount, cityArea, citySpaces)
+	c.recordRow(resource.ScopeCity.Name(), featureCount, cityArea, citySpaces)
 	if len(cityCohorts) > 0 && c.opts.ResourceType.HasCohorts() {
 		printCohortBreakdown(c.out, c.city.Slug(), "City cohort breakdown", cityCohorts, cityArea, c.sys)
 	}

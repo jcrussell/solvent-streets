@@ -67,6 +67,9 @@ func TestType_WithAndBare(t *testing.T) {
 	if TypeRoads.Scope() != ScopeAll {
 		t.Errorf("bare TypeRoads.Scope() = %q; want ScopeAll", TypeRoads.Scope())
 	}
+	if ScopeAll.Name() != "all" || ScopeCity.Name() != "city" {
+		t.Errorf("scope names %q, %q; want all, city", ScopeAll.Name(), ScopeCity.Name())
+	}
 }
 
 func TestPublicName(t *testing.T) {
