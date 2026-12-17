@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/services"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -104,18 +105,15 @@ func parseFacilityGroupBy(s string) ([]string, error) {
 }
 
 // eachCityFacilities is ListOptions.EachCity over f's cities, read through
-// the store that writes nothing (Factory.ReadCityDB).
+// the store that writes nothing (cmdutil.ForEachReadCity).
 func eachCityFacilities(f *cmdutil.Factory) func(context.Context, string, func(*config.CityConfig, []services.Facility)) error {
+	eachCity := cmdutil.ForEachReadCity(f)
 	return func(ctx context.Context, service string, fn func(*config.CityConfig, []services.Facility)) error {
 		spec, err := lookupService(service)
 		if err != nil {
 			return err
 		}
-		return cmdutil.ForEachCity(ctx, f, func(ctx context.Context, cf *cmdutil.Factory, city *config.CityConfig) error {
-			store, err := cf.ReadCityDB()
-			if err != nil {
-				return err
-			}
+		return eachCity(ctx, func(ctx context.Context, city *config.CityConfig, store db.Store) error {
 			fs, err := loadFacilities(ctx, store, city, spec)
 			if err != nil {
 				return err

@@ -27,15 +27,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// EachCityFunc runs fn over the cities a command covers, each with its
-// config and a store that only reads.
-type EachCityFunc func(ctx context.Context, fn func(ctx context.Context, city *config.CityConfig, store db.Store) error) error
-
 type Options struct {
 	IO           *iostreams.IOStreams
 	ResourceType resource.Source
 	UnitSystem   func() units.System
-	EachCity     EachCityFunc
+	EachCity     cmdutil.EachCityFunc
 	Exporter     cmdutil.Exporter
 
 	Filter  featurelist.Filter
@@ -49,7 +45,7 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 		IO:           f.IOStreams,
 		ResourceType: rt,
 		UnitSystem:   f.UnitSystem,
-		EachCity:     eachCity(f),
+		EachCity:     cmdutil.ForEachReadCity(f),
 	}
 	var groupBy string
 	cmd := &cobra.Command{
@@ -84,20 +80,6 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 	fl.StringVar(&groupBy, "group-by", "", "Add the features up by these comma-separated keys ("+strings.Join(featurelist.GroupKeys, ", ")+")")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, jsonFields)
 	return cmd
-}
-
-// eachCity is EachCityFunc over f's cities (cmdutil.ForEachCity), through
-// the store that writes nothing (Factory.ReadCityDB).
-func eachCity(f *cmdutil.Factory) EachCityFunc {
-	return func(ctx context.Context, fn func(context.Context, *config.CityConfig, db.Store) error) error {
-		return cmdutil.ForEachCity(ctx, f, func(ctx context.Context, cf *cmdutil.Factory, city *config.CityConfig) error {
-			store, err := cf.ReadCityDB()
-			if err != nil {
-				return err
-			}
-			return fn(ctx, city, store)
-		})
-	}
 }
 
 func jurisdictionNames() []string {

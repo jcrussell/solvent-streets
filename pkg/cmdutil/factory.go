@@ -284,6 +284,25 @@ func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, c
 	return out.Err()
 }
 
+// EachCityFunc runs fn over the cities a reporting command covers, each
+// with its config and a store that only reads. A command holds one in its
+// options, so a test can hand it cities and stores directly.
+type EachCityFunc func(ctx context.Context, fn func(ctx context.Context, city *config.CityConfig, store db.Store) error) error
+
+// ForEachReadCity is EachCityFunc over f's cities (ForEachCity), each read
+// through the store that writes nothing (Factory.ReadCityDB).
+func ForEachReadCity(f *Factory) EachCityFunc {
+	return func(ctx context.Context, fn func(context.Context, *config.CityConfig, db.Store) error) error {
+		return ForEachCity(ctx, f, func(ctx context.Context, cf *Factory, city *config.CityConfig) error {
+			store, err := cf.ReadCityDB()
+			if err != nil {
+				return err
+			}
+			return fn(ctx, city, store)
+		})
+	}
+}
+
 // cityContext is ctx with its logger carrying city=<slug>, so every record
 // a per-city step logs names the city.
 func cityContext(ctx context.Context, city *config.CityConfig) context.Context {
