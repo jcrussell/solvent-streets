@@ -1245,7 +1245,7 @@ var ladder = []ladderRule{
 	{RuleCountyOperator, JurisdictionCounty, func(in classifyInput) bool {
 		return isCountyOperator(in.operator) || isCountyOperator(in.network)
 	}, "its operator or network is a county"},
-	{RulePrivate, JurisdictionPrivate, isPrivate, "its access is restricted, or nothing says it is public"},
+	{RulePrivate, JurisdictionPrivate, isPrivate, "a service road (not an alley), a lot nothing says is public, or restricted access"},
 }
 
 // ClassifyJurisdiction determines who maintains a feature from its OSM tags.

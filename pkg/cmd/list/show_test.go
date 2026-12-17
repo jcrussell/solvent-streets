@@ -19,7 +19,8 @@ import (
 const outside = `{"type":"LineString","coordinates":[[-122.40,37.87],[-122.39,37.87]]}`
 
 // newShowCity is Test City with, beside its four roads, one road of each
-// kind compute leaves out, and an underground lot.
+// kind compute leaves out, an underground lot, and two lots compute cannot
+// make a polygon of.
 func newShowCity(t *testing.T, sys units.System) testCity {
 	t.Helper()
 	ctx := context.Background()
@@ -34,7 +35,10 @@ func newShowCity(t *testing.T, sys units.System) testCity {
 	}
 	lot := `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`
 	if err := c.store.UpsertFeatures(ctx, resource.TypeParking, []db.Feature{
-		{ID: "garage", Name: "City Garage", SourceAPI: resource.SourceOverpass, GeometryJSON: lot, Tags: map[string]string{"amenity": "parking", "parking": "underground"}},
+		{ID: "garage", SourceAPI: resource.SourceOverpass, GeometryJSON: lot, Tags: map[string]string{"amenity": "parking", "parking": "underground"}},
+		{ID: "line-lot", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.870"), Tags: map[string]string{"amenity": "parking", "parking": "surface"}},
+		{ID: "point-lot", SourceAPI: resource.SourceOverpass, GeometryJSON: `{"type":"Point","coordinates":[-122.28,37.87]}`,
+			Tags: map[string]string{"amenity": "parking", "parking": "underground"}},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -55,13 +59,13 @@ func (c testCity) show(t *testing.T, rt resource.Source, args ...string) []map[s
 
 func TestShow_Fates(t *testing.T) {
 	c := newShowCity(t, units.Metric)
-	rows := c.show(t, &resource.Pavement{}, "w1", "w3", "platform", "outside", "agency",
-		"--json", "id,name,jurisdiction,rule,rule_reason,width_m,width_source,width_stands_for_m,status,reason")
+	rows := c.show(t, &resource.Pavement{}, "w1", "w3", "w4", "platform", "outside", "agency",
+		"--json", "id,jurisdiction,rule,rule_reason,width_m,width_source,width_stands_for_m,status,reason")
 	byID := map[string]map[string]any{}
 	for _, r := range rows {
 		byID[r["id"].(string)] = r
 	}
-	if len(byID) != 5 {
+	if len(byID) != 6 {
 		t.Fatalf("rows %v, want one per id", rows)
 	}
 	// w1 has its own reading (newTestCity), so its width is read.
@@ -70,6 +74,10 @@ func TestShow_Fates(t *testing.T) {
 	}
 	if r := byID["w3"]; r["rule"] == "default" || r["rule_reason"] == "" || r["jurisdiction"] == "city" {
 		t.Errorf("w3: %v, want a ref rule and its description", r)
+	}
+	// w4 is a private service road: the rule says why.
+	if r := byID["w4"]; r["rule"] != "private" || !strings.Contains(r["rule_reason"].(string), "service road") {
+		t.Errorf("w4: %v, want the private rule, described as a service road", r)
 	}
 	for id, want := range map[string]string{
 		"platform": "highway=platform is not a carriageway",
@@ -84,14 +92,25 @@ func TestShow_Fates(t *testing.T) {
 
 func TestShow_UndergroundLot(t *testing.T) {
 	c := newShowCity(t, units.Metric)
-	rows := c.show(t, &resource.Parking{}, "garage", "--json", "id,name,class,area,status,reason,width_m")
+	rows := c.show(t, &resource.Parking{}, "garage", "--json", "id,class,area,status,reason,width_m")
 	r := rows[0]
-	if r["status"] != statusMeasured || r["area"] != 0.0 || r["class"] != "underground" || r["name"] != "City Garage" ||
+	if r["status"] != statusMeasured || r["area"] != 0.0 || r["class"] != "underground" ||
 		!strings.Contains(r["reason"].(string), "not pavement at ground level") {
 		t.Errorf("garage: %v, want measured, area 0, and why", r)
 	}
 	if _, ok := r["width_m"]; ok {
 		t.Errorf("garage: %v, want no width for a lot", r)
+	}
+}
+
+// compute keeps only a lot that is a polygon (cleanPolygonsPaired): a lot
+// mapped as a line or a point is left out, whatever else it is.
+func TestShow_LotThatIsNotAPolygon(t *testing.T) {
+	c := newShowCity(t, units.Metric)
+	for _, r := range c.show(t, &resource.Parking{}, "line-lot", "point-lot", "--json", "id,status,reason") {
+		if r["status"] != statusLeftOut || !strings.Contains(r["reason"].(string), "not a polygon") {
+			t.Errorf("%s: %v, want left out as not a polygon", r["id"], r)
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ package units
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -113,6 +114,18 @@ func LengthValue(m float64, sys System) float64 {
 		return m / MetersPerFoot
 	}
 	return m
+}
+
+// AreaText is an area in square meters as a table cell in the system's base
+// unit (AreaValue), to one decimal.
+func AreaText(sqm float64, sys System) string {
+	return strconv.FormatFloat(AreaValue(sqm, sys), 'f', 1, 64)
+}
+
+// LengthText is a length in meters as a table cell in the system's base
+// unit (LengthValue), to prec decimals.
+func LengthText(m float64, sys System, prec int) string {
+	return strconv.FormatFloat(LengthValue(m, sys), 'f', prec, 64)
 }
 
 // AreaValue returns the area numeric value in the base unit for the system.

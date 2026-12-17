@@ -77,8 +77,9 @@ names: the row list gives it, with the rule that decided its jurisdiction
 and why, and whether compute measures it. A feature compute leaves out is
 shown with the reason: a road that is not a carriageway (a platform, a
 planned road), a road of a source compute does not measure in a city whose
-roads come from two, or a feature with no part inside the city. It reads the
-stored features and writes nothing.`, noun, rt.Type())
+roads come from two, a geometry compute cannot make a shape of (a lot that
+is not a polygon, or a degenerate shape), or a feature with no part
+inside the city. It reads the stored features and writes nothing.`, noun, rt.Type())
 }
 
 // ShowExample is the --help example text of the show subcommand of the
@@ -124,7 +125,7 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 		stream = cmdutil.NewRowStream(opts.IO, opts.Exporter)
 	}
 	err := opts.EachCity(ctx, func(ctx context.Context, city *config.CityConfig, store db.Store) error {
-		rows, err := showCity(ctx, t, city, store, opts.IDs)
+		rows, err := showCity(ctx, opts.ResourceType, city, store, opts.IDs)
 		if err != nil {
 			return err
 		}
@@ -142,12 +143,11 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 			missing = append(missing, id)
 		}
 	}
-	if len(missing) == len(opts.IDs) && err == nil {
-		fmt.Fprintf(opts.IO.ErrOut, "No %s stored with id %s.\n", t, strings.Join(missing, ", "))
-		return cmdutil.ErrNoResults
-	}
 	if len(missing) > 0 {
 		fmt.Fprintf(opts.IO.ErrOut, "No %s stored with id %s.\n", t, strings.Join(missing, ", "))
+	}
+	if len(missing) == len(opts.IDs) && err == nil {
+		return cmdutil.ErrNoResults
 	}
 	if stream != nil {
 		return errors.Join(err, stream.Close())
@@ -157,7 +157,8 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 
 // showCity is the rows of the features of t with ids that city stores. The
 // city's features are loaded, as list loads them, only when it holds one.
-func showCity(ctx context.Context, t resource.Type, city *config.CityConfig, store db.Store, ids []string) ([]showRow, error) {
+func showCity(ctx context.Context, rt resource.Source, city *config.CityConfig, store db.Store, ids []string) ([]showRow, error) {
+	t := rt.Type()
 	var stored []resource.Feature
 	for _, id := range ids {
 		f, ok, err := store.GetFeature(ctx, t, id)
@@ -183,17 +184,23 @@ func showCity(ctx context.Context, t resource.Type, city *config.CityConfig, sto
 	for _, f := range features {
 		measured[f.ID] = f
 	}
+	// Whether compute's own buffer step (the resource's BufferFeaturesPaired)
+	// keeps f: a lot that is not a polygon, or a shape that will not clean,
+	// it drops.
+	shaped := func(f resource.Feature) bool {
+		return len(rt.BufferFeaturesPaired(ctx, []resource.Feature{f}, b.Proj)) > 0
+	}
 	rows := make([]showRow, len(stored))
 	for i, f := range stored {
-		rows[i] = fate(city.Slug(), t, f, measured, loaded.Source, b)
+		rows[i] = fate(city.Slug(), t, f, measured, loaded.Source, b, shaped)
 	}
 	return rows, nil
 }
 
 // fate is stored feature f's row and how compute treats it, given the
-// features it measures (at their widths) and, for roads of two sources,
-// the one it measures.
-func fate(city string, t resource.Type, f resource.Feature, measured map[string]resource.Feature, source string, b *geo.Boundary) showRow {
+// features it measures (at their widths), for roads of two sources the one
+// it measures, and whether compute's buffer step keeps a feature (shaped).
+func fate(city string, t resource.Type, f resource.Feature, measured map[string]resource.Feature, source string, b *geo.Boundary, shaped func(resource.Feature) bool) showRow {
 	m, isMeasured := measured[f.ID]
 	if isMeasured {
 		f = m
@@ -207,10 +214,10 @@ func fate(city string, t resource.Type, f resource.Feature, measured map[string]
 		row.Reason = fmt.Sprintf("the city's roads are measured from %s; its %s roads are left out", source, f.SourceAPI)
 	case !isMeasured:
 		row.Reason = "compute does not measure it"
+	case !shaped(f):
+		row.Reason = "compute cannot make a shape of its geometry (a lot that is not a polygon, or a degenerate shape)"
 	case !inside:
 		row.Reason = "no part of it is inside the city boundary"
-	case r.LengthM == 0 && r.Area == 0 && resource.PavedAtGround(f.Tags):
-		row.Reason = "its geometry does not parse, so compute's buffer drops it"
 	case !resource.PavedAtGround(f.Tags):
 		row.Status = statusMeasured
 		row.Reason = "not pavement at ground level (underground, or an unpaved lot): compute adds no paved area for it"
@@ -239,9 +246,9 @@ func showBlocks(opts *ShowOptions, rows []showRow) error {
 			case float64:
 				switch name {
 				case "area":
-					label, value = "area ("+units.AreaUnit(sys)+")", area(x, sys)
+					label, value = "area ("+units.AreaUnit(sys)+")", units.AreaText(x, sys)
 				default: // width_m, length_m, width_stands_for_m
-					label, value = strings.TrimSuffix(name, "_m")+" ("+units.LengthUnit(sys)+")", length(x, sys, 2)
+					label, value = strings.TrimSuffix(name, "_m")+" ("+units.LengthUnit(sys)+")", units.LengthText(x, sys, 2)
 				}
 			}
 			tp.AddRow(label, value)

@@ -348,7 +348,6 @@ func onLines(name string, get func(featureRow) any) cmdutil.Field[featureRow] {
 var featureFields = cmdutil.Fields[featureRow]{
 	cmdutil.Always("city", func(r featureRow) any { return r.City }),
 	cmdutil.Always("id", func(r featureRow) any { return r.ID }),
-	cmdutil.OmitZero("name", func(r featureRow) string { return r.Name }),
 	cmdutil.Always("source", func(r featureRow) any { return r.Source }),
 	cmdutil.OmitZero("class", func(r featureRow) string { return r.Class }),
 	cmdutil.Always("jurisdiction", func(r featureRow) any { return r.Jurisdiction }),
@@ -420,9 +419,9 @@ func featureTable(opts *Options, rows []featurelist.Row, lines bool) error {
 	for _, r := range rows {
 		cols := []string{r.City, r.ID, r.Source, r.Class, r.Jurisdiction, r.Rule, r.Ref}
 		if lines {
-			cols = append(cols, yesNo(r.Oneway), length(r.WidthM, sys, 2), r.WidthSource, length(r.LengthM, sys, 1))
+			cols = append(cols, yesNo(r.Oneway), units.LengthText(r.WidthM, sys, 2), r.WidthSource, units.LengthText(r.LengthM, sys, 1))
 		}
-		tp.AddRow(append(cols, area(r.Area, sys))...)
+		tp.AddRow(append(cols, units.AreaText(r.Area, sys))...)
 	}
 	return tp.Render()
 }
@@ -450,9 +449,9 @@ func groupTable(opts *Options, groups []featurelist.Group, lines bool) error {
 		}
 		cols = append(cols, strconv.Itoa(g.FeatureCount))
 		if lines {
-			cols = append(cols, length(g.LengthM, sys, 1), length(g.MeanWidthM(), sys, 2))
+			cols = append(cols, units.LengthText(g.LengthM, sys, 1), units.LengthText(g.MeanWidthM(), sys, 2))
 		}
-		tp.AddRow(append(cols, area(g.Area, sys))...)
+		tp.AddRow(append(cols, units.AreaText(g.Area, sys))...)
 	}
 	return tp.Render()
 }
@@ -462,12 +461,4 @@ func yesNo(b bool) string {
 		return "yes"
 	}
 	return "no"
-}
-
-func length(m float64, sys units.System, prec int) string {
-	return strconv.FormatFloat(units.LengthValue(m, sys), 'f', prec, 64)
-}
-
-func area(sqm float64, sys units.System) string {
-	return strconv.FormatFloat(units.AreaValue(sqm, sys), 'f', 1, 64)
 }

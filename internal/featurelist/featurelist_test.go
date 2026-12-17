@@ -34,7 +34,7 @@ func prepared(t *testing.T) *geo.Boundary {
 func TestRows(t *testing.T) {
 	b := prepared(t)
 	roads := []resource.Feature{
-		{ID: "city", Name: "Oak Street", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.870),
+		{ID: "city", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.870),
 			Tags: map[string]string{"highway": "residential", "oneway": "yes"}},
 		{ID: "interstate", SourceAPI: resource.SourceOverpass, GeometryJSON: line(37.872),
 			Tags: map[string]string{"highway": "motorway", "ref": "I 80"}},
@@ -55,7 +55,7 @@ func TestRows(t *testing.T) {
 	}
 
 	city := byID["city"]
-	if city.City != "berkeley-ca" || city.Name != "Oak Street" || city.Jurisdiction != "city" || city.Rule != "default" || !city.Oneway || city.Class != "residential" {
+	if city.City != "berkeley-ca" || city.Jurisdiction != "city" || city.Rule != "default" || !city.Oneway || city.Class != "residential" {
 		t.Errorf("city road: %+v", city)
 	}
 	if city.WidthSource != "tags:highway" || city.WidthM != geo.InferWidth(city.Tags) {

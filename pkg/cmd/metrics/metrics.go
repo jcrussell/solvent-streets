@@ -131,7 +131,7 @@ feature count are split under the class "parking" alone`
 	}
 	return fmt.Sprintf(`Show what each configured city's latest compute stored for its %[1]s, or
 the one --city names: one row per metric, scope and class, with its value
-and unit and the run that wrote it. It reads the stored values and writes
+and unit (--json adds the run that wrote it). It reads the stored values and writes
 nothing; they are what 'pvmt export' publishes. Run 'pvmt %[2]s status' to see
 whether that compute is current.
 
@@ -314,9 +314,9 @@ func table(opts *Options, rows []row) error {
 func display(v float64, unit string, sys units.System) (string, string) {
 	switch unit {
 	case metric.UnitSquareMeters:
-		return strconv.FormatFloat(units.AreaValue(v, sys), 'f', 1, 64), units.AreaUnit(sys)
+		return units.AreaText(v, sys), units.AreaUnit(sys)
 	case metric.UnitMeters:
-		return strconv.FormatFloat(units.LengthValue(v, sys), 'f', 2, 64), units.LengthUnit(sys)
+		return units.LengthText(v, sys, 2), units.LengthUnit(sys)
 	case metric.UnitCount:
 		return strconv.FormatFloat(v, 'f', 0, 64), unit
 	}

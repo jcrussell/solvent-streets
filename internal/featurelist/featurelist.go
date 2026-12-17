@@ -26,7 +26,6 @@ import (
 type Row struct {
 	City   string
 	ID     string
-	Name   string // the stored feature's name ("" when it has none)
 	Source string // the API it was ingested from (resource.SourceOverpass, ...)
 	// Class is a road's or sidewalk's highway tag, or a lot's parking tag.
 	Class        string
@@ -76,7 +75,7 @@ func Rows(ctx context.Context, city string, t resource.Type, features []resource
 func RowOf(city string, t resource.Type, f resource.Feature, b *geo.Boundary) (Row, bool) {
 	j, rule := filter.Classify(f.Tags)
 	r := Row{
-		City: city, ID: f.ID, Name: f.Name, Source: f.SourceAPI, Class: f.Tags["highway"],
+		City: city, ID: f.ID, Source: f.SourceAPI, Class: f.Tags["highway"],
 		Jurisdiction: j.String(), Rule: string(rule), Ref: f.Tags["ref"],
 		Oneway: f.Tags["oneway"] == "yes", Tags: f.Tags,
 	}
