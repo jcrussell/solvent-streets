@@ -1230,4 +1230,12 @@ func TestRules(t *testing.T) {
 	if !slices.Contains(rules, RulePrivate) {
 		t.Errorf("Rules() = %v, missing %s", rules, RulePrivate)
 	}
+	for _, r := range rules {
+		if r.Describe() == "" {
+			t.Errorf("rule %s has no description", r)
+		}
+	}
+	if Rule("no-such-rule").Describe() != "" {
+		t.Error("an unknown rule has a description")
+	}
 }

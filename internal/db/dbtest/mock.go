@@ -29,6 +29,7 @@ var _ db.Store = (*MockStore)(nil)
 type MockStore struct {
 	UpsertFeaturesFunc           func(context.Context, resource.Type, []db.Feature, []string) error
 	ListFeaturesFunc             func(context.Context, resource.Type) ([]db.Feature, error)
+	GetFeatureFunc               func(context.Context, resource.Type, string) (db.Feature, bool, error)
 	ReplaceFeatureAttributesFunc func(context.Context, resource.Type, string, []db.FeatureAttribute) error
 	ListFeatureAttributesFunc    func(context.Context, resource.Type, string) ([]db.FeatureAttribute, error)
 	SaveCityMetricsFunc          func(context.Context, int64, []db.CityMetric) error
@@ -104,6 +105,21 @@ func (m *MockStore) ListFeatures(ctx context.Context, rt resource.Type) ([]db.Fe
 		return m.ListFeaturesFunc(ctx, rt)
 	}
 	return []db.Feature{}, nil
+}
+
+// GetFeature delegates to GetFeatureFunc if set, otherwise finds id among
+// ListFeatures'.
+func (m *MockStore) GetFeature(ctx context.Context, rt resource.Type, id string) (db.Feature, bool, error) {
+	if m.GetFeatureFunc != nil {
+		return m.GetFeatureFunc(ctx, rt, id)
+	}
+	features, err := m.ListFeatures(ctx, rt)
+	for _, f := range features {
+		if f.ID == id {
+			return f, true, err
+		}
+	}
+	return db.Feature{}, false, err
 }
 
 // ReplaceFeatureAttributes delegates to ReplaceFeatureAttributesFunc if set,

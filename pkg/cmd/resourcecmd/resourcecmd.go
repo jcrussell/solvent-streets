@@ -1,6 +1,6 @@
 // Package resourcecmd builds the per-resource command groups — `pvmt roads`,
 // `pvmt parking`, `pvmt sidewalks`, `pvmt services`, `pvmt census` — from one
-// description: ingest + compute + status (and list and metrics, for
+// description: ingest + compute + status (and list, show and metrics, for
 // pavement) over a
 // resource.Source, differing in help text and, where a group needs it, its
 // own compute command. It lives under pkg/cmd rather than pkg/cmdutil
@@ -34,8 +34,8 @@ type Spec struct {
 	// their routing-based coverage.
 	Compute func(f *cmdutil.Factory, rt resource.Source) *cobra.Command
 	// Pavement adds the subcommands that read a pavement resource's
-	// features and results: list (list.NewCmdList) and metrics
-	// (metrics.NewCmdMetrics).
+	// features and results: list (list.NewCmdList), show (list.NewCmdShow)
+	// and metrics (metrics.NewCmdMetrics).
 	Pavement bool
 }
 
@@ -64,6 +64,8 @@ func New(f *cmdutil.Factory, rt resource.Source, spec Spec) *cobra.Command {
 	if spec.Pavement {
 		cmd.AddCommand(withHelp(list.NewCmdList(f, rt, nil),
 			list.Short(spec.Noun), list.Long(spec.Noun, rt), list.Example(spec.Use, rt)))
+		cmd.AddCommand(withHelp(list.NewCmdShow(f, rt, nil),
+			list.ShowShort(spec.Noun), list.ShowLong(spec.Noun, rt), list.ShowExample(spec.Use)))
 		cmd.AddCommand(withHelp(metrics.NewCmdMetrics(f, rt, nil),
 			metrics.Short(spec.Noun), metrics.Long(spec.Noun, rt), metrics.Example(spec.Use, rt)))
 	}

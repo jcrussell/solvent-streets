@@ -228,6 +228,9 @@ func (r GCReport) Total() int {
 type Store interface {
 	UpsertFeatures(ctx context.Context, resourceType resource.Type, features []Feature, sourceAPIs []string) error
 	ListFeatures(ctx context.Context, resourceType resource.Type) ([]Feature, error)
+	// GetFeature returns the feature of resourceType stored under id, as
+	// ListFeatures returns it; ok is false when there is none.
+	GetFeature(ctx context.Context, resourceType resource.Type, id string) (f Feature, ok bool, err error)
 	// ReplaceFeatureAttributes replaces every stored value of attribute for
 	// resourceType with rows (none deletes them all) and refreshes the
 	// attribute's input digest (AttributeInput), in one transaction. A row

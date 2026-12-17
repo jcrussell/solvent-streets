@@ -348,6 +348,7 @@ func TestQueryPlan_FeaturesStatements(t *testing.T) {
 		"replace all":             sqlDeleteFeatures,
 		"replace some sources":    sqlDeleteFeaturesFrom(2),
 		"list":                    sqlListFeatures,
+		"get one":                 sqlGetFeature,
 		"digest in id order":      sqlFeaturesDigest,
 		"gc stale types":          sqlStaleFeatureTypes(stale),
 		"gc stale count":          sqlCountFeaturesWhere(stale),

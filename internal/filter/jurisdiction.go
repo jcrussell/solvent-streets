@@ -1178,12 +1178,28 @@ func Rules() []Rule {
 	return append(out, RuleDefault)
 }
 
+// Describe says, in a phrase, what decides a feature by rung r: what the
+// rung matches, or for RuleDefault that none did. An unknown rule has none.
+func (r Rule) Describe() string {
+	if r == RuleDefault {
+		return "no rule claimed it, so the city maintains it"
+	}
+	for _, l := range ladder {
+		if l.name == r {
+			return l.description
+		}
+	}
+	return ""
+}
+
 // ladderRule is one rung: the first whose match reports true decides the
 // feature's jurisdiction.
 type ladderRule struct {
 	name   Rule
 	result Jurisdiction
 	match  func(in classifyInput) bool
+	// description says, in a phrase, what the rung matches (Rule.Describe).
+	description string
 }
 
 // ladder is the ordered rule table. The order is part of the rules:
@@ -1204,32 +1220,32 @@ type ladderRule struct {
 var ladder = []ladderRule{
 	{RuleForeignRef, JurisdictionForeign, func(in classifyInput) bool {
 		return in.claimsRef(JurisdictionForeign)
-	}},
+	}, "its ref names a route of another country"},
 	{RuleFederalRef, JurisdictionFederal, func(in classifyInput) bool {
 		return in.claimsRef(JurisdictionFederal)
-	}},
+	}, "its ref names a federal route"},
 	{RuleMotorway, JurisdictionFederal, func(in classifyInput) bool {
 		return in.highway == "motorway" || in.highway == "motorway_link"
-	}},
+	}, "a motorway or motorway link"},
 	{RuleCountyRef, JurisdictionCounty, func(in classifyInput) bool {
 		return in.claimsRef(JurisdictionCounty)
-	}},
+	}, "its ref names a county road"},
 	{RuleFederalOperator, JurisdictionFederal, func(in classifyInput) bool {
 		return isFederalOperator(in.operator) || isFederalOperator(in.network)
-	}},
+	}, "its operator or network is a federal agency"},
 	{RuleStateOperator, JurisdictionState, func(in classifyInput) bool {
 		return isStateOperator(in.operator) || isStateOperator(in.network)
-	}},
+	}, "its operator or network is a state agency"},
 	{RuleStateRef, JurisdictionState, func(in classifyInput) bool {
 		return in.claimsRef(JurisdictionState)
-	}},
+	}, "its ref names a state route"},
 	{RuleTrunk, JurisdictionState, func(in classifyInput) bool {
 		return in.highway == "trunk" || in.highway == "trunk_link"
-	}},
+	}, "a trunk road or trunk link"},
 	{RuleCountyOperator, JurisdictionCounty, func(in classifyInput) bool {
 		return isCountyOperator(in.operator) || isCountyOperator(in.network)
-	}},
-	{RulePrivate, JurisdictionPrivate, isPrivate},
+	}, "its operator or network is a county"},
+	{RulePrivate, JurisdictionPrivate, isPrivate, "its access is restricted, or nothing says it is public"},
 }
 
 // ClassifyJurisdiction determines who maintains a feature from its OSM tags.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +123,40 @@ func TestUpsertFeatures_ScopedBySourcePreservesOtherSources(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].ID != "osm:2" {
 		t.Errorf("nil-scope upsert should replace everything; got %+v", got)
+	}
+}
+
+// GetFeature finds one feature by id among the city's of one resource type,
+// decoded as ListFeatures decodes it, and reports none for an id another
+// type or no row holds.
+func TestGetFeature(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	roads := []Feature{
+		{ID: "osm:way:1", ResourceType: rtRoads, Name: "A St", Tags: map[string]string{"highway": "residential"}, GeometryJSON: testPoint, SourceAPI: "overpass", FetchedAt: time.Now()},
+		{ID: "osm:way:2", ResourceType: rtRoads, Tags: map[string]string{}, GeometryJSON: testPoint, SourceAPI: "overpass", FetchedAt: time.Now()},
+	}
+	if err := store.UpsertFeatures(ctx, rtRoads, roads, nil); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.ListFeatures(ctx, rtRoads)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := store.GetFeature(ctx, rtRoads, "osm:way:1")
+	if err != nil || !ok {
+		t.Fatalf("GetFeature(osm:way:1) = ok %v, err %v; want it found", ok, err)
+	}
+	if !reflect.DeepEqual(got, listed[0]) {
+		t.Errorf("GetFeature = %+v, want ListFeatures' row %+v", got, listed[0])
+	}
+	for _, c := range []struct {
+		rt resource.Type
+		id string
+	}{{rtRoads, "osm:way:3"}, {resource.TypeParking, "osm:way:1"}} {
+		if _, ok, err := store.GetFeature(ctx, c.rt, c.id); err != nil || ok {
+			t.Errorf("GetFeature(%s, %s) = ok %v, err %v; want none", c.rt, c.id, ok, err)
+		}
 	}
 }
 

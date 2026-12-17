@@ -25,10 +25,19 @@ func line(lat string) string {
 	return `{"type":"LineString","coordinates":[[-122.280,` + lat + `],[-122.27886,` + lat + `]]}`
 }
 
+// testRoads are Test City's four roads.
+var testRoads = []db.Feature{
+	{ID: "w1", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.870"), Tags: map[string]string{"highway": "residential", "name": "A St"}},
+	{ID: "w2", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.872"), Tags: map[string]string{"highway": "residential", "name": "B St", "oneway": "yes"}},
+	{ID: "w3", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.874"), Tags: map[string]string{"highway": "motorway", "ref": "I 80"}},
+	{ID: "w4", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.876"), Tags: map[string]string{"highway": "service", "access": "private"}},
+}
+
 // testCity is a database holding Test City's boundary, four roads and a
 // width reading of one, and a Factory over it.
 type testCity struct {
 	f              *cmdutil.Factory
+	store          db.Store
 	stdout, stderr interface{ String() string }
 }
 
@@ -40,13 +49,7 @@ func newTestCity(t *testing.T, sys units.System) testCity {
 	if err := store.SaveBoundary(ctx, boundary, "test"); err != nil {
 		t.Fatal(err)
 	}
-	roads := []db.Feature{
-		{ID: "w1", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.870"), Tags: map[string]string{"highway": "residential", "name": "A St"}},
-		{ID: "w2", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.872"), Tags: map[string]string{"highway": "residential", "name": "B St", "oneway": "yes"}},
-		{ID: "w3", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.874"), Tags: map[string]string{"highway": "motorway", "ref": "I 80"}},
-		{ID: "w4", SourceAPI: resource.SourceOverpass, GeometryJSON: line("37.876"), Tags: map[string]string{"highway": "service", "access": "private"}},
-	}
-	if err := store.UpsertFeatures(ctx, resource.TypeRoads, roads, nil); err != nil {
+	if err := store.UpsertFeatures(ctx, resource.TypeRoads, testRoads, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.ReplaceFeatureAttributes(ctx, resource.TypeRoads, featattr.Width, []db.FeatureAttribute{
@@ -59,7 +62,7 @@ func newTestCity(t *testing.T, sys units.System) testCity {
 	f.UnitSystem = cmdtest.Units(sys)
 	// list only reads, through the store that writes nothing.
 	f.CityDB = func() (db.Store, error) { return nil, errors.New("list opened the writing store") }
-	return testCity{f: f, stdout: stdout, stderr: stderr}
+	return testCity{f: f, store: store, stdout: stdout, stderr: stderr}
 }
 
 func (c testCity) run(t *testing.T, rt resource.Source, args ...string) error {

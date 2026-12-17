@@ -22,6 +22,8 @@ const (
 	sqlDeleteFeatures = `DELETE FROM features WHERE city_id = ? AND resource_type = ?`
 	sqlListFeatures   = `SELECT id, resource_type, name, tags, geometry, source_api, fetched_at
 		FROM features WHERE city_id = ? AND resource_type = ? ORDER BY id`
+	sqlGetFeature = `SELECT id, resource_type, name, tags, geometry, source_api, fetched_at
+		FROM features WHERE city_id = ? AND resource_type = ? AND id = ?`
 )
 
 // sqlStoredFeatures is Stats' read of a type's stored rows: the count and
@@ -112,24 +114,9 @@ func (s *sqliteStore) deleteFeaturesForReplace(ctx context.Context, tx *sql.Tx, 
 func (s *sqliteStore) ListFeatures(ctx context.Context, resourceType resource.Type) ([]Feature, error) {
 	var features []Feature
 	err := queryEach(ctx, s.db, "features", sqlListFeatures, []any{s.cityID, resourceType}, func(rows *sql.Rows) error {
-		var f Feature
-		var tagsJSON string
-		var geometry []byte
-		if err := rows.Scan(&f.ID, &f.ResourceType, &f.Name, &tagsJSON, &geometry, &f.SourceAPI, unixTime{&f.FetchedAt}); err != nil {
-			return fmt.Errorf("scan feature: %w", err)
-		}
-		var err error
-		if f.GeometryJSON, err = geometryGeoJSON(geometry); err != nil {
-			return fmt.Errorf("feature %s: %w", f.ID, err)
-		}
-		if err := json.Unmarshal([]byte(tagsJSON), &f.Tags); err != nil {
-			// Surface the parse failure so a corrupt tags row is not
-			// indistinguishable from a legitimately empty one. We
-			// still fall through to an empty map so the rest of the
-			// pipeline can keep running on the unaffected features.
-			logs.From(ctx).Warn("feature tags JSON unmarshal failed",
-				"feature_id", f.ID, "resource", f.ResourceType, "err", err)
-			f.Tags = make(map[string]string)
+		f, err := scanFeature(ctx, rows)
+		if err != nil {
+			return err
 		}
 		features = append(features, f)
 		return nil
@@ -138,6 +125,46 @@ func (s *sqliteStore) ListFeatures(ctx context.Context, resourceType resource.Ty
 		return nil, err
 	}
 	return features, nil
+}
+
+// GetFeature reads the city's feature of resourceType with id, decoded as
+// ListFeatures decodes it; ok is false when none is stored.
+func (s *sqliteStore) GetFeature(ctx context.Context, resourceType resource.Type, id string) (f Feature, ok bool, err error) {
+	err = queryEach(ctx, s.db, "features", sqlGetFeature, []any{s.cityID, resourceType, id}, func(rows *sql.Rows) error {
+		var serr error
+		f, serr = scanFeature(ctx, rows)
+		ok = serr == nil
+		return serr
+	})
+	if err != nil {
+		return Feature{}, false, err
+	}
+	return f, ok, nil
+}
+
+// scanFeature decodes the features row rows is on, as sqlListFeatures and
+// sqlGetFeature select it.
+func scanFeature(ctx context.Context, rows *sql.Rows) (Feature, error) {
+	var f Feature
+	var tagsJSON string
+	var geometry []byte
+	if err := rows.Scan(&f.ID, &f.ResourceType, &f.Name, &tagsJSON, &geometry, &f.SourceAPI, unixTime{&f.FetchedAt}); err != nil {
+		return Feature{}, fmt.Errorf("scan feature: %w", err)
+	}
+	var err error
+	if f.GeometryJSON, err = geometryGeoJSON(geometry); err != nil {
+		return Feature{}, fmt.Errorf("feature %s: %w", f.ID, err)
+	}
+	if err := json.Unmarshal([]byte(tagsJSON), &f.Tags); err != nil {
+		// Surface the parse failure so a corrupt tags row is not
+		// indistinguishable from a legitimately empty one. We
+		// still fall through to an empty map so the rest of the
+		// pipeline can keep running on the unaffected features.
+		logs.From(ctx).Warn("feature tags JSON unmarshal failed",
+			"feature_id", f.ID, "resource", f.ResourceType, "err", err)
+		f.Tags = make(map[string]string)
+	}
+	return f, nil
 }
 
 // SaveBoundary stores the city's boundary and records its digest as the
