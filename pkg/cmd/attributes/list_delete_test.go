@@ -23,17 +23,16 @@ func (fx *fixture) importWidths(t *testing.T, csv string) {
 
 func TestList(t *testing.T) {
 	fx := newFixture(t)
-	if err := fx.run("list"); err != nil {
-		t.Fatal(err)
+	// Nothing stored is no result (exit 3), as for the other lists.
+	if err := fx.run("list"); !errors.Is(err, cmdutil.ErrNoResults) {
+		t.Errorf("nothing stored: error %v, want ErrNoResults", err)
 	}
-	if fx.Stdout.Len() != 0 || !strings.Contains(fx.Stderr.String(), "Test City has no attributes stored") {
+	if fx.Stdout.Len() != 0 || !strings.Contains(fx.Stderr.String(), "no attributes stored for Test City") ||
+		!strings.Contains(fx.Stderr.String(), "attributes import") {
 		t.Errorf("nothing stored: stdout %q, stderr %q", fx.Stdout, fx.Stderr)
 	}
-	if err := fx.run("list", "--json", "city,value_count"); err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.TrimSpace(fx.Stdout.String()); got != "" && got != "[]" && got != "null" {
-		t.Errorf("nothing stored, --json: %q", got)
+	if err := fx.run("list", "--json", "city,value_count"); !errors.Is(err, cmdutil.ErrNoResults) {
+		t.Errorf("nothing stored, --json: error %v, want ErrNoResults", err)
 	}
 
 	fx.importWidths(t, "id,width,observed,represents\nw1,9,2023-04-01,250\nw2,10,,\ngone,8,,\n")
@@ -51,7 +50,7 @@ func TestList(t *testing.T) {
 		t.Fatalf("--json: %v, %s", err, fx.Stdout)
 	}
 	want := map[string]any{"city": "test-city", "resource_type": "roads", "attribute": "width", "value_count": 3.0,
-		"matched_count": 2.0, "represents_count": 1.0, "first_observed_date": "2023-04-01", "last_observed_date": "2024-05-15"}
+		"matched_count": 2.0, "represents_count": 1.0, "observed_from_date": "2023-04-01", "observed_to_date": "2024-05-15"}
 	for k, v := range want {
 		if rows[0][k] != v {
 			t.Errorf("%s = %v, want %v", k, rows[0][k], v)

@@ -33,11 +33,12 @@ type listRow struct {
 	// RepresentsCount of the values say how much of the resource they stand
 	// for: a sample's do, a census's do not.
 	RepresentsCount int `json:"represents_count"`
-	// FirstObservedDate and LastObservedDate span the values' observation
-	// dates; ImportedAt is the newest import.
-	FirstObservedDate string `json:"first_observed_date"`
-	LastObservedDate  string `json:"last_observed_date"`
-	ImportedAt        string `json:"imported_at"`
+	// ObservedFromDate and ObservedToDate span the values' observation
+	// dates, as meta.json's widths.readings do; ImportedAt is the newest
+	// import.
+	ObservedFromDate string `json:"observed_from_date"`
+	ObservedToDate   string `json:"observed_to_date"`
+	ImportedAt       string `json:"imported_at"`
 }
 
 var _ cmdutil.RowExporter = listRow{}
@@ -53,8 +54,8 @@ var listFields = cmdutil.Fields[listRow]{
 	cmdutil.Always("value_count", func(r listRow) any { return r.ValueCount }),
 	cmdutil.Always("matched_count", func(r listRow) any { return r.MatchedCount }),
 	cmdutil.Always("represents_count", func(r listRow) any { return r.RepresentsCount }),
-	cmdutil.Always("first_observed_date", func(r listRow) any { return r.FirstObservedDate }),
-	cmdutil.Always("last_observed_date", func(r listRow) any { return r.LastObservedDate }),
+	cmdutil.Always("observed_from_date", func(r listRow) any { return r.ObservedFromDate }),
+	cmdutil.Always("observed_to_date", func(r listRow) any { return r.ObservedToDate }),
 	cmdutil.Always("imported_at", func(r listRow) any { return r.ImportedAt }),
 }
 
@@ -104,18 +105,18 @@ func runList(ctx context.Context, opts *ListOptions) error {
 	if err != nil {
 		return err
 	}
+	if len(rows) == 0 {
+		return cmdutil.SkipNeedsFirst(opts.IO.ErrOut, fmt.Errorf("no attributes stored for %s", city.Name),
+			fmt.Sprintf("pvmt --city %s attributes import", city.Slug()))
+	}
 	if opts.rows != nil {
 		*opts.rows = append(*opts.rows, rows...)
 		return nil
 	}
-	if len(rows) == 0 {
-		fmt.Fprintf(opts.IO.ErrOut, "%s has no attributes stored.\n", city.Name)
-		return nil
-	}
 	for _, r := range rows {
-		observed := r.FirstObservedDate
-		if r.LastObservedDate != r.FirstObservedDate {
-			observed += " to " + r.LastObservedDate
+		observed := r.ObservedFromDate
+		if r.ObservedToDate != r.ObservedFromDate {
+			observed += " to " + r.ObservedToDate
 		}
 		fmt.Fprintf(opts.IO.Out, "%s  %s %s  %d values, %d on stored features, %d with represents  observed %s  imported %s\n",
 			r.City, r.ResourceType, r.Attribute, r.ValueCount, r.MatchedCount, r.RepresentsCount, observed, r.ImportedAt)
@@ -170,7 +171,7 @@ func summarize(city, resourceType, key string, values []db.FeatureAttribute, sto
 			imported = v.ImportedAt
 		}
 	}
-	row.FirstObservedDate, row.LastObservedDate = first.UTC().Format(attrimport.DateLayout), last.UTC().Format(attrimport.DateLayout)
+	row.ObservedFromDate, row.ObservedToDate = first.UTC().Format(attrimport.DateLayout), last.UTC().Format(attrimport.DateLayout)
 	row.ImportedAt = iostreams.Timestamp(imported)
 	return row
 }
