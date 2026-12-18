@@ -362,9 +362,9 @@ interface PvmtWidthClass {
   tags_m: number;
   read_count?: number;
   sample_count?: number;
-  harvest_count?: number;
+  incidental_count?: number;
   read_quantiles_m?: number[];
-  harvest_quantiles_m?: number[];
+  incidental_quantiles_m?: number[];
 }
 
 // The width-error estimate (export.WidthUncertaintyJSON).

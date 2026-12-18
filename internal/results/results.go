@@ -288,16 +288,16 @@ type RoadWidth struct {
 	Prior        float64 // m filled from the cross-city mean alone
 
 	// ReadCount is the carriageways with their own reading; SampleCount
-	// those of them drawn as a sample of the city; HarvestCount those beside
+	// those of them drawn as a sample of the city; IncidentalCount those beside
 	// a sample (resource.WidthSampleGroups): streets a sample's imagery
 	// happened to show, which take no part in a class mean.
-	ReadCount, SampleCount, HarvestCount int
+	ReadCount, SampleCount, IncidentalCount int
 	// ReadQuantiles describes the MainCount readings class means are taken
-	// from: every reading but the harvested ones. Zero when there are none.
+	// from: every reading but the incidental ones. Zero when there are none.
 	ReadQuantiles Quantiles
-	// HarvestQuantiles describes the harvested readings. Zero when there are
+	// IncidentalQuantiles describes the incidental readings. Zero when there are
 	// none.
-	HarvestQuantiles Quantiles
+	IncidentalQuantiles Quantiles
 }
 
 // Quantiles is the 10th, 25th, 50th, 75th and 90th percentile of a set of
@@ -310,7 +310,7 @@ var QuantilePoints = [5]float64{0.10, 0.25, 0.50, 0.75, 0.90}
 // MainCount is the readings ReadQuantiles describes: sampled streets, and
 // streets of a class and direction with no sample, whose every reading
 // counts toward its mean.
-func (w RoadWidth) MainCount() int { return max(w.ReadCount-w.HarvestCount, 0) }
+func (w RoadWidth) MainCount() int { return max(w.ReadCount-w.IncidentalCount, 0) }
 
 // Measured is the length whose width rests on the city's own readings.
 func (w RoadWidth) Measured() float64 { return w.Read + w.Name + w.Near + w.ClassMean }
@@ -338,13 +338,13 @@ func roadWidthFields(w *RoadWidth) []struct {
 	}
 }
 
-// readQuantileMetrics and harvestQuantileMetrics are the keys of
-// ReadQuantiles and HarvestQuantiles, in QuantilePoints order.
+// readQuantileMetrics and incidentalQuantileMetrics are the keys of
+// ReadQuantiles and IncidentalQuantiles, in QuantilePoints order.
 var (
 	readQuantileMetrics = [5]string{metric.WidthReadP10, metric.WidthReadP25, metric.WidthReadMedian,
 		metric.WidthReadP75, metric.WidthReadP90}
-	harvestQuantileMetrics = [5]string{metric.WidthHarvestP10, metric.WidthHarvestP25, metric.WidthHarvestMedian,
-		metric.WidthHarvestP75, metric.WidthHarvestP90}
+	incidentalQuantileMetrics = [5]string{metric.WidthIncidentalP10, metric.WidthIncidentalP25, metric.WidthIncidentalMedian,
+		metric.WidthIncidentalP75, metric.WidthIncidentalP90}
 )
 
 // RoadWidthRows returns t's width summary as metric rows: every length, mean
@@ -364,13 +364,13 @@ func RoadWidthRows(t resource.Type, widths []RoadWidth) []db.CityMetric {
 		}
 		add(metric.WidthReadCount, float64(w.ReadCount))
 		add(metric.WidthSampleCount, float64(w.SampleCount))
-		add(metric.WidthHarvestCount, float64(w.HarvestCount))
+		add(metric.WidthIncidentalCount, float64(w.IncidentalCount))
 		for q := range QuantilePoints {
 			if w.MainCount() > 0 {
 				add(readQuantileMetrics[q], w.ReadQuantiles[q])
 			}
-			if w.HarvestCount > 0 {
-				add(harvestQuantileMetrics[q], w.HarvestQuantiles[q])
+			if w.IncidentalCount > 0 {
+				add(incidentalQuantileMetrics[q], w.IncidentalQuantiles[q])
 			}
 		}
 	}
@@ -387,8 +387,8 @@ func setReadingStat(w *RoadWidth, key string, v float64) bool {
 	case metric.WidthSampleCount:
 		w.SampleCount = int(v)
 		return true
-	case metric.WidthHarvestCount:
-		w.HarvestCount = int(v)
+	case metric.WidthIncidentalCount:
+		w.IncidentalCount = int(v)
 		return true
 	}
 	for q := range QuantilePoints {
@@ -396,8 +396,8 @@ func setReadingStat(w *RoadWidth, key string, v float64) bool {
 		case readQuantileMetrics[q]:
 			w.ReadQuantiles[q] = v
 			return true
-		case harvestQuantileMetrics[q]:
-			w.HarvestQuantiles[q] = v
+		case incidentalQuantileMetrics[q]:
+			w.IncidentalQuantiles[q] = v
 			return true
 		}
 	}

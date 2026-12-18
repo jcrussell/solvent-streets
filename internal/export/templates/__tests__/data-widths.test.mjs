@@ -29,7 +29,7 @@ const measured = {
 // widths.
 const stats = (read, sample, q, hq) => ({
   read_count: read, sample_count: sample, read_quantiles_m: q,
-  ...(hq ? { harvest_count: read - sample, harvest_quantiles_m: hq } : {}),
+  ...(hq ? { incidental_count: read - sample, incidental_quantiles_m: hq } : {}),
 });
 // sampledCity: 100 sampled streets and 30 more seen in the same imagery.
 const sampledCity = {
@@ -137,9 +137,9 @@ test('a city measured street by street says so, with no sampling error', async (
   assert.deepEqual(tiles($$)[1], ['Streets measured', '1,700']);
   assert.match($('#widths-sure').textContent, /Give or take about 6% on the total road area/);
   assert.doesNotMatch($('#widths-sure').textContent, /sample/);
-  // One strip for the total and one for the class with readings; no harvest strips.
+  // One strip for the total and one for the class with readings; no incidental strips.
   assert.deepEqual($$('#widths-dist .dist-row:not(.dist-head)').map(r => r.dataset.class), ['', 'residential']);
-  assert.equal($$('#widths-dist .dist-row.harvest').length, 0);
+  assert.equal($$('#widths-dist .dist-row.incidental').length, 0);
 });
 
 test('the strips show each road type\'s measured widths, the sample apart from the streets seen in passing', async () => {
@@ -148,7 +148,7 @@ test('the strips show each road type\'s measured widths, the sample apart from t
   const rows = $$('#widths-dist .dist-row:not(.dist-head)');
   assert.equal($('#widths-dist .dist-head .dist-value').textContent, 'Midpoint', 'the figure on the right is not named');
   // The total, then residential; tertiary's four sampled streets are too few.
-  assert.deepEqual(rows.map(r => [r.dataset.class, r.classList.contains('harvest')]), [['', false], ['', true], ['residential', false], ['residential', true]]);
+  assert.deepEqual(rows.map(r => [r.dataset.class, r.classList.contains('incidental')]), [['', false], ['', true], ['residential', false], ['residential', true]]);
   assert.deepEqual(rows.map(r => r.querySelector('.dist-label').textContent), [
     'All measured streets100 sampled streets', '+ 30 streets in the same imagery', 'Residential80 sampled streets', '+ 24 streets in the same imagery',
   ]);
@@ -164,7 +164,7 @@ test('the strips show each road type\'s measured widths, the sample apart from t
   // The width used (9.5 m) and the width tags give (5.5 m) are marked on it.
   assert.equal(pct(res.querySelector('.dist-used'), 'left'), 55);
   assert.equal(pct(res.querySelector('.dist-tags'), 'left'), 15);
-  // A harvest strip carries no markers: they belong to the type, not to it.
+  // An incidental strip carries no markers: they belong to the type, not to it.
   assert.equal(rows[3].querySelector('.dist-used'), null);
   // Read aloud, a strip says what it shows.
   assert.match(res.querySelector('.dist-track').getAttribute('aria-label'),
@@ -228,7 +228,7 @@ test('a class whose only readings are beside another direction\'s sample still g
   // 40 read, 15 of them beside a sample and none sampled in this entry: its
   // strip is of the other 25, which are not called sampled.
   const mixed = { ...fullCity, classes: [
-    { ...fullCity.classes[0], read_count: 40, sample_count: 0, harvest_count: 15, harvest_quantiles_m: [7, 8, 9, 10, 11] },
+    { ...fullCity.classes[0], read_count: 40, sample_count: 0, incidental_count: 15, incidental_quantiles_m: [7, 8, 9, 10, 11] },
     fullCity.classes[1],
   ] };
   const { $$ } = await open(mixed);

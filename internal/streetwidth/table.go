@@ -49,12 +49,12 @@ type CityRow struct {
 	// CandidateWays is the city's streets that could be drawn.
 	CandidateWays int
 	// Streets were to be read (the sample, or every street), StreetsRead of
-	// them have a width, and Harvested more were read from the sample's
+	// them have a width, and Incidental more were read from the sample's
 	// imagery.
-	Streets, StreetsRead, Harvested int
-	// Points is the measuring points of Streets; HarvestPoints those of the
+	Streets, StreetsRead, Incidental int
+	// Points is the measuring points of Streets; IncidentalPoints those of the
 	// streets outside the sample that the cache had imagery of.
-	Points, HarvestPoints int
+	Points, IncidentalPoints int
 	// CoveredPct is the share of Points the service has imagery of.
 	CoveredPct int
 	// FlownFrom and FlownTo are the first and last flight dates over the
@@ -71,9 +71,17 @@ type CityRow struct {
 	Source, Observed string
 }
 
-var tableHeader = []string{"slug", "name", "mode", "candidate_ways", "streets", "streets_read", "harvested",
-	"points", "harvest_points", "covered_pct", "flown_from", "flown_to", "resolution_m", "status", "reason",
+var tableHeader = []string{"slug", "name", "mode", "candidate_ways", "streets", "streets_read", "incidental",
+	"points", "incidental_points", "covered_pct", "flown_from", "flown_to", "resolution_m", "status", "reason",
 	"revision", "model_sha", "source", "observed"}
+
+// tableHeaderOld is the header runs before v0.6.0 was tagged wrote, which
+// called the incidental streets harvested. readTable reads either.
+var tableHeaderOld = func() []string {
+	h := slices.Clone(tableHeader)
+	h[slices.Index(h, "incidental")], h[slices.Index(h, "incidental_points")] = "harvested", "harvest_points"
+	return h
+}()
 
 func (r CityRow) record() []string {
 	n := func(v int) string {
@@ -82,8 +90,8 @@ func (r CityRow) record() []string {
 		}
 		return strconv.Itoa(v)
 	}
-	return []string{r.Slug, r.Name, r.Mode, n(r.CandidateWays), n(r.Streets), n(r.StreetsRead), n(r.Harvested),
-		n(r.Points), n(r.HarvestPoints), n(r.CoveredPct), r.FlownFrom, r.FlownTo, r.ResolutionM, r.Status, oneLine(r.Reason),
+	return []string{r.Slug, r.Name, r.Mode, n(r.CandidateWays), n(r.Streets), n(r.StreetsRead), n(r.Incidental),
+		n(r.Points), n(r.IncidentalPoints), n(r.CoveredPct), r.FlownFrom, r.FlownTo, r.ResolutionM, r.Status, oneLine(r.Reason),
 		r.Revision, r.ModelSHA, oneLine(r.Source), r.Observed}
 }
 
@@ -113,7 +121,7 @@ func readTable(r io.Reader) ([]CityRow, error) {
 		return nil, err
 	}
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
-	if !slices.Equal(strings.Split(lines[0], "\t"), tableHeader) {
+	if header := strings.Split(lines[0], "\t"); !slices.Equal(header, tableHeader) && !slices.Equal(header, tableHeaderOld) {
 		return nil, errors.New("not a status table of this pvmt: its header differs")
 	}
 	rows := make([]CityRow, 0, len(lines)-1)
@@ -124,7 +132,7 @@ func readTable(r io.Reader) ([]CityRow, error) {
 		}
 		n := func(i int) int { v, _ := strconv.Atoi(rec[i]); return v } // empty for a city that was not counted
 		rows = append(rows, CityRow{Slug: rec[0], Name: rec[1], Mode: rec[2], CandidateWays: n(3), Streets: n(4),
-			StreetsRead: n(5), Harvested: n(6), Points: n(7), HarvestPoints: n(8), CoveredPct: n(9),
+			StreetsRead: n(5), Incidental: n(6), Points: n(7), IncidentalPoints: n(8), CoveredPct: n(9),
 			FlownFrom: rec[10], FlownTo: rec[11], ResolutionM: rec[12], Status: rec[13], Reason: rec[14],
 			Revision: rec[15], ModelSHA: rec[16], Source: rec[17], Observed: rec[18]})
 	}

@@ -224,14 +224,14 @@ func TestMeasure_StopsOnAFullDisk(t *testing.T) {
 }
 
 // A city of fullUnderWays streets or more is read by a sample: the points
-// of the sample's streets are read, the other streets' are the harvest, and
+// of the sample's streets are read, the other streets' are the incidental ones, and
 // the widths are written against the sample's own population.
 func TestDraw_SplitsASampledCity(t *testing.T) {
 	im := newImagery(t)
 	run := testRun(t, testCity(t, fullUnderWays), im)
 	var row CityRow
 	work := t.TempDir()
-	points, harvest, population, err := run.draw(context.Background(), testville[0], work, &row)
+	points, incidental, population, err := run.draw(context.Background(), testville[0], work, &row)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,22 +246,22 @@ func TestDraw_SplitsASampledCity(t *testing.T) {
 		t.Errorf("%d streets in the points and %d points in the row; want %d streets and %d points", len(sampled), row.Points, run.streets, len(points))
 	}
 	rest := map[string]bool{}
-	for _, s := range harvest {
+	for _, s := range incidental {
 		if sampled[s.ID] {
-			t.Fatalf("street %s is in the sample and in the harvest", s.ID)
+			t.Fatalf("street %s is in the sample and in the incidental", s.ID)
 		}
 		rest[s.ID] = true
 	}
 	if len(rest) != fullUnderWays-run.streets {
-		t.Errorf("%d streets in the harvest, want the other %d", len(rest), fullUnderWays-run.streets)
+		t.Errorf("%d incidental streets, want the other %d", len(rest), fullUnderWays-run.streets)
 	}
 	if !exists(work+"/along.csv") || exists(work+"/all.csv") {
 		t.Error("want the sample's points kept and the draw of every street removed")
 	}
-	// The same city read in full: every street's points, and no harvest.
+	// The same city read in full: every street's points, and no incidental.
 	run.Full = true
 	row = CityRow{}
-	points, harvest, population, err = run.draw(context.Background(), testville[0], t.TempDir(), &row)
+	points, incidental, population, err = run.draw(context.Background(), testville[0], t.TempDir(), &row)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,16 +269,35 @@ func TestDraw_SplitsASampledCity(t *testing.T) {
 	for _, s := range points {
 		streets[s.ID] = true
 	}
-	if row.Mode != ModeFull || len(streets) != fullUnderWays || len(harvest) != 0 || len(population) != fullUnderWays {
-		t.Errorf("--full: mode %q, %d streets in the points, %d harvest points; want every one of %d streets read", row.Mode, len(streets), len(harvest), fullUnderWays)
+	if row.Mode != ModeFull || len(streets) != fullUnderWays || len(incidental) != 0 || len(population) != fullUnderWays {
+		t.Errorf("--full: mode %q, %d streets in the points, %d incidental points; want every one of %d streets read", row.Mode, len(streets), len(incidental), fullUnderWays)
+	}
+}
+
+// TestTable_BeforeV060: a status table written before v0.6.0 was tagged
+// names the incidental columns harvested and harvest_points, and is read
+// as if it said incidental.
+func TestTable_BeforeV060(t *testing.T) {
+	path := t.TempDir() + "/status.tsv"
+	table := strings.Join(tableHeaderOld, "\t") + "\n" +
+		"a-ca\tA, CA\t" + ModeSample + "\t500\t120\t110\t40\t900\t2000\t100\t2024-05-01\t2024-05-02\t0.30\t" + StatusDone + "\t\tabc\tdef\tsrc\t2024-05-02\n"
+	if err := os.WriteFile(path, []byte(table), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadTable(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Incidental != 40 || got[0].IncidentalPoints != 2000 || got[0].Mode != ModeSample || got[0].Status != StatusDone {
+		t.Errorf("read %+v, want one row with 40 incidental streets and 2000 incidental points", got)
 	}
 }
 
 func TestTable_RoundTrip(t *testing.T) {
 	path := t.TempDir() + "/status.tsv"
 	rows := []CityRow{
-		{Slug: "a-ca", Name: "A, CA", Mode: ModeSample, CandidateWays: 500, Streets: 120, StreetsRead: 110, Harvested: 40, Points: 900,
-			HarvestPoints: 2000, CoveredPct: 100, FlownFrom: "2024-05-01", FlownTo: "2024-05-02", ResolutionM: "0.30+0.60",
+		{Slug: "a-ca", Name: "A, CA", Mode: ModeSample, CandidateWays: 500, Streets: 120, StreetsRead: 110, Incidental: 40, Points: 900,
+			IncidentalPoints: 2000, CoveredPct: 100, FlownFrom: "2024-05-01", FlownTo: "2024-05-02", ResolutionM: "0.30+0.60",
 			Status: StatusDone, Revision: "abc", ModelSHA: "def", Source: "a source; with, punctuation", Observed: "2024-05-02"},
 		{Slug: "b-ca", Name: "B, CA", Status: StatusFailedDraw, Reason: "a reason\twith a tab\nand a line", Revision: "abc", ModelSHA: "def"},
 	}

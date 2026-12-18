@@ -62,21 +62,21 @@ type statusCity struct {
 	// Points is known once the city's streets are drawn, and CoveredShare
 	// once the imagery service has said what it holds of them; the other
 	// counts, the flights and what read them only for a city that is done,
-	// and the harvest counts only for a sampled one.
-	CandidateWays int       `json:"candidate_way_count,omitempty"`
-	CoveredShare  *float64  `json:"covered_share,omitempty"`
-	Streets       *int      `json:"street_count,omitempty"`
-	StreetsRead   *int      `json:"street_read_count,omitempty"`
-	Harvested     *int      `json:"harvested_count,omitempty"`
-	Points        *int      `json:"point_count,omitempty"`
-	HarvestPoints *int      `json:"harvest_point_count,omitempty"`
-	FlownFrom     string    `json:"flown_from_date,omitempty"`
-	FlownTo       string    `json:"flown_to_date,omitempty"`
-	ResolutionsM  []float64 `json:"resolutions_m,omitempty"`
-	Revision      string    `json:"revision,omitempty"`
-	ModelSHA      string    `json:"model_sha,omitempty"`
-	Source        string    `json:"source,omitempty"`
-	Observed      string    `json:"observed_date,omitempty"`
+	// and the incidental counts only for a sampled one.
+	CandidateWays    int       `json:"candidate_way_count,omitempty"`
+	CoveredShare     *float64  `json:"covered_share,omitempty"`
+	Streets          *int      `json:"street_count,omitempty"`
+	StreetsRead      *int      `json:"street_read_count,omitempty"`
+	Incidental       *int      `json:"incidental_count,omitempty"`
+	Points           *int      `json:"point_count,omitempty"`
+	IncidentalPoints *int      `json:"incidental_point_count,omitempty"`
+	FlownFrom        string    `json:"flown_from_date,omitempty"`
+	FlownTo          string    `json:"flown_to_date,omitempty"`
+	ResolutionsM     []float64 `json:"resolutions_m,omitempty"`
+	Revision         string    `json:"revision,omitempty"`
+	ModelSHA         string    `json:"model_sha,omitempty"`
+	Source           string    `json:"source,omitempty"`
+	Observed         string    `json:"observed_date,omitempty"`
 }
 
 func NewCmdStatus(f *cmdutil.Factory, runF func(context.Context, *StatusOptions) error) *cobra.Command {
@@ -153,7 +153,7 @@ func statusCityOf(r streetwidth.CityRow) statusCity {
 	if r.Status == streetwidth.StatusDone {
 		c.Streets, c.StreetsRead = &r.Streets, &r.StreetsRead
 		if r.Mode != streetwidth.ModeFull {
-			c.Harvested, c.HarvestPoints = &r.Harvested, &r.HarvestPoints
+			c.Incidental, c.IncidentalPoints = &r.Incidental, &r.IncidentalPoints
 		}
 	}
 	return c

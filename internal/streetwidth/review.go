@@ -30,7 +30,7 @@ const reviewPoints = 8
 // of it, and some of its points.
 type ReviewStreet struct {
 	Slug, ID, Class, Name, Lanes, Oneway string
-	// Basis is BasisSample or BasisHarvest; Width the street's width in
+	// Basis is BasisSample or BasisIncidental; Width the street's width in
 	// meters as written, empty for a street with none.
 	Basis, Width string
 	Points       []ReviewPoint
@@ -109,9 +109,9 @@ var ErrDrawChanged = errors.New("the city's streets cannot be drawn as its run d
 // The stored run 2026-12-05 (and corpus-v3) recorded no digest: it kept
 // only its points to read, all.csv for a city read in full and along.csv
 // for a sample, and each of those must be drawn again under its crop name,
-// of its street, at its place and bearing. Its harvest's points were not
+// of its street, at its place and bearing. Its incidental's points were not
 // kept and cannot be checked; a rule change that renames any kept point is
-// caught, and the harvest's names move with them.
+// caught, and the incidental's names move with them.
 func sameDraw(work string, row CityRow, drawn Drawn, samples []Sample) error {
 	if drawn.Draw != "" {
 		if DrawDigest(samples) != drawn.Draw {

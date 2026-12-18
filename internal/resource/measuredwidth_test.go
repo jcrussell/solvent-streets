@@ -228,13 +228,13 @@ func TestResolveWidths_ClassMean(t *testing.T) {
 			t.Fatalf("road %s has no represents yet", id)
 		}
 	}
-	harvested := append([]Feature(nil), features...)
-	extra := len(harvested)
-	harvested = append(harvested, widthRoad("h0", "", "residential", 20000, 0), widthRoad("h1", "", "residential", 21000, 0))
+	incidental := append([]Feature(nil), features...)
+	extra := len(incidental)
+	incidental = append(incidental, widthRoad("h0", "", "residential", 20000, 0), widthRoad("h1", "", "residential", 21000, 0))
 	read["h0"], read["h1"] = WidthReading{WidthM: 40}, WidthReading{WidthM: 40}
-	got, _ = ResolveWidths(harvested, read, testProj)
+	got, _ = ResolveWidths(incidental, read, testProj)
 	if want := shrunk(3.6, 15); math.Abs(got[0].WidthM-want) > 1e-9 || got[extra].WidthM != 40 {
-		t.Errorf("a sample and harvested roads: width %v and %v, want the sample's %v and the harvested road's own 40", got[0].WidthM, got[extra].WidthM, want)
+		t.Errorf("a sample and incidental roads: width %v and %v, want the sample's %v and the incidental road's own 40", got[0].WidthM, got[extra].WidthM, want)
 	}
 	delete(read, "h0")
 	delete(read, "h1")

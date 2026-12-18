@@ -94,7 +94,7 @@ func TestWriteWidths(t *testing.T) {
 	// Sampled: the 600 m of residential street stand behind the two read
 	// streets of the class, 300 m each; the primary street was not read.
 	var sampled strings.Builder
-	streets, read, _, err := WriteSampleWidths(&sampled, samples, population, StreetWidths(samples, readings, 3), Harvest{})
+	streets, read, _, err := WriteSampleWidths(&sampled, samples, population, StreetWidths(samples, readings, 3), Incidental{})
 	if err != nil || streets != 3 || read != 2 {
 		t.Errorf("sampled: %d streets, %d read, err %v; want 3 and 2", streets, read, err)
 	}
@@ -108,7 +108,7 @@ func TestWriteWidths(t *testing.T) {
 		}
 	}
 	var outright strings.Builder
-	if _, _, _, err := WriteSampleWidths(&outright, long, population, StreetWidths(samples, readings, 3), Harvest{}); err != nil {
+	if _, _, _, err := WriteSampleWidths(&outright, long, population, StreetWidths(samples, readings, 3), Incidental{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{",400.0,sample\n", ",200.0,sample\n"} {
@@ -124,7 +124,7 @@ func TestWriteWidths(t *testing.T) {
 	two := append(slices.Clone(samples), other)
 	both := append(slices.Clone(population), Candidate{ID: "z", City: "Elsewhere", Class: "residential", LengthM: 5000})
 	var twoCities strings.Builder
-	if _, _, _, err := WriteSampleWidths(&twoCities, two, both, StreetWidths(two, readings, 3), Harvest{}); err != nil {
+	if _, _, _, err := WriteSampleWidths(&twoCities, two, both, StreetWidths(two, readings, 3), Incidental{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := twoCities.String(); !strings.Contains(got, "a,residential,street a,no,12.00,300.0,sample\n") ||
@@ -139,10 +139,10 @@ func TestWriteWidths(t *testing.T) {
 		t.Errorf("sampled widths:\n%s\nwant:\n%s", sampled.String(), wantSampled)
 	}
 
-	// Harvested streets follow the sample's, with no represents: one read at
+	// Incidental streets follow the sample's, with no represents: one read at
 	// enough points; one sampled already, which is not written twice; one
 	// read at too few points; and one not read at all.
-	harvest := Harvest{
+	incidental := Incidental{
 		Samples: []Sample{
 			{ID: "h1", Class: "tertiary", Name: "street h1", Oneway: "yes"},
 			{ID: "h1", Class: "tertiary", Name: "street h1", Oneway: "yes"},
@@ -156,13 +156,13 @@ func TestWriteWidths(t *testing.T) {
 		},
 		MinKept: 2,
 	}
-	var withHarvest strings.Builder
-	_, _, harvested, err := WriteSampleWidths(&withHarvest, samples, population, StreetWidths(samples, readings, 3), harvest)
-	if err != nil || harvested != 1 {
-		t.Errorf("harvest: %d harvested, err %v; want 1", harvested, err)
+	var withIncidental strings.Builder
+	_, _, incidentalRead, err := WriteSampleWidths(&withIncidental, samples, population, StreetWidths(samples, readings, 3), incidental)
+	if err != nil || incidentalRead != 1 {
+		t.Errorf("incidental: %d read, err %v; want 1", incidentalRead, err)
 	}
-	if want := wantSampled + "h1,tertiary,street h1,yes,9.25,,harvest\n"; withHarvest.String() != want {
-		t.Errorf("with harvest:\n%s\nwant:\n%s", withHarvest.String(), want)
+	if want := wantSampled + "h1,tertiary,street h1,yes,9.25,,incidental\n"; withIncidental.String() != want {
+		t.Errorf("with incidental:\n%s\nwant:\n%s", withIncidental.String(), want)
 	}
 }
 

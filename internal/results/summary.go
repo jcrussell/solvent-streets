@@ -70,7 +70,7 @@ func projectedLine(f resource.Feature, proj geo.Projector) (geom.Geometry, bool)
 // class means the fill takes (resource.ResolveWidths). A reading beside a
 // sample (resource.WidthSampleGroups: of a highway value and direction that
 // has sampled streets, and not one of them) takes no part in a class mean,
-// and is described apart, by length, as HarvestQuantiles. Every other reading
+// and is described apart, by length, as IncidentalQuantiles. Every other reading
 // is in ReadQuantiles, weighted as a class mean weights it: by the street it
 // stands for, its own length when it stands for no more. The fill takes its
 // means over every stored road and this summary counts the roads inside the
@@ -128,9 +128,9 @@ type widthRoad struct {
 
 // widthSums gathers the roads of one SummarizeRoadWidths entry.
 type widthSums struct {
-	w               RoadWidth
-	width, tagWidth float64 // length-weighted sums
-	main, harvest   []stats.Weighted
+	w                RoadWidth
+	width, tagWidth  float64 // length-weighted sums
+	main, incidental []stats.Weighted
 }
 
 // add counts r in s.
@@ -147,8 +147,8 @@ func (s *widthSums) add(r widthRoad) {
 			s.w.SampleCount++
 			s.main = append(s.main, stats.Weighted{Value: r.width, Weight: r.standsFor})
 		case r.beside:
-			s.w.HarvestCount++
-			s.harvest = append(s.harvest, stats.Weighted{Value: r.width, Weight: r.length})
+			s.w.IncidentalCount++
+			s.incidental = append(s.incidental, stats.Weighted{Value: r.width, Weight: r.length})
 		default:
 			s.main = append(s.main, stats.Weighted{Value: r.width, Weight: r.length})
 		}
@@ -170,7 +170,7 @@ func (s *widthSums) summary() RoadWidth {
 	if w.Length > 0 {
 		w.MeanWidth, w.MeanTagWidth = s.width/w.Length, s.tagWidth/w.Length
 	}
-	w.ReadQuantiles, w.HarvestQuantiles = quantiles(s.main), quantiles(s.harvest)
+	w.ReadQuantiles, w.IncidentalQuantiles = quantiles(s.main), quantiles(s.incidental)
 	return w
 }
 

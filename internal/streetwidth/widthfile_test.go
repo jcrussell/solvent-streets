@@ -16,8 +16,8 @@ func TestWidthFile(t *testing.T) {
 	var sampled bytes.Buffer
 	samples := []Sample{{ID: "w1", Class: "residential", Name: "A Street"}, {ID: "w2", Class: "primary", Name: "B Street", Oneway: "yes"}}
 	widths := map[string]StreetWidth{"w1": {Width: 30.5, Kept: 2}}
-	harvest := Harvest{Samples: []Sample{{ID: "w3", Class: "tertiary"}}, Widths: map[string]StreetWidth{"w3": {Width: 3.2, Kept: 2}}, MinKept: 2}
-	if _, _, _, err := WriteSampleWidths(&sampled, samples, nil, widths, harvest); err != nil {
+	incidental := Incidental{Samples: []Sample{{ID: "w3", Class: "tertiary"}}, Widths: map[string]StreetWidth{"w3": {Width: 3.2, Kept: 2}}, MinKept: 2}
+	if _, _, _, err := WriteSampleWidths(&sampled, samples, nil, widths, incidental); err != nil {
 		t.Fatal(err)
 	}
 	var full bytes.Buffer
@@ -43,18 +43,18 @@ func TestWidthFile(t *testing.T) {
 	want := []WidthStreet{
 		{ID: "w1", Class: "residential", Name: "A Street", Width: "30.50", Basis: BasisSample},
 		{ID: "w2", Class: "primary", Name: "B Street", Oneway: "yes", Basis: BasisSample},
-		{ID: "w3", Class: "tertiary", Width: "3.20", Basis: BasisHarvest},
+		{ID: "w3", Class: "tertiary", Width: "3.20", Basis: BasisIncidental},
 	}
 	if !reflect.DeepEqual(s.Streets, want) {
 		t.Errorf("streets = %+v, want %+v", s.Streets, want)
 	}
 	if n, r, h, twice := s.Counts(); n != 2 || r != 1 || h != 1 || twice != 0 {
-		t.Errorf("counts %d, %d, %d, %d; want 2 streets, 1 read, 1 harvested", n, r, h, twice)
+		t.Errorf("counts %d, %d, %d, %d; want 2 streets, 1 read, 1 incidental", n, r, h, twice)
 	}
-	if faults := s.Faults(CityRow{Slug: "x", Streets: 2, StreetsRead: 1, Harvested: 1}); len(faults) != 0 {
+	if faults := s.Faults(CityRow{Slug: "x", Streets: 2, StreetsRead: 1, Incidental: 1}); len(faults) != 0 {
 		t.Errorf("faults %v against the row the file is of", faults)
 	}
-	if faults := s.Faults(CityRow{Slug: "x", Streets: 2, StreetsRead: 2, Harvested: 1}); len(faults) != 1 {
+	if faults := s.Faults(CityRow{Slug: "x", Streets: 2, StreetsRead: 2, Incidental: 1}); len(faults) != 1 {
 		t.Errorf("faults %v, want the read count named", faults)
 	}
 	if got := s.Extremes(); len(got) != 2 || got[0].ID != "w1" || got[1].ID != "w3" {
@@ -72,6 +72,13 @@ func TestWidthFile(t *testing.T) {
 	f := read("full.csv", full.Bytes())
 	if n, r, h, _ := f.Counts(); n != 2 || r != 1 || h != 0 || f.Streets[1].Basis != BasisSample || f.ByID()["w2"].Width != "9.00" {
 		t.Errorf("a city read in full: %+v; want both streets of the streets to read, w2 read", f.Streets)
+	}
+
+	// A file written before v0.6.0 was tagged calls the incidental streets
+	// "harvest".
+	old := read("old.csv", bytes.Replace(sampled.Bytes(), []byte(","+BasisIncidental+"\n"), []byte(",harvest\n"), 1))
+	if !reflect.DeepEqual(old.Streets, want) {
+		t.Errorf("a file with basis harvest: streets = %+v, want %+v", old.Streets, want)
 	}
 
 	path := filepath.Join(dir, "other.csv")

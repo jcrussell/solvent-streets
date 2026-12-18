@@ -165,12 +165,13 @@ func shareLength(stands map[string]float64, length float64, streets []Sample) {
 // streets the reader could not read over the ones it could, as if they were
 // like them. width and represents are empty where the reader abstains.
 //
-// The streets of harvest follow, with basis BasisHarvest: streets outside the
+// The incidental streets follow, with basis BasisIncidental: streets outside the
 // sample that the imagery fetched for it also shows, each with at least
-// harvest.MinKept points read. They are no part of the sample and stand for
+// incidental.MinKept points read. They are no part of the sample and stand for
 // nothing beyond themselves, so they have no represents. It returns how many
-// streets were sampled, how many of them read, and how many harvested.
-func WriteSampleWidths(w io.Writer, samples []Sample, population []Candidate, widths map[string]StreetWidth, harvest Harvest) (streets, read, harvested int, err error) {
+// streets were sampled, how many of them read, and how many incidental streets
+// were read.
+func WriteSampleWidths(w io.Writer, samples []Sample, population []Candidate, widths map[string]StreetWidth, incidental Incidental) (streets, read, incidentalRead int, err error) {
 	type group struct{ city, class string }
 	length := map[group]float64{}
 	for _, c := range population {
@@ -209,25 +210,25 @@ func WriteSampleWidths(w io.Writer, samples []Sample, population []Candidate, wi
 			return 0, 0, 0, err
 		}
 	}
-	for _, s := range harvest.Samples {
-		sw := harvest.Widths[s.ID]
-		if seen[s.ID] || sw.Kept < max(harvest.MinKept, 1) {
+	for _, s := range incidental.Samples {
+		sw := incidental.Widths[s.ID]
+		if seen[s.ID] || sw.Kept < max(incidental.MinKept, 1) {
 			continue
 		}
 		seen[s.ID] = true
-		if err := cw.Write(sampleWidthRecord(s, strconv.FormatFloat(sw.Width, 'f', 2, 64), "", BasisHarvest)); err != nil {
+		if err := cw.Write(sampleWidthRecord(s, strconv.FormatFloat(sw.Width, 'f', 2, 64), "", BasisIncidental)); err != nil {
 			return 0, 0, 0, err
 		}
-		harvested++
+		incidentalRead++
 	}
 	cw.Flush()
-	return len(order), read, harvested, cw.Error()
+	return len(order), read, incidentalRead, cw.Error()
 }
 
-// Harvest is the streets outside a sample read from the imagery fetched for
+// Incidental is the streets outside a sample read from the imagery fetched for
 // it: their points, the widths StreetWidths gives them, and the fewest
 // points read with confidence a street must have to be written.
-type Harvest struct {
+type Incidental struct {
 	Samples []Sample
 	Widths  map[string]StreetWidth
 	MinKept int

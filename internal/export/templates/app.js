@@ -1296,15 +1296,15 @@
         // road are (meta.json widths: read_quantiles_m, the 10th, 25th, 50th,
         // 75th and 90th percentile): a strip per type on one width axis, the
         // total first, then the types by length. Where a type was sampled, the
-        // streets its sample's imagery also showed (harvest_quantiles_m) get a
+        // streets its sample's imagery also showed (incidental_quantiles_m) get a
         // fainter strip of their own below it. '' when no type has enough
         // measured streets.
         /** @param {any} w meta.json widths */
         function widthDistHTML(w) {
             /** @param {PvmtWidthClass} c */
-            const harvestCount = function (c) { return c.harvest_count || 0; };
+            const incidentalCount = function (c) { return c.incidental_count || 0; };
             /** @param {PvmtWidthClass} c */
-            const mainCount = function (c) { return Math.max((c.read_count || 0) - harvestCount(c), 0); };
+            const mainCount = function (c) { return Math.max((c.read_count || 0) - incidentalCount(c), 0); };
             // A strip's streets are called sampled when every one of them is.
             /** @param {PvmtWidthClass} c */
             const allSampled = function (c) { return (c.sample_count || 0) > 0 && c.sample_count === mainCount(c); };
@@ -1318,7 +1318,7 @@
             // The axis runs over everything drawn, out to round numbers.
             let lo = Infinity, hi = -Infinity;
             rows.forEach((c) => {
-                const hq = harvestCount(c) >= WIDTH_DIST_MIN && Array.isArray(c.harvest_quantiles_m) ? c.harvest_quantiles_m : [];
+                const hq = incidentalCount(c) >= WIDTH_DIST_MIN && Array.isArray(c.incidental_quantiles_m) ? c.incidental_quantiles_m : [];
                 [c.read_quantiles_m[0], c.read_quantiles_m[4], c.mean_width_m, c.tag_width_m].concat(hq.length === 5 ? [hq[0], hq[4]] : []).forEach((v) => {
                     if (v > 0) { lo = Math.min(lo, conv(v)); hi = Math.max(hi, conv(v)); }
                 });
@@ -1354,11 +1354,11 @@
                     (c.tag_width_m > 0 ? '<span class="dist-tags" style="left:' + at(c.tag_width_m) + '"></span>' : '') +
                     (c.mean_width_m > 0 ? '<span class="dist-used" style="left:' + at(c.mean_width_m) + '"></span>' : '') + '</div>' +
                     '<div class="dist-value">' + widthText(q[2]) + '</div></div>';
-                const hq = c.harvest_quantiles_m;
-                if (harvestCount(c) >= WIDTH_DIST_MIN && Array.isArray(hq) && hq.length === 5) {
-                    const also = 'Also measured: ' + streets(harvestCount(c), false) + ' that happened to be in the same imagery. Half of their length is between ' + widthText(hq[1]) + ' and ' + widthText(hq[3]) +
+                const hq = c.incidental_quantiles_m;
+                if (incidentalCount(c) >= WIDTH_DIST_MIN && Array.isArray(hq) && hq.length === 5) {
+                    const also = 'Also measured: ' + streets(incidentalCount(c), false) + ' that happened to be in the same imagery. Half of their length is between ' + widthText(hq[1]) + ' and ' + widthText(hq[3]) +
                         ' wide, and the midpoint is ' + widthText(hq[2]) + '.';
-                    html += '<div class="dist-row harvest" data-class="' + esc(c.class || '') + '" title="' + esc(also) + '"><div class="dist-label">+ ' + streets(harvestCount(c), false) + ' in the same imagery</div>' +
+                    html += '<div class="dist-row incidental" data-class="' + esc(c.class || '') + '" title="' + esc(also) + '"><div class="dist-label">+ ' + streets(incidentalCount(c), false) + ' in the same imagery</div>' +
                         '<div class="dist-track" role="img" aria-label="' + esc(also) + '">' + strip(hq) + '</div><div class="dist-value">' + widthText(hq[2]) + '</div></div>';
                 }
             });

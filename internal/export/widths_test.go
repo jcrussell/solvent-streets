@@ -63,8 +63,8 @@ func TestBuildMeta_Widths_Unmeasured(t *testing.T) {
 func TestBuildMeta_Widths_ReadingStats(t *testing.T) {
 	city := []results.RoadWidth{
 		{Class: "", Length: 300_000, MeanWidth: 9, MeanTagWidth: 6.5, Read: 30_000, ClassMean: 270_000,
-			ReadCount: 130, SampleCount: 100, HarvestCount: 30,
-			ReadQuantiles: results.Quantiles{6.111, 7.5, 9, 10.5, 12}, HarvestQuantiles: results.Quantiles{7, 8, 9.5, 11, 13}},
+			ReadCount: 130, SampleCount: 100, IncidentalCount: 30,
+			ReadQuantiles: results.Quantiles{6.111, 7.5, 9, 10.5, 12}, IncidentalQuantiles: results.Quantiles{7, 8, 9.5, 11, 13}},
 		{Class: "residential", Length: 250_000, MeanWidth: 9, MeanTagWidth: 6, Read: 20_000, ClassMean: 230_000,
 			ReadCount: 90, SampleCount: 90, ReadQuantiles: results.Quantiles{6, 7, 9, 10, 11}},
 		{Class: "service", Length: 50_000, MeanWidth: 3.5, MeanTagWidth: 3.5},
@@ -81,15 +81,15 @@ func TestBuildMeta_Widths_ReadingStats(t *testing.T) {
 		t.Errorf("uncertainty of a sampled city of 300 km (-want +got):\n%s", diff)
 	}
 	tot := w.Total
-	if tot.ReadCount != 130 || tot.SampleCount != 100 || tot.HarvestCount != 30 ||
-		!slices.Equal(tot.ReadQuantilesM, []float64{6.11, 7.5, 9, 10.5, 12}) || !slices.Equal(tot.HarvestQuantilesM, []float64{7, 8, 9.5, 11, 13}) {
+	if tot.ReadCount != 130 || tot.SampleCount != 100 || tot.IncidentalCount != 30 ||
+		!slices.Equal(tot.ReadQuantilesM, []float64{6.11, 7.5, 9, 10.5, 12}) || !slices.Equal(tot.IncidentalQuantilesM, []float64{7, 8, 9.5, 11, 13}) {
 		t.Errorf("total = %+v, want 130 read, 100 sampled, 30 beside the sample, and both sets of quantiles rounded", tot)
 	}
 	res, svc := w.Classes[0], w.Classes[1]
-	if res.ReadCount != 90 || res.HarvestQuantilesM != nil || len(res.ReadQuantilesM) != 5 {
+	if res.ReadCount != 90 || res.IncidentalQuantilesM != nil || len(res.ReadQuantilesM) != 5 {
 		t.Errorf("residential = %+v, want its sample's quantiles and no others", res)
 	}
-	if svc.ReadCount != 0 || svc.ReadQuantilesM != nil || svc.HarvestQuantilesM != nil {
+	if svc.ReadCount != 0 || svc.ReadQuantilesM != nil || svc.IncidentalQuantilesM != nil {
 		t.Errorf("service = %+v, want no reading statistics for a class with no readings", svc)
 	}
 }

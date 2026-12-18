@@ -39,24 +39,24 @@ const (
 	// city (their reading stands for street beyond itself).
 	WidthReadCount   = "width_read_count"
 	WidthSampleCount = "width_sample_count"
-	// WidthHarvestCount is how many of the measured carriageways are beside
+	// WidthIncidentalCount is how many of the measured carriageways are beside
 	// a sample: no sampled street themselves, of a highway value and
 	// direction that has sampled streets.
-	WidthHarvestCount = "width_harvest_count"
+	WidthIncidentalCount = "width_incidental_count"
 	// The WidthRead... quantiles describe the measured widths class means
-	// are taken from: every reading but the harvested ones. The
-	// WidthHarvest... quantiles describe the harvested ones: streets a
+	// are taken from: every reading but the incidental ones. The
+	// WidthIncidental... quantiles describe the incidental ones: streets a
 	// sample's imagery happened to show.
-	WidthReadP10       = "width_read_p10"
-	WidthReadP25       = "width_read_p25"
-	WidthReadMedian    = "width_read_median"
-	WidthReadP75       = "width_read_p75"
-	WidthReadP90       = "width_read_p90"
-	WidthHarvestP10    = "width_harvest_p10"
-	WidthHarvestP25    = "width_harvest_p25"
-	WidthHarvestMedian = "width_harvest_median"
-	WidthHarvestP75    = "width_harvest_p75"
-	WidthHarvestP90    = "width_harvest_p90"
+	WidthReadP10          = "width_read_p10"
+	WidthReadP25          = "width_read_p25"
+	WidthReadMedian       = "width_read_median"
+	WidthReadP75          = "width_read_p75"
+	WidthReadP90          = "width_read_p90"
+	WidthIncidentalP10    = "width_incidental_p10"
+	WidthIncidentalP25    = "width_incidental_p25"
+	WidthIncidentalMedian = "width_incidental_median"
+	WidthIncidentalP75    = "width_incidental_p75"
+	WidthIncidentalP90    = "width_incidental_p90"
 
 	// ParkingSpacesTagged is the part of a parking total's ParkingSpaces
 	// that mappers counted (a capacity tag), the rest being estimated from
@@ -146,20 +146,20 @@ func init() {
 			"Carriageways with their own measured width"},
 		{WidthSampleCount, UnitCount, City,
 			"Those of them drawn as a sample of the city: the reading stands for street beyond itself"},
-		{WidthHarvestCount, UnitCount, City,
+		{WidthIncidentalCount, UnitCount, City,
 			"Those of them beside a sample: not sampled, of a highway value and direction that has sampled streets, so no part of its class mean"},
 		{WidthReadP10, UnitMeters, City,
-			"10th percentile of the measured widths class means are taken from (every reading but the harvested ones), each weighted by the street it stands for, its own length when it stands for no more: the width a tenth of that weight is at or under"},
+			"10th percentile of the measured widths class means are taken from (every reading but the incidental ones), each weighted by the street it stands for, its own length when it stands for no more: the width a tenth of that weight is at or under"},
 		{WidthReadP25, UnitMeters, City, "25th percentile of the same widths"},
 		{WidthReadMedian, UnitMeters, City, "Median of the same widths"},
 		{WidthReadP75, UnitMeters, City, "75th percentile of the same widths"},
 		{WidthReadP90, UnitMeters, City, "90th percentile of the same widths"},
-		{WidthHarvestP10, UnitMeters, City,
-			"10th percentile, by length, of the harvested measured widths: streets a sample's imagery happened to show"},
-		{WidthHarvestP25, UnitMeters, City, "25th percentile of the same widths"},
-		{WidthHarvestMedian, UnitMeters, City, "Median of the same widths"},
-		{WidthHarvestP75, UnitMeters, City, "75th percentile of the same widths"},
-		{WidthHarvestP90, UnitMeters, City, "90th percentile of the same widths"},
+		{WidthIncidentalP10, UnitMeters, City,
+			"10th percentile, by length, of the incidental measured widths: streets a sample's imagery happened to show"},
+		{WidthIncidentalP25, UnitMeters, City, "25th percentile of the same widths"},
+		{WidthIncidentalMedian, UnitMeters, City, "Median of the same widths"},
+		{WidthIncidentalP75, UnitMeters, City, "75th percentile of the same widths"},
+		{WidthIncidentalP90, UnitMeters, City, "90th percentile of the same widths"},
 		{SidewalkLength, UnitMeters, City,
 			"Centerline length of the sidewalks inside the city boundary; sidewalks subjects only"},
 		{TurnoutS, UnitSeconds, City,

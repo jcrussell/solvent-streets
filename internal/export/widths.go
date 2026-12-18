@@ -57,20 +57,20 @@ type WidthClassJSON struct {
 	PriorM     float64 `json:"prior_m"`
 	TagsM      float64 `json:"tags_m"`
 	// ReadCount is the carriageways with their own measured width;
-	// SampleCount those of them drawn as a sample of the city; HarvestCount
+	// SampleCount those of them drawn as a sample of the city; IncidentalCount
 	// those beside a sample, streets its imagery happened to show, which
 	// take no part in a class mean. Each is omitted at 0.
-	ReadCount    int `json:"read_count,omitempty"`
-	SampleCount  int `json:"sample_count,omitempty"`
-	HarvestCount int `json:"harvest_count,omitempty"`
+	ReadCount       int `json:"read_count,omitempty"`
+	SampleCount     int `json:"sample_count,omitempty"`
+	IncidentalCount int `json:"incidental_count,omitempty"`
 	// ReadQuantilesM is the 10th, 25th, 50th, 75th and 90th percentile of
 	// the measured widths class means are taken from: the ReadCount -
-	// HarvestCount readings that are not harvested. Omitted when there are
+	// IncidentalCount readings that are not incidental. Omitted when there are
 	// none.
 	ReadQuantilesM []float64 `json:"read_quantiles_m,omitempty"`
-	// HarvestQuantilesM is the same of the HarvestCount harvested widths.
+	// IncidentalQuantilesM is the same of the IncidentalCount incidental widths.
 	// Omitted when there are none.
-	HarvestQuantilesM []float64 `json:"harvest_quantiles_m,omitempty"`
+	IncidentalQuantilesM []float64 `json:"incidental_quantiles_m,omitempty"`
 }
 
 // WidthReadingsJSON describes a city's stored width readings.
@@ -88,13 +88,13 @@ func widthClassJSON(w results.RoadWidth) WidthClassJSON {
 		Class: w.Class, LengthM: geo.RoundTo(w.Length, 1), MeanWidthM: geo.RoundTo(w.MeanWidth, 2), TagWidthM: geo.RoundTo(w.MeanTagWidth, 2),
 		ReadM: geo.RoundTo(w.Read, 1), NameM: geo.RoundTo(w.Name, 1), NearM: geo.RoundTo(w.Near, 1),
 		ClassMeanM: geo.RoundTo(w.ClassMean, 1), PriorM: geo.RoundTo(w.Prior, 1), TagsM: geo.RoundTo(w.Tags(), 1),
-		ReadCount: w.ReadCount, SampleCount: w.SampleCount, HarvestCount: w.HarvestCount,
+		ReadCount: w.ReadCount, SampleCount: w.SampleCount, IncidentalCount: w.IncidentalCount,
 	}
 	if w.MainCount() > 0 {
 		out.ReadQuantilesM = roundedQuantiles(w.ReadQuantiles)
 	}
-	if w.HarvestCount > 0 {
-		out.HarvestQuantilesM = roundedQuantiles(w.HarvestQuantiles)
+	if w.IncidentalCount > 0 {
+		out.IncidentalQuantilesM = roundedQuantiles(w.IncidentalQuantiles)
 	}
 	return out
 }

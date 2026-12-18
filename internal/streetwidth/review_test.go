@@ -12,7 +12,7 @@ func TestWriteReviewPage(t *testing.T) {
 	streets := []ReviewStreet{
 		{Slug: "a-ca", ID: "osm:way:1", Class: "residential", Name: "Oak <Street>", Basis: "sample", Width: "31.20", TrueColor: true,
 			Points: []ReviewPoint{{Crop: "c1", Infrared: "cir/a-ca__c1.jpg", TrueColor: "rgb/a-ca__c1.jpg", Label: "31.2 m, confidence 5.0"}}},
-		{Slug: "a-ca", ID: "osm:way:2", Class: "tertiary", Basis: "harvest",
+		{Slug: "a-ca", ID: "osm:way:2", Class: "tertiary", Basis: "incidental",
 			Points: []ReviewPoint{{Crop: "c2", Infrared: "cir/a-ca__c2.jpg", Label: "9.0 m, confidence 1.0, dropped", Dropped: true}}},
 	}
 	var b strings.Builder

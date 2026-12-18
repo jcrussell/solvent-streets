@@ -30,9 +30,9 @@ const (
 	// fetchFill is the least share of an export rectangle's tiles that must
 	// be wanted.
 	fetchFill = 0.1
-	// harvestMinKept is the points a street outside the sample must have
+	// incidentalMinKept is the points a street outside the sample must have
 	// read with confidence to be written.
-	harvestMinKept = 2
+	incidentalMinKept = 2
 	// samplePoints is the points a street of the sample's own draw carries.
 	// Only the draw's streets and population are used: the streets are read
 	// all along, from the draw of every street.
@@ -223,7 +223,7 @@ func (r *Run) measureCity(ctx context.Context, city City) (row CityRow, service 
 
 	// The sample is drawn first, its population saying how many candidate
 	// streets the city has, then every street all along it.
-	points, harvest, population, err := r.draw(ctx, city, work, &row)
+	points, incidental, population, err := r.draw(ctx, city, work, &row)
 	if err != nil {
 		return failed(StatusFailedDraw, err), serviceUnasked
 	}
@@ -253,13 +253,13 @@ func (r *Run) measureCity(ctx context.Context, city City) (row CityRow, service 
 	if err := r.fetch(ctx, points); err != nil {
 		return failed(StatusFailedFetch, err), serviceFailed
 	}
-	if err := r.read(ctx, work, points, harvest, population, &row); err != nil {
+	if err := r.read(ctx, work, points, incidental, population, &row); err != nil {
 		return failed(StatusFailedRead, err), serviceAnswered
 	}
 	row.Status, row.Observed = StatusDone, row.FlownTo
 	row.Source = fmt.Sprintf("pvmt %s reader %s on %s; USDA NAIP color infrared, %s m, flown %s to %s",
 		r.Revision, r.Model.SHA, designOf(row.Mode), row.ResolutionM, row.FlownFrom, row.FlownTo)
-	r.say("%s: DONE; %s, read %d of %d streets and %d more", city.Slug, row.Mode, row.StreetsRead, row.Streets, row.Harvested)
+	r.say("%s: DONE; %s, read %d of %d streets and %d more", city.Slug, row.Mode, row.StreetsRead, row.Streets, row.Incidental)
 	return row, serviceAnswered
 }
 
@@ -284,26 +284,27 @@ func (r *Run) fetch(ctx context.Context, points []Sample) error {
 	return err
 }
 
-// read makes the crops of points and of harvest from the cache alone, reads
-// them, and writes the city's width file to pendingWidths, filling in row's
-// counts. Most of a harvest's points have no tiles and are left out; a
-// harvest that cannot be read costs the city nothing but itself.
-func (r *Run) read(ctx context.Context, work string, points, harvest []Sample, population []Candidate, row *CityRow) error {
+// read makes the crops of points and of beside, the streets beside the
+// sample, from the cache alone, reads them, and writes the city's width file
+// to pendingWidths, filling in row's counts. Most of beside's points have no
+// tiles and are left out; incidental streets that cannot be read cost the
+// city nothing but themselves.
+func (r *Run) read(ctx context.Context, work string, points, beside []Sample, population []Candidate, row *CityRow) error {
 	widths, _, err := r.widthsOf(ctx, work, "", points)
 	if err != nil {
 		return err
 	}
 	GateWide(widths, SampleTags(points))
-	var harvested Harvest
-	if len(harvest) > 0 {
-		hw, n, err := r.widthsOf(ctx, work, "h", harvest)
+	var incidental Incidental
+	if len(beside) > 0 {
+		hw, n, err := r.widthsOf(ctx, work, "h", beside)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err == nil {
-			harvested = Harvest{Samples: harvest, Widths: hw, MinKept: harvestMinKept}
-			GateWide(hw, SampleTags(harvest))
-			row.HarvestPoints = n
+			incidental = Incidental{Samples: beside, Widths: hw, MinKept: incidentalMinKept}
+			GateWide(hw, SampleTags(beside))
+			row.IncidentalPoints = n
 		}
 	}
 	return fsutil.WriteFileFunc(pendingWidths(work), resultPerm, func(w io.Writer) error {
@@ -313,7 +314,7 @@ func (r *Run) read(ctx context.Context, work string, points, harvest []Sample, p
 			return err
 		}
 		var err error
-		row.Streets, row.StreetsRead, row.Harvested, err = WriteSampleWidths(w, points, population, widths, harvested)
+		row.Streets, row.StreetsRead, row.Incidental, err = WriteSampleWidths(w, points, population, widths, incidental)
 		return err
 	})
 }
@@ -374,7 +375,7 @@ func (r *Run) drawEvery(ctx context.Context, city City, work string) ([]Sample, 
 // full) and the population the widths are written against, with row's mode
 // and counts filled in. The files are written and read back as the steps
 // after them take them, so what is read is what the files hold.
-func (r *Run) draw(ctx context.Context, city City, work string, row *CityRow) (points, harvest []Sample, population []Candidate, err error) {
+func (r *Run) draw(ctx context.Context, city City, work string, row *CityRow) (points, incidental []Sample, population []Candidate, err error) {
 	samplePath, everyPath := filepath.Join(work, "samples.csv"), filepath.Join(work, "all.csv")
 	draws := []struct {
 		path string
@@ -424,19 +425,19 @@ func (r *Run) draw(ctx context.Context, city City, work string, row *CityRow) (p
 	// The points of every street, split into the sample's streets and the
 	// rest. The split is kept; the draw of every street, tens of megabytes
 	// drawn again in seconds, is not.
-	points, harvest = splitBySample(all, sampled)
+	points, incidental = splitBySample(all, sampled)
 	alongPath := filepath.Join(work, "along.csv")
 	if err := fsutil.WriteFileFunc(alongPath, resultPerm, func(w io.Writer) error { return WriteSamples(w, points) }); err != nil {
 		return nil, nil, nil, err
 	}
 	_ = os.Remove(everyPath) // best effort: a stale draw is overwritten by the next
 	row.Mode, row.Points = ModeSample, len(points)
-	return points, harvest, samplePopulation, nil
+	return points, incidental, samplePopulation, nil
 }
 
 // splitBySample splits the points of every street into those of the
 // sample's streets and the rest.
-func splitBySample(all, sampled []Sample) (points, harvest []Sample) {
+func splitBySample(all, sampled []Sample) (points, incidental []Sample) {
 	inSample := map[string]bool{}
 	for _, s := range sampled {
 		inSample[s.ID] = true
@@ -445,10 +446,10 @@ func splitBySample(all, sampled []Sample) (points, harvest []Sample) {
 		if inSample[s.ID] {
 			points = append(points, s)
 		} else {
-			harvest = append(harvest, s)
+			incidental = append(incidental, s)
 		}
 	}
-	return points, harvest
+	return points, incidental
 }
 
 // bounds is the box around samples: west, south, east, north.

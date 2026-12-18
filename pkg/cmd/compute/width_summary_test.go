@@ -183,7 +183,7 @@ func TestCompute_WidthSummary_Measured(t *testing.T) {
 func TestCompute_WidthSummary_ReadingStats(t *testing.T) {
 	rt := resource.TypeRoads.With(resource.ScopeCity)
 	for class, w := range widthSummary(t, rt, nil) {
-		if w.ReadCount != 0 || w.SampleCount != 0 || w.HarvestCount != 0 || w.ReadQuantiles != (results.Quantiles{}) {
+		if w.ReadCount != 0 || w.SampleCount != 0 || w.IncidentalCount != 0 || w.ReadQuantiles != (results.Quantiles{}) {
 			t.Errorf("no readings, %q: %+v, want reading statistics of none", class, w)
 		}
 	}
@@ -194,14 +194,14 @@ func TestCompute_WidthSummary_ReadingStats(t *testing.T) {
 	got := widthSummary(t, rt, map[string]float64{"w1": 11, "w5": 9})
 	for _, class := range []string{"", "residential"} {
 		w := got[class]
-		if w.ReadCount != 2 || w.SampleCount != 0 || w.HarvestCount != 0 || w.MainCount() != 2 {
-			t.Errorf("%q: %d read, %d sampled, %d beside a sample; want 2, 0 and 0", class, w.ReadCount, w.SampleCount, w.HarvestCount)
+		if w.ReadCount != 2 || w.SampleCount != 0 || w.IncidentalCount != 0 || w.MainCount() != 2 {
+			t.Errorf("%q: %d read, %d sampled, %d beside a sample; want 2, 0 and 0", class, w.ReadCount, w.SampleCount, w.IncidentalCount)
 		}
 		if want := (results.Quantiles{9, 9, 9, 9, 11}); !quantilesNear(w.ReadQuantiles, want) {
 			t.Errorf("%q: quantiles %v, want %v", class, w.ReadQuantiles, want)
 		}
-		if w.HarvestQuantiles != (results.Quantiles{}) {
-			t.Errorf("%q: harvest quantiles %v in a city with no sample", class, w.HarvestQuantiles)
+		if w.IncidentalQuantiles != (results.Quantiles{}) {
+			t.Errorf("%q: incidental quantiles %v in a city with no sample", class, w.IncidentalQuantiles)
 		}
 	}
 	if w := got["tertiary"]; w.ReadCount != 0 {
@@ -209,12 +209,12 @@ func TestCompute_WidthSummary_ReadingStats(t *testing.T) {
 	}
 }
 
-// TestCompute_WidthSummary_SampleAndHarvest: where some streets of a class
+// TestCompute_WidthSummary_SampleAndIncidental: where some streets of a class
 // were drawn as a sample, the summary describes the class's other readings
 // apart, as its mean is taken from the sample alone. A class with no sampled
 // street has no such readings, in its own entry or in the total: every one
 // of its readings counts toward its mean.
-func TestCompute_WidthSummary_SampleAndHarvest(t *testing.T) {
+func TestCompute_WidthSummary_SampleAndIncidental(t *testing.T) {
 	rt := resource.TypeRoads.With(resource.ScopeCity)
 	got := readingSummary(t, rt, map[string]resource.WidthReading{
 		"w1": {WidthM: 11, RepresentsM: 500},
@@ -223,33 +223,33 @@ func TestCompute_WidthSummary_SampleAndHarvest(t *testing.T) {
 		"w3": {WidthM: 12}, // tertiary: no tertiary street is sampled
 	})
 	res := got["residential"]
-	if res.ReadCount != 3 || res.SampleCount != 2 || res.HarvestCount != 1 || res.MainCount() != 2 {
-		t.Errorf("residential: %d read, %d sampled, %d beside the sample; want 3, 2 and 1", res.ReadCount, res.SampleCount, res.HarvestCount)
+	if res.ReadCount != 3 || res.SampleCount != 2 || res.IncidentalCount != 1 || res.MainCount() != 2 {
+		t.Errorf("residential: %d read, %d sampled, %d beside the sample; want 3, 2 and 1", res.ReadCount, res.SampleCount, res.IncidentalCount)
 	}
 	// Two sampled streets standing for the same length: half the weight is
 	// at 9 m, so 9 m is the width up to the median.
 	if want := (results.Quantiles{9, 9, 9, 11, 11}); !quantilesNear(res.ReadQuantiles, want) {
 		t.Errorf("residential sample quantiles %v, want %v", res.ReadQuantiles, want)
 	}
-	if want := (results.Quantiles{13, 13, 13, 13, 13}); !quantilesNear(res.HarvestQuantiles, want) {
-		t.Errorf("residential harvest quantiles %v, want %v", res.HarvestQuantiles, want)
+	if want := (results.Quantiles{13, 13, 13, 13, 13}); !quantilesNear(res.IncidentalQuantiles, want) {
+		t.Errorf("residential incidental quantiles %v, want %v", res.IncidentalQuantiles, want)
 	}
 	ter := got["tertiary"]
-	if ter.ReadCount != 1 || ter.SampleCount != 0 || ter.HarvestCount != 0 ||
+	if ter.ReadCount != 1 || ter.SampleCount != 0 || ter.IncidentalCount != 0 ||
 		!quantilesNear(ter.ReadQuantiles, results.Quantiles{12, 12, 12, 12, 12}) {
 		t.Errorf("tertiary: %+v, want its one reading described as its own", ter)
 	}
 	// The total holds the two sampled streets and the tertiary reading
 	// together, and only the residential street beside its sample apart.
 	tot := got[""]
-	if tot.ReadCount != 4 || tot.SampleCount != 2 || tot.HarvestCount != 1 || tot.MainCount() != 3 {
-		t.Errorf("total: %d read, %d sampled, %d beside a sample; want 4, 2 and 1", tot.ReadCount, tot.SampleCount, tot.HarvestCount)
+	if tot.ReadCount != 4 || tot.SampleCount != 2 || tot.IncidentalCount != 1 || tot.MainCount() != 3 {
+		t.Errorf("total: %d read, %d sampled, %d beside a sample; want 4, 2 and 1", tot.ReadCount, tot.SampleCount, tot.IncidentalCount)
 	}
 	if q := tot.ReadQuantiles; !near(q[0], 9) || !near(q[4], 12) {
 		t.Errorf("total quantiles %v, want from the sample's 9 m to the tertiary street's 12 m", q)
 	}
-	if want := (results.Quantiles{13, 13, 13, 13, 13}); !quantilesNear(tot.HarvestQuantiles, want) {
-		t.Errorf("total harvest quantiles %v, want %v", tot.HarvestQuantiles, want)
+	if want := (results.Quantiles{13, 13, 13, 13, 13}); !quantilesNear(tot.IncidentalQuantiles, want) {
+		t.Errorf("total incidental quantiles %v, want %v", tot.IncidentalQuantiles, want)
 	}
 }
 

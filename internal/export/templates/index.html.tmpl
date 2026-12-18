@@ -562,15 +562,15 @@
         .width-dist { max-width: 900px; margin-bottom: 8px; }
         .width-dist .dist-row, .width-dist .dist-axis { display: grid; grid-template-columns: 170px 1fr 84px; gap: 12px; align-items: center; }
         .width-dist .dist-row { padding: 5px 0; }
-        .width-dist .dist-row.harvest { padding-top: 0; }
+        .width-dist .dist-row.incidental { padding-top: 0; }
         .width-dist .dist-row.dist-head { padding: 0; }
         .width-dist .dist-row.dist-head .dist-value { font-size: 12px; color: var(--text-muted); }
         .width-dist .dist-label { font-size: 13px; color: var(--text); }
         .width-dist .dist-label small { display: block; font-size: 12px; color: var(--text-muted); }
-        .width-dist .dist-row.harvest .dist-label { font-size: 12px; color: var(--text-muted); }
+        .width-dist .dist-row.incidental .dist-label { font-size: 12px; color: var(--text-muted); }
         .width-dist .dist-value { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
         .width-dist .dist-track { position: relative; height: 22px; }
-        .width-dist .dist-row.harvest .dist-track { height: 12px; }
+        .width-dist .dist-row.incidental .dist-track { height: 12px; }
         .width-dist .dist-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border-strong); }
         /* A strip with no figure beside it. */
         .width-dist.no-value .dist-row, .width-dist.no-value .dist-axis { grid-template-columns: 170px 1fr; }
@@ -578,9 +578,9 @@
         .width-dist .dist-line { height: 2px; margin-top: -1px; background: var(--series); }
         .width-dist .dist-box { height: 12px; margin-top: -6px; border-radius: 3px; background: var(--series); min-width: 4px; }
         .width-dist .dist-median { width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--panel); }
-        .width-dist .dist-row.harvest .dist-line, .width-dist .dist-row.harvest .dist-box { opacity: 0.45; }
-        .width-dist .dist-row.harvest .dist-box { height: 8px; margin-top: -4px; }
-        .width-dist .dist-row.harvest .dist-median { height: 8px; margin-top: -4px; }
+        .width-dist .dist-row.incidental .dist-line, .width-dist .dist-row.incidental .dist-box { opacity: 0.45; }
+        .width-dist .dist-row.incidental .dist-box { height: 8px; margin-top: -4px; }
+        .width-dist .dist-row.incidental .dist-median { height: 8px; margin-top: -4px; }
         /* Hollow, so the midpoint under it still shows. */
         .width-dist .dist-used { width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); border: 2px solid var(--text-strong); box-shadow: 0 0 0 1px var(--bg); box-sizing: border-box; }
         .width-dist .dist-tags { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--text-muted); background: var(--bg); box-sizing: border-box; box-shadow: 0 0 0 1px var(--bg); }

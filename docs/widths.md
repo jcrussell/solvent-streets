@@ -313,7 +313,7 @@ classes with probability proportional to length.
 
 **Streets beside the sample.** The imagery fetched for a sample shows other
 streets too, and those with at least two points read are stored as well (basis
-`harvest`). They give their own street its width and feed the namesake and
+`incidental`). They give their own street its width and feed the namesake and
 neighbor fills, which in a simulation over the cities read in full cut the
 error of unread streets' widths from 1.64 m to 1.24 m or less on average. They
 are no sample of the city: in a pilot of ten cities they read tertiary streets

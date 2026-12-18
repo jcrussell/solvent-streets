@@ -36,9 +36,12 @@ const (
 	// BasisSample is a street of the streets to read: the sample's, or
 	// every street's of a city read in full, whose file has no basis column.
 	BasisSample = "sample"
-	// BasisHarvest is a street outside a sample read from the imagery
-	// fetched for it (see Harvest).
-	BasisHarvest = "harvest"
+	// BasisIncidental is a street outside a sample read from the imagery
+	// fetched for it (see Incidental).
+	BasisIncidental = "incidental"
+	// basisIncidentalOld is BasisIncidental as runs before v0.6.0 was
+	// tagged wrote it; a width file read with it says BasisIncidental.
+	basisIncidentalOld = "harvest"
 )
 
 // ErrNotWidthFile is a file without the columns every width file has: id,
@@ -50,7 +53,7 @@ type WidthStreet struct {
 	ID, Class, Name, Oneway string
 	// Width is in meters; empty where the reader abstained.
 	Width string
-	// Basis is BasisSample or BasisHarvest.
+	// Basis is BasisSample or BasisIncidental.
 	Basis string
 }
 
@@ -98,8 +101,11 @@ func readWidthFile(r io.Reader) (*WidthFile, error) {
 	for i, rec := range f.records {
 		f.Streets[i] = WidthStreet{ID: rec[id], Class: rec[class], Name: field(rec, name), Oneway: field(rec, oneway),
 			Width: rec[width], Basis: field(rec, basis)}
-		if basis < 0 {
+		switch {
+		case basis < 0:
 			f.Streets[i].Basis = BasisSample
+		case f.Streets[i].Basis == basisIncidentalOld:
+			f.Streets[i].Basis = BasisIncidental
 		}
 	}
 	return f, nil
@@ -139,8 +145,8 @@ func (f *WidthFile) Blank(blank func(id string) bool) (*WidthFile, int) {
 }
 
 // Counts are the file's streets to read, those of them with a width, the
-// harvested streets, and the streets written more than once.
-func (f *WidthFile) Counts() (streets, read, harvested, twice int) {
+// incidental streets, and the streets written more than once.
+func (f *WidthFile) Counts() (streets, read, incidental, twice int) {
 	seen := map[string]bool{}
 	for _, s := range f.Streets {
 		if seen[s.ID] {
@@ -149,7 +155,7 @@ func (f *WidthFile) Counts() (streets, read, harvested, twice int) {
 		seen[s.ID] = true
 		switch {
 		case s.Basis != BasisSample:
-			harvested++
+			incidental++
 		case s.Width != "":
 			streets++
 			read++
@@ -157,20 +163,20 @@ func (f *WidthFile) Counts() (streets, read, harvested, twice int) {
 			streets++
 		}
 	}
-	return streets, read, harvested, twice
+	return streets, read, incidental, twice
 }
 
 // Faults are the ways the file differs from its city's row of the status
 // table; none for the file the row describes.
 func (f *WidthFile) Faults(row CityRow) []string {
 	var out []string
-	streets, read, harvested, twice := f.Counts()
+	streets, read, incidental, twice := f.Counts()
 	if twice > 0 {
 		out = append(out, fmt.Sprintf("%s: %d streets written twice", row.Slug, twice))
 	}
-	if streets != row.Streets || read != row.StreetsRead || harvested != row.Harvested {
-		out = append(out, fmt.Sprintf("%s: its file has %d streets, %d read and %d harvested; its row says %d, %d and %d",
-			row.Slug, streets, read, harvested, row.Streets, row.StreetsRead, row.Harvested))
+	if streets != row.Streets || read != row.StreetsRead || incidental != row.Incidental {
+		out = append(out, fmt.Sprintf("%s: its file has %d streets, %d read and %d incidental; its row says %d, %d and %d",
+			row.Slug, streets, read, incidental, row.Streets, row.StreetsRead, row.Incidental))
 	}
 	return out
 }

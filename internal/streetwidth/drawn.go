@@ -24,7 +24,7 @@ type Drawn struct {
 	// Roads names the stored roads the draw read (RoadsDigest).
 	Roads string `json:"roads"`
 	// Draw names the points of the draw of every street (DrawDigest), the
-	// harvest's included, under the crop names the readings are kept by.
+	// incidental's included, under the crop names the readings are kept by.
 	// Empty in the stored run 2026-12-05, which did not record it (see
 	// sameDraw).
 	Draw string `json:"draw,omitempty"`

@@ -143,12 +143,12 @@ func TestImport_PassesOverACityThatIsNotDone(t *testing.T) {
 const sampleWidths = "id,class,name,oneway,width,represents,basis\n" +
 	"w1,residential,A Street,,9.50,100.0,sample\n" +
 	"w2,residential,B Street,,,,sample\n" +
-	"w3,residential,C Street,,31.00,,harvest\n"
+	"w3,residential,C Street,,31.00,,incidental\n"
 
 // Status reports a sound run and lists the widths outside 3.5 to 25 m.
 func TestStatus_ReportsAndListsExtremes(t *testing.T) {
 	fx := newFixture(t)
-	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Harvested: 1}, sampleWidths)
+	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Incidental: 1}, sampleWidths)
 	extremes := filepath.Join(t.TempDir(), "extremes.csv")
 	if err := fx.run("status", "--extremes", extremes); err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestStatus_ReportsAndListsExtremes(t *testing.T) {
 		}
 	}
 	got, err := os.ReadFile(extremes)
-	if err != nil || string(got) != "slug,id,class,name,oneway,width,basis,decision,note\ntest-city,w3,residential,C Street,,31.00,harvest,,\n" {
+	if err != nil || string(got) != "slug,id,class,name,oneway,width,basis,decision,note\ntest-city,w3,residential,C Street,,31.00,incidental,,\n" {
 		t.Errorf("extremes = %q, %v", got, err)
 	}
 }
@@ -168,9 +168,9 @@ func TestStatus_ReportsAndListsExtremes(t *testing.T) {
 // Status fails when a width file and its row disagree.
 func TestStatus_FailsOnAFileThatDiffersFromItsRow(t *testing.T) {
 	fx := newFixture(t)
-	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 2, Harvested: 1}, sampleWidths)
+	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 2, Incidental: 1}, sampleWidths)
 	err := fx.run("status")
-	if err == nil || !strings.Contains(err.Error(), "its file has 2 streets, 1 read and 1 harvested") {
+	if err == nil || !strings.Contains(err.Error(), "its file has 2 streets, 1 read and 1 incidental") {
 		t.Errorf("err = %v, want the difference named", err)
 	}
 }
@@ -238,7 +238,7 @@ func TestFit_RefusesASetWithoutLabels(t *testing.T) {
 // file stays as it was measured.
 func TestImport_HoldsUnreviewedExtremesAndLeavesOutBlanks(t *testing.T) {
 	fx := newFixture(t)
-	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Harvested: 1}, sampleWidths)
+	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Incidental: 1}, sampleWidths)
 	err := fx.run("import")
 	if err == nil || !strings.Contains(err.Error(), "held: 1 of its widths are outside 3.5 to 25 m and not reviewed") {
 		t.Fatalf("err = %v, want the city held for its unreviewed width", err)
@@ -271,7 +271,7 @@ func TestImport_HoldsUnreviewedExtremesAndLeavesOutBlanks(t *testing.T) {
 // The list status writes comes back with its decision column filled in.
 func TestReview_RecordsTheDecisionsOfAList(t *testing.T) {
 	fx := newFixture(t)
-	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Harvested: 1}, sampleWidths)
+	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Incidental: 1}, sampleWidths)
 	list := filepath.Join(t.TempDir(), "extremes.csv")
 	if err := fx.run("status", "--extremes", list); err != nil {
 		t.Fatal(err)
@@ -281,7 +281,7 @@ func TestReview_RecordsTheDecisionsOfAList(t *testing.T) {
 		t.Errorf("err = %v, want it to say the list holds no decision", err)
 	}
 	b, _ := os.ReadFile(list)
-	if err := os.WriteFile(list, []byte(strings.Replace(string(b), "harvest,,", "harvest,keep,a boulevard", 1)), 0o600); err != nil {
+	if err := os.WriteFile(list, []byte(strings.Replace(string(b), "incidental,,", "incidental,keep,a boulevard", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := fx.run("review", "--record", list); err != nil {
@@ -297,14 +297,14 @@ func TestReview_RecordsTheDecisionsOfAList(t *testing.T) {
 	if err := fx.run("status", "--extremes", list); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(list); !strings.Contains(string(b), "harvest,keep,a boulevard") {
+	if b, _ := os.ReadFile(list); !strings.Contains(string(b), "incidental,keep,a boulevard") {
 		t.Errorf("the list lost the decision:\n%s", b)
 	}
 }
 
 func TestReview_RefusesADecisionItCannotRecord(t *testing.T) {
 	fx := newFixture(t)
-	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Harvested: 1}, sampleWidths)
+	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Incidental: 1}, sampleWidths)
 	if err := fx.run("review", "--keep", "test-city=nosuch"); err == nil || !strings.Contains(err.Error(), "not a street of test-city's width file") {
 		t.Errorf("a street the run has no width of: err = %v", err)
 	}
@@ -406,7 +406,7 @@ func TestImport_JSON(t *testing.T) {
 // With --json a review's recording is one document of what it recorded.
 func TestReview_RecordJSON(t *testing.T) {
 	fx := newFixture(t)
-	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Harvested: 1}, sampleWidths)
+	fx.done(t, streetwidth.CityRow{Mode: streetwidth.ModeSample, Streets: 2, StreetsRead: 1, Incidental: 1}, sampleWidths)
 	if err := fx.run("review", "--keep", "test-city=w3", "--blank", "test-city=w1", "--json"); err != nil {
 		t.Fatal(err)
 	}
@@ -439,8 +439,8 @@ func TestStatusCityOf_JSON(t *testing.T) {
 		CandidateWays: 900, Streets: 120, StreetsRead: 0, Points: 400, CoveredPct: 97, FlownFrom: "2022-06-01", FlownTo: "2022-06-03",
 		ResolutionM: "0.30+0.60", Revision: "abc", ModelSHA: "def"})
 	want := map[string]any{"slug": "a", "name": "A", "status": "done", "mode": jsonEnum(streetwidth.ModeSample), "candidate_way_count": 900.0,
-		"covered_share": 0.97, "street_count": 120.0, "street_read_count": 0.0, "harvested_count": 0.0, "point_count": 400.0,
-		"harvest_point_count": 0.0, "flown_from_date": "2022-06-01", "flown_to_date": "2022-06-03",
+		"covered_share": 0.97, "street_count": 120.0, "street_read_count": 0.0, "incidental_count": 0.0, "point_count": 400.0,
+		"incidental_point_count": 0.0, "flown_from_date": "2022-06-01", "flown_to_date": "2022-06-03",
 		"resolutions_m": []any{0.3, 0.6}, "revision": "abc", "model_sha": "def"}
 	if !reflect.DeepEqual(done, want) {
 		t.Errorf("done city = %v, want %v", done, want)
@@ -448,8 +448,8 @@ func TestStatusCityOf_JSON(t *testing.T) {
 	full := asJSON(streetwidth.CityRow{Slug: "f", Name: "F", Status: streetwidth.StatusDone, Mode: streetwidth.ModeFull,
 		CandidateWays: 90, Streets: 90, StreetsRead: 80, Points: 900, CoveredPct: 100, FlownFrom: "2022-06-01", FlownTo: "2022-06-01",
 		ResolutionM: "0.60", Revision: "abc", ModelSHA: "def"})
-	if _, ok := full["harvested_count"]; ok {
-		t.Errorf("a city read in full = %v, want no harvest counts: it harvests nothing", full)
+	if _, ok := full["incidental_count"]; ok {
+		t.Errorf("a city read in full = %v, want no incidental counts: it reads no incidental streets", full)
 	}
 	none := asJSON(streetwidth.CityRow{Slug: "b", Name: "B", Status: streetwidth.StatusNoImagery, Mode: streetwidth.ModeSample,
 		CandidateWays: 50, Points: 120, FlownFrom: "-", FlownTo: "-", ResolutionM: "-"})

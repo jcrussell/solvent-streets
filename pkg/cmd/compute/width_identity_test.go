@@ -104,7 +104,7 @@ func linesDigest(lines []string) string {
 // (CONTRIBUTING.md, "Changes that affect stored results").
 const (
 	widthFixtureRows   = 326
-	widthFixtureDigest = "924fb24436222390f78e8327b58dfa251eb36c89d8893bba96a4112e1475849a"
+	widthFixtureDigest = "c4d14ea40191a5395d6650b77a76642c241773645693500728e58ed327e3d421"
 )
 
 // TestCompute_NoStoredWidthsStoresTheSameRows pins every row the pavement
