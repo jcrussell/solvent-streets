@@ -39,7 +39,7 @@ func TestList(t *testing.T) {
 	if err := fx.run("list"); err != nil {
 		t.Fatal(err)
 	}
-	if out := fx.Stdout.String(); !strings.Contains(out, "test-city  roads width  3 values, 2 on stored features, 1 with represents  observed 2023-04-01 to 2024-05-15") {
+	if out := fx.Stdout.String(); !strings.Contains(out, "test-city  roads width  3 values, 2 on stored features, 1 of a sample  observed 2023-04-01 to 2024-05-15") {
 		t.Errorf("list: %q", out)
 	}
 	if err := fx.run("list", "--json", strings.Join(listFields.Names(), ",")); err != nil {
@@ -50,7 +50,7 @@ func TestList(t *testing.T) {
 		t.Fatalf("--json: %v, %s", err, fx.Stdout)
 	}
 	want := map[string]any{"city": "test-city", "resource_type": "roads", "attribute": "width", "value_count": 3.0,
-		"matched_count": 2.0, "represents_count": 1.0, "observed_from_date": "2023-04-01", "observed_to_date": "2024-05-15"}
+		"matched_count": 2.0, "sample_value_count": 1.0, "observed_from_date": "2023-04-01", "observed_to_date": "2024-05-15"}
 	for k, v := range want {
 		if rows[0][k] != v {
 			t.Errorf("%s = %v, want %v", k, rows[0][k], v)

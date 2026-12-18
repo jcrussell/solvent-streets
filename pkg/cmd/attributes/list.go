@@ -30,9 +30,10 @@ type listRow struct {
 	// feature the city has stored now.
 	ValueCount   int `json:"value_count"`
 	MatchedCount int `json:"matched_count"`
-	// RepresentsCount of the values say how much of the resource they stand
-	// for: a sample's do, a census's do not.
-	RepresentsCount int `json:"represents_count"`
+	// SampleValueCount of the values are a sample's: they say how much of
+	// the resource they stand for (represented_length_m), which a census's
+	// do not.
+	SampleValueCount int `json:"sample_value_count"`
 	// ObservedFromDate and ObservedToDate span the values' observation
 	// dates, as meta.json's widths.readings do; ImportedAt is the newest
 	// import.
@@ -53,7 +54,7 @@ var listFields = cmdutil.Fields[listRow]{
 	cmdutil.Always("attribute", func(r listRow) any { return r.Attribute }),
 	cmdutil.Always("value_count", func(r listRow) any { return r.ValueCount }),
 	cmdutil.Always("matched_count", func(r listRow) any { return r.MatchedCount }),
-	cmdutil.Always("represents_count", func(r listRow) any { return r.RepresentsCount }),
+	cmdutil.Always("sample_value_count", func(r listRow) any { return r.SampleValueCount }),
 	cmdutil.Always("observed_from_date", func(r listRow) any { return r.ObservedFromDate }),
 	cmdutil.Always("observed_to_date", func(r listRow) any { return r.ObservedToDate }),
 	cmdutil.Always("imported_at", func(r listRow) any { return r.ImportedAt }),
@@ -118,8 +119,8 @@ func runList(ctx context.Context, opts *ListOptions) error {
 		if r.ObservedToDate != r.ObservedFromDate {
 			observed += " to " + r.ObservedToDate
 		}
-		fmt.Fprintf(opts.IO.Out, "%s  %s %s  %d values, %d on stored features, %d with represents  observed %s  imported %s\n",
-			r.City, r.ResourceType, r.Attribute, r.ValueCount, r.MatchedCount, r.RepresentsCount, observed, r.ImportedAt)
+		fmt.Fprintf(opts.IO.Out, "%s  %s %s  %d values, %d on stored features, %d of a sample  observed %s  imported %s\n",
+			r.City, r.ResourceType, r.Attribute, r.ValueCount, r.MatchedCount, r.SampleValueCount, observed, r.ImportedAt)
 	}
 	return nil
 }
@@ -155,7 +156,7 @@ func cityRows(ctx context.Context, store db.Store, slug string) ([]listRow, erro
 
 // summarize is the row for one attribute's stored values.
 func summarize(city, resourceType, key string, values []db.FeatureAttribute, stored map[string]struct{}) listRow {
-	row := listRow{City: city, ResourceType: resourceType, Attribute: key, ValueCount: len(values), RepresentsCount: attrimport.RepresentsCount(values)}
+	row := listRow{City: city, ResourceType: resourceType, Attribute: key, ValueCount: len(values), SampleValueCount: attrimport.SampleValueCount(values)}
 	first, last, imported := values[0].ObservedAt, values[0].ObservedAt, values[0].ImportedAt
 	for _, v := range values {
 		if _, ok := stored[v.FeatureID]; ok {

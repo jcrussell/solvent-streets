@@ -67,7 +67,8 @@ feature and attribute key, so a new measurement adds a key to the catalog
 (`internal/featattr`), not a table. Each row carries its provenance: method,
 source, the date observed and an optional confidence. An optional
 `represents` is how much of the resource the observation stands for (meters
-of street for a road), which is the weight of a sampled feature's value.
+of street for a road), which is the weight of a sampled feature's value. The
+import file and `pvmt roads show` call it `represented_length_m`.
 
 - There is no foreign key to `features`. An ingest deletes and re-inserts a
   resource's rows, and a measurement must outlive that. A row whose feature

@@ -60,7 +60,7 @@ func (c testCity) show(t *testing.T, rt resource.Source, args ...string) []map[s
 func TestShow_Fates(t *testing.T) {
 	c := newShowCity(t, units.Metric)
 	rows := c.show(t, &resource.Pavement{}, "w1", "w3", "w4", "platform", "outside", "agency",
-		"--json", "id,jurisdiction,rule,rule_reason,width_m,width_source,width_stands_for_m,status,reason")
+		"--json", "id,jurisdiction,rule,rule_reason,width_m,width_source,represented_length_m,status,reason")
 	byID := map[string]map[string]any{}
 	for _, r := range rows {
 		byID[r["id"].(string)] = r

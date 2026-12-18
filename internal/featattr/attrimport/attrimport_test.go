@@ -47,8 +47,8 @@ func TestParse(t *testing.T) {
 	if second.FeatureID != "w4" || !second.ObservedAt.Equal(observed) || second.Represents != nil {
 		t.Errorf("second row %+v, want w4 observed on the default date", second)
 	}
-	if RepresentsCount(got.Rows) != 1 {
-		t.Errorf("RepresentsCount = %d, want 1", RepresentsCount(got.Rows))
+	if SampleValueCount(got.Rows) != 1 {
+		t.Errorf("SampleValueCount = %d, want 1", SampleValueCount(got.Rows))
 	}
 }
 
@@ -61,7 +61,7 @@ func TestParse_Refusals(t *testing.T) {
 		"out of range":    {"id,width\nw1,900\n", "line 2"},
 		"an id twice":     {"id,width\nw1,9\nw1,10\n", "line 3: id w1 is already on line 2"},
 		"no measurement":  {"id,width\nw1,\n", "no row holds a measurement"},
-		"a bad represent": {"id,width,represents\nw1,9,inf\n", `represents "inf"`},
+		"a bad represent": {"id,width,represents\nw1,9,inf\n", `represented_length_m "inf"`},
 	} {
 		if _, err := Parse(strings.NewReader(tc.csv), widthDef(t), "test", observed); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want an error saying %q", name, err, tc.want)

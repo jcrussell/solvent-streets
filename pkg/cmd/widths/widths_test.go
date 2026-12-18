@@ -140,7 +140,7 @@ func TestImport_PassesOverACityThatIsNotDone(t *testing.T) {
 	}
 }
 
-const sampleWidths = "id,class,name,oneway,width,represents,basis\n" +
+const sampleWidths = "id,class,name,oneway,width,represented_length_m,basis\n" +
 	"w1,residential,A Street,,9.50,100.0,sample\n" +
 	"w2,residential,B Street,,,,sample\n" +
 	"w3,residential,C Street,,31.00,,incidental\n"

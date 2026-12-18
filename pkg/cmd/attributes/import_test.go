@@ -155,7 +155,7 @@ func TestImport_DryRunAndJSON(t *testing.T) {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, fx.Stdout)
 	}
 	want := map[string]any{"city": "test-city", "resource_type": "roads", "attribute": "width", "value_count": 2.0,
-		"matched_count": 1.0, "unmatched_count": 1.0, "represents_count": 0.0, "empty_count": 1.0, "filled_count": 0.0, "imported": false}
+		"matched_count": 1.0, "unmatched_count": 1.0, "sample_value_count": 0.0, "empty_count": 1.0, "filled_count": 0.0, "imported": false}
 	for k, v := range want {
 		if doc[k] != v {
 			t.Errorf("%s = %v, want %v", k, doc[k], v)
@@ -203,11 +203,11 @@ func TestImport_Refusals(t *testing.T) {
 		"not finite":          {csv: "id,width\nw1,NaN\n", want: "line 2: width NaN is outside"},
 		"duplicate id":        {csv: "id,width\nw1,9\nw2,8\nw1,9\n", want: "line 4: id w1 is already on line 2"},
 		"bad confidence":      {csv: "id,width,confidence\nw1,9,1.5\n", want: `line 2: confidence "1.5"`},
-		"represents zero":     {csv: "id,width,represents\nw1,9,0\n", want: `line 2: represents "0" is not a number above 0`},
-		"represents negative": {csv: "id,width,represents\nw1,9,-3\n", want: `line 2: represents "-3"`},
-		"represents a word":   {csv: "id,width,represents\nw1,9,abc\n", want: `line 2: represents "abc"`},
-		"represents NaN":      {csv: "id,width,represents\nw1,9,NaN\n", want: `line 2: represents "NaN"`},
-		"represents infinite": {csv: "id,width,represents\nw1,9,Inf\n", want: `line 2: represents "Inf"`},
+		"represents zero":     {csv: "id,width,represents\nw1,9,0\n", want: `line 2: represented_length_m "0" is not a number above 0`},
+		"represents negative": {csv: "id,width,represents\nw1,9,-3\n", want: `line 2: represented_length_m "-3"`},
+		"represents a word":   {csv: "id,width,represents\nw1,9,abc\n", want: `line 2: represented_length_m "abc"`},
+		"represents NaN":      {csv: "id,width,represents\nw1,9,NaN\n", want: `line 2: represented_length_m "NaN"`},
+		"represents infinite": {csv: "id,width,represents\nw1,9,Inf\n", want: `line 2: represented_length_m "Inf"`},
 		"bad row date":        {csv: "id,width,observed\nw1,9,yesterday\n", want: `line 2: observed "yesterday"`},
 		"nothing measured":    {csv: "id,width,method\nw1,9,name\nw2,,\n", want: "no row holds a measurement"},
 		"another city's file": {csv: "id,width\nx1,9\nx2,8\n", want: "none of the 2 ids"},
@@ -282,8 +282,8 @@ func TestImport_Represents(t *testing.T) {
 			t.Fatalf("import: %v\n%s", err, fx.Stderr)
 		}
 	}
-	run("id,width,represents\nw1,9,412.5\nw2,10,\n")
-	if out := fx.Stdout.String(); !strings.Contains(out, "Stored 2 roads width values for Test City (2 match a stored feature; 1 carry represents)") {
+	run("id,width,represented_length_m\nw1,9,412.5\nw2,10,\n")
+	if out := fx.Stdout.String(); !strings.Contains(out, "Stored 2 roads width values for Test City (2 match a stored feature; 1 are a sample's)") {
 		t.Errorf("report: %q", out)
 	}
 	rows, err := fx.Store.ListFeatureAttributes(context.Background(), resource.TypeRoads, featattr.Width)
@@ -299,7 +299,7 @@ func TestImport_Represents(t *testing.T) {
 		}
 	}
 
-	run("id,width,represents\nw1,9,412.5\nw2,10,\n")
+	run("id,width,represented_length_m\nw1,9,412.5\nw2,10,\n")
 	if out := fx.Stdout.String(); !strings.Contains(out, "Already stored") {
 		t.Errorf("the same file again: %q", out)
 	}
@@ -308,8 +308,8 @@ func TestImport_Represents(t *testing.T) {
 	if err := json.Unmarshal(fx.Stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("--json: %v\n%s", err, fx.Stdout)
 	}
-	if doc["changed"] != true || doc["represents_count"] != 1.0 {
-		t.Errorf("a different represents: %v, want changed with represents_count 1", doc)
+	if doc["changed"] != true || doc["sample_value_count"] != 1.0 {
+		t.Errorf("a different represents: %v, want changed with sample_value_count 1", doc)
 	}
 }
 

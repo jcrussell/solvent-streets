@@ -131,7 +131,7 @@ func TestWriteWidths(t *testing.T) {
 		!strings.Contains(got, "z,residential,street z,no,11.00,5000.0,sample\n") {
 		t.Errorf("two cities:\n%s", got)
 	}
-	wantSampled := "id,class,name,oneway,width,represents,basis\n" +
+	wantSampled := "id,class,name,oneway,width,represented_length_m,basis\n" +
 		"a,residential,street a,no,12.00,300.0,sample\n" +
 		"b,residential,street b,no,8.50,300.0,sample\n" +
 		"c,primary,street c,no,,,sample\n"

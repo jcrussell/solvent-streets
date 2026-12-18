@@ -136,9 +136,9 @@ func Replace(ctx context.Context, store db.Store, def featattr.Def, rows []db.Fe
 	return before[input] != after[input], nil
 }
 
-// RepresentsCount is how many of rows say how much of the resource they
-// stand for.
-func RepresentsCount(rows []db.FeatureAttribute) int {
+// SampleValueCount is how many of rows are a sample's: they say how much of
+// the resource they stand for (represented_length_m).
+func SampleValueCount(rows []db.FeatureAttribute) int {
 	n := 0
 	for _, r := range rows {
 		if r.Represents != nil {
@@ -164,12 +164,20 @@ func findColumns(header []string, key string) (columns, error) {
 		}
 		return -1
 	}
-	cols := columns{id: col("id"), value: col(key), method: col("method", "source"), confidence: col("confidence"), observed: col("observed"), represents: col("represents")}
+	cols := columns{id: col("id"), value: col(key), method: col("method", "source"), confidence: col("confidence"), observed: col("observed"), represents: col(ColRepresented, colRepresentedOld)}
 	if cols.id < 0 || cols.value < 0 {
 		return cols, fmt.Errorf("the header needs the columns id and %s", key)
 	}
 	return cols, nil
 }
+
+// ColRepresented is the column of how much of the resource a value stands
+// for, in the resource's measure (roads: meters of street);
+// colRepresentedOld is its name in files written before v0.6.0 was tagged.
+const (
+	ColRepresented    = "represented_length_m"
+	colRepresentedOld = "represents"
+)
 
 // field is record rec's trimmed value in column i, "" for a column the file
 // lacks or the record is too short for.
@@ -220,7 +228,7 @@ func parseRow(def featattr.Def, source string, observed time.Time, id, value, me
 		// ParseFloat reads "inf" and "nan" as numbers.
 		a, err := strconv.ParseFloat(represents, 64)
 		if err != nil || !stats.IsFinite(a) || a <= 0 {
-			return row, rowValue, fmt.Errorf("represents %q is not a number above 0", represents)
+			return row, rowValue, fmt.Errorf("%s %q is not a number above 0", ColRepresented, represents)
 		}
 		row.Represents = &a
 	}

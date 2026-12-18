@@ -104,7 +104,7 @@ type showRow struct {
 
 var showOnlyFields = cmdutil.Fields[showRow]{
 	cmdutil.Always("rule_reason", func(r showRow) any { return filter.Rule(r.Rule).Describe() }),
-	cmdutil.OmitZero("width_stands_for_m", func(r showRow) float64 { return r.StandsForM }),
+	cmdutil.OmitZero("represented_length_m", func(r showRow) float64 { return r.StandsForM }),
 	cmdutil.Always("status", func(r showRow) any { return r.Status }),
 	cmdutil.OmitZero("reason", func(r showRow) string { return r.Reason }),
 }
@@ -248,7 +248,7 @@ func showBlocks(opts *ShowOptions, rows []showRow) error {
 				switch name {
 				case "area":
 					label, value = "area ("+units.AreaUnit(sys)+")", units.AreaText(x, sys)
-				default: // width_m, length_m, width_stands_for_m
+				default: // width_m, length_m, represented_length_m
 					label, value = strings.TrimSuffix(name, "_m")+" ("+units.LengthUnit(sys)+")", units.LengthText(x, sys, 2)
 				}
 			}

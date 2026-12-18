@@ -45,9 +45,9 @@ type ImportReport struct {
 	ValueCount     int `json:"value_count"`
 	MatchedCount   int `json:"matched_count"`
 	UnmatchedCount int `json:"unmatched_count"`
-	// RepresentsCount of the stored values say how much of the resource
-	// they stand for.
-	RepresentsCount int `json:"represents_count"`
+	// SampleValueCount of the stored values are a sample's: they say how
+	// much of the resource they stand for (represented_length_m).
+	SampleValueCount int `json:"sample_value_count"`
 	// EmptyCount rows had no value, and FilledCount a method other than
 	// "read"; neither is stored.
 	EmptyCount  int `json:"empty_count"`
@@ -83,8 +83,9 @@ other columns are ignored:
   method      how the row's value was obtained; optional
   confidence  0 to 1; optional
   observed    the date the feature was observed, YYYY-MM-DD; optional
-  represents  how much of the resource the value stands for (width: meters
-              of street); optional
+  represented_length_m
+              how much street the value stands for, in meters; optional
+              (a file may call it represents)
 
 Only measurements are stored. A row with an empty value is a feature that
 was not measured, and a row whose method is anything but "read" is a value
@@ -93,8 +94,8 @@ compute fills unmeasured roads itself, from what is stored now. A file
 without a method column is all measurements; a column named "source" is read
 as the method when there is no method column.
 
-Without represents a value stands for its own feature only, which is right
-when every feature was measured. When a sample was measured, represents is
+Without represented_length_m a value stands for its own feature only, which
+is right when every feature was measured. When a sample was measured, it is
 the weight a value has where the city's mean is taken: a street drawn with
 probability proportional to its length stands for the sampling step, the
 same for every drawn street, and a street long enough to be taken outright
@@ -187,7 +188,7 @@ func importFile(ctx context.Context, store db.Store, city *config.CityConfig, de
 		return ImportReport{}, fmt.Errorf("%s: %w", path, err)
 	}
 	doc := ImportReport{City: city.Slug(), ResourceType: def.Resource.PublicName(), Attribute: def.Key,
-		ValueCount: len(values.Rows), RepresentsCount: attrimport.RepresentsCount(values.Rows), EmptyCount: values.Empty, FilledCount: values.Filled}
+		ValueCount: len(values.Rows), SampleValueCount: attrimport.SampleValueCount(values.Rows), EmptyCount: values.Empty, FilledCount: values.Filled}
 	if doc.MatchedCount, err = attrimport.Matched(ctx, store, def.Resource, values.Rows); err != nil {
 		return doc, err
 	}
@@ -234,8 +235,8 @@ func reportImport(opts *ImportOptions, city *config.CityConfig, doc ImportReport
 		verb = "Already stored"
 	}
 	represents := ""
-	if doc.RepresentsCount > 0 {
-		represents = fmt.Sprintf("; %d carry represents", doc.RepresentsCount)
+	if doc.SampleValueCount > 0 {
+		represents = fmt.Sprintf("; %d are a sample's", doc.SampleValueCount)
 	}
 	fmt.Fprintf(opts.IO.Out, "%s %d %s %s values for %s (%d match a stored feature%s).\n",
 		verb, doc.ValueCount, doc.ResourceType, doc.Attribute, city.Name, doc.MatchedCount, represents)

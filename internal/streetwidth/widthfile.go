@@ -11,9 +11,10 @@ import (
 
 // A city's width file: one row a street, what 'pvmt widths import' stores
 // (through 'pvmt attributes import', which reads the id, width and
-// represents columns by name). A sampled city's file has the columns of
+// represented_length_m columns by name; a file written before v0.6.0 was
+// tagged calls the last represents). A sampled city's file has the columns of
 // sampleWidthHeader; a city read in full has those of fullWidthHeader, with
-// no basis or represents column, since every street of it is one of the
+// no basis or represented_length_m column, since every street of it is one of the
 // streets to read and stands for its own length.
 const (
 	widthColID         = "id"
@@ -21,7 +22,7 @@ const (
 	widthColName       = "name"
 	widthColOneway     = "oneway"
 	widthColWidth      = "width"
-	widthColRepresents = "represents"
+	widthColRepresents = "represented_length_m"
 	widthColBasis      = "basis"
 )
 
