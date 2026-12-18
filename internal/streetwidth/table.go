@@ -19,16 +19,23 @@ const (
 	// StatusDone: the city's width file is in the run's widths directory.
 	StatusDone = "done"
 	// StatusNoImagery: the imagery service holds nothing of the city.
-	StatusNoImagery = "no-imagery"
+	StatusNoImagery = "no_imagery"
 	// StatusHeld: imagery covers less than minCoveredPct of the city's
 	// points, so its widths would stand for part of it.
-	StatusHeld = "held-partly-covered"
+	StatusHeld = "held_low_coverage"
 	// The failed statuses carry a reason; the next run tries the city again.
-	StatusFailedDraw     = "failed-draw"
-	StatusFailedCoverage = "failed-coverage"
-	StatusFailedFetch    = "failed-fetch"
-	StatusFailedRead     = "failed-read"
+	// StatusFailedDraw is the drawing of the city's sample of streets.
+	StatusFailedDraw     = "failed_sample_draw"
+	StatusFailedCoverage = "failed_coverage"
+	StatusFailedFetch    = "failed_fetch"
+	StatusFailedRead     = "failed_read"
 )
+
+// failedPrefix begins every failed status.
+const failedPrefix = "failed_"
+
+// Failed reports whether status is one of the failed statuses.
+func Failed(status string) bool { return strings.HasPrefix(status, failedPrefix) }
 
 // The modes a city is read in.
 const (
@@ -36,8 +43,24 @@ const (
 	ModeFull = "full"
 	// ModeSample: a sample of streets read all along, and the streets
 	// outside it that its imagery also shows.
-	ModeSample = "sample-along"
+	ModeSample = "sampled"
 )
+
+// oldSpellings are the statuses and modes as runs before v0.6.0 was tagged
+// wrote them; readTable reads each as the current one.
+var oldSpellings = map[string]string{
+	"no-imagery": StatusNoImagery, "held-partly-covered": StatusHeld, "failed-draw": StatusFailedDraw,
+	"failed-coverage": StatusFailedCoverage, "failed-fetch": StatusFailedFetch, "failed-read": StatusFailedRead,
+	"sample-along": ModeSample,
+}
+
+// current is v as this pvmt spells it.
+func current(v string) string {
+	if c, ok := oldSpellings[v]; ok {
+		return c
+	}
+	return v
+}
 
 // A CityRow is what became of one city in a run: a row of the run's status
 // table.
@@ -76,7 +99,8 @@ var tableHeader = []string{"slug", "name", "mode", "candidate_ways", "streets", 
 	"revision", "model_sha", "source", "observed"}
 
 // tableHeaderOld is the header runs before v0.6.0 was tagged wrote, which
-// called the incidental streets harvested. readTable reads either.
+// called the incidental streets harvested. readTable reads either, and the
+// old statuses and modes (oldSpellings) in either.
 var tableHeaderOld = func() []string {
 	h := slices.Clone(tableHeader)
 	h[slices.Index(h, "incidental")], h[slices.Index(h, "incidental_points")] = "harvested", "harvest_points"
@@ -131,9 +155,9 @@ func readTable(r io.Reader) ([]CityRow, error) {
 			return nil, fmt.Errorf("line %d has %d fields, want %d", i+2, len(rec), len(tableHeader))
 		}
 		n := func(i int) int { v, _ := strconv.Atoi(rec[i]); return v } // empty for a city that was not counted
-		rows = append(rows, CityRow{Slug: rec[0], Name: rec[1], Mode: rec[2], CandidateWays: n(3), Streets: n(4),
+		rows = append(rows, CityRow{Slug: rec[0], Name: rec[1], Mode: current(rec[2]), CandidateWays: n(3), Streets: n(4),
 			StreetsRead: n(5), Incidental: n(6), Points: n(7), IncidentalPoints: n(8), CoveredPct: n(9),
-			FlownFrom: rec[10], FlownTo: rec[11], ResolutionM: rec[12], Status: rec[13], Reason: rec[14],
+			FlownFrom: rec[10], FlownTo: rec[11], ResolutionM: rec[12], Status: current(rec[13]), Reason: rec[14],
 			Revision: rec[15], ModelSHA: rec[16], Source: rec[17], Observed: rec[18]})
 	}
 	return rows, nil

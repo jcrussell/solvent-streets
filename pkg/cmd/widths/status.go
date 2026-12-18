@@ -35,17 +35,20 @@ type StatusOptions struct {
 
 // statusDoc is the --json report of a run.
 type statusDoc struct {
-	Run string `json:"run"`
-	Dir string `json:"dir"`
+	Run    string `json:"run"`
+	RunDir string `json:"run_dir"`
 	// Cities is the status table, one entry a city.
 	Cities []statusCity `json:"cities"`
 	// Problems are the faults of the run's bookkeeping; none in a sound run.
 	Problems []string `json:"problems"`
-	// LowReadRate lists sampled cities that read under 80% of their sample.
-	LowReadRate []string `json:"low_read_rate"`
-	// ResidentialOutliers lists cities whose median residential width is far
+	// LowReadRate names the sampled cities that read under 80% of their
+	// sample, by slug; lowReadRate says so of each for the text output.
+	LowReadRate []string `json:"low_read_rate_cities"`
+	lowReadRate []string
+	// ResidentialOutliers names the cities whose median residential width is far
 	// from the other cities'.
-	ResidentialOutliers []string `json:"residential_outliers"`
+	ResidentialOutliers []string `json:"residential_outlier_cities"`
+	residentialOutliers []string
 	// ExtremeCount is the widths outside 3.5 to 25 m, and
 	// ExtremeUndecidedCount those of them no review decision has been made
 	// of ('pvmt widths review'): 'import' holds a city that has any.
@@ -66,7 +69,7 @@ type statusCity struct {
 	CandidateWays    int       `json:"candidate_way_count,omitempty"`
 	CoveredShare     *float64  `json:"covered_share,omitempty"`
 	Streets          *int      `json:"street_count,omitempty"`
-	StreetsRead      *int      `json:"street_read_count,omitempty"`
+	StreetsRead      *int      `json:"read_count,omitempty"`
 	Incidental       *int      `json:"incidental_count,omitempty"`
 	Points           *int      `json:"point_count,omitempty"`
 	IncidentalPoints *int      `json:"incidental_point_count,omitempty"`
@@ -135,7 +138,7 @@ var extremesHeader = []string{"slug", "id", "class", "name", "oneway", "width", 
 
 // statusCityOf is a city's row of the status table as --json reports it.
 func statusCityOf(r streetwidth.CityRow) statusCity {
-	c := statusCity{Slug: r.Slug, Name: r.Name, Status: jsonEnum(r.Status), Reason: r.Reason, Mode: jsonEnum(r.Mode),
+	c := statusCity{Slug: r.Slug, Name: r.Name, Status: r.Status, Reason: r.Reason, Mode: r.Mode,
 		CandidateWays: r.CandidateWays, FlownFrom: dateOrNone(r.FlownFrom), FlownTo: dateOrNone(r.FlownTo),
 		Revision: r.Revision, ModelSHA: r.ModelSHA, Source: r.Source, Observed: r.Observed}
 	if r.Status != streetwidth.StatusFailedDraw {
@@ -159,11 +162,6 @@ func statusCityOf(r streetwidth.CityRow) statusCity {
 	return c
 }
 
-// jsonEnum is a status table value as JSON spells an enumerated value
-// (docs/json.md): snake_case, where the table and
-// the text output keep their hyphens.
-func jsonEnum(v string) string { return strings.ReplaceAll(v, "-", "_") }
-
 // dateOrNone is a flight date of the status table, or "" for its "-".
 func dateOrNone(d string) string {
 	if d == "-" {
@@ -184,11 +182,12 @@ func runStatus(opts *StatusOptions) error {
 	if len(rows) == 0 {
 		return cmdutil.NeedsFirst(fmt.Errorf("run %s has no status table at %s", layout.Run, layout.Table()), "pvmt widths measure")
 	}
-	doc := statusDoc{Run: layout.Run, Dir: layout.RunDir(), Problems: []string{}, LowReadRate: []string{}, ResidentialOutliers: []string{}}
+	doc := statusDoc{Run: layout.Run, RunDir: layout.RunDir(), Problems: []string{}, LowReadRate: []string{}, ResidentialOutliers: []string{}}
 	for _, r := range rows {
 		doc.Cities = append(doc.Cities, statusCityOf(r))
 		if r.Status == streetwidth.StatusDone && r.Mode != streetwidth.ModeFull && float64(r.StreetsRead) < 0.8*float64(r.Streets) {
-			doc.LowReadRate = append(doc.LowReadRate, fmt.Sprintf("%s read %d of %d", r.Slug, r.StreetsRead, r.Streets))
+			doc.LowReadRate = append(doc.LowReadRate, r.Slug)
+			doc.lowReadRate = append(doc.lowReadRate, fmt.Sprintf("%s read %d of %d", r.Slug, r.StreetsRead, r.Streets))
 		}
 	}
 	extremes, residential, err := checkFiles(layout, rows, &doc)
@@ -207,7 +206,7 @@ func runStatus(opts *StatusOptions) error {
 		}
 		extremes[i].decision, extremes[i].note = d.Decision, d.Note
 	}
-	doc.ResidentialOutliers = outliers(residential)
+	doc.ResidentialOutliers, doc.residentialOutliers = outliers(residential)
 	if opts.Extremes != "" {
 		if err := writeExtremes(opts.Extremes, extremes); err != nil {
 			return err
@@ -288,11 +287,12 @@ func sampledResidential(file *streetwidth.WidthFile) []float64 {
 func median(v []float64) float64 { return stats.Median(slices.Sorted(slices.Values(v))) }
 
 // outliers names the cities whose median residential width is more than 3.5
-// robust standard deviations from the median of the cities'.
-func outliers(residential map[string]float64) []string {
-	out := []string{}
+// robust standard deviations from the median of the cities', by slug and in
+// a line for the text output each.
+func outliers(residential map[string]float64) (slugs, lines []string) {
+	slugs = []string{}
 	if len(residential) < 3 {
-		return out
+		return slugs, nil
 	}
 	var all []float64
 	for _, v := range residential {
@@ -316,9 +316,10 @@ func outliers(residential map[string]float64) []string {
 	}
 	slices.SortFunc(far, func(a, b city) int { return cmp.Or(cmp.Compare(a.v, b.v), cmp.Compare(a.slug, b.slug)) })
 	for _, c := range far {
-		out = append(out, fmt.Sprintf("%s %.2f m (the cities' median %.2f m)", c.slug, c.v, m))
+		slugs = append(slugs, c.slug)
+		lines = append(lines, fmt.Sprintf("%s %.2f m (the cities' median %.2f m)", c.slug, c.v, m))
 	}
-	return out
+	return slugs, lines
 }
 
 func writeExtremes(path string, extremes []extreme) error {
@@ -367,8 +368,8 @@ func printStatus(out io.Writer, rows []streetwidth.CityRow, doc statusDoc, extre
 		}
 	}
 	section("Faults in the run's files", doc.Problems)
-	section("Sampled cities that read under 80% of their sample", doc.LowReadRate)
-	section("Cities whose median residential width is far from the others'", doc.ResidentialOutliers)
+	section("Sampled cities that read under 80% of their sample", doc.lowReadRate)
+	section("Cities whose median residential width is far from the others'", doc.residentialOutliers)
 	fmt.Fprintf(out, "%d widths are outside %g to %g m", doc.ExtremeCount, streetwidth.ExtremeLowM, streetwidth.ExtremeHighM)
 	if doc.ExtremeCount > 0 {
 		fmt.Fprintf(out, ", %d of them not reviewed yet", doc.ExtremeUndecidedCount)

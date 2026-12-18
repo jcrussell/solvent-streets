@@ -265,10 +265,10 @@ means. Nothing is wrong with its other figures.
 
 | Status | What to do |
 |---|---|
-| `no-imagery`, `held-partly-covered` | Nothing. The city is outside [NAIP's coverage](widths.md#imagery), in whole or part. A later run asks again |
-| `failed-draw` | The usual reason is no roads stored: `pvmt --city <slug> all ingest`, then measure again |
-| `failed-coverage`, `failed-fetch` | The imagery service did not answer. Run `pvmt widths measure` again: done cities are skipped and fetched imagery is kept |
-| `failed-read` | Run it again. If it repeats, report the reason in the city's row |
+| `no_imagery`, `held_low_coverage` | Nothing. The city is outside [NAIP's coverage](widths.md#imagery), in whole or part. A later run asks again |
+| `failed_sample_draw` | The usual reason is no roads stored: `pvmt --city <slug> all ingest`, then measure again |
+| `failed_coverage`, `failed_fetch` | The imagery service did not answer. Run `pvmt widths measure` again: done cities are skipped and fetched imagery is kept |
+| `failed_read` | Run it again. If it repeats, report the reason in the city's row |
 
 `pvmt widths import` holds a city, storing nothing of it, and says why. The
 reasons are in `pvmt widths import --help`.

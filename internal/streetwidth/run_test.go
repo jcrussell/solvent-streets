@@ -168,7 +168,7 @@ func TestMeasure_AFailedFetchIsTriedAgain(t *testing.T) {
 	run := testRun(t, testCity(t, 6), im)
 	rows, err := run.Measure(context.Background(), testville)
 	if err != nil || len(rows) != 1 || rows[0].Status != StatusFailedFetch || rows[0].Reason == "" {
-		t.Fatalf("rows = %+v, %v; want one failed-fetch city with a reason", rows, err)
+		t.Fatalf("rows = %+v, %v; want one failed_fetch city with a reason", rows, err)
 	}
 	if exists(run.Layout.Widths("testville-ca")) {
 		t.Error("a width file was written for a city that failed")
@@ -275,12 +275,16 @@ func TestDraw_SplitsASampledCity(t *testing.T) {
 }
 
 // TestTable_BeforeV060: a status table written before v0.6.0 was tagged
-// names the incidental columns harvested and harvest_points, and is read
-// as if it said incidental.
+// names the incidental columns harvested and harvest_points and spells its
+// statuses and modes with hyphens, and is read as if it were written now.
 func TestTable_BeforeV060(t *testing.T) {
 	path := t.TempDir() + "/status.tsv"
 	table := strings.Join(tableHeaderOld, "\t") + "\n" +
-		"a-ca\tA, CA\t" + ModeSample + "\t500\t120\t110\t40\t900\t2000\t100\t2024-05-01\t2024-05-02\t0.30\t" + StatusDone + "\t\tabc\tdef\tsrc\t2024-05-02\n"
+		"a-ca\tA, CA\tsample-along\t500\t120\t110\t40\t900\t2000\t100\t2024-05-01\t2024-05-02\t0.30\tdone\t\tabc\tdef\tsrc\t2024-05-02\n"
+	for old, now := range map[string]string{"no-imagery": StatusNoImagery, "held-partly-covered": StatusHeld,
+		"failed-draw": StatusFailedDraw, "failed-coverage": StatusFailedCoverage, "failed-fetch": StatusFailedFetch, "failed-read": StatusFailedRead} {
+		table += now + "\t\t\t\t\t\t\t\t\t\t\t\t\t" + old + "\treason\tabc\tdef\t\t\n"
+	}
 	if err := os.WriteFile(path, []byte(table), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -288,8 +292,13 @@ func TestTable_BeforeV060(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].Incidental != 40 || got[0].IncidentalPoints != 2000 || got[0].Mode != ModeSample || got[0].Status != StatusDone {
-		t.Errorf("read %+v, want one row with 40 incidental streets and 2000 incidental points", got)
+	if len(got) != 7 || got[0].Incidental != 40 || got[0].IncidentalPoints != 2000 || got[0].Mode != ModeSample || got[0].Status != StatusDone {
+		t.Fatalf("read %+v, want first a sampled row with 40 incidental streets and 2000 incidental points", got)
+	}
+	for _, r := range got[1:] {
+		if r.Status != r.Slug {
+			t.Errorf("status %q read as %q, want %q", r.Slug, r.Status, r.Slug)
+		}
 	}
 }
 

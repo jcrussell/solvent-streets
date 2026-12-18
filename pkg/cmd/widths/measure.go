@@ -83,11 +83,11 @@ fetched into the tile cache, and the reader finds the curbs. The city's
 width file is written to the run's widths directory and its row of the
 status table says what became of it:
 
-  done                 its width file is written
-  no-imagery           the service holds nothing of it
-  held-partly-covered  imagery covers under 90% of its points
-  failed-draw, failed-coverage, failed-fetch, failed-read
-                       with the reason
+  done                the width file is written
+  no_imagery          the service holds nothing of it
+  held_low_coverage   imagery covers under 90% of its points
+  failed_sample_draw, failed_coverage, failed_fetch, failed_read
+                      with the reason
 
 A later 'pvmt widths measure' of the run tries every city that is not done
 again.
@@ -238,7 +238,7 @@ func runMeasure(ctx context.Context, opts *MeasureOptions) error {
 func failedCities(rows []streetwidth.CityRow) []string {
 	var failed []string
 	for _, r := range rows {
-		if strings.HasPrefix(r.Status, "failed-") {
+		if streetwidth.Failed(r.Status) {
 			failed = append(failed, r.Slug)
 		}
 	}

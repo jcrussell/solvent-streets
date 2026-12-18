@@ -164,7 +164,7 @@ func runImport(ctx context.Context, opts *ImportOptions) error {
 			status = row.Status
 		}
 		fmt.Fprintf(opts.IO.ErrOut, "%s: no widths in run %s (%s); passed over.\n", city.Name, layout.Run, cmp.Or(status, "not measured"))
-		opts.report(city, importRow{City: city.Slug(), Run: layout.Run, Result: importPassedOver, RunStatus: jsonEnum(status)})
+		opts.report(city, importRow{City: city.Slug(), Run: layout.Run, Result: importPassedOver, RunStatus: status})
 		return cmdutil.ErrNoResults
 	}
 	return storeWidths(ctx, opts, city, layout, *row)
@@ -203,7 +203,7 @@ func storeWidths(ctx context.Context, opts *ImportOptions, city *config.CityConf
 		return hint.Withf(fmt.Errorf("%s: held: %d of its %d streets are not roads stored now", city.Slug(), unmatched, len(values.Rows)),
 			"its roads were ingested again since its streets were drawn: measure it again in a new run ('pvmt --city %s widths measure --run <name>')", city.Slug())
 	}
-	done := importRow{City: city.Slug(), Run: layout.Run, Result: importWouldStore, RunStatus: jsonEnum(row.Status),
+	done := importRow{City: city.Slug(), Run: layout.Run, Result: importWouldStore, RunStatus: row.Status,
 		ValueCount: len(values.Rows), LeftOutCount: blanked, Source: row.Source, ObservedDate: row.Observed}
 	if !opts.DryRun {
 		changed, err := attrimport.Replace(ctx, store, def, values.Rows)

@@ -135,7 +135,7 @@ func TestImport_PassesOverACityThatIsNotDone(t *testing.T) {
 	if err := fx.run("import"); !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Errorf("err = %v, want ErrNoResults", err)
 	}
-	if !strings.Contains(fx.Stderr.String(), "no-imagery") {
+	if !strings.Contains(fx.Stderr.String(), "no_imagery") {
 		t.Errorf("stderr = %q, want the city's status", fx.Stderr.String())
 	}
 }
@@ -355,14 +355,14 @@ func TestRevision(t *testing.T) {
 }
 
 func TestFailedCities(t *testing.T) {
-	rows := []streetwidth.CityRow{{Slug: "a", Status: streetwidth.StatusDone}, {Slug: "b", Status: "failed-fetch"},
-		{Slug: "c", Status: streetwidth.StatusNoImagery}, {Slug: "d", Status: "failed-read"}}
+	rows := []streetwidth.CityRow{{Slug: "a", Status: streetwidth.StatusDone}, {Slug: "b", Status: streetwidth.StatusFailedFetch},
+		{Slug: "c", Status: streetwidth.StatusNoImagery}, {Slug: "d", Status: streetwidth.StatusFailedRead}}
 	if got := failedCities(rows); !slices.Equal(got, []string{"b", "d"}) {
 		t.Errorf("failed = %v, want b and d: no imagery is not a failure", got)
 	}
 	var many []streetwidth.CityRow
 	for i := range 8 {
-		many = append(many, streetwidth.CityRow{Slug: fmt.Sprint("c", i), Status: "failed-fetch"})
+		many = append(many, streetwidth.CityRow{Slug: fmt.Sprint("c", i), Status: streetwidth.StatusFailedFetch})
 	}
 	if got := failedCities(many); len(got) != 6 || got[5] != "and 3 more" {
 		t.Errorf("failed = %v, want five names and a count of the rest", got)
@@ -438,8 +438,8 @@ func TestStatusCityOf_JSON(t *testing.T) {
 	done := asJSON(streetwidth.CityRow{Slug: "a", Name: "A", Status: streetwidth.StatusDone, Mode: streetwidth.ModeSample,
 		CandidateWays: 900, Streets: 120, StreetsRead: 0, Points: 400, CoveredPct: 97, FlownFrom: "2022-06-01", FlownTo: "2022-06-03",
 		ResolutionM: "0.30+0.60", Revision: "abc", ModelSHA: "def"})
-	want := map[string]any{"slug": "a", "name": "A", "status": "done", "mode": jsonEnum(streetwidth.ModeSample), "candidate_way_count": 900.0,
-		"covered_share": 0.97, "street_count": 120.0, "street_read_count": 0.0, "incidental_count": 0.0, "point_count": 400.0,
+	want := map[string]any{"slug": "a", "name": "A", "status": "done", "mode": "sampled", "candidate_way_count": 900.0,
+		"covered_share": 0.97, "street_count": 120.0, "read_count": 0.0, "incidental_count": 0.0, "point_count": 400.0,
 		"incidental_point_count": 0.0, "flown_from_date": "2022-06-01", "flown_to_date": "2022-06-03",
 		"resolutions_m": []any{0.3, 0.6}, "revision": "abc", "model_sha": "def"}
 	if !reflect.DeepEqual(done, want) {
@@ -453,7 +453,7 @@ func TestStatusCityOf_JSON(t *testing.T) {
 	}
 	none := asJSON(streetwidth.CityRow{Slug: "b", Name: "B", Status: streetwidth.StatusNoImagery, Mode: streetwidth.ModeSample,
 		CandidateWays: 50, Points: 120, FlownFrom: "-", FlownTo: "-", ResolutionM: "-"})
-	want = map[string]any{"slug": "b", "name": "B", "status": "no_imagery", "mode": "sample_along", "candidate_way_count": 50.0,
+	want = map[string]any{"slug": "b", "name": "B", "status": "no_imagery", "mode": "sampled", "candidate_way_count": 50.0,
 		"point_count": 120.0, "covered_share": 0.0}
 	if !reflect.DeepEqual(none, want) {
 		t.Errorf("city with no imagery = %v, want %v", none, want)
@@ -461,9 +461,20 @@ func TestStatusCityOf_JSON(t *testing.T) {
 	// The service did not answer: how much it covers is not known.
 	unknown := asJSON(streetwidth.CityRow{Slug: "c", Name: "C", Status: streetwidth.StatusFailedCoverage, Mode: streetwidth.ModeSample,
 		CandidateWays: 50, Points: 120, Reason: "timeout"})
-	want = map[string]any{"slug": "c", "name": "C", "status": "failed_coverage", "reason": "timeout", "mode": "sample_along",
+	want = map[string]any{"slug": "c", "name": "C", "status": "failed_coverage", "reason": "timeout", "mode": "sampled",
 		"candidate_way_count": 50.0, "point_count": 120.0}
 	if !reflect.DeepEqual(unknown, want) {
 		t.Errorf("city whose coverage failed = %v, want %v", unknown, want)
+	}
+}
+
+// The JSON names an outlying city by its slug; the text output says why.
+func TestOutliers_SlugsAndLines(t *testing.T) {
+	slugs, lines := outliers(map[string]float64{"a": 10, "b": 10.2, "c": 9.9, "d": 10.1, "e": 30})
+	if !slices.Equal(slugs, []string{"e"}) || len(lines) != 1 || !strings.HasPrefix(lines[0], "e 30.00 m") {
+		t.Errorf("outliers = %v, %v; want e alone, by slug and in a line", slugs, lines)
+	}
+	if slugs, _ := outliers(map[string]float64{"a": 10}); slugs == nil || len(slugs) != 0 {
+		t.Errorf("outliers of one city = %#v, want an empty list, not null", slugs)
 	}
 }
