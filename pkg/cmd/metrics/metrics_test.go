@@ -147,6 +147,8 @@ func TestMetrics_FlagErrors(t *testing.T) {
 		{"--metric", "paved_share"}, // stored per hex only
 		{"--hex", "road_length"},    // stored city-wide only
 		{"--scope", "county"},
+		{"--class", "multi_story"},
+		{"--class", "living_street"},
 	} {
 		var flagErr *cmdutil.FlagError
 		if err := c.run(args...); !errors.As(err, &flagErr) {
@@ -179,5 +181,68 @@ func TestMetrics_TableInImperial(t *testing.T) {
 	}, "\n") + "\n"
 	if got := c.stdout.String(); got != want {
 		t.Errorf("table:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// Parking's lot count, lot area and spaces are split by kind of lot, and
+// their rows carry the kind; paved area and feature count stay under class
+// parking, as meta.json keeps stats[].classes[] apart from parking.kinds[].
+func TestMetrics_ParkingKinds(t *testing.T) {
+	ctx := context.Background()
+	city := cmdtest.NewTestCity()
+	cfg := cmdtest.NewTestConfig(city)
+	_, _, store := dbtest.OpenCity(t, city.Slug(), city.Name, "test")
+	parking := resource.TypeParking
+	draft := db.NewDraft(store, cfg.CityHash(city), config.ComputeEpoch)
+	run, err := draft.NewRun(ctx, string(parking), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := append(results.TotalRows(parking, results.Totals{Area: 500, Features: 2}),
+		results.CohortRows(parking, []results.Cohort{{Class: "parking", Area: 500, Features: 2}})...)
+	rows = append(rows, results.ParkingRows(parking, results.Parking{Lots: 2, Kinds: []results.ParkingKind{
+		{Kind: resource.ParkingSurface, Lots: 1, Area: 400, Spaces: 16}, {Kind: resource.ParkingMultiStory, Lots: 1, Area: 100, Spaces: 200}}})...)
+	if err := store.SaveCityMetrics(ctx, run, rows); err != nil {
+		t.Fatal(err)
+	}
+	draft.Put(string(parking), run)
+	if err := draft.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ios, _, stdout, stderr := iostreams.Test()
+	f := cmdtest.Factory(ios, store.WithLatestCompute(cfg.CityHash(city)), city, cfg)
+	f.UnitSystem = cmdtest.Units(units.Metric)
+	runJSON := func(args ...string) []map[string]any {
+		t.Helper()
+		before := len(stdout.String())
+		if err := cmdtest.Run(NewCmdMetrics(f, &resource.Parking{}, nil), args...); err != nil {
+			t.Fatalf("%v: %v (stderr %s)", args, err, stderr.String())
+		}
+		var out []map[string]any
+		if err := json.Unmarshal([]byte(stdout.String()[before:]), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	got := runJSON("--metric", "paved_area,parking_lot_count", "--json", "class,kind,metric,value")
+	var named []string
+	for _, r := range got {
+		c, hasClass := r["class"].(string)
+		k, hasKind := r["kind"].(string)
+		if hasClass == hasKind {
+			t.Errorf("row %v has both or neither of class and kind", r)
+		}
+		named = append(named, c+k+"/"+r["metric"].(string))
+	}
+	if want := "total/parking_lot_count total/paved_area multi_story/parking_lot_count parking/paved_area surface/parking_lot_count"; strings.Join(named, " ") != want {
+		t.Errorf("rows %v, want %s", named, want)
+	}
+	if got := runJSON("--kind", "multi_story", "--json", "kind,metric,value"); len(got) != 3 {
+		t.Errorf("--kind multi_story: %v, want its lot count, area and spaces", got)
+	}
+	err = cmdtest.Run(NewCmdMetrics(f, &resource.Parking{}, nil), "--kind", "multi-storey")
+	if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
+		t.Errorf("--kind multi-storey: %v, want a flag error", err)
 	}
 }

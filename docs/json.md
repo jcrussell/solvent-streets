@@ -79,6 +79,10 @@ Upstream formats, HTTP cache entries, `pvmt.toml` keys,
 A command that prints rows takes `--json <field,...>`
 (`cmdutil.AddJSONFlags`) and prints an array of row objects. A command that
 prints one document takes a bare `--json` (`cmdutil.AddDocumentJSONFlags`).
+In a document a total has a key of its own (`widths.total` beside
+`widths.classes`). In rows, which are long form, a total is a row of its own
+whose class or kind is `"total"`, so summing rows of one metric across a
+class needs `select(.class != "total")`.
 `--jq` and `--template` need `--json` and see exactly what it prints: `--jq`
 runs once over the whole output, and `--template` once per row or once over
 the document.

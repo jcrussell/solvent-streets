@@ -14,6 +14,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
+	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
@@ -31,16 +32,31 @@ type Options struct {
 	EachCity     cmdutil.EachCityFunc
 	Exporter     cmdutil.Exporter
 
-	// Metrics, Class and Scope narrow the city-wide rows; Scope narrows the
-	// hex rows too. Hex names the one metric to read per hex instead.
+	// Metrics, Class, Kind and Scope narrow the city-wide rows; Scope
+	// narrows the hex rows too. Hex names the one metric to read per hex
+	// instead.
 	Metrics []string
 	Class   string
+	Kind    string
 	Scope   string
 	Hex     string
 }
 
-// totalClass is the class of a city's total: the stored class "".
+// totalClass is the class, or kind, of a city's total: the stored class "".
 const totalClass = "total"
+
+// classesOf are the --class values of rt's rows: its classes, and the total.
+func classesOf(rt resource.Source) []string {
+	switch t := rt.Type(); t { //nolint:exhaustive // the three pavement resources
+	case resource.TypeRoads:
+		return append(forecast.HighwayClasses(), totalClass)
+	default:
+		return []string{string(t), totalClass}
+	}
+}
+
+// kinds are the --kind values of parking's rows: the kinds, and the total.
+var kinds = append(slices.Clone(resource.ParkingKinds), totalClass)
 
 // scopes are the --scope values, in the order rows come.
 var scopes = []resource.Scope{resource.ScopeAll, resource.ScopeCity}
@@ -70,11 +86,16 @@ func NewCmdMetrics(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&metricList, "metric", "", "Only these comma-separated city-wide metrics (paved_area, road_length, ...)")
-	fl.StringVar(&opts.Class, "class", "", `Only rows of this class (a highway value, a lot kind, or "total")`)
+	fl.StringVar(&opts.Class, "class", "", "Only rows of this class ("+strings.Join(classesOf(rt), ", ")+")")
 	fl.StringVar(&opts.Scope, "scope", "", "Only this scope: all (every owner) or city (what the city maintains)")
 	fl.StringVar(&opts.Hex, "hex", "", "Read this metric per hex instead (paved_area, paved_share, ...)")
 	cmd.MarkFlagsMutuallyExclusive("hex", "metric")
 	cmd.MarkFlagsMutuallyExclusive("hex", "class")
+	if rt.Type() == resource.TypeParking {
+		fl.StringVar(&opts.Kind, "kind", "", "Only rows of this kind of parking ("+strings.Join(kinds, ", ")+")")
+		cmd.MarkFlagsMutuallyExclusive("hex", "kind")
+		cmd.MarkFlagsMutuallyExclusive("class", "kind")
+	}
 	_ = cmd.RegisterFlagCompletionFunc("scope", cobra.FixedCompletions(scopeNames(), cobra.ShellCompDirectiveNoFileComp))
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, jsonFields)
 	return cmd
@@ -93,6 +114,12 @@ func scopeNames() []string {
 func (o *Options) parse(metricList string) error {
 	if o.Scope != "" && !slices.Contains(scopeNames(), o.Scope) {
 		return cmdutil.UnknownValueErrorf("--scope", o.Scope, scopeNames())
+	}
+	if classes := classesOf(o.ResourceType); o.Class != "" && !slices.Contains(classes, o.Class) {
+		return cmdutil.UnknownValueErrorf("--class", o.Class, classes)
+	}
+	if o.Kind != "" && !slices.Contains(kinds, o.Kind) {
+		return cmdutil.UnknownValueErrorf("--kind", o.Kind, kinds)
 	}
 	if o.Hex != "" {
 		if err := metric.CheckHex(o.Hex); err != nil {
@@ -124,8 +151,10 @@ func Long(noun string, rt resource.Source) string {
 	classes := `a highway class, as the forecast groups them`
 	switch rt.Type() { //nolint:exhaustive // the three pavement resources
 	case resource.TypeParking:
-		classes = `a kind of lot (surface, underground, ...); paved area and
-feature count are split under the class "parking" alone`
+		classes = `"parking", which paved area and feature count are split
+under. The lot count, lot area and spaces are split by kind of lot instead
+(surface, multi_story, underground, ...), and their rows carry the kind in
+place of the class, "total" for the city's total`
 	case resource.TypeSidewalks:
 		classes = `"sidewalks", which paved area and feature count are split under`
 	}
@@ -167,10 +196,12 @@ func Example(group string, rt resource.Source) string {
 
 // row is one stored value: a city-wide metric, or with HexID set, one hex's.
 type row struct {
-	City, Scope, Class, Metric, HexID string
-	Value                             float64
-	RunID                             int64
-	ComputedAt                        time.Time
+	// Class is the row's class, or for a metric split by kind of parking
+	// (results.ByKind), Kind its kind; "total" for the city's total.
+	City, Scope, Class, Kind, Metric, HexID string
+	Value                                   float64
+	RunID                                   int64
+	ComputedAt                              time.Time
 }
 
 func (r row) unit() string {
@@ -180,15 +211,12 @@ func (r row) unit() string {
 
 func (r row) ExportData(fields []string) map[string]any { return rowFields.Export(r, fields) }
 
-func cityWide(name string, get func(row) any) cmdutil.Field[row] {
-	return cmdutil.Field[row]{Name: name, Get: func(r row) (any, bool) { return get(r), r.HexID == "" }}
-}
-
 var rowFields = cmdutil.Fields[row]{
 	cmdutil.Always("city", func(r row) any { return r.City }),
 	cmdutil.Always("scope", func(r row) any { return r.Scope }),
 	cmdutil.OmitZero("hex_id", func(r row) string { return r.HexID }),
-	cityWide("class", func(r row) any { return r.Class }),
+	cmdutil.OmitZero("class", func(r row) string { return r.Class }),
+	cmdutil.OmitZero("kind", func(r row) string { return r.Kind }),
 	cmdutil.Always("metric", func(r row) any { return r.Metric }),
 	cmdutil.Always("value", func(r row) any { return r.Value }),
 	cmdutil.Always("unit", func(r row) any { return r.unit() }),
@@ -256,6 +284,9 @@ func cityRows(ctx context.Context, opts *Options, t resource.Type, city *config.
 		if r.Class == "" {
 			r.Class = totalClass
 		}
+		if t == resource.TypeParking && results.ByKind(m.Metric) {
+			r.Class, r.Kind = "", r.Class
+		}
 		if opts.keep(r) {
 			rows = append(rows, r)
 		}
@@ -285,6 +316,7 @@ func hexRows(ctx context.Context, opts *Options, t resource.Type, city *config.C
 func (o *Options) keep(r row) bool {
 	return (o.Scope == "" || o.Scope == r.Scope) &&
 		(o.Class == "" || o.Class == r.Class) &&
+		(o.Kind == "" || o.Kind == r.Kind) &&
 		(len(o.Metrics) == 0 || slices.Contains(o.Metrics, r.Metric))
 }
 
@@ -295,11 +327,15 @@ func table(opts *Options, rows []row) error {
 	if hex {
 		tp.AddHeader("City", "Scope", "Hex", "Metric", "Value", "Unit")
 	} else {
-		tp.AddHeader("City", "Scope", "Class", "Metric", "Value", "Unit")
+		second := "Class"
+		if opts.ResourceType.Type() == resource.TypeParking {
+			second = "Class or kind"
+		}
+		tp.AddHeader("City", "Scope", second, "Metric", "Value", "Unit")
 	}
 	for _, r := range rows {
 		value, unit := display(r.Value, r.unit(), sys)
-		second := r.Class
+		second := r.Class + r.Kind
 		if hex {
 			second = r.HexID
 		}

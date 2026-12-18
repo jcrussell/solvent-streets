@@ -498,6 +498,13 @@ type Parking struct {
 var lotSizeMetrics = [5]string{metric.ParkingLotAreaP10, metric.ParkingLotAreaP25, metric.ParkingLotAreaMedian,
 	metric.ParkingLotAreaP75, metric.ParkingLotAreaP90}
 
+// ByKind reports whether metric m is stored per kind of parking
+// (ParkingRows): its class is a kind of parking (resource.ParkingKind), and
+// its class "" the total.
+func ByKind(m string) bool {
+	return m == metric.ParkingLotCount || m == metric.ParkingLotArea || m == metric.ParkingSpaces
+}
+
 // ParkingRows returns what t's total is made of as metric rows: every count,
 // zeros included, so a missing row means "never computed". The sizes are
 // written only when there are lots to describe. A kind's Kind must not be
