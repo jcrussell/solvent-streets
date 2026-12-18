@@ -44,10 +44,10 @@ func TestBuildMeta_Widths_Unmeasured(t *testing.T) {
 	}
 	want := &WidthsJSON{
 		Scope: "city",
-		Total: WidthClassJSON{LengthM: 3000, MeanWidthM: 7.5, TagWidthM: 5, PriorM: 2000, TagsM: 1000},
+		Total: WidthClassJSON{LengthM: 3000, MeanWidthM: 7.5, MeanTagWidthM: 5, LengthBySource: WidthSourceLengthsJSON{Prior: 2000, Tags: 1000}},
 		Classes: []WidthClassJSON{
-			{Class: "residential", LengthM: 2000, MeanWidthM: 9.19, TagWidthM: 5.5, PriorM: 2000},
-			{Class: "service", LengthM: 1000, MeanWidthM: 4, TagWidthM: 4, TagsM: 1000},
+			{Class: "residential", LengthM: 2000, MeanWidthM: 9.19, MeanTagWidthM: 5.5, LengthBySource: WidthSourceLengthsJSON{Prior: 2000}},
+			{Class: "service", LengthM: 1000, MeanWidthM: 4, MeanTagWidthM: 4, LengthBySource: WidthSourceLengthsJSON{Tags: 1000}},
 		},
 		AreaChange:  7500,
 		Uncertainty: &WidthUncertaintyJSON{Basis: "none", AreaError: 0.11, AreaBias: 0.073},
@@ -177,11 +177,11 @@ func TestBuildMeta_Widths_Measured(t *testing.T) {
 	want := &WidthsJSON{
 		Scope:    "city",
 		Measured: true,
-		Total:    WidthClassJSON{LengthM: 3000, MeanWidthM: 9, TagWidthM: 6.5, ReadM: 500, NameM: 300, NearM: 100, ClassMeanM: 1100, PriorM: 400, TagsM: 600},
+		Total:    WidthClassJSON{LengthM: 3000, MeanWidthM: 9, MeanTagWidthM: 6.5, LengthBySource: WidthSourceLengthsJSON{Read: 500, Name: 300, Near: 100, Class: 1100, Prior: 400, Tags: 600}},
 		Classes: []WidthClassJSON{
-			{Class: "residential", LengthM: 2000, MeanWidthM: 9.5, TagWidthM: 5.5, ReadM: 500, NameM: 300, NearM: 100, ClassMeanM: 1100},
-			{Class: "service", LengthM: 600, MeanWidthM: 3.5, TagWidthM: 3.5, TagsM: 600},
-			{Class: "tertiary", LengthM: 400, MeanWidthM: 11.34, TagWidthM: 8.5, PriorM: 400},
+			{Class: "residential", LengthM: 2000, MeanWidthM: 9.5, MeanTagWidthM: 5.5, LengthBySource: WidthSourceLengthsJSON{Read: 500, Name: 300, Near: 100, Class: 1100}},
+			{Class: "service", LengthM: 600, MeanWidthM: 3.5, MeanTagWidthM: 3.5, LengthBySource: WidthSourceLengthsJSON{Tags: 600}},
+			{Class: "tertiary", LengthM: 400, MeanWidthM: 11.34, MeanTagWidthM: 8.5, LengthBySource: WidthSourceLengthsJSON{Prior: 400}},
 		},
 		AreaChange: 7500,
 		Readings:   &WidthReadingsJSON{ReadingCount: 2, Sources: []string{"reader v3 on NAIP 2024"}, ObservedFromDate: "2024-05-15", ObservedToDate: "2024-05-20"},
@@ -218,7 +218,7 @@ func TestBuildMeta_Widths_Absent(t *testing.T) {
 func TestCompareMeta_ReadsMetaWidths(t *testing.T) {
 	meta := MetaJSON{Widths: &WidthsJSON{
 		Scope: "city", Measured: true,
-		Total:       WidthClassJSON{LengthM: 338000, MeanWidthM: 10.49, TagWidthM: 7.74, ReadM: 30000, ClassMeanM: 250000, ReadCount: 112, SampleCount: 112},
+		Total:       WidthClassJSON{LengthM: 338000, MeanWidthM: 10.49, MeanTagWidthM: 7.74, ReadCount: 112, SampleCount: 112, LengthBySource: WidthSourceLengthsJSON{Read: 30000, Class: 250000}},
 		Classes:     []WidthClassJSON{{Class: "residential", LengthM: 250000}},
 		Uncertainty: &WidthUncertaintyJSON{Basis: "sample", AreaError: 0.061, SamplingError: 0.02},
 	}}
@@ -232,9 +232,10 @@ func TestCompareMeta_ReadsMetaWidths(t *testing.T) {
 	}
 	want := &compareWidths{
 		Scope: "city", Measured: true,
-		Total:       compareWidthTotal{LengthM: 338000, MeanWidthM: 10.49, TagWidthM: 7.74, ReadM: 30000},
+		Total:       compareWidthTotal{LengthM: 338000, MeanWidthM: 10.49, MeanTagWidthM: 7.74},
 		Uncertainty: meta.Widths.Uncertainty,
 	}
+	want.Total.LengthBySource.Read = 30000
 	if diff := cmp.Diff(want, got.Widths); diff != "" {
 		t.Errorf("compare widths (-want +got):\n%s", diff)
 	}

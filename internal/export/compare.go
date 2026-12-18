@@ -78,10 +78,12 @@ type compareWidths struct {
 }
 
 type compareWidthTotal struct {
-	LengthM    float64 `json:"length_m"`
-	MeanWidthM float64 `json:"mean_width_m"`
-	TagWidthM  float64 `json:"tag_width_m"`
-	ReadM      float64 `json:"read_m"`
+	LengthM        float64 `json:"length_m"`
+	MeanWidthM     float64 `json:"mean_width_m"`
+	MeanTagWidthM  float64 `json:"mean_tag_width_m"`
+	LengthBySource struct {
+		Read float64 `json:"read"`
+	} `json:"length_m_by_width_source"`
 }
 
 type compareStat struct {

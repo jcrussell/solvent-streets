@@ -348,18 +348,23 @@ interface PvmtStat {
   parking?: PvmtParking;
 }
 
+// Road length by where its width comes from (export.WidthSourceLengthsJSON).
+interface PvmtWidthSourceLengths {
+  read: number;
+  name: number;
+  near: number;
+  class: number;
+  prior: number;
+  tags: number;
+}
+
 // One width row of meta.json's widths (export.WidthClassJSON).
 interface PvmtWidthClass {
   class?: string;
   length_m: number;
   mean_width_m: number;
-  tag_width_m: number;
-  read_m: number;
-  name_m: number;
-  near_m: number;
-  class_mean_m: number;
-  prior_m: number;
-  tags_m: number;
+  mean_tag_width_m: number;
+  length_m_by_width_source: PvmtWidthSourceLengths;
   read_count?: number;
   sample_count?: number;
   incidental_count?: number;

@@ -1272,12 +1272,12 @@
         /** @param {any} t the widths total */
         function widthSourcesHTML(t) {
             const parts = [
-                ['read', 'Measured on the street itself', t.read_m],
-                ['name', 'From a measured street of the same name', t.name_m],
-                ['near', 'From the nearest measured streets', t.near_m],
-                ['class', 'This city\'s measured average for the type of road', t.class_mean_m],
-                ['prior', 'Average of the same type of road in other cities', t.prior_m],
-                ['tags', 'Guessed from map tags (road type, lanes, parking)', t.tags_m],
+                ['read', 'Measured on the street itself', t.length_m_by_width_source.read],
+                ['name', 'From a measured street of the same name', t.length_m_by_width_source.name],
+                ['near', 'From the nearest measured streets', t.length_m_by_width_source.near],
+                ['class', 'This city\'s measured average for the type of road', t.length_m_by_width_source.class],
+                ['prior', 'Average of the same type of road in other cities', t.length_m_by_width_source.prior],
+                ['tags', 'Guessed from map tags (road type, lanes, parking)', t.length_m_by_width_source.tags],
             ].filter((p) => { return p[2] > 0; });
             /** @param {number} m */
             const pct = function (m) { return share(m / t.length_m); };
@@ -1319,7 +1319,7 @@
             let lo = Infinity, hi = -Infinity;
             rows.forEach((c) => {
                 const hq = incidentalCount(c) >= WIDTH_DIST_MIN && Array.isArray(c.incidental_quantiles_m) ? c.incidental_quantiles_m : [];
-                [c.read_quantiles_m[0], c.read_quantiles_m[4], c.mean_width_m, c.tag_width_m].concat(hq.length === 5 ? [hq[0], hq[4]] : []).forEach((v) => {
+                [c.read_quantiles_m[0], c.read_quantiles_m[4], c.mean_width_m, c.mean_tag_width_m].concat(hq.length === 5 ? [hq[0], hq[4]] : []).forEach((v) => {
                     if (v > 0) { lo = Math.min(lo, conv(v)); hi = Math.max(hi, conv(v)); }
                 });
             });
@@ -1347,11 +1347,11 @@
                 const q = c.read_quantiles_m;
                 const name = c.class ? capitalize(c.class) : 'All measured streets';
                 const says = name + ': ' + streets(mainCount(c), allSampled(c)) + ' measured. Half of their length is between ' + widthText(q[1]) + ' and ' + widthText(q[3]) +
-                    ' wide, and the midpoint is ' + widthText(q[2]) + '. Average width used for ' + (c.class ? 'this type of road' : 'all roads') + ': ' + widthText(c.mean_width_m) + '. Map tags alone would give ' + widthText(c.tag_width_m) + '.';
+                    ' wide, and the midpoint is ' + widthText(q[2]) + '. Average width used for ' + (c.class ? 'this type of road' : 'all roads') + ': ' + widthText(c.mean_width_m) + '. Map tags alone would give ' + widthText(c.mean_tag_width_m) + '.';
                 html += '<div class="dist-row" data-class="' + esc(c.class || '') + '" title="' + esc(says) + '"><div class="dist-label">' + esc(name) +
                     '<small>' + streets(mainCount(c), allSampled(c)) + '</small></div>' +
                     '<div class="dist-track" role="img" aria-label="' + esc(says) + '">' + strip(q) +
-                    (c.tag_width_m > 0 ? '<span class="dist-tags" style="left:' + at(c.tag_width_m) + '"></span>' : '') +
+                    (c.mean_tag_width_m > 0 ? '<span class="dist-tags" style="left:' + at(c.mean_tag_width_m) + '"></span>' : '') +
                     (c.mean_width_m > 0 ? '<span class="dist-used" style="left:' + at(c.mean_width_m) + '"></span>' : '') + '</div>' +
                     '<div class="dist-value">' + widthText(q[2]) + '</div></div>';
                 const hq = c.incidental_quantiles_m;
@@ -1410,7 +1410,7 @@
             /** @param {number} part @param {PvmtWidthClass} c */
             const lengthShare = function (part, c) { return c.length_m > 0 ? share(part / c.length_m) : '–'; };
             /** @param {PvmtWidthClass} c */
-            const measured = function (c) { return c.read_m + c.name_m + c.near_m + c.class_mean_m; };
+            const measured = function (c) { return c.length_m_by_width_source.read + c.length_m_by_width_source.name + c.length_m_by_width_source.near + c.length_m_by_width_source.class; };
             const t = w.total;
             const u = w.uncertainty;
             const basis = u ? u.basis : '';
@@ -1428,9 +1428,9 @@
             }
             // The lead: how the widths were arrived at, in a sentence.
             let lead;
-            if (!w.measured && t.prior_m > 0) {
+            if (!w.measured && t.length_m_by_width_source.prior > 0) {
                 lead = 'No street widths have been measured for this city yet. Its roads are drawn at the average width of the same type of road in the cities measured so far' +
-                    (t.tags_m > 0 ? ', and the types with no such average (' + lengthShare(t.tags_m, t) + ' of road length) are drawn as wide as their map tags suggest.' : '.');
+                    (t.length_m_by_width_source.tags > 0 ? ', and the types with no such average (' + lengthShare(t.length_m_by_width_source.tags, t) + ' of road length) are drawn as wide as their map tags suggest.' : '.');
             } else if (!w.measured) {
                 lead = 'No street widths have been measured for this city. Every road is drawn as wide as its map tags suggest (road type, lanes, parking), ' +
                     'which has come out narrow against measurements in the cities measured so far.';
@@ -1440,7 +1440,7 @@
                     '. The city\'s other streets take their width from those measurements: ' +
                     'from a measured street of the same name, from measured streets nearby, or from the measured average for their type of road.';
             } else if (basis === 'full') {
-                lead = 'This city\'s streets were measured one by one, curb to curb, on aerial imagery: ' + lengthShare(t.read_m, t) + ' of its road length has a measurement of its own.';
+                lead = 'This city\'s streets were measured one by one, curb to curb, on aerial imagery: ' + lengthShare(t.length_m_by_width_source.read, t) + ' of its road length has a measurement of its own.';
             } else {
                 lead = lengthShare(measured(t), t) + ' of this city\'s road length takes its width from curb-to-curb measurements on aerial imagery.';
             }
@@ -1450,12 +1450,12 @@
             let measuredValue = 'None', measuredSub = 'Widths are averages from other cities';
             if (w.measured) {
                 measuredValue = t.read_count > 0 ? fmtNum(t.read_count) : lengthShare(measured(t), t);
-                measuredSub = t.read_count > 0 ? lengthShare(t.read_m, t) + ' of road length measured directly' : 'Of road length rests on measurements';
-            } else if (!(t.prior_m > 0)) {
+                measuredSub = t.read_count > 0 ? lengthShare(t.length_m_by_width_source.read, t) + ' of road length measured directly' : 'Of road length rests on measurements';
+            } else if (!(t.length_m_by_width_source.prior > 0)) {
                 measuredSub = 'Widths are guessed from map tags';
             }
             html += '<div class="headlines" id="widths-tiles">' +
-                tile('Average road width', widthText(t.mean_width_m), 'Curb to curb, parking lanes included. Map tags alone would give ' + widthText(t.tag_width_m) + '.') +
+                tile('Average road width', widthText(t.mean_width_m), 'Curb to curb, parking lanes included. Map tags alone would give ' + widthText(t.mean_tag_width_m) + '.') +
                 tile('Streets measured', measuredValue, measuredSub) +
                 tile('Total road area could be off by', u ? 'About ' + pctText(u.area_error) : 'Not estimated', u ? 'Higher or lower, for a city whose widths were found this way' : 'No estimate for this city yet') +
                 '</div>';
@@ -1463,8 +1463,8 @@
             // widths: some imports record the right-of-way between property
             // lines (in Massachusetts, a 2007 state import put one on most
             // streets). Say so, or the tile reads as an error.
-            if (w.measured && t.tag_width_m > 1.3 * t.mean_width_m) {
-                html += '<p class="widths-note" id="widths-tags-wide">Map tags here give roads ' + widthText(t.tag_width_m) +
+            if (w.measured && t.mean_tag_width_m > 1.3 * t.mean_width_m) {
+                html += '<p class="widths-note" id="widths-tags-wide">Map tags here give roads ' + widthText(t.mean_tag_width_m) +
                     ' wide, far wider than the streets measured. Many of this city\'s width tags record the right-of-way between property lines, ' +
                     'not the pavement (in Massachusetts, a 2007 state import added one to most streets), so the measured widths are the ones used.</p>';
             }
@@ -1493,8 +1493,8 @@
             /** @param {string} label @param {PvmtWidthClass} c */
             const row = function (label, c) {
                 return '<tr><td>' + esc(label) + '</td><td class="number">' + lengthText(c.length_m) + '</td><td class="number">' + widthText(c.mean_width_m) +
-                    '</td><td class="number">' + widthText(c.tag_width_m) + '</td><td class="number">' + lengthShare(measured(c), c) +
-                    '</td><td class="number">' + lengthShare(c.prior_m, c) + '</td><td class="number">' + lengthShare(c.tags_m, c) + '</td></tr>';
+                    '</td><td class="number">' + widthText(c.mean_tag_width_m) + '</td><td class="number">' + lengthShare(measured(c), c) +
+                    '</td><td class="number">' + lengthShare(c.length_m_by_width_source.prior, c) + '</td><td class="number">' + lengthShare(c.length_m_by_width_source.tags, c) + '</td></tr>';
             };
             html += '<h3>Width by type of road</h3>' +
                 '<div class="table-scroll"><table class="cohort-table" id="widths-table"><thead><tr><th>Road type</th><th class="number">Length</th>' +
@@ -6755,7 +6755,7 @@
             const center = used / (1 + ((u && u.area_bias) || 0));
             return {
                 used: used,
-                tags: w.total.tag_width_m,
+                tags: w.total.mean_tag_width_m,
                 measured: !!w.measured,
                 basis: u ? u.basis : '',
                 error: error,

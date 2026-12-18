@@ -23,7 +23,7 @@ type WidthsJSON struct {
 	Scope string `json:"scope"`
 	// Measured is whether any road's width rests on a measurement made in
 	// this city; false means its widths are the means of other cities'
-	// measurements (PriorM) and the widths tags imply (TagsM).
+	// measurements (Prior) and the widths tags imply (Tags).
 	Measured bool             `json:"measured"`
 	Total    WidthClassJSON   `json:"total"`
 	Classes  []WidthClassJSON `json:"classes"`
@@ -44,18 +44,16 @@ type WidthsJSON struct {
 }
 
 // WidthClassJSON is one highway class's part of WidthsJSON (the total has
-// no class). The six lengths sum to LengthM, to rounding.
+// no class).
 type WidthClassJSON struct {
 	Class      string  `json:"class,omitempty"`
 	LengthM    float64 `json:"length_m"`
 	MeanWidthM float64 `json:"mean_width_m"`
-	TagWidthM  float64 `json:"tag_width_m"`
-	ReadM      float64 `json:"read_m"`
-	NameM      float64 `json:"name_m"`
-	NearM      float64 `json:"near_m"`
-	ClassMeanM float64 `json:"class_mean_m"`
-	PriorM     float64 `json:"prior_m"`
-	TagsM      float64 `json:"tags_m"`
+	// MeanTagWidthM is the mean width the roads' tags alone would give them
+	// (the metric mean_tag_width).
+	MeanTagWidthM float64 `json:"mean_tag_width_m"`
+	// LengthBySource splits LengthM by where each road's width comes from.
+	LengthBySource WidthSourceLengthsJSON `json:"length_m_by_width_source"`
 	// ReadCount is the carriageways with their own measured width;
 	// SampleCount those of them drawn as a sample of the city; IncidentalCount
 	// those beside a sample, streets its imagery happened to show, which
@@ -83,11 +81,32 @@ type WidthReadingsJSON struct {
 	ObservedToDate   string `json:"observed_to_date"`
 }
 
+// WidthSourceLengthsJSON is a length of road, in meters, for each source of
+// width (resource.WidthSource, by the names 'pvmt roads list' gives them).
+// The six sum to the class's length, to rounding.
+type WidthSourceLengthsJSON struct {
+	// Read is the roads with a reading of their own.
+	Read float64 `json:"read"`
+	// Name is the roads given the width of read roads of the same name.
+	Name float64 `json:"name"`
+	// Near is the roads given the width of the nearest read roads.
+	Near float64 `json:"near"`
+	// Class is the roads given the city's mean for their class, shrunk
+	// toward the cross-city mean.
+	Class float64 `json:"class"`
+	// Prior is the roads given the cross-city mean alone.
+	Prior float64 `json:"prior"`
+	// Tags is the roads no measurement reaches, at the width their tags imply.
+	Tags float64 `json:"tags"`
+}
+
 func widthClassJSON(w results.RoadWidth) WidthClassJSON {
 	out := WidthClassJSON{
-		Class: w.Class, LengthM: geo.RoundTo(w.Length, 1), MeanWidthM: geo.RoundTo(w.MeanWidth, 2), TagWidthM: geo.RoundTo(w.MeanTagWidth, 2),
-		ReadM: geo.RoundTo(w.Read, 1), NameM: geo.RoundTo(w.Name, 1), NearM: geo.RoundTo(w.Near, 1),
-		ClassMeanM: geo.RoundTo(w.ClassMean, 1), PriorM: geo.RoundTo(w.Prior, 1), TagsM: geo.RoundTo(w.Tags(), 1),
+		Class: w.Class, LengthM: geo.RoundTo(w.Length, 1), MeanWidthM: geo.RoundTo(w.MeanWidth, 2), MeanTagWidthM: geo.RoundTo(w.MeanTagWidth, 2),
+		LengthBySource: WidthSourceLengthsJSON{
+			Read: geo.RoundTo(w.Read, 1), Name: geo.RoundTo(w.Name, 1), Near: geo.RoundTo(w.Near, 1),
+			Class: geo.RoundTo(w.ClassMean, 1), Prior: geo.RoundTo(w.Prior, 1), Tags: geo.RoundTo(w.Tags(), 1),
+		},
 		ReadCount: w.ReadCount, SampleCount: w.SampleCount, IncidentalCount: w.IncidentalCount,
 	}
 	if w.MainCount() > 0 {

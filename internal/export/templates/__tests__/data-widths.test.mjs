@@ -6,21 +6,27 @@ import assert from 'node:assert/strict';
 import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
-const part = (length, width, tag, parts = {}) => ({
-  length_m: length, mean_width_m: width, tag_width_m: tag,
-  read_m: 0, name_m: 0, near_m: 0, class_mean_m: 0, prior_m: 0, tags_m: 0, ...parts,
-});
+// part is a widths row: parts sets the length from each width source (read,
+// name, near, class, prior, tags) and any other field.
+const part = (length, width, tag, parts = {}) => {
+  const bySource = { read: 0, name: 0, near: 0, class: 0, prior: 0, tags: 0 };
+  const rest = {};
+  for (const [k, v] of Object.entries(parts)) {
+    if (k in bySource) bySource[k] = v; else rest[k] = v;
+  }
+  return { length_m: length, mean_width_m: width, mean_tag_width_m: tag, length_m_by_width_source: bySource, ...rest };
+};
 // measured: a city with a few stray readings, neither a sample nor measured
 // street by street, so there is no figure for how sure its widths are and
 // too few readings for a strip.
 const measured = {
   scope: 'city',
   measured: true,
-  total: part(100000, 9, 6.5, { read_m: 10000, name_m: 20000, near_m: 5000, class_mean_m: 40000, prior_m: 15000, tags_m: 10000, read_count: 8, read_quantiles_m: [8, 9, 9.5, 10, 11] }),
+  total: part(100000, 9, 6.5, { read: 10000, name: 20000, near: 5000, class: 40000, prior: 15000, tags: 10000, read_count: 8, read_quantiles_m: [8, 9, 9.5, 10, 11] }),
   classes: [
-    { class: 'residential', ...part(75000, 9.5, 5.5, { read_m: 10000, name_m: 20000, near_m: 5000, class_mean_m: 40000, read_count: 8, read_quantiles_m: [8, 9, 9.5, 10, 11] }) },
-    { class: 'service', ...part(10000, 3.5, 3.5, { tags_m: 10000 }) },
-    { class: 'tertiary', ...part(15000, 11.34, 8.5, { prior_m: 15000 }) },
+    { class: 'residential', ...part(75000, 9.5, 5.5, { read: 10000, name: 20000, near: 5000, class: 40000, read_count: 8, read_quantiles_m: [8, 9, 9.5, 10, 11] }) },
+    { class: 'service', ...part(10000, 3.5, 3.5, { tags: 10000 }) },
+    { class: 'tertiary', ...part(15000, 11.34, 8.5, { prior: 15000 }) },
   ],
   area_change: 250000,
   readings: { reading_count: 105, sources: ['reader v3 on NAIP <2024>'], observed_from_date: '2024-05-15', observed_to_date: '2024-05-20' },
@@ -46,20 +52,20 @@ const sampledCity = {
 // fullCity: every street measured, none of them a sample.
 const fullCity = {
   ...measured,
-  total: { ...part(100000, 9, 6.5, { read_m: 91000, name_m: 4000, tags_m: 5000 }), ...stats(1700, 0, [6.5, 7.6, 9.4, 10.3, 11.8]) },
+  total: { ...part(100000, 9, 6.5, { read: 91000, name: 4000, tags: 5000 }), ...stats(1700, 0, [6.5, 7.6, 9.4, 10.3, 11.8]) },
   classes: [
-    { class: 'residential', ...part(95000, 9.3, 5.7, { read_m: 91000, name_m: 4000 }), ...stats(1700, 0, [6.5, 7.6, 9.4, 10.3, 11.8]) },
-    { class: 'service', ...part(5000, 3.5, 3.5, { tags_m: 5000 }) },
+    { class: 'residential', ...part(95000, 9.3, 5.7, { read: 91000, name: 4000 }), ...stats(1700, 0, [6.5, 7.6, 9.4, 10.3, 11.8]) },
+    { class: 'service', ...part(5000, 3.5, 3.5, { tags: 5000 }) },
   ],
   uncertainty: { basis: 'full', area_error: 0.061 },
 };
 const otherCities = {
   scope: 'city',
   measured: false,
-  total: part(60000, 8.6, 6, { prior_m: 48000, tags_m: 12000 }),
+  total: part(60000, 8.6, 6, { prior: 48000, tags: 12000 }),
   classes: [
-    { class: 'residential', ...part(48000, 9.19, 5.5, { prior_m: 48000 }) },
-    { class: 'service', ...part(12000, 3.5, 3.5, { tags_m: 12000 }) },
+    { class: 'residential', ...part(48000, 9.19, 5.5, { prior: 48000 }) },
+    { class: 'service', ...part(12000, 3.5, 3.5, { tags: 12000 }) },
   ],
   area_change: 250000,
   uncertainty: { basis: 'none', area_error: 0.11, area_bias: 0.073 },
@@ -67,8 +73,8 @@ const otherCities = {
 const unmeasured = {
   scope: 'city',
   measured: false,
-  total: part(50000, 6.5, 6.5, { tags_m: 50000 }),
-  classes: [{ class: 'residential', ...part(50000, 6.5, 6.5, { tags_m: 50000 }) }],
+  total: part(50000, 6.5, 6.5, { tags: 50000 }),
+  classes: [{ class: 'residential', ...part(50000, 6.5, 6.5, { tags: 50000 }) }],
   area_change: 0,
 };
 
@@ -216,8 +222,8 @@ test('widths follow the units toggle', async () => {
 
 test('a share too small to round up is not shown as none', async () => {
   // 300 m of 100 km is on tags: 0.3%.
-  const nearly = { ...otherCities, total: part(100000, 9, 6, { prior_m: 99700, tags_m: 300 }),
-    classes: [{ class: 'residential', ...part(99700, 9.19, 5.5, { prior_m: 99700 }) }, { class: 'service', ...part(300, 3.5, 3.5, { tags_m: 300 }) }] };
+  const nearly = { ...otherCities, total: part(100000, 9, 6, { prior: 99700, tags: 300 }),
+    classes: [{ class: 'residential', ...part(99700, 9.19, 5.5, { prior: 99700 }) }, { class: 'service', ...part(300, 3.5, 3.5, { tags: 300 }) }] };
   const { $, $$ } = await open(nearly);
   assert.match($('#widths-lead').textContent, /\(<1% of road length\)/);
   assert.equal(sources($$)[1][1], '<1%');
@@ -304,7 +310,7 @@ test('the widths are a section of the Data tab, which a link can open, and not u
 });
 
 test('tags far wider than the measured streets are explained as right-of-way', async () => {
-  const wide = { ...measured, total: { ...measured.total, tag_width_m: 13.5 } };
+  const wide = { ...measured, total: { ...measured.total, mean_tag_width_m: 13.5 } };
   const { $ } = await open(wide);
   assert.match($('#widths-tags-wide').textContent, /right-of-way between property lines/);
   const plain = await open(measured);

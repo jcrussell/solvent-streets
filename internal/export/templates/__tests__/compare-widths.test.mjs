@@ -20,7 +20,7 @@ function city(name, widths, slug) {
   };
 }
 const widths = (used, tags, measured, uncertainty) => ({
-  scope: 'city', measured, total: { length_m: 100000, mean_width_m: used, tag_width_m: tags, read_m: measured ? 10000 : 0 }, uncertainty,
+  scope: 'city', measured, total: { length_m: 100000, mean_width_m: used, mean_tag_width_m: tags, length_m_by_width_source: { read: measured ? 10000 : 0 } }, uncertainty,
 });
 const sampled = { basis: 'sample', area_error: 0.061, sampling_error: 0.02 };
 const none = { basis: 'none', area_error: 0.11, area_bias: 0.073 };
