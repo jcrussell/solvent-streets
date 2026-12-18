@@ -1155,15 +1155,15 @@ type Rule string
 
 // The ladder's rungs, in the order ClassifyJurisdiction tries them.
 const (
-	RuleForeignRef      Rule = "foreign-ref"
-	RuleFederalRef      Rule = "federal-ref"
+	RuleForeignRef      Rule = "foreign_ref"
+	RuleFederalRef      Rule = "federal_ref"
 	RuleMotorway        Rule = "motorway"
-	RuleCountyRef       Rule = "county-ref"
-	RuleFederalOperator Rule = "federal-operator"
-	RuleStateOperator   Rule = "state-operator"
-	RuleStateRef        Rule = "state-ref"
+	RuleCountyRef       Rule = "county_ref"
+	RuleFederalOperator Rule = "federal_operator"
+	RuleStateOperator   Rule = "state_operator"
+	RuleStateRef        Rule = "state_ref"
 	RuleTrunk           Rule = "trunk"
-	RuleCountyOperator  Rule = "county-operator"
+	RuleCountyOperator  Rule = "county_operator"
 	RulePrivate         Rule = "private"
 	// RuleDefault is the fallthrough: no rung claimed the feature.
 	RuleDefault Rule = "default"
