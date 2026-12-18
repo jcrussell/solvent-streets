@@ -64,7 +64,7 @@ func TestRows(t *testing.T) {
 	if math.Abs(city.LengthM-100) > 2 || math.Abs(city.Area-city.LengthM*city.WidthM) > 1e-9 {
 		t.Errorf("city road: length %v, area %v; want about 100 m, area = length x width", city.LengthM, city.Area)
 	}
-	if r := byID["interstate"]; r.Jurisdiction == "city" || r.Ref != "I 80" || r.Rule == "default" {
+	if r := byID["interstate"]; r.Jurisdiction == "city" || r.Tags["ref"] != "I 80" || r.Rule == "default" {
 		t.Errorf("interstate: %+v, want a non-city jurisdiction from a ref rule", r)
 	}
 	// compute does not read an agency's width tag, so neither does list.
@@ -89,8 +89,8 @@ func TestRowsSidewalksAndLots(t *testing.T) {
 	lot := Rows(t.Context(), "c", resource.TypeParking, []resource.Feature{{ID: "l",
 		GeometryJSON: `{"type":"Polygon","coordinates":[[[-122.28,37.87],[-122.279,37.87],[-122.279,37.871],[-122.28,37.871],[-122.28,37.87]]]}`,
 		Tags:         map[string]string{"amenity": "parking", "parking": "surface"}}}, b)
-	if r := lot[0]; r.Class != "surface" || r.WidthM != 0 || r.WidthSource != "" || r.LengthM != 0 || r.Area < 8000 || r.Area > 10000 {
-		t.Errorf("lot: %+v, want class surface and the polygon's area (about 9,800 m²)", r)
+	if r := lot[0]; r.Kind != "surface" || r.Class != "" || r.WidthM != 0 || r.WidthSource != "" || r.LengthM != 0 || r.Area < 8000 || r.Area > 10000 {
+		t.Errorf("lot: %+v, want kind surface, no class, and the polygon's area (about 9,800 m²)", r)
 	}
 }
 
@@ -165,18 +165,23 @@ func TestRowsNotPavedAtGround(t *testing.T) {
 }
 
 func TestFilter(t *testing.T) {
-	r := Row{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Ref: "A"}
+	r := Row{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Tags: map[string]string{"ref": "A", "highway": "living_street"}}
 	for _, tt := range []struct {
 		f    Filter
 		want bool
 	}{
 		{Filter{}, true},
-		{Filter{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Ref: "A"}, true},
+		{Filter{Jurisdiction: "city", Rule: "default", Source: "overpass", Class: "residential", Tags: []Tag{{"ref", "A"}, {"highway", "living_street"}}}, true},
 		{Filter{Jurisdiction: "state"}, false},
 		{Filter{Rule: "trunk"}, false},
 		{Filter{Source: "arcgis"}, false},
 		{Filter{Class: "primary"}, false},
-		{Filter{Ref: "B"}, false},
+		{Filter{Kind: "surface"}, false},
+		{Filter{Tags: []Tag{{"ref", "B"}}}, false},
+		{Filter{Tags: []Tag{{"ref", "A"}, {"highway", "residential"}}}, false},
+		// key= is a feature without the tag, or with it empty.
+		{Filter{Tags: []Tag{{"operator", ""}}}, true},
+		{Filter{Tags: []Tag{{"ref", ""}}}, false},
 	} {
 		if got := tt.f.Match(r); got != tt.want {
 			t.Errorf("%+v.Match = %v, want %v", tt.f, got, tt.want)
@@ -184,10 +189,29 @@ func TestFilter(t *testing.T) {
 	}
 }
 
+func TestParseTag(t *testing.T) {
+	for in, want := range map[string]Tag{"highway=residential": {"highway", "residential"}, "ref=": {"ref", ""}, "a=b=c": {"a", "b=c"}} {
+		if got, err := ParseTag(in); err != nil || got != want {
+			t.Errorf("ParseTag(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"highway", "=residential", ""} {
+		if _, err := ParseTag(in); err == nil {
+			t.Errorf("ParseTag(%q) took it", in)
+		}
+	}
+}
+
 func TestParseGroupBy(t *testing.T) {
-	got, err := ParseGroupBy(" class, jurisdiction,,class,width-source")
-	if err != nil || !slices.Equal(got, []string{"class", "jurisdiction", "width-source"}) {
+	// A fixed key may be spelled with hyphens; a tag key keeps its own.
+	got, err := ParseGroupBy(" class, jurisdiction,,class,width-source,tag:parking:lane,rule_tags,rule-tags")
+	if err != nil || !slices.Equal(got, []string{"class", "jurisdiction", "width_source", "tag:parking:lane", "rule_tags"}) {
 		t.Errorf("ParseGroupBy = %v, %v", got, err)
+	}
+	for _, bad := range []string{"tag:", "ref"} {
+		if _, err := ParseGroupBy(bad); err == nil {
+			t.Errorf("ParseGroupBy(%q) took it", bad)
+		}
 	}
 	if got, err := ParseGroupBy(""); err != nil || got != nil {
 		t.Errorf("ParseGroupBy(\"\") = %v, %v; want none", got, err)
@@ -235,7 +259,7 @@ func TestGroupRows(t *testing.T) {
 	}
 
 	// Values that concatenate alike are still apart.
-	split := GroupRows([]Row{{City: "ab", Ref: "c"}, {City: "a", Ref: "bc"}}, []string{"city", "ref"})
+	split := GroupRows([]Row{{City: "ab", Tags: map[string]string{"ref": "c"}}, {City: "a", Tags: map[string]string{"ref": "bc"}}}, []string{"city", "tag:ref"})
 	if len(split) != 2 {
 		t.Errorf("%d groups for (ab, c) and (a, bc), want 2", len(split))
 	}
@@ -247,11 +271,11 @@ func TestGroupRowsByTags(t *testing.T) {
 		{Tags: map[string]string{"highway": "residential", "name": "B St"}},
 		{Tags: map[string]string{"highway": "residential", "ref": "CA 13"}},
 	}
-	groups := GroupRows(rows, []string{"rule-tags"})
+	groups := GroupRows(rows, []string{"rule_tags"})
 	if len(groups) != 2 {
 		t.Fatalf("%d groups, want 2: name is not a signature key", len(groups))
 	}
-	if v, _ := groups[1].Value("rule-tags"); v != `{"highway":"residential"}` || groups[1].FeatureCount != 2 {
+	if v, _ := groups[1].Value("rule_tags"); v != `{"highway":"residential"}` || groups[1].FeatureCount != 2 {
 		t.Errorf("second group %v with %d features", v, groups[1].FeatureCount)
 	}
 }

@@ -145,6 +145,7 @@ func runShow(ctx context.Context, opts *ShowOptions) error {
 	}
 	if len(missing) > 0 {
 		fmt.Fprintf(opts.IO.ErrOut, "No %s stored with id %s.\n", t, strings.Join(missing, ", "))
+		fmt.Fprintf(opts.IO.ErrOut, "An id is as 'pvmt %s list --json id' prints it, such as osm:way:123.\n", t)
 	}
 	if len(missing) == len(opts.IDs) && err == nil {
 		return cmdutil.ErrNoResults

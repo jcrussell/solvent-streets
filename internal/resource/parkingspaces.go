@@ -79,6 +79,9 @@ const (
 	ParkingOther       = "other"
 )
 
+// ParkingKinds lists every value ParkingKind gives.
+var ParkingKinds = []string{ParkingSurface, ParkingUnspecified, ParkingStreetSide, ParkingMultiStory, ParkingRooftop, ParkingUnderground, ParkingOther}
+
 // ParkingKind names the kind of parking a feature's tags describe, from its
 // parking value: a surface lot, curbside bays mapped as an area
 // (street_side, lane, on_kerb, half_on_kerb, shoulder), a multi-story

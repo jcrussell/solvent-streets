@@ -3,7 +3,7 @@
 // jurisdiction rules of this binary and sized at the width compute buffers
 // it to, and the same rows narrowed by a Filter and added up by Group. It
 // shows what the next compute would do, so a rule change can be seen, by
-// size, before it is run: list `--group-by rule-tags` on two commits and
+// size, before it is run: list `--group-by rule_tags` on two commits and
 // join the rows.
 package featurelist
 
@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/filter"
+	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 
@@ -27,12 +28,14 @@ type Row struct {
 	City   string
 	ID     string
 	Source string // the API it was ingested from (resource.SourceOverpass, ...)
-	// Class is a road's or sidewalk's highway tag, or a lot's parking tag.
-	Class        string
+	// Class is a road's class as compute files it (forecast.NormalizeClass),
+	// the class 'pvmt roads metrics' reports; Kind is a lot's kind of parking
+	// (resource.ParkingKind). A sidewalk has neither. The raw highway and
+	// parking tags are in Tags.
+	Class, Kind  string
 	Jurisdiction string
 	Rule         string // the ladder rung that decided Jurisdiction
-	Ref          string
-	Oneway       bool // oneway=yes, as the width priors read it
+	Oneway       bool   // oneway=yes, as the width priors read it
 	// WidthM is the width compute buffers a road or sidewalk to, and
 	// WidthSource where it comes from: a resource.WidthSource label, or for
 	// a width from tags "tags:" and the tag it is read from
@@ -75,13 +78,14 @@ func Rows(ctx context.Context, city string, t resource.Type, features []resource
 func RowOf(city string, t resource.Type, f resource.Feature, b *geo.Boundary) (Row, bool) {
 	j, rule := filter.Classify(f.Tags)
 	r := Row{
-		City: city, ID: f.ID, Source: f.SourceAPI, Class: f.Tags["highway"],
-		Jurisdiction: j.String(), Rule: string(rule), Ref: f.Tags["ref"],
+		City: city, ID: f.ID, Source: f.SourceAPI,
+		Jurisdiction: j.String(), Rule: string(rule),
 		Oneway: f.Tags["oneway"] == "yes", Tags: f.Tags,
 	}
 	g, _, err := geo.GeoJSONToProjectedGeometry(f.GeometryJSON, b.Proj)
 	switch t.Bare() { //nolint:exhaustive // the three pavement resources list
 	case resource.TypeRoads:
+		r.Class = forecast.NormalizeClass(f.Tags["highway"])
 		r.WidthM, r.WidthSource = resource.BufferWidth(f), f.WidthFrom.String()
 		if f.WidthFrom == resource.WidthFromTags {
 			r.WidthSource += ":" + resource.TagWidthBasis(f)
@@ -89,7 +93,7 @@ func RowOf(city string, t resource.Type, f resource.Feature, b *geo.Boundary) (R
 	case resource.TypeSidewalks:
 		r.WidthM, r.WidthSource = geo.InferSidewalkWidth(f.Tags), resource.WidthFromTags.String()
 	case resource.TypeParking:
-		r.Class = f.Tags["parking"]
+		r.Kind = resource.ParkingKind(f.Tags)
 	}
 	if err != nil {
 		return r, true
@@ -122,51 +126,87 @@ func Sort(rows []Row) {
 	})
 }
 
-// Filter narrows rows to those that match every field set ("" matches any).
+// Filter narrows rows to those that match every field set ("" matches any)
+// and every tag in Tags.
 type Filter struct {
-	Jurisdiction, Rule, Source, Class, Ref string
+	Jurisdiction, Rule, Source, Class, Kind string
+	Tags                                    []Tag
+}
+
+// A Tag is an OSM tag a row must carry: Key with Value, or with Value ""
+// a row without Key, or with it empty.
+type Tag struct{ Key, Value string }
+
+// ParseTag reads a --tag value, key=value or key= .
+func ParseTag(s string) (Tag, error) {
+	k, v, ok := strings.Cut(s, "=")
+	if !ok || k == "" {
+		return Tag{}, fmt.Errorf("%q is not key=value (key= for a feature without the tag)", s)
+	}
+	return Tag{k, v}, nil
 }
 
 // Match reports whether r passes the filter.
 func (f Filter) Match(r Row) bool {
+	for _, t := range f.Tags {
+		if r.Tags[t.Key] != t.Value {
+			return false
+		}
+	}
 	return match(f.Jurisdiction, r.Jurisdiction) && match(f.Rule, r.Rule) &&
-		match(f.Source, r.Source) && match(f.Class, r.Class) && match(f.Ref, r.Ref)
+		match(f.Source, r.Source) && match(f.Class, r.Class) && match(f.Kind, r.Kind)
 }
 
 func match(want, got string) bool { return want == "" || want == got }
 
-// The keys rows can be grouped on (Group), in the order help lists them.
+// The keys rows can be grouped on (Group), in the order help lists them,
+// and KeyTagPrefix and an OSM key.
 const (
 	KeyCity         = "city"
 	KeySource       = "source"
 	KeyClass        = "class"
+	KeyKind         = "kind"
 	KeyJurisdiction = "jurisdiction"
 	KeyRule         = "rule"
-	KeyRef          = "ref"
 	KeyOneway       = "oneway"
-	KeyWidthSource  = "width-source"
-	KeyRuleTags     = "rule-tags"
+	KeyWidthSource  = "width_source"
+	KeyRuleTags     = "rule_tags"
+	// KeyTagPrefix and an OSM key, tag:highway, groups on that tag's value.
+	KeyTagPrefix = "tag:"
 )
 
-// GroupKeys lists the keys Group takes.
-var GroupKeys = []string{KeyCity, KeySource, KeyClass, KeyJurisdiction, KeyRule, KeyRef, KeyOneway, KeyWidthSource, KeyRuleTags}
+// GroupKeys lists the fixed keys Group takes.
+var GroupKeys = []string{KeyCity, KeySource, KeyClass, KeyKind, KeyJurisdiction, KeyRule, KeyOneway, KeyWidthSource, KeyRuleTags}
 
-// UnknownKeyError is ParseGroupBy's error for a key not in GroupKeys.
+// TagKey is the OSM key of a tag:<key> group-by key, and whether key is one.
+func TagKey(key string) (string, bool) {
+	k, ok := strings.CutPrefix(key, KeyTagPrefix)
+	return k, ok && k != ""
+}
+
+// UnknownKeyError is ParseGroupBy's error for a key not in GroupKeys and
+// not tag:<key>.
 type UnknownKeyError struct{ Key string }
 
 func (e *UnknownKeyError) Error() string {
-	return fmt.Sprintf("unknown group-by key %q (valid: %s)", e.Key, strings.Join(GroupKeys, ", "))
+	return fmt.Sprintf("unknown group-by key %q (valid: %s, tag:<key>)", e.Key, strings.Join(GroupKeys, ", "))
 }
 
-// ParseGroupBy splits a comma-separated list of GroupKeys, in the order
-// given, dropping blanks and repeats. An unknown key is an *UnknownKeyError.
+// ParseGroupBy splits a comma-separated list of GroupKeys and tag:<key>
+// keys, in the order given, dropping blanks and repeats. A fixed key may be
+// spelled with hyphens (width-source), as flags are. An unknown key is an
+// *UnknownKeyError.
 func ParseGroupBy(s string) ([]string, error) {
 	var keys []string
 	for k := range strings.SplitSeq(s, ",") {
 		k = strings.TrimSpace(k)
+		if _, isTag := TagKey(k); !isTag {
+			k = strings.ReplaceAll(k, "-", "_")
+		}
+		_, isTag := TagKey(k)
 		switch {
 		case k == "" || slices.Contains(keys, k):
-		case !slices.Contains(GroupKeys, k):
+		case !isTag && !slices.Contains(GroupKeys, k):
 			return nil, &UnknownKeyError{k}
 		default:
 			keys = append(keys, k)
@@ -184,18 +224,21 @@ func value(r Row, key string) any {
 		return r.Source
 	case KeyClass:
 		return r.Class
+	case KeyKind:
+		return r.Kind
 	case KeyJurisdiction:
 		return r.Jurisdiction
 	case KeyRule:
 		return r.Rule
-	case KeyRef:
-		return r.Ref
 	case KeyOneway:
 		return r.Oneway
 	case KeyWidthSource:
 		return r.WidthSource
 	case KeyRuleTags:
 		return Signature(r.Tags)
+	}
+	if k, ok := TagKey(key); ok {
+		return r.Tags[k]
 	}
 	panic("featurelist: unknown group-by key " + key)
 }

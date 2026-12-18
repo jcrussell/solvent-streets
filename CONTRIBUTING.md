@@ -151,7 +151,7 @@ export, serve, CLI, docs or test changes. Each bump costs every user a full
 recompute. Note the bump in the commit body.
 
 To see what a jurisdiction or width rule change moves before anyone
-recomputes, run `pvmt roads list --group-by city,source,rule-tags,jurisdiction,rule`
+recomputes, run `pvmt roads list --group-by city,source,rule_tags,jurisdiction,rule`
 (or `parking`, `sidewalks`) from `examples/all` on the commits before and
 after the change, and join the two outputs on their first three columns. It
 reads the stored features, classifies them with the binary's own rules and

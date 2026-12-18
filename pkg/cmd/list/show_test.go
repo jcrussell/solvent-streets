@@ -92,9 +92,9 @@ func TestShow_Fates(t *testing.T) {
 
 func TestShow_UndergroundLot(t *testing.T) {
 	c := newShowCity(t, units.Metric)
-	rows := c.show(t, &resource.Parking{}, "garage", "--json", "id,class,area,status,reason,width_m")
+	rows := c.show(t, &resource.Parking{}, "garage", "--json", "id,kind,area,status,reason,width_m")
 	r := rows[0]
-	if r["status"] != statusMeasured || r["area"] != 0.0 || r["class"] != "underground" ||
+	if r["status"] != statusMeasured || r["area"] != 0.0 || r["kind"] != "underground" ||
 		!strings.Contains(r["reason"].(string), "not pavement at ground level") {
 		t.Errorf("garage: %v, want measured, area 0, and why", r)
 	}

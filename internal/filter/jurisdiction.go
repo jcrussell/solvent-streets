@@ -343,7 +343,7 @@ var (
 	// features, "CO 121" 2377, "CO 30" 1398) are all the "CO <digits>" shape,
 	// and a digit can never match the designator alternation, whose members
 	// are all words. Verified over the corpus with
-	// 'pvmt roads list --group-by ref'.
+	// 'pvmt roads list --group-by tag:ref'.
 	//
 	// The shared \b after the shared alternation is load-bearing the same way stateWordRefRe's
 	// trailing \d is: without it "CO ROUTED", "COUNTY ROADWAY 4" or a street

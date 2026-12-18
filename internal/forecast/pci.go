@@ -1,8 +1,10 @@
 package forecast
 
 import (
+	"cmp"
 	"maps"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -80,6 +82,14 @@ func (f *ExponentialPCIForecaster) decayOneStep(currentPCI float64) float64 {
 // reads as the class it connects ("motorway").
 func parentClass(highway string) string {
 	return strings.TrimSuffix(highway, "_link")
+}
+
+// HighwayClasses are the classes NormalizeClass files roads under, from the
+// slowest decaying to the fastest.
+func HighwayClasses() []string {
+	classes := slices.Collect(maps.Keys(highwayDecayRates))
+	slices.SortFunc(classes, func(a, b string) int { return cmp.Compare(highwayDecayRates[a], highwayDecayRates[b]) })
+	return classes
 }
 
 // NormalizeClass maps a highway tag value to the cohort class it is filed

@@ -17,6 +17,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/featurelist"
 	"github.com/jcrussell/solvent-streets/internal/filter"
+	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/units"
@@ -48,17 +49,27 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 		UnitSystem:   f.UnitSystem,
 		EachCity:     cmdutil.ForEachReadCity(f),
 	}
-	var groupBy string
+	var (
+		groupBy string
+		tags    []string
+	)
 	cmd := &cobra.Command{
 		Use:  "list",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			for _, s := range tags {
+				t, err := featurelist.ParseTag(s)
+				if err != nil {
+					return cmdutil.FlagErrorf("--tag: %v", err)
+				}
+				opts.Filter.Tags = append(opts.Filter.Tags, t)
+			}
 			if err := validateFilter(opts.Filter); err != nil {
 				return err
 			}
 			keys, err := featurelist.ParseGroupBy(groupBy)
 			if unknown := (*featurelist.UnknownKeyError)(nil); errors.As(err, &unknown) {
-				return cmdutil.UnknownValueErrorf("--group-by key", unknown.Key, featurelist.GroupKeys)
+				return cmdutil.UnknownValueErrorf("--group-by key", unknown.Key, append(slices.Clone(featurelist.GroupKeys), "tag:<key>"))
 			} else if err != nil {
 				return err
 			}
@@ -76,9 +87,14 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 	fl.StringVar(&opts.Filter.Jurisdiction, "jurisdiction", "", "Only features of this jurisdiction ("+strings.Join(jurisdictionNames(), ", ")+")")
 	fl.StringVar(&opts.Filter.Rule, "rule", "", "Only features this jurisdiction rule decided ("+strings.Join(ruleNames(), ", ")+`; "default" when no rule claimed it)`)
 	fl.StringVar(&opts.Filter.Source, "source", "", "Only features ingested from this source (overpass, arcgis, ...)")
-	fl.StringVar(&opts.Filter.Class, "class", "", "Only features of this class (a highway value, or a lot's parking value)")
-	fl.StringVar(&opts.Filter.Ref, "ref", "", "Only features with this ref tag")
-	fl.StringVar(&groupBy, "group-by", "", "Add the features up by these comma-separated keys ("+strings.Join(featurelist.GroupKeys, ", ")+")")
+	switch rt.Type() { //nolint:exhaustive // the three pavement resources list
+	case resource.TypeRoads:
+		fl.StringVar(&opts.Filter.Class, "class", "", "Only roads of this class, as compute files them ("+strings.Join(forecast.HighwayClasses(), ", ")+")")
+	case resource.TypeParking:
+		fl.StringVar(&opts.Filter.Kind, "kind", "", "Only lots of this kind ("+strings.Join(resource.ParkingKinds, ", ")+")")
+	}
+	fl.StringArrayVar(&tags, "tag", nil, "Only features with this OSM tag, key=value (key= for none); repeat to require several")
+	fl.StringVar(&groupBy, "group-by", "", "Add the features up by these comma-separated keys ("+strings.Join(groupKeysOf(rt), ", ")+", or tag:<key> for an OSM tag)")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, jsonFields)
 	return cmd
 }
@@ -99,33 +115,50 @@ func ruleNames() []string {
 	return names
 }
 
-// lineKeys are the group-by keys only a line (a road or sidewalk) has.
-var lineKeys = []string{featurelist.KeyOneway, featurelist.KeyWidthSource}
-
-// checkKeysApply refuses a group-by key rt's features do not have: a lot
-// has no direction and no width.
-func checkKeysApply(rt resource.Source, keys []string) error {
-	if rt.Type() != resource.TypeParking {
-		return nil
+// notOf are the group-by keys rt's features do not have: a lot has no
+// class, direction or width, and only a lot has a kind; a sidewalk has no
+// class either.
+func notOf(rt resource.Source) []string {
+	switch rt.Type() { //nolint:exhaustive // the three pavement resources list
+	case resource.TypeParking:
+		return []string{featurelist.KeyClass, featurelist.KeyOneway, featurelist.KeyWidthSource}
+	case resource.TypeSidewalks:
+		return []string{featurelist.KeyClass, featurelist.KeyKind}
 	}
+	return []string{featurelist.KeyKind}
+}
+
+// groupKeysOf is the fixed group-by keys that apply to rt's features.
+func groupKeysOf(rt resource.Source) []string {
+	not := notOf(rt)
+	return slices.DeleteFunc(slices.Clone(featurelist.GroupKeys), func(k string) bool { return slices.Contains(not, k) })
+}
+
+// checkKeysApply refuses a group-by key rt's features do not have.
+func checkKeysApply(rt resource.Source, keys []string) error {
 	for _, k := range keys {
-		if slices.Contains(lineKeys, k) {
-			valid := slices.DeleteFunc(slices.Clone(featurelist.GroupKeys), func(k string) bool { return slices.Contains(lineKeys, k) })
-			return cmdutil.FlagErrorf("--group-by key %q does not apply to parking lots (valid: %s)", k, strings.Join(valid, ", "))
+		if slices.Contains(notOf(rt), k) {
+			return cmdutil.FlagErrorf("--group-by key %q does not apply to %s (valid: %s, tag:<key>)", k, rt.Type(), strings.Join(groupKeysOf(rt), ", "))
 		}
 	}
 	return nil
 }
 
-// validateFilter refuses a jurisdiction or rule no feature can have, which
-// would otherwise list nothing without saying why.
+// validateFilter refuses a jurisdiction, rule, class or kind no feature can
+// have, which would otherwise list nothing without saying why.
 func validateFilter(fl featurelist.Filter) error {
-	if names := jurisdictionNames(); fl.Jurisdiction != "" && !slices.Contains(names, fl.Jurisdiction) {
-		return cmdutil.UnknownValueErrorf("--jurisdiction", fl.Jurisdiction, names)
-	}
-	rules := ruleNames()
-	if fl.Rule != "" && !slices.Contains(rules, fl.Rule) {
-		return cmdutil.UnknownValueErrorf("--rule", fl.Rule, rules)
+	for _, c := range []struct {
+		flag, value string
+		valid       []string
+	}{
+		{"--jurisdiction", fl.Jurisdiction, jurisdictionNames()},
+		{"--rule", fl.Rule, ruleNames()},
+		{"--class", fl.Class, forecast.HighwayClasses()},
+		{"--kind", fl.Kind, resource.ParkingKinds},
+	} {
+		if c.value != "" && !slices.Contains(c.valid, c.value) {
+			return cmdutil.UnknownValueErrorf(c.flag, c.value, c.valid)
+		}
 	}
 	return nil
 }
@@ -139,17 +172,19 @@ func Short(noun string) string {
 // Long is the --help description of the list subcommand of a group whose
 // features, of rt, are noun.
 func Long(noun string, rt resource.Source) string {
-	size := `Each row is a feature compute measures: its city, id, source, class (a
-lot's parking tag), the jurisdiction this pvmt's rules give it and the rule
-that decided, its ref, and its projected polygon area.`
+	size := `Each row is a feature compute measures: its city, id, source, kind of
+parking (surface, multi_story, ... as 'pvmt parking metrics' reports it), the
+jurisdiction this pvmt's rules give it and the rule that decided, its
+projected polygon area, and its OSM tags.`
 	sums := "feature count and area"
 	if rt.Type() != resource.TypeParking {
 		sums = "feature count, length, area and mean width (weighted by length)"
-		size = `Each row is a feature compute measures: its city, id, source, class (its
-highway tag), the jurisdiction this pvmt's rules give it and the rule that
-decided, its ref and direction, the width compute buffers it to and where
-that width comes from, its length inside the city, and its area: that
-length times its width.
+		size = `Each row is a feature compute measures: its city, id, source, class
+(roads only: the class compute files it under, as 'pvmt roads metrics'
+reports it), the jurisdiction this pvmt's rules give it and the rule that
+decided, its direction, the width compute buffers it to and where that width
+comes from, its length inside the city, its area (that length times its
+width), and its OSM tags.
 
 A width source is read (the road's own reading), name or near (readings of
 roads of the same name, or nearby), class or prior (its class's), or
@@ -170,11 +205,13 @@ so its area is smaller. A feature that is not pavement at ground level (an
 underground garage, a lot whose surface is unpaved) is listed with area 0,
 as compute adds no paved area for it.
 
---group-by adds the rows up by the keys it names, giving each group's
-%[3]s. Key rule-tags groups by the tags the jurisdiction rules and the
-width inference read, so two features in one group are classified alike.
-To see what a rule change moves, save
---group-by city,source,rule-tags,jurisdiction,rule before and after it and
+--tag narrows the rows by OSM tag: --tag highway=residential, or
+--tag ref= for the features with no ref. --group-by adds the rows up by the
+keys it names, giving each group's %[3]s; tag:<key> groups by an OSM tag's
+value (tag:highway, tag:ref). Key rule_tags groups by the tags the
+jurisdiction rules and the width inference read, so two features in one
+group are classified alike. To see what a rule change moves, save
+--group-by city,source,rule_tags,jurisdiction,rule before and after it and
 join the two on their first three columns. Groups are sorted by their
 keys, and features come city by city, by id, so two runs diff cleanly. Without a terminal, output is tab-separated with no
 header.
@@ -192,24 +229,27 @@ func Example(group string, rt resource.Source) string {
 		return fmt.Sprintf(`  # How each city's lots split by jurisdiction
   pvmt %[1]s list --group-by city,jurisdiction
 
-  # The lots no rule claimed, by class
-  pvmt %[1]s list --rule default --group-by class`, group)
+  # The lots no rule claimed, by kind
+  pvmt %[1]s list --rule default --group-by kind
+
+  # Lots tagged as garages, by their parking tag
+  pvmt %[1]s list --tag building=parking --group-by tag:parking`, group)
 	}
 	return fmt.Sprintf(`  # How each city's %[1]s split by jurisdiction
   pvmt %[1]s list --group-by city,jurisdiction
 
   # Refs no rule claimed, billed to the city
-  pvmt %[1]s list --rule default --group-by ref,class
+  pvmt %[1]s list --rule default --group-by tag:ref,tag:highway
 
   # Where widths come from, by class
-  pvmt %[1]s list --group-by class,width-source
+  pvmt %[1]s list --group-by class,width_source
 
   # What a rule change moves: save on two commits, join on the first three
-  pvmt %[1]s list --group-by city,source,rule-tags,jurisdiction,rule
+  pvmt %[1]s list --group-by city,source,rule_tags,jurisdiction,rule
 
   # One city's state-maintained %[1]s, as JSON
   pvmt --city berkeley-ca %[1]s list --jurisdiction state \
-      --json id,ref,length_m`, group)
+      --json id,tags,length_m`, group)
 }
 
 func runList(ctx context.Context, opts *Options) error {
@@ -350,9 +390,9 @@ var featureFields = cmdutil.Fields[featureRow]{
 	cmdutil.Always("id", func(r featureRow) any { return r.ID }),
 	cmdutil.Always("source", func(r featureRow) any { return r.Source }),
 	cmdutil.OmitZero("class", func(r featureRow) string { return r.Class }),
+	cmdutil.OmitZero("kind", func(r featureRow) string { return r.Kind }),
 	cmdutil.Always("jurisdiction", func(r featureRow) any { return r.Jurisdiction }),
 	cmdutil.Always("rule", func(r featureRow) any { return r.Rule }),
-	cmdutil.OmitZero("ref", func(r featureRow) string { return r.Ref }),
 	onLines("oneway", func(r featureRow) any { return r.Oneway }),
 	onLines("width_m", func(r featureRow) any { return r.WidthM }),
 	onLines("width_source", func(r featureRow) any { return r.WidthSource }),
@@ -372,7 +412,7 @@ func (r groupRow) ExportData(fields []string) map[string]any { return groupField
 // keyField is the --json field of a group-by key: the key's value, for a
 // group grouped on it.
 func keyField(key string) cmdutil.Field[groupRow] {
-	return cmdutil.Field[groupRow]{Name: jsonName(key), Get: func(r groupRow) (any, bool) {
+	return cmdutil.Field[groupRow]{Name: key, Get: func(r groupRow) (any, bool) {
 		v, ok := r.Value(key)
 		if s, isString := v.(string); ok && isString && key == featurelist.KeyRuleTags {
 			return json.RawMessage(s), true
@@ -381,14 +421,25 @@ func keyField(key string) cmdutil.Field[groupRow] {
 	}}
 }
 
-// jsonName is a group-by key's --json field name.
-func jsonName(key string) string { return strings.ReplaceAll(key, "-", "_") }
+// tagsField is the --json field of the tag:<key> group-by keys: an object
+// of each such key's OSM key and the group's value of it, as a feature's
+// tags are, for a group grouped on any.
+var tagsField = cmdutil.Field[groupRow]{Name: "tags", Get: func(r groupRow) (any, bool) {
+	tags := map[string]string{}
+	for i, key := range r.Keys {
+		if k, ok := featurelist.TagKey(key); ok {
+			tags[k], _ = r.Values[i].(string)
+		}
+	}
+	return tags, len(tags) > 0
+}}
 
 var groupFields = func() cmdutil.Fields[groupRow] {
 	var fs cmdutil.Fields[groupRow]
 	for _, k := range featurelist.GroupKeys {
 		fs = append(fs, keyField(k))
 	}
+	fs = append(fs, tagsField)
 	return append(fs,
 		cmdutil.Always("feature_count", func(r groupRow) any { return r.FeatureCount }),
 		cmdutil.Field[groupRow]{Name: "length_m", Get: func(r groupRow) (any, bool) { return r.LengthM, r.lines }},
@@ -411,13 +462,17 @@ var jsonFields = func() []string {
 func featureTable(opts *Options, rows []featurelist.Row, lines bool) error {
 	sys := opts.UnitSystem()
 	tp := iostreams.NewTablePrinter(opts.IO)
-	header := []string{"City", "ID", "Source", "Class", "Jurisdiction", "Rule", "Ref"}
+	second := "Class"
+	if !lines {
+		second = "Kind"
+	}
+	header := []string{"City", "ID", "Source", second, "Jurisdiction", "Rule", "Ref"}
 	if lines {
 		header = append(header, "Oneway", units.LengthLabel("Width", sys), "Width source", units.LengthLabel("Length", sys))
 	}
 	tp.AddHeader(append(header, units.AreaLabel(sys))...)
 	for _, r := range rows {
-		cols := []string{r.City, r.ID, r.Source, r.Class, r.Jurisdiction, r.Rule, r.Ref}
+		cols := []string{r.City, r.ID, r.Source, r.Class + r.Kind, r.Jurisdiction, r.Rule, r.Tags["ref"]}
 		if lines {
 			cols = append(cols, yesNo(r.Oneway), units.LengthText(r.WidthM, sys, 2), r.WidthSource, units.LengthText(r.LengthM, sys, 1))
 		}
@@ -431,7 +486,11 @@ func groupTable(opts *Options, groups []featurelist.Group, lines bool) error {
 	tp := iostreams.NewTablePrinter(opts.IO)
 	var header []string
 	for _, k := range opts.GroupBy {
-		header = append(header, strings.ToUpper(k[:1])+strings.ReplaceAll(k[1:], "-", " "))
+		if tag, ok := featurelist.TagKey(k); ok {
+			header = append(header, tag)
+			continue
+		}
+		header = append(header, strings.ToUpper(k[:1])+strings.ReplaceAll(k[1:], "_", " "))
 	}
 	header = append(header, "Features")
 	if lines {

@@ -83,7 +83,7 @@ func (c testCity) json(t *testing.T, args ...string) []map[string]any {
 }
 
 func TestList_Rows(t *testing.T) {
-	rows := newTestCity(t, units.Metric).json(t, "--json", "city,id,jurisdiction,rule,ref,oneway,width_m,width_source,length_m,area,tags")
+	rows := newTestCity(t, units.Metric).json(t, "--json", "city,id,class,jurisdiction,rule,oneway,width_m,width_source,length_m,area,tags")
 	if len(rows) != 4 {
 		t.Fatalf("%d rows, want 4: %v", len(rows), rows)
 	}
@@ -101,13 +101,13 @@ func TestList_Rows(t *testing.T) {
 	if l, a := w1["length_m"].(float64), w1["area"].(float64); l < 95 || l > 105 || a != l*10 {
 		t.Errorf("w1: length %v, area %v; want about 100 m and length x width", l, a)
 	}
-	if _, ok := w1["ref"]; ok {
-		t.Errorf("w1: ref %v, want none for a road without one", w1["ref"])
+	if _, ok := w1["kind"]; ok || w1["class"] == "" || w1["class"] == nil {
+		t.Errorf("w1: %v, want a road's class and no kind", w1)
 	}
 	if w2 := byID["w2"]; w2["oneway"] != true || w2["width_source"] == "read" || strings.HasPrefix(w2["width_source"].(string), "tags") {
 		t.Errorf("w2: %v, want a oneway road filled from w1's reading, not its tags", w2)
 	}
-	if w3 := byID["w3"]; w3["jurisdiction"] == "city" || w3["ref"] != "I 80" || w3["width_source"] != "tags:highway" {
+	if w3 := byID["w3"]; w3["jurisdiction"] == "city" || w3["tags"].(map[string]any)["ref"] != "I 80" || w3["width_source"] != "tags:highway" {
 		t.Errorf("w3: %v, want a non-city interstate at its class width", w3)
 	}
 	if tags := byID["w4"]["tags"].(map[string]any); tags["access"] != "private" {
@@ -116,9 +116,28 @@ func TestList_Rows(t *testing.T) {
 }
 
 func TestList_Filter(t *testing.T) {
-	rows := newTestCity(t, units.Metric).json(t, "--ref", "I 80", "--json", "id")
+	rows := newTestCity(t, units.Metric).json(t, "--tag", "ref=I 80", "--json", "id")
 	if len(rows) != 1 || rows[0]["id"] != "w3" {
-		t.Errorf("--ref 'I 80': %v, want w3 alone", rows)
+		t.Errorf("--tag 'ref=I 80': %v, want w3 alone", rows)
+	}
+	rows = newTestCity(t, units.Metric).json(t, "--tag", "ref=", "--json", "id")
+	if len(rows) != 3 {
+		t.Errorf("--tag ref=: %v, want the three roads without a ref", rows)
+	}
+	rows = newTestCity(t, units.Metric).json(t, "--tag", "ref=I 80", "--tag", "highway=residential", "--json", "id")
+	if len(rows) != 0 {
+		t.Errorf("two --tag: %v, want none: each must match", rows)
+	}
+	all := newTestCity(t, units.Metric).json(t, "--json", "id,class")
+	class := all[0]["class"].(string)
+	rows = newTestCity(t, units.Metric).json(t, "--class", class, "--json", "id,class")
+	if len(rows) == 0 || len(rows) == len(all) {
+		t.Errorf("--class %s: %v, want some roads, not all of %v", class, rows, all)
+	}
+	for _, r := range rows {
+		if r["class"] != class {
+			t.Errorf("--class %s: %v", class, r)
+		}
 	}
 	rows = newTestCity(t, units.Metric).json(t, "--jurisdiction", "city", "--rule", "default", "--json", "id")
 	if len(rows) != 2 {
@@ -139,7 +158,13 @@ func TestList_GroupBy(t *testing.T) {
 		t.Errorf("first group has class %v; it is not grouped on it", city["class"])
 	}
 
-	rows = newTestCity(t, units.Metric).json(t, "--group-by", "rule-tags", "--json", "rule_tags,feature_count")
+	// tag:<key> groups by an OSM tag, given in a tags object as a feature's are.
+	rows = newTestCity(t, units.Metric).json(t, "--group-by", "tag:ref", "--json", "tags,feature_count")
+	if len(rows) != 2 || rows[0]["tags"].(map[string]any)["ref"] != "" || rows[1]["tags"].(map[string]any)["ref"] != "I 80" || rows[0]["feature_count"] != 3.0 {
+		t.Errorf("--group-by tag:ref: %v, want 3 roads with no ref, then I 80's", rows)
+	}
+
+	rows = newTestCity(t, units.Metric).json(t, "--group-by", "rule_tags", "--json", "rule_tags,feature_count")
 	if len(rows) != 4 {
 		t.Fatalf("%d tag groups, want 4", len(rows))
 	}
@@ -174,8 +199,11 @@ func TestList_Table(t *testing.T) {
 func TestList_Errors(t *testing.T) {
 	for _, args := range [][]string{
 		{"--group-by", "class,bucket"},
+		{"--group-by", "kind"},
 		{"--jurisdiction", "town"},
 		{"--rule", "ownerless"},
+		{"--class", "multi_story"},
+		{"--class", "living_street"},
 	} {
 		err := newTestCity(t, units.Metric).run(t, &resource.Pavement{}, args...)
 		var flagErr *cmdutil.FlagError
@@ -207,27 +235,45 @@ func TestList_Parking(t *testing.T) {
 	if err := store.UpsertFeatures(context.Background(), resource.TypeParking, []db.Feature{lot}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.run(t, &resource.Parking{}, "--json", "id,class,area,width_m,oneway,length_m"); err != nil {
+	if err := c.run(t, &resource.Parking{}, "--json", "id,class,kind,area,width_m,oneway,length_m"); err != nil {
 		t.Fatal(err)
 	}
 	var rows []map[string]any
 	if err := json.Unmarshal([]byte(c.stdout.String()), &rows); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 || rows[0]["class"] != "surface" || rows[0]["area"].(float64) < 8000 {
+	if len(rows) != 1 || rows[0]["kind"] != "surface" || rows[0]["area"].(float64) < 8000 {
 		t.Errorf("rows %v, want the lot with its polygon area", rows)
 	}
-	for _, k := range []string{"width_m", "oneway", "length_m"} {
+	for _, k := range []string{"class", "width_m", "oneway", "length_m"} {
 		if _, ok := rows[0][k]; ok {
 			t.Errorf("a lot has %s %v; it does not apply", k, rows[0][k])
 		}
 	}
 
-	for _, key := range []string{"oneway", "width-source"} {
+	for _, key := range []string{"oneway", "width-source", "class"} {
 		err := c.run(t, &resource.Parking{}, "--group-by", "city,"+key)
 		if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok || !strings.Contains(err.Error(), "parking") {
 			t.Errorf("parking --group-by %s: error %v, want a flag error", key, err)
 		}
+	}
+
+	// --kind takes pvmt's kind, not the raw parking tag, which --tag takes.
+	for args, want := range map[string]int{"--kind=surface": 1, "--kind=multi_story": 0, "--tag=parking=surface": 1} {
+		before := len(c.stdout.String())
+		if err := c.run(t, &resource.Parking{}, args, "--json", "id"); err != nil {
+			t.Fatalf("%s: %v", args, err)
+		}
+		if err := json.Unmarshal([]byte(c.stdout.String()[before:]), &rows); err != nil || len(rows) != want {
+			t.Errorf("%s: %v (%v), want %d lots", args, rows, err, want)
+		}
+	}
+	err = c.run(t, &resource.Parking{}, "--kind", "multi-storey")
+	if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok || !strings.Contains(err.Error(), "multi_story") {
+		t.Errorf("--kind multi-storey: error %v, want a flag error listing the kinds", err)
+	}
+	if err := c.run(t, &resource.Parking{}, "--class", "surface"); err == nil || !strings.Contains(err.Error(), "unknown flag") {
+		t.Errorf("parking --class: error %v, want an unknown flag", err)
 	}
 }
 

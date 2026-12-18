@@ -23,6 +23,12 @@ keys when one is declared.
   `layer` is any stored input, so it also takes `boundary`, each service's
   stations, `routing_roads` and `census_blocks`. These are public names
   (`resource.Type.PublicName`); the database keeps its own hyphenated ids.
+- `class` is the class compute files pavement under: a road's highway class
+  (`residential` for anything that is not a highway class of its own), or
+  the resource itself for parking and sidewalks, which have one. `kind` is
+  pvmt's kind of parking (`multi_story`, `unspecified`). An OSM value is
+  never renamed into either: it stays in the feature's `tags` object,
+  spelled as OSM spells it (`highway`, `parking=multi-storey`).
 
 ## Values
 
