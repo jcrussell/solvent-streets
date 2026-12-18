@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('pvmtTheme');
+    if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  } catch(e) { document.documentElement.dataset.theme = 'light'; }
+})();
+</script>
+
+    <title>Solvent Streets — Page not found</title>
+    <meta name="description" content="What it costs to keep the streets of 407 cities in repair, whether each city’s budget covers it, and how they compare: maps, forecasts and a street-repair game.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Solvent Streets">
+    <meta property="og:title" content="Solvent Streets — Page not found">
+    <meta property="og:description" content="What it costs to keep the streets of 407 cities in repair, whether each city’s budget covers it, and how they compare: maps, forecasts and a street-repair game.">
+    <meta name="twitter:card" content="summary">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='%23f59e0b'/%3E%3Cpath d='M16 10v12' stroke='%230f172a' stroke-width='2' stroke-dasharray='3 2'/%3E%3C/svg%3E">
+    <meta name="robots" content="noindex">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+        }
+        main { max-width: 420px; text-align: center; }
+        h1 { font-size: 22px; margin-bottom: 8px; color: var(--text-strong); }
+        p { color: var(--text-muted); line-height: 1.5; margin-bottom: 20px; }
+        a { color: var(--accent); font-weight: 600; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+    </style>
+    
+<style>
+:root {
+    --bg: #f8fafc;
+    --bg-alt: #f1f5f9;
+    --panel: #ffffff;
+    --panel-2: #f9fafb;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --text-strong: #020617;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-fg: #ffffff;
+    --header-bg: #0f172a;
+    --header-fg: #f8fafc;
+    --header-muted: #94a3b8;
+    --header-border: #1e293b;
+    --good: #059669;
+    --good-bg: #dcfce7;
+    --good-fg: #166534;
+    --fair: #f59e0b;
+    --fair-bg: #fef3c7;
+    --fair-fg: #92400e;
+    --poor: #dc2626;
+    --poor-bg: #fee2e2;
+    --poor-fg: #991b1b;
+    --shadow: 0 1px 3px rgba(15,23,42,0.08);
+    --shadow-hover: 0 4px 12px rgba(0,0,0,0.1);
+    --card-hover: #2563eb;
+    --summary-bg: #eff6ff;
+    --summary-border: #6366f1;
+    --map-ctrl-bg: #ffffff;
+    --map-ctrl-fg: #0f172a;
+    --map-ctrl-border: #e2e8f0;
+     
+    --map-outline: #333333;
+    --map-point-ring: #ffffff;
+    --tooltip-bg: rgba(15,23,42,0.92);
+    --tooltip-fg: #fff;
+    --code-bg: #f1f5f9;
+    --code-fg: #1e40af;
+    --link: #2563eb;
+     
+    --metric-seq-1: #fff7bc;
+    --metric-seq-2: #fec44f;
+    --metric-seq-3: #fe9929;
+    --metric-seq-4: #d95f0e;
+    --metric-seq-5: #993404;
+    --metric-seq-6: #662506;
+    --metric-div-1: #2166ac;
+    --metric-div-2: #67a9cf;
+    --metric-div-3: #d1e5f0;
+    --metric-div-4: #fddbc7;
+    --metric-div-5: #ef8a62;
+    --metric-div-6: #b2182b;
+    --metric-none: #c7c7c7;
+     
+    --play-gravel: #6b7280;
+     
+    --status-unknown: #9ca3af;
+     
+    --scenario-baseline: #334155;
+    --scenario-full: #2653d8;
+    --scenario-today: #5497d9;
+    --scenario-whatif: #9b3fa0;
+     
+    --series: #5b21b6;
+    --series-muted: #94a3b8;
+     
+    --ord-1: #af99fb;
+    --ord-2: #9a7cf2;
+    --ord-3: #8465d9;
+    --ord-4: #704ec0;
+    --ord-5: #5c38a8;
+    --ord-6: #491f90;
+    --ord-7: #370078;
+     
+    --evidence-1: #97a6bb;
+    --evidence-2: #78869a;
+    --evidence-3: #59677a;
+    --evidence-4: #3d4a5c;
+    --evidence-5: #222e3f;
+    --meth-fg: var(--text);
+    --meth-heading: var(--text-strong);
+    --meth-rule: var(--border);
+    --meth-code-bg: var(--code-bg);
+    --meth-code-fg: var(--code-fg);
+    --meth-link: var(--link);
+    --meth-strong: var(--text-strong);
+}
+:root[data-theme="dark"] {
+    --bg: #0b1120;
+    --bg-alt: #111827;
+    --panel: #111827;
+    --panel-2: #1f2937;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --text-strong: #f8fafc;
+    --border: #1e293b;
+    --border-strong: #334155;
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --accent-fg: #0b1120;
+    --header-bg: #0b1120;
+    --header-fg: #f8fafc;
+    --header-muted: #64748b;
+    --header-border: #1e293b;
+    --good-bg: #064e3b;
+    --good-fg: #6ee7b7;
+    --fair-bg: #78350f;
+    --fair-fg: #fde68a;
+    --poor-bg: #7f1d1d;
+    --poor-fg: #fca5a5;
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    --shadow-hover: 0 4px 12px rgba(0,0,0,0.3);
+    --card-hover: #60a5fa;
+    --summary-bg: #1e293b;
+    --summary-border: #818cf8;
+    --map-ctrl-bg: #1f2937;
+    --map-ctrl-fg: #e2e8f0;
+    --map-ctrl-border: #334155;
+    --tooltip-bg: rgba(30,41,59,0.95);
+    --tooltip-fg: #f8fafc;
+    --code-bg: #1e293b;
+    --code-fg: #93c5fd;
+    --link: #93c5fd;
+     
+    --good: #059669;
+    --fair: #f59e0b;
+    --poor: #dc2626;
+     
+    --map-outline: #333333;
+    --map-point-ring: #ffffff;
+    --metric-seq-1: #fff7bc;
+    --metric-seq-2: #fec44f;
+    --metric-seq-3: #fe9929;
+    --metric-seq-4: #e06c1a;
+    --metric-seq-5: #b0440a;
+    --metric-seq-6: #7f2f08;
+    --metric-div-1: #3b82f6;
+    --metric-div-2: #60a5fa;
+    --metric-div-3: #475569;
+    --metric-div-4: #6b4a3a;
+    --metric-div-5: #e07b39;
+    --metric-div-6: #ff6b6b;
+    --metric-none: #c7c7c7;
+    --play-gravel: #6b7280;
+    --status-unknown: #9ca3af;
+    --scenario-baseline: #cbd5e1;
+    --scenario-full: #0e64e5;
+    --scenario-today: #52a9fe;
+    --scenario-whatif: #b565b8;
+    --series: #c4b5fd;
+    --series-muted: #94a3b8;
+    --ord-1: #5e41a2;
+    --ord-2: #7257ba;
+    --ord-3: #876dd3;
+    --ord-4: #9d84ec;
+    --ord-5: #b29efa;
+    --ord-6: #c8bcfc;
+    --ord-7: #dfd9fd;
+    --evidence-1: #4e5c6f;
+    --evidence-2: #6d7b8f;
+    --evidence-3: #8c9bb0;
+    --evidence-4: #adbdd2;
+    --evidence-5: #d0dff6;
+}
+</style>
+
+</head>
+<body>
+    
+    <main>
+        <h1>Page not found</h1>
+        <p>This site has no page at that address. The dashboard has every city&rsquo;s map, forecast and comparison.</p>
+        <a href="index.html">Go to the dashboard</a>
+    </main>
+</body>
+</html>
