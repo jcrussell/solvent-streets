@@ -157,6 +157,11 @@ they were created under other settings. Don't bump it for ingest, forecast,
 export, serve, CLI, docs or test changes. Each bump costs every user a full
 recompute. Note the bump in the commit body.
 
+While the current epoch has not shipped in a release, fold a further change
+into it instead of bumping again, and name the change in the epoch's History
+entry (`internal/config/hash.go`). Bump anyway if a database someone keeps was
+computed at the unreleased epoch: its rows would look current and be stale.
+
 To see what a jurisdiction or width rule change moves before anyone
 recomputes, run `pvmt roads list --group-by city,source,rule_tags,jurisdiction,rule`
 (or `parking`, `sidewalks`) from `examples/all` on the commits before and

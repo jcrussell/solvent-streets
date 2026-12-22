@@ -115,7 +115,8 @@ import (
 // defaults (simulated on demand, never stored), export or serve rendering, CLI
 // output, docs or tests: stored results would not change, and a needless bump
 // costs every user a full recompute. When unsure, compare a city's stored
-// results before and after the change. See CONTRIBUTING.md.
+// results before and after the change. A change made while the current epoch
+// is unreleased folds into it. See CONTRIBUTING.md.
 //
 // History: 1 — v0.5.0, the first release with a semantic hash. (The
 // pre-release bumps were folded into it: no released database holds an
