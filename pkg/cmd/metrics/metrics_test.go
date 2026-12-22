@@ -150,8 +150,7 @@ func TestMetrics_FlagErrors(t *testing.T) {
 		{"--class", "multi_story"},
 		{"--class", "living_street"},
 	} {
-		var flagErr *cmdutil.FlagError
-		if err := c.run(args...); !errors.As(err, &flagErr) {
+		if err := c.run(args...); !isFlagError(err) {
 			t.Errorf("%v: err %v, want a flag error", args, err)
 		}
 	}
@@ -245,4 +244,9 @@ func TestMetrics_ParkingKinds(t *testing.T) {
 	if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok {
 		t.Errorf("--kind multi-storey: %v, want a flag error", err)
 	}
+}
+
+func isFlagError(err error) bool {
+	_, ok := errors.AsType[*cmdutil.FlagError](err)
+	return ok
 }

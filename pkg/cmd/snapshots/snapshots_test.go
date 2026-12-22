@@ -320,9 +320,9 @@ func TestRunDelete_NotFoundReturnsHint(t *testing.T) {
 // name: a usage error, worded once, with the hint naming 'pvmt snapshots
 // list'.
 func isUnknownSnapshot(err error, name string) bool {
-	var fe *cmdutil.FlagError
-	var h *hint.ErrHint
-	return errors.As(err, &fe) && errors.As(err, &h) && strings.Contains(h.Hint, "'pvmt snapshots list'") &&
+	_, isFlag := errors.AsType[*cmdutil.FlagError](err)
+	h, hasHint := errors.AsType[*hint.ErrHint](err)
+	return isFlag && hasHint && strings.Contains(h.Hint, "'pvmt snapshots list'") &&
 		err.Error() == fmt.Sprintf("no snapshot named %q", name) && errors.Is(err, db.ErrSnapshotNotFound)
 }
 

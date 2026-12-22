@@ -206,8 +206,7 @@ func TestList_Errors(t *testing.T) {
 		{"--class", "living_street"},
 	} {
 		err := newTestCity(t, units.Metric).run(t, &resource.Pavement{}, args...)
-		var flagErr *cmdutil.FlagError
-		if !errors.As(err, &flagErr) || !strings.Contains(err.Error(), "valid:") {
+		if _, ok := errors.AsType[*cmdutil.FlagError](err); !ok || !strings.Contains(err.Error(), "valid:") {
 			t.Errorf("%v: error %v, want a flag error listing the valid values", args, err)
 		}
 	}

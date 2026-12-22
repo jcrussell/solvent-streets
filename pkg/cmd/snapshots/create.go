@@ -164,13 +164,13 @@ func runCreate(ctx context.Context, opts *CreateOptions) error {
 	}
 
 	snap, err := root.CreateSnapshot(ctx, opts.Name, config.ComputeEpoch, reqs)
-	var refusedErr *db.SnapshotRefusedError
+	refusedErr, isRefused := errors.AsType[*db.SnapshotRefusedError](err)
 	switch {
 	case errors.Is(err, db.ErrSnapshotExists):
 		return hint.Withf(fmt.Errorf("snapshot %q already exists", opts.Name),
 			"snapshots never change: replace it with 'pvmt snapshots delete %s', then create it again, or choose another name",
 			opts.Name)
-	case errors.As(err, &refusedErr):
+	case isRefused:
 		return reportRefused(ctx, opts, cfg, cities, refusedErr)
 	case err != nil:
 		return fmt.Errorf("create snapshot %q: %w", opts.Name, err)
@@ -208,9 +208,9 @@ func reportRefused(ctx context.Context, opts *CreateOptions, cfg *config.Config,
 			continue
 		}
 		row := createRow{City: c.city.Slug(), Status: statusRefused, Warnings: c.report.Warnings}
-		var coh *coherence.RefusedError
+		coh, isRefused := errors.AsType[*coherence.RefusedError](err)
 		switch {
-		case errors.As(err, &coh):
+		case isRefused:
 			row.Reasons, row.Hint = coh.Report.Refusals, coh.Report.Hint
 		case errors.Is(err, db.ErrNothingComputed):
 			row.Reasons = []string{err.Error()}

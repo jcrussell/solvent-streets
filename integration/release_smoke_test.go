@@ -52,11 +52,10 @@ func TestReleaseSmoke(t *testing.T) {
 		var stdout, out bytes.Buffer
 		cmd.Stdout, cmd.Stderr = io.MultiWriter(&stdout, &out), &out
 		err := cmd.Run()
-		var exit *exec.ExitError
-		switch {
-		case err == nil:
+		if err == nil {
 			return stdout.String(), out.String(), 0
-		case errors.As(err, &exit):
+		}
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 			return stdout.String(), out.String(), exit.ExitCode()
 		}
 		t.Fatalf("run %s %v: %v", bin, args, err)

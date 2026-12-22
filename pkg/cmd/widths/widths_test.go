@@ -317,14 +317,13 @@ func TestReview_RefusesADecisionItCannotRecord(t *testing.T) {
 	if err := fx.run("review", "--keep", "other-city=w1"); err == nil || !strings.Contains(err.Error(), "other-city has no widths in run trial") {
 		t.Errorf("a city the run has no widths of: err = %v", err)
 	}
-	var flagErr *cmdutil.FlagError
 	for _, args := range [][]string{
 		{"review", "--keep", "w1"},
 		{"review", "--keep", "test-city=w1", "--streets", "s.csv", "--out", "o"},
 		{"review"},
 	} {
-		if err := fx.run(args...); !errors.As(err, &flagErr) {
-			t.Errorf("widths %v: err = %v, want a flag error", args, err)
+		if _, ok := errors.AsType[*cmdutil.FlagError](fx.run(args...)); !ok {
+			t.Errorf("widths %v: want a flag error", args)
 		}
 	}
 }

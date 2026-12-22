@@ -68,7 +68,7 @@ func NewCmdList(f *cmdutil.Factory, rt resource.Source, runF func(context.Contex
 				return err
 			}
 			keys, err := featurelist.ParseGroupBy(groupBy)
-			if unknown := (*featurelist.UnknownKeyError)(nil); errors.As(err, &unknown) {
+			if unknown, ok := errors.AsType[*featurelist.UnknownKeyError](err); ok {
 				return cmdutil.UnknownValueErrorf("--group-by key", unknown.Key, append(slices.Clone(featurelist.GroupKeys), "tag:<key>"))
 			} else if err != nil {
 				return err

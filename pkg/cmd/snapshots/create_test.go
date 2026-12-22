@@ -108,7 +108,8 @@ func TestRunCreate_NothingComputedNeedsACompute(t *testing.T) {
 
 	ios, _, _, _ = iostreams.Test()
 	opts = createOpts(ios, map[string]db.Store{"alpha": &dbtest.MockStore{}, "beta": &dbtest.MockStore{}})
-	if err := runCreate(context.Background(), opts); !errors.As(err, &h) || h.Hint != "run 'pvmt all compute' first" {
+	err = runCreate(context.Background(), opts)
+	if h, ok := errors.AsType[*hint.ErrHint](err); !ok || h.Hint != "run 'pvmt all compute' first" {
 		t.Errorf("two uncomputed cities: err = %v, want the hint naming 'pvmt all compute'", err)
 	}
 

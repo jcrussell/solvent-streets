@@ -217,8 +217,7 @@ func TestParseGroupBy(t *testing.T) {
 		t.Errorf("ParseGroupBy(\"\") = %v, %v; want none", got, err)
 	}
 	_, err = ParseGroupBy("class,bucket")
-	var unknown *UnknownKeyError
-	if !errors.As(err, &unknown) || unknown.Key != "bucket" {
+	if unknown, ok := errors.AsType[*UnknownKeyError](err); !ok || unknown.Key != "bucket" {
 		t.Errorf("ParseGroupBy(bucket) error = %v, want an UnknownKeyError for bucket", err)
 	}
 }

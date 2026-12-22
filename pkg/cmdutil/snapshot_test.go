@@ -31,13 +31,18 @@ func TestLookupSnapshot(t *testing.T) {
 		t.Errorf("v1: (%v, %v)", snap, err)
 	}
 	_, err := LookupSnapshot(context.Background(), root, "x")
-	var fe *FlagError
-	var h *hint.ErrHint
-	if !errors.As(err, &fe) || err.Error() != `no snapshot named "x"` || !errors.As(err, &h) ||
+	_, isFlag := errors.AsType[*FlagError](err)
+	h, hasHint := errors.AsType[*hint.ErrHint](err)
+	if !isFlag || err.Error() != `no snapshot named "x"` || !hasHint ||
 		h.Hint != "check 'pvmt snapshots list' for available names" || !errors.Is(err, db.ErrSnapshotNotFound) {
 		t.Errorf("unknown name: err = %v, want the unknown-snapshot usage error", err)
 	}
-	if _, err := LookupSnapshot(context.Background(), root, "broken"); err == nil || errors.As(err, &fe) {
+	if _, err := LookupSnapshot(context.Background(), root, "broken"); err == nil || isFlagErr(err) {
 		t.Errorf("read error: err = %v, want it passed through, not a usage error", err)
 	}
+}
+
+func isFlagErr(err error) bool {
+	_, ok := errors.AsType[*FlagError](err)
+	return ok
 }
