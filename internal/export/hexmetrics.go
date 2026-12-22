@@ -3,6 +3,7 @@ package export
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -19,15 +20,68 @@ import (
 
 // HexMetricsFileVersion is the "v" of hex-metrics.json; bump on any change
 // to the shape below (the client refuses unknown versions).
-const HexMetricsFileVersion = 2
+const HexMetricsFileVersion = 3
 
 // HexMetricsJSON is hex-metrics.json: every registered metric that has rows
 // for the city's drawn hexes (DrawnGrid), keyed by metric key, each
 // self-describing enough for the dashboard to format values and paint hexes
 // without metric-specific code.
+//
+// In memory each metric keys its values and refs by hex id. The file is
+// positional (MarshalJSON): "ids" lists every hex any metric covers, once,
+// in sorted order, and each metric's "values" and "refs" are arrays aligned
+// with it, null where the metric has nothing for that hex. A per-metric map
+// repeated every id for every metric, which was over half the file.
 type HexMetricsJSON struct {
 	V       int                   `json:"v"`
 	Metrics map[string]MetricJSON `json:"metrics"`
+}
+
+// metricFileJSON is one metric as hex-metrics.json writes it: MetricJSON, with
+// the two fields here shadowing its maps by arrays aligned to the file's ids.
+type metricFileJSON struct {
+	MetricJSON
+	Values []*float64 `json:"values"`
+	Refs   []*int     `json:"refs,omitempty"`
+}
+
+// MarshalJSON writes the positional file shape described on HexMetricsJSON.
+func (h HexMetricsJSON) MarshalJSON() ([]byte, error) {
+	seen := map[string]bool{}
+	for _, m := range h.Metrics {
+		for id := range m.Values {
+			seen[id] = true
+		}
+		for id := range m.Refs {
+			seen[id] = true
+		}
+	}
+	ids := make([]string, 0, len(seen))
+	for id := range seen {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	metrics := make(map[string]metricFileJSON, len(h.Metrics))
+	for key, m := range h.Metrics {
+		out := metricFileJSON{MetricJSON: m, Values: make([]*float64, len(ids))}
+		if len(m.Refs) > 0 {
+			out.Refs = make([]*int, len(ids))
+		}
+		for i, id := range ids {
+			if v, ok := m.Values[id]; ok {
+				out.Values[i] = &v
+			}
+			if r, ok := m.Refs[id]; ok {
+				out.Refs[i] = &r
+			}
+		}
+		metrics[key] = out
+	}
+	return json.Marshal(struct {
+		V       int                       `json:"v"`
+		IDs     []string                  `json:"ids"`
+		Metrics map[string]metricFileJSON `json:"metrics"`
+	}{h.V, ids, metrics})
 }
 
 // MetricJSON is one metric's rows plus its registry description. For a

@@ -12,7 +12,11 @@ import { metaJSON, fullData, readFixture } from './fixtures.mjs';
 // see js_harness_test.go), not hand-written: rename a json tag on the Go side
 // and these specs fail instead of passing over a stale literal.
 const metricsFile = readFixture('hex-metrics.json');
-const fire = metricsFile.metrics.fire_response_s;
+// The file is positional; byHex is one of its arrays keyed by hex id, as the
+// page expands it.
+const byHex = (arr) => Object.fromEntries(metricsFile.ids.map((id, i) => [id, arr[i]]).filter(([, v]) => v !== null));
+const fireFile = metricsFile.metrics.fire_response_s;
+const fire = { ...fireFile, values: byHex(fireFile.values), refs: byHex(fireFile.refs) };
 // The fixture's hexes, real ids of its drawn grid: the two the fire run
 // timed, fastest first, then one it did not (the unreachable hex has no value).
 const [h0, h1] = Object.keys(fire.values).sort((a, b) => fire.values[a] - fire.values[b]);

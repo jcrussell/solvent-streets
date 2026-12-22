@@ -2482,6 +2482,29 @@
             return !hasHexes(scope) && hasHexes(other) ? other : scope;
         }
 
+        // expandHexMetrics turns hex-metrics.json's positional shape (one
+        // "ids" list; each metric's "values" and "refs" aligned with it, null
+        // where the metric has nothing) back into the per-metric maps keyed
+        // by hex id that the rest of the page reads.
+        /** @param {{ids?: string[], metrics: Record<string, any>}} hm @returns {Record<string, PvmtHexMetric>} */
+        function expandHexMetrics(hm) {
+            const ids = hm.ids || [];
+            /** @type {Record<string, PvmtHexMetric>} */
+            const out = {};
+            for (const [key, m] of Object.entries(hm.metrics)) {
+                /** @type {Record<string, number>} */
+                const values = {};
+                /** @type {Record<string, number>} */
+                const refs = {};
+                ids.forEach((id, i) => {
+                    if (m.values && m.values[i] != null) values[id] = m.values[i];
+                    if (m.refs && m.refs[i] != null) refs[id] = m.refs[i];
+                });
+                out[key] = Object.assign({}, m, { values: values }, m.refs ? { refs: refs } : {});
+            }
+            return out;
+        }
+
         // loadCityData loads the city in view onto the map and its stats
         // panel, under the map's loading note.
         function loadCityData() {
@@ -2513,7 +2536,7 @@
                     showError(dataURL(prefix, 'hex-metrics.json'),
                         'unsupported hex-metrics format (expected v' + PVMT_CONFIG.hex_metrics_version +
                         ') — re-export this site with a current pvmt');
-                } else if (hm && hm.metrics) hexMetrics = hm.metrics;
+                } else if (hm && hm.metrics) hexMetrics = expandHexMetrics(hm);
                 showCityMeta(meta);
             }
 

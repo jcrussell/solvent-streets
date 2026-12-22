@@ -450,7 +450,16 @@ export function pageConfig() {
 // carrying metrics (metric key → its definition and per-hex values).
 /** @param {object} metrics */
 export function hexMetricsFile(metrics) {
-  return { v: pageConfig().hex_metrics_version, metrics };
+  const has = (map, id) => map && Object.hasOwn(map, id);
+  const ids = [...new Set(Object.values(metrics).flatMap((m) => [
+    ...Object.keys(m.values || {}), ...Object.keys(m.refs || {}),
+  ]))].sort();
+  const aligned = (map) => ids.map((id) => (has(map, id) ? map[id] : null));
+  const out = {};
+  for (const [key, m] of Object.entries(metrics)) {
+    out[key] = { ...m, values: aligned(m.values), ...(m.refs ? { refs: aligned(m.refs) } : {}) };
+  }
+  return { v: pageConfig().hex_metrics_version, ids, metrics: out };
 }
 
 // hexFC is a hexgrid.geojson, at the version the page reads, of one

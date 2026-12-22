@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -395,4 +396,63 @@ func TestDensityKeepsItsDigits(t *testing.T) {
 	if got := roundMetric(312.3456); got != 312.35 {
 		t.Errorf("roundMetric(312.3456) = %v, want 312.35", got)
 	}
+}
+
+// TestHexMetricsJSON_Positional pins the v3 file shape: one sorted "ids"
+// list covering every metric's hexes, each metric's values and refs aligned
+// with it and null where it has nothing, and no refs for a metric without
+// any.
+func TestHexMetricsJSON_Positional(t *testing.T) {
+	hm := HexMetricsJSON{V: HexMetricsFileVersion, Metrics: map[string]MetricJSON{
+		"fire_response_s": {Label: "Fire", Values: map[string]float64{"hex:2:0": 300, "hex:1:0": 420}, Refs: map[string]int{"hex:2:0": 0, "hex:1:0": 1}},
+		"population":      {Label: "Pop", Group: "people", Order: 7, Values: map[string]float64{"hex:3:0": 7, "hex:1:0": 0}},
+	}}
+	raw, err := json.Marshal(hm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		V       int      `json:"v"`
+		IDs     []string `json:"ids"`
+		Metrics map[string]struct {
+			Label  string     `json:"label"`
+			Group  string     `json:"group"`
+			Order  int        `json:"order"`
+			Values []*float64 `json:"values"`
+			Refs   []*int     `json:"refs"`
+		} `json:"metrics"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.V != HexMetricsFileVersion || !slices.Equal(got.IDs, []string{"hex:1:0", "hex:2:0", "hex:3:0"}) {
+		t.Fatalf("v = %d, ids = %v; want v%d over the sorted union", got.V, got.IDs, HexMetricsFileVersion)
+	}
+	str := func(vs []*float64) string { return fmt.Sprint(deref(vs)) }
+	if s := str(got.Metrics["fire_response_s"].Values); s != "[420 300 <nil>]" {
+		t.Errorf("fire values = %s", s)
+	}
+	if s := str(got.Metrics["population"].Values); s != "[0 <nil> 7]" {
+		t.Errorf("population values = %s (a zero is a value, not a hole)", s)
+	}
+	if r := got.Metrics["fire_response_s"].Refs; len(r) != 3 || *r[0] != 1 || *r[1] != 0 || r[2] != nil {
+		t.Errorf("fire refs = %v", deref(r))
+	}
+	if r := got.Metrics["population"].Refs; r != nil {
+		t.Errorf("population refs = %v; want none", deref(r))
+	}
+	if p := got.Metrics["population"]; p.Label != "Pop" || p.Group != "people" || p.Order != 7 {
+		t.Error("the description must survive the positional shape")
+	}
+}
+
+// deref renders a positional array with its holes as nil.
+func deref[T any](ps []*T) []any {
+	out := make([]any, len(ps))
+	for i, p := range ps {
+		if p != nil {
+			out[i] = *p
+		}
+	}
+	return out
 }

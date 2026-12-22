@@ -270,7 +270,8 @@ dashboard computes it. The dashboard paints every coloring from that
 registry, so a new coloring is a registry entry, plus a producer if it needs
 stored data, and no client code.
 
-Stored metrics ship in `hex-metrics.json`. The pavement keys are stored per
+Stored metrics ship in `hex-metrics.json`, which lists the hex ids once and
+gives each metric arrays aligned with them. The pavement keys are stored per
 hex too, but are registered as derived colorings: the exporter folds coverage
 and parking spaces into `hexgrid.geojson`, and the dashboard derives their
 colorings from there. The road width colorings are stored under the roads
