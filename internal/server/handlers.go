@@ -106,7 +106,13 @@ func (s *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 
 	page, err := s.renderGame(r.URL.Query().Get("city"))
 	if err != nil {
-		s.httpErr(w, err, http.StatusInternalServerError)
+		code := http.StatusInternalServerError
+		if errors.Is(err, export.ErrNoBoundary) {
+			// The city is configured but not ingested: there is no page to
+			// serve for it, now or on a retry.
+			code = http.StatusNotFound
+		}
+		s.httpErr(w, err, code)
 		return
 	}
 
@@ -116,30 +122,17 @@ func (s *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 }
 
 // renderGame renders (and caches per slug) the /play page for the requested
-// city. A known slug renders that city; an empty or unknown slug — and any city
-// whose data fails to build — falls back to defaultGameCity, preserving the
-// skip-broken-city tolerance of the rest of the multi-city surface. Each city's
-// page is cached under its own key so a busy city doesn't re-render per request.
-//
-// The per-slug key ("game:"+slug) caches ONLY a successful render of THAT city.
-// If the requested city's own build fails, we render the fallback under the
-// shared "game" key instead — never under "game:"+slug. Otherwise a transient
-// DB error at first render would bake the fallback city's HTML (with the wrong
-// city's DATA_PREFIX/FORECAST_SEED) into the requested slug's lifetime cache,
-// pinning city A's /play page to city B until restart. Routing the fallback to
-// the shared key leaves the requested slug's key empty, so once its store
-// recovers the next request re-attempts (and caches) the correct city.
+// city. A known slug renders that city or returns its build error: serving
+// another city's page under the requested city's URL would show the wrong
+// figures with nothing saying so. An empty or unknown slug names no city, so
+// it renders defaultGameCity under the shared "game" key. Each city's page is
+// cached under its own key, and a failed build is never cached (the cache
+// evicts errors), so once a city's store recovers the next request renders it.
 func (s *Server) renderGame(slug string) ([]byte, error) {
 	entry := s.cityBySlug(slug)
 	if entry == nil {
-		// Empty or unknown slug: render the default city under the shared key
-		// (there is no per-slug identity to cache against).
 		return s.renderCachedPage("game", &s.gamePages, s.gameTemplate, s.defaultGameCity)
 	}
-
-	// Try the requested city under its own key. resolve returns the requested
-	// city's build error (no in-closure fallback) so a failed build evicts the
-	// per-slug entry rather than caching a fallback under it.
 	page, err := s.renderCachedPage("game:"+slug, &s.gamePages, s.gameTemplate,
 		func(ctx context.Context) (export.CityEntry, export.TemplateData, error) {
 			td, err := s.buildIndexData(ctx, *entry)
@@ -148,15 +141,10 @@ func (s *Server) renderGame(slug string) ([]byte, error) {
 			}
 			return *entry, td, nil
 		})
-	if err == nil {
-		return page, nil
+	if err != nil {
+		return nil, fmt.Errorf("rendering /play for %s: %w", entry.City.Name, err)
 	}
-
-	// The requested city didn't build. Don't 500 the game — fall back to the
-	// default city, cached under the shared "game" key (never the requested
-	// slug's key).
-	fmt.Fprintf(s.ios.ErrOut, "server: falling back for /play?city=%s: %v\n", slug, err)
-	return s.renderCachedPage("game", &s.gamePages, s.gameTemplate, s.defaultGameCity)
+	return page, nil
 }
 
 // defaultGameCity is the city /play opens on when the request names none: the
@@ -292,8 +280,6 @@ func (s *Server) unitSystem(cfg *config.Config) string {
 // pruned, which a retry cannot fix, so it is 410 Gone with a fixed message
 // saying to restart. Every cache here evicts errors, so the 410 is never
 // memoized and a restarted server serves the current snapshot.
-//
-//nolint:unparam // every current caller is 500, but the helper is the seam for any 4xx/5xx surface.
 func (s *Server) httpErr(w http.ResponseWriter, err error, code int) {
 	msg := http.StatusText(code)
 	if errors.Is(err, db.ErrSnapshotGone) {

@@ -291,11 +291,10 @@ func TestHandleGame_MultiCity(t *testing.T) {
 	}
 }
 
-// TestHandleGame_MultiCity_BrokenCityFallback verifies the per-city render
-// tolerates a configured-but-unbuildable city: requesting that city (a known
-// slug whose buildIndexData fails) falls back to the first renderable city
-// rather than 500ing, matching firstRenderableCity's skip-broken tolerance.
-func TestHandleGame_MultiCity_BrokenCityFallback(t *testing.T) {
+// TestHandleGame_MultiCity_UnbuildableCityRefused: requesting a configured
+// city that has no boundary (a known slug whose buildIndexData fails) is a
+// 404, never another city's page served under the requested city's URL.
+func TestHandleGame_MultiCity_UnbuildableCityRefused(t *testing.T) {
 	// City A renders; City B is broken (no boundary → buildIndexData errors).
 	storeA := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return testBoundary, nil },
@@ -323,12 +322,11 @@ func TestHandleGame_MultiCity_BrokenCityFallback(t *testing.T) {
 	req, _ := http.NewRequestWithContext(context.Background(), "GET", "/play?city="+slugB, nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("GET /play?city=%s (broken): expected 200 fallback, got %d", slugB, w.Code)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("GET /play?city=%s (no boundary) = %d, want %d", slugB, w.Code, http.StatusNotFound)
 	}
-	// Fell back to A — A's data prefix, not B's, and not a 500.
-	if !strings.Contains(w.Body.String(), `"data_prefix":"cities/`+slugA+`/"`) {
-		t.Errorf("broken-city /play should fall back to city A's prefix, got body without it")
+	if strings.Contains(w.Body.String(), `"data_prefix":"cities/`+slugA+`/"`) {
+		t.Errorf("GET /play?city=%s served city A's page", slugB)
 	}
 }
 
@@ -827,10 +825,9 @@ func TestServeScenariosJSON_NoRowsIsEmpty(t *testing.T) {
 	}
 }
 
-// TestRenderGame_TransientRecovers: a transient DB
-// error building the REQUESTED city must not permanently cache the fallback
-// city under the requested slug's key. Once the store recovers, re-requesting
-// the same slug must return the correct city, not the pinned fallback.
+// TestRenderGame_TransientRecovers: a transient DB error building the
+// requested city is a 500 (not another city's page), and is not cached: once
+// the store recovers, re-requesting the same slug renders that city.
 func TestRenderGame_TransientRecovers(t *testing.T) {
 	boundary := testBoundary
 	// City A always renders. City B fails its FIRST render (transient DB
@@ -865,18 +862,16 @@ func TestRenderGame_TransientRecovers(t *testing.T) {
 		return w.Code, w.Body.String()
 	}
 
-	// First request for B fails its build → falls back to A (200, A's prefix)
-	// but must NOT cache A under game:city-b.
 	code, body := get("/play?city=" + slugB)
-	if code != http.StatusOK {
-		t.Fatalf("first /play?city=%s: expected 200 fallback, got %d", slugB, code)
+	if code != http.StatusInternalServerError {
+		t.Fatalf("first /play?city=%s = %d, want %d", slugB, code, http.StatusInternalServerError)
 	}
-	if !strings.Contains(body, `"data_prefix":"cities/`+slugA+`/"`) {
-		t.Errorf("first request should fall back to city A's prefix")
+	if strings.Contains(body, `"data_prefix":"cities/`+slugA+`/"`) {
+		t.Errorf("first /play?city=%s served city A's page", slugB)
 	}
 
 	// B's store has recovered; re-requesting B must now render B, proving the
-	// fallback wasn't pinned under game:city-b.
+	// failure wasn't cached.
 	code, body = get("/play?city=" + slugB)
 	if code != http.StatusOK {
 		t.Fatalf("recovered /play?city=%s: expected 200, got %d", slugB, code)
