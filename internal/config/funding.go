@@ -39,6 +39,9 @@ type Funding struct {
 	OneOff bool `toml:"one_off,omitempty"`
 	// Partial marks a figure for one line of a larger pavement program.
 	Partial bool `toml:"partial,omitempty"`
+	// Reported marks an average of what the city reported spending, from a
+	// standard government report, rather than a budget it set.
+	Reported bool `toml:"reported,omitempty"`
 	// Years is the fiscal years the figure covers: one, or a first and last.
 	Years []int `toml:"years,omitempty"`
 	// Lines are the cited figures, in dollars a year, that sum to
@@ -66,8 +69,8 @@ type BudgetGrade string
 const (
 	// BudgetGradeA is a recurring budget for the whole pavement program.
 	BudgetGradeA BudgetGrade = "A"
-	// BudgetGradeB is a recurring figure broader than pavement, or a pavement
-	// share taken out of one.
+	// BudgetGradeB is a recurring figure broader than pavement, a pavement
+	// share taken out of one, or reported spending rather than a budget.
 	BudgetGradeB BudgetGrade = "B"
 	// BudgetGradeC is a lower bound: one project or one line of the program.
 	BudgetGradeC BudgetGrade = "C"
@@ -80,7 +83,7 @@ func (d *Funding) Grade() BudgetGrade {
 		return ""
 	case d.OneOff || d.Partial:
 		return BudgetGradeC
-	case d.Scope != BudgetScopePavement:
+	case d.Reported || d.Scope != BudgetScopePavement:
 		return BudgetGradeB
 	}
 	return BudgetGradeA

@@ -32,36 +32,92 @@ title = "Inland Empire Pavement Analysis"
 
 [[cities]]
 name = "Riverside, CA"
+forecast.current_budget = 32830934.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 32830934, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 hex_edge_m = 200  # largest jurisdiction (~211 km²)
 min_hex_area = 400  # scaled to the 200 m edge (100 x 2²)
 
 [[cities]]
 name = "San Bernardino, CA"
+forecast.current_budget = 13083207.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 13083207, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 hex_edge_m = 150  # large jurisdiction (~161 km²)
 min_hex_area = 225  # scaled to the 150 m edge (100 x 1.5²)
 
 [[cities]]
 name = "Fontana, CA"
+forecast.current_budget = 12170424.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 12170424, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Rancho Cucamonga, CA"
+forecast.current_budget = 13371676.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 13371676, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Ontario, CA"
+forecast.current_budget = 17260943.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 17260943, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Moreno Valley, CA"
+forecast.current_budget = 26388354.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 26388354, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Corona, CA"
+forecast.current_budget = 25580079.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 25580079, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Rialto, CA"
+forecast.current_budget = 11700929.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 11700929, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true

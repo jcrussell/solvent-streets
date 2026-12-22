@@ -29,6 +29,7 @@ func TestFunding_Grade(t *testing.T) {
 		"whole program":     {"pavement", "forecast.funding.years = [2024, 2027]\n", BudgetGradeA},
 		"bundles sidewalks": {"streets", "", BudgetGradeB},
 		"all road spending": {"highways", "", BudgetGradeB},
+		"reported spending": {"pavement", "forecast.funding.reported = true\n", BudgetGradeB},
 		"one project":       {"pavement", "forecast.funding.one_off = true\n", BudgetGradeC},
 		"one line":          {"pavement", "forecast.funding.partial = true\n", BudgetGradeC},
 		"broad and one-off": {"streets", "forecast.funding.one_off = true\n", BudgetGradeC},

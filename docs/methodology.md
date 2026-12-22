@@ -466,8 +466,16 @@ Each cited budget is graded by what its source covers
 | Grade | The cited figure is | Score |
 |---|---|---|
 | A | a recurring budget for the whole pavement program | ranked, can take a medal |
-| B | recurring, but the source also pays for other street work | ranked, no medal |
+| B | recurring, but the source also pays for other street work, or it is reported spending rather than a budget | ranked, no medal |
 | C | one project's or year's estimate, or one line of the program | ranked as a lower bound (≥), no medal |
+
+**Reported spending.** California cities report their street spending to the
+State Controller in one format. A California city with no cited budget is
+scored on the FY2021–25 average of its patching, overlay and sealing, and
+street reconstruction lines, if it reported spending in at least four of the
+five years and no negative year. Compare labels these scores. How well the
+reports match cited budgets is in
+[validation](validation.md#reported-spending-against-cited-budgets).
 
 A broad capital category, one grant line, or a figure that bundles sidewalks
 in an unknown share is not cited at all: it is not comparable with a

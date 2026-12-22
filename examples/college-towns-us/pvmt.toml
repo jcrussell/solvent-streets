@@ -197,6 +197,13 @@ overpass = true
 
 [[cities]]
 name = "Davis, CA"  # 33.1% students, pop. 66,801; UC Davis
+forecast.current_budget = 4149781.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 4149781, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 hex_edge_m = 125               # = sacramento-ca
 forecast.growth_rate = 0.01    # = sacramento-ca
@@ -254,6 +261,13 @@ overpass = true
 
 [[cities]]
 name = "Santa Cruz, CA"  # 29.4% students, pop. 60,953; UC Santa Cruz
+forecast.current_budget = 7757193.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 7757193, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]

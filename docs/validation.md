@@ -294,6 +294,29 @@ budget, hold-steady cost and cadence. Dublin cross-checks the cadence only.
 The decay rate (§2) and the condition spread (§4) cannot be identified
 separately from this data.
 
+### Reported spending against cited budgets
+
+160 California cities with no cited budget are scored on what they reported to
+the State Controller
+([rule](methodology.md#compare-tab-scores)). The FY2021–25 averages were set
+against the budgets this project cites:
+
+| | Cities | Reported ÷ cited: quartiles | Within 1.5× | Within 2× |
+|---|---|---|---|---|
+| all with a cited budget and a match | 26 | 0.39 / 0.89 / 1.40 | | |
+| those passing the rule | 21 | 0.65 / 1.00 / 1.49 | 11 | 16 |
+
+The typical city agrees, but one city's score can be off by a factor of two or
+more. Two cautions:
+
+- The source failed the test set for it before the data was read: at least 90%
+  of the 219 California cities had to report spending in four of the five
+  years, and 84% did. The rule in use, which judges each city by itself, was
+  written after seeing that, so the second row is not an independent check.
+- Cities book the work differently. Oakland reports much of its maintenance on
+  a line this average leaves out, and comes to 0.41 of its cited budget. A few
+  very small or lumpy cities come out implausibly high per m².
+
 ## 7. What is gated, and what remains open
 
 `pvmt validate` runs offline, from data that ships with the binary and cites
@@ -337,6 +360,7 @@ All accessed 2026-06-27 unless noted.
 | 9 | Hayward FY2026 Pavement Improvement Project (`hayward-ca.gov`) | §2 Hayward budget |
 | 10 | Dublin Pavement Resurfacing, stated cycles (`dublin.ca.gov`) | §5 cadence; §2 Dublin budget |
 | 11 | Pleasanton FY23/24–26/27 CIP, programs 24503 and 24504 (`cityofpleasantonca.gov`), accessed 2026-06-28 | §2 Pleasanton budget |
+| 12 | California State Controller, Street Expenditures (`bythenumbers.sco.ca.gov/d/kpck-fpqv`), accessed 2026-12-22 | §6 reported spending |
 
 MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 

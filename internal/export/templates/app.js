@@ -5193,9 +5193,13 @@
         /** @param {PvmtFunding | null | undefined} funding */
         function isLowerBound(funding) { return !!funding && funding.grade === 'C'; }
 
-        // lowerBoundNote flags a leaderboard row whose budget is a lower bound.
+        // budgetNote flags a leaderboard row whose budget is reported spending or
+        // a lower bound.
         /** @param {CityMetrics} m */
-        function lowerBoundNote(m) {
+        function budgetNote(m) {
+            if (m.funding && m.funding.reported) {
+                return ' <span class="lb-note" title="Scored on ' + budgetCaveat(m.funding) + '">(reported spending)</span>';
+            }
             return isLowerBound(m.funding)
                 ? ' <span class="lb-note" title="The cited budget is ' + budgetCaveat(m.funding) + '">≥ budget</span>'
                 : '';
@@ -5209,6 +5213,7 @@
             if (funding.one_off === undefined && funding.partial === undefined && isLowerBound(funding)) return 'one project or one part of its pavement program, so the city may spend more';
             if (funding.one_off) return 'one project’s or one year’s estimate, so the city may spend more';
             if (funding.partial) return 'one part of its pavement program, so the city may spend more';
+            if (funding.reported) return 'what the city reported spending on its streets, not a budget it set';
             if (funding.scope === 'streets') return 'drawn from a program that also pays for sidewalks and curbs';
             if (funding.scope === 'highways') return 'all road spending, more than pavement alone';
             return '';
@@ -5235,7 +5240,7 @@
                 const lines = funding.lines;
                 const caveat = budgetCaveat(funding);
                 const years = (funding.years || []).map(String);
-                items.push('<li>Budget' + (years.length > 0 ? ' (fiscal ' + years.join('–') + ')' : '') + ': '
+                items.push('<li>' + (funding.reported ? 'Spending' : 'Budget') + (years.length > 0 ? ' (fiscal ' + years.join('–') + ')' : '') + ': '
                     + lines.map((l) => { return (lines.length > 1 ? fmtMoney(l.amount) + ', ' : '') + citationHTML(l); }).join('; ')
                     + (caveat ? '. It is ' + caveat + '.' : '') + '</li>');
             }
@@ -7242,7 +7247,7 @@
             const insolv = m.currentBudget > 0
                 ? (m.tippingPointYear ? inYearsText(m.tippingPointYear) : notWithinHTML(compareHorizon))
                 : '—';
-            return (m.currentBudget > 0 ? '<div class="sb-row"><span>Current Budget</span><span>' + (atMost ? '≥ ' : '') + fmtMoney(m.currentBudget) + '/yr</span></div>' : '') +
+            return (m.currentBudget > 0 ? '<div class="sb-row"><span>' + (m.funding && m.funding.reported ? 'Reported Spending' : 'Current Budget') + '</span><span>' + (atMost ? '≥ ' : '') + fmtMoney(m.currentBudget) + '/yr</span></div>' : '') +
                 (m.breakEvenBudget > 0 ? '<div class="sb-row"><span>Hold-Steady Budget</span><span>' + fmtMoney(m.breakEvenBudget) + '/yr</span></div>' : '') +
                 '<div class="sb-row"><span>Funding Gap</span><span>' + gap + '</span></div>' +
                 // The budgets above price city-maintained roads only, so
@@ -7295,8 +7300,8 @@
                 // Roads-only solvency metrics. filter excludes cities that lack
                 // the metric (no cited budget / no roads) so a null value never
                 // produces a NaN sort key or a corrupt bar width.
-                { key: 'fundingGap', needs: ['roads'],  rowNote: lowerBoundNote, label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
-                { key: 'tippingPointYear', needs: ['roads'],  rowNote: lowerBoundNote, label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
+                { key: 'fundingGap', needs: ['roads'],  rowNote: budgetNote, label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
+                { key: 'tippingPointYear', needs: ['roads'],  rowNote: budgetNote, label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
             ];
         }
 
@@ -7543,7 +7548,7 @@
             const solvUnscored = allMetrics.filter((m) => { return m.solvScore === null; });
             const medalists = solvScored.filter(budgetMedalOK);
             const solvCards = solvScored.map((m) => {
-                return scoreCard(m, { ranked: solvScored.length >= 2, medalMin: SOLVENCY_MEDAL_MIN, medalPlace: medalists.indexOf(m) + 1, atLeast: isLowerBound(m.funding) && Number(m.solvScore) < 100, value: m.solvScore, label: 'Solvency Score', breakdown: solvencyBreakdown(m, compareHorizon) });
+                return scoreCard(m, { ranked: solvScored.length >= 2, medalMin: SOLVENCY_MEDAL_MIN, medalPlace: medalists.indexOf(m) + 1, atLeast: isLowerBound(m.funding) && Number(m.solvScore) < 100, value: m.solvScore, label: m.funding && m.funding.reported ? 'Solvency Score, on reported spending' : 'Solvency Score', breakdown: solvencyBreakdown(m, compareHorizon) });
             }).concat(solvUnscored.map((m) => {
                 return scoreCard(m, { ranked: false, muted: true, value: 'N/A', label: 'No cited budget — unranked', breakdown: solvencyBreakdown(m, compareHorizon) });
             }));
@@ -7552,6 +7557,8 @@
             if (defaultNote) defaultNote.hidden = !allMetrics.some((m) => { return m.defaultPCI; });
             const lowerNote = document.getElementById('lower-bound-note');
             if (lowerNote) lowerNote.hidden = !solvScored.some((m) => { return isLowerBound(m.funding); });
+            const reportedNote = document.getElementById('reported-spending-note');
+            if (reportedNote) reportedNote.hidden = !solvScored.some((m) => { return !!m.funding && !!m.funding.reported; });
             const widthsNote = document.getElementById('widths-assumed-note');
             if (widthsNote) widthsNote.hidden = !allMetrics.some((m) => { return m.width && !m.width.measured; });
 

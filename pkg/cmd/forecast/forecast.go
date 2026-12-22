@@ -299,13 +299,16 @@ func renderCurrentBudget(ios *iostreams.IOStreams, run *currentRun, funding *con
 		return
 	}
 	budget := run.result.Scenario.AnnualBudget
-	atLeast := ""
+	what, atLeast := "Current budget", ""
+	if funding != nil && funding.Reported {
+		what = "Reported spending"
+	}
 	if funding.Grade() == config.BudgetGradeC {
 		atLeast = "at least "
 	}
 	// Rounded down, like the dashboard, so a city short of need never reads 100%.
-	fmt.Fprintf(ios.Out, "  Current budget funds %s%.0f%% of the %s a year it takes to hold these streets steady.\n",
-		atLeast, math.Floor(100*budget/run.breakEven), units.FormatDollars(run.breakEven))
+	fmt.Fprintf(ios.Out, "  %s funds %s%.0f%% of the %s a year it takes to hold these streets steady.\n",
+		what, atLeast, math.Floor(100*budget/run.breakEven), units.FormatDollars(run.breakEven))
 	if run.tippingPoint > 0 {
 		fmt.Fprintf(ios.Out, "  Tipping point: year %d, when the repairs put off add up to a full treatment cycle.\n\n", run.tippingPoint)
 		return

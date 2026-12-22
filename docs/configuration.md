@@ -394,13 +394,15 @@ funding.lines = [
   (bundled with sidewalks or curbs) or `highways` (all road spending).
 - `one_off = true` marks one project's or one year's estimate, and
   `partial = true` one line of a larger pavement program.
+- `reported = true` marks an average of what the city reported spending, from
+  a standard government report, rather than a budget it set.
 - `years` is one fiscal year, or a first and last.
 - `lines` are dollars a year and must add up to `current_budget`.
 - `accessed` is the day the source was read, and may be left out.
 
 A source belongs to the figure beside it. A city that sets its own
 `current_budget` or `initial_pci` does not take the top level's source for it.
-The scope and the two marks set the budget's grade
+The scope and the three marks set the budget's grade
 ([Compare-tab scores](methodology.md#compare-tab-scores)).
 
 **One horizon per config.** Every city in a config, and so every city side by

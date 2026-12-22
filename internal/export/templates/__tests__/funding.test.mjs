@@ -87,3 +87,17 @@ test('a source with another kind of URL is not linked, and no source means no li
   const bare = await headline({});
   assert.equal(bare.$('#headline-sources'), null);
 });
+
+test('reported spending is labeled, ranked and takes no medal', async () => {
+  const h = await ready(forecastJSON);
+  const reported = city('State', 0.9, 'B');
+  reported.forecast.find((f) => f.resource_type === 'roads').funding.reported = true;
+  h.win.renderCompare([reported, city('Whole', 0.7, 'A')]);
+  const card = h.$('#solvency-cards .score-card[data-slug="state"]');
+  assert.equal(card.querySelector('.rank-medal').textContent, '#1');
+  assert.ok(card.querySelector('.score-label').textContent.includes('reported spending'));
+  assert.ok(card.querySelector('.score-breakdown').textContent.includes('Reported Spending'));
+  assert.equal(h.win.document.getElementById('reported-spending-note').hidden, false);
+  h.win.renderCompare([city('Whole', 0.7, 'A'), city('Plain', 0.6)]);
+  assert.equal(h.win.document.getElementById('reported-spending-note').hidden, true);
+});

@@ -135,12 +135,14 @@ type compareForecast struct {
 	RoadsArea        float64  `json:"roads_area,omitempty"`
 	// InitialPCISource is ForecastExport's field.
 	InitialPCISource string `json:"initial_pci_source,omitempty"`
-	// Funding keeps only the budget's grade: the city page shows its sources.
+	// Funding keeps only how to rank and label the budget: the city page shows
+	// its sources.
 	Funding *compareFunding `json:"funding,omitempty"`
 }
 
 type compareFunding struct {
-	Grade string `json:"grade"`
+	Grade    string `json:"grade"`
+	Reported bool   `json:"reported,omitempty"`
 }
 
 // compareCityFromDir builds slug's entry from the data files exported into

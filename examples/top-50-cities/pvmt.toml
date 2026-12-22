@@ -59,6 +59,13 @@ hex_edge_m = 250  # ~8,584,629 residents; large land area
 name = "Los Angeles, CA"
 forecast.initial_pci = 71
 forecast.initial_pci_cite = {source = "StreetsLA citywide network-average PCI 71", url = "https://data.streetsforall.org/blog/repaving/", accessed = "2026-06-14"}
+forecast.current_budget = 382319895.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 382319895, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 hex_edge_m = 300  # ~3,869,089 residents; large land area
 
@@ -200,6 +207,13 @@ name = "San Francisco, CA"
 #     https://www.sf.gov/news-mayor-lurie-announces-priority-street-repaving-projects/
 forecast.initial_pci = 75
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 44144336.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 44144336, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 # 826,079 residents
 
@@ -505,6 +519,13 @@ overpass = true
 # 47.
 [[cities]]
 name = "Bakersfield, CA"
+forecast.current_budget = 29856988.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 29856988, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 # 422,165 residents
 

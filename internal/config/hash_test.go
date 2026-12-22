@@ -629,6 +629,7 @@ var configFieldRules = map[string]fieldRule{
 	"Funding.Partial":      {presentation, func(c *Config) { c.Forecast.Funding = &Funding{Partial: true} }},
 	"Funding.Years":        {presentation, func(c *Config) { c.Forecast.Funding = &Funding{Years: []int{2026}} }},
 	"Funding.Lines":        {class: nested},
+	"Funding.Reported":     {presentation, func(c *Config) { c.Forecast.Funding = &Funding{Reported: true} }},
 	"FundingLine.Amount":   {presentation, fundingLine(FundingLine{Amount: 1})},
 	"FundingLine.Source":   {presentation, fundingLine(FundingLine{Source: "s"})},
 	"FundingLine.URL":      {presentation, fundingLine(FundingLine{URL: "https://example.com"})},

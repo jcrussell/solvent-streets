@@ -39,6 +39,13 @@ title = "Bay Area Pavement Analysis"
 name = "Alameda, CA"
 forecast.initial_pci = 65
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3608562.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3608562, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 # arcgis_url = "https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Street_Centerlines/FeatureServer/0/query"
 
@@ -88,6 +95,13 @@ overpass = true
 name = "Fremont, CA"
 forecast.initial_pci = 71
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 12115081.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 12115081, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 # arcgis_url = "https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Street_Centerlines/FeatureServer/0/query"
 
@@ -147,6 +161,13 @@ overpass = true
 name = "Piedmont, CA"
 forecast.initial_pci = 62
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 832694.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 832694, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 # arcgis_url = "https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Street_Centerlines/FeatureServer/0/query"
 
@@ -168,6 +189,13 @@ overpass = true
 name = "San Leandro, CA"
 forecast.initial_pci = 57
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 10433041.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 10433041, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 # arcgis_url = "https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Street_Centerlines/FeatureServer/0/query"
 
@@ -193,6 +221,13 @@ forecast.initial_pci = 63
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
 # No current_budget (2026-11-18): the cited $2.38M is the SB1 (RMRA) line only, one of several paving funding sources.
 #     https://www.antiochca.gov/AgendaCenter/ViewFile/Item/347?fileID=1783
+forecast.current_budget = 1621782.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1621782, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -212,12 +247,26 @@ overpass = true
 name = "Clayton, CA"
 forecast.initial_pci = 76
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 340373.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 340373, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Concord, CA"
 forecast.initial_pci = 55
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 23538064.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 23538064, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -230,12 +279,26 @@ overpass = true
 name = "Hercules, CA"
 forecast.initial_pci = 62
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 249797.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 249797, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Lafayette, CA"
 forecast.initial_pci = 75
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 2881312.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 2881312, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -262,6 +325,13 @@ overpass = true
 name = "Oakley, CA"
 forecast.initial_pci = 70
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 4384354.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 4384354, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -290,36 +360,78 @@ forecast.initial_pci = 59
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
 # No current_budget (2026-11-18): the cited $1.95M is the SB1 (RMRA) allocation only, one of several paving funding sources.
 #     https://www.pittsburgca.gov/Home/Components/News/News/3448/
+forecast.current_budget = 9934530.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 9934530, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Pleasant Hill, CA"
 forecast.initial_pci = 72
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 4264992.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 4264992, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Richmond, CA"
 forecast.initial_pci = 59
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 5540534.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 5540534, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "San Pablo, CA"
 forecast.initial_pci = 65
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1451599.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1451599, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "San Ramon, CA"
 forecast.initial_pci = 77
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 8350552.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 8350552, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Walnut Creek, CA"
 forecast.initial_pci = 70
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 4728343.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 4728343, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 # --- Marin County ---
@@ -328,48 +440,104 @@ overpass = true
 name = "Belvedere, CA"
 forecast.initial_pci = 72
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 362658.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 362658, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Corte Madera, CA"
 forecast.initial_pci = 67
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 323169.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 323169, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Fairfax, CA"
 forecast.initial_pci = 53
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 831020.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 831020, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Larkspur, CA"
 forecast.initial_pci = 87
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 6085913.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 6085913, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Mill Valley, CA"
 forecast.initial_pci = 76
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 4593305.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 4593305, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Novato, CA"
 forecast.initial_pci = 63
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 2705765.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 2705765, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Ross, CA"
 forecast.initial_pci = 75
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 312919.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 312919, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "San Anselmo, CA"
 forecast.initial_pci = 72
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 2266022.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 2266022, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -378,6 +546,13 @@ forecast.initial_pci = 61
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
 # No current_budget (2026-11-23): the cited $0.8-1.2M/yr construction budget is gas-tax funded, one funding source, and given only as a range.
 #     https://www.cityofsanrafael.org/pavement
+forecast.current_budget = 8868806.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 8868806, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -390,6 +565,13 @@ overpass = true
 name = "Tiburon, CA"
 forecast.initial_pci = 73
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1306261.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1306261, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 # --- Napa County ---
@@ -398,12 +580,26 @@ overpass = true
 name = "American Canyon, CA"
 forecast.initial_pci = 58
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 2803096.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 2803096, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Calistoga, CA"
 forecast.initial_pci = 57
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 625007.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 625007, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -441,6 +637,13 @@ overpass = true
 name = "San Francisco, CA"
 forecast.initial_pci = 75
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 44144336.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 44144336, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 # --- San Mateo County ---
@@ -455,12 +658,26 @@ overpass = true
 name = "Brisbane, CA"
 forecast.initial_pci = 72
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 263138.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 263138, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Burlingame, CA"
 forecast.initial_pci = 76
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3353224.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3353224, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -478,36 +695,78 @@ overpass = true
 name = "Daly City, CA"
 forecast.initial_pci = 78
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 5361827.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 5361827, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "East Palo Alto, CA"
 forecast.initial_pci = 60
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 8460169.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 8460169, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Foster City, CA"
 forecast.initial_pci = 77
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1418399.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1418399, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Half Moon Bay, CA"
 forecast.initial_pci = 64
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1112698.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1112698, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Hillsborough, CA"
 forecast.initial_pci = 81
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1198168.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1198168, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Menlo Park, CA"
 forecast.initial_pci = 76
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3781016.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3781016, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -527,6 +786,13 @@ overpass = true
 name = "Pacifica, CA"
 forecast.initial_pci = 50
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1434358.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1434358, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -549,24 +815,52 @@ boundary_relation_id = 112309
 name = "San Bruno, CA"
 forecast.initial_pci = 62
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 5537973.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 5537973, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "San Carlos, CA"
 forecast.initial_pci = 57
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3513608.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3513608, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "San Mateo, CA"
 forecast.initial_pci = 72
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 7394889.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 7394889, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "South San Francisco, CA"
 forecast.initial_pci = 76
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 10002525.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 10002525, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -581,12 +875,26 @@ overpass = true
 name = "Campbell, CA"
 forecast.initial_pci = 66
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 2495541.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 2495541, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Cupertino, CA"
 forecast.initial_pci = 82
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3050358.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3050358, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -599,6 +907,13 @@ overpass = true
 name = "Los Altos, CA"
 forecast.initial_pci = 73
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1977863.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1977863, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -611,6 +926,13 @@ overpass = true
 name = "Los Gatos, CA"
 forecast.initial_pci = 77
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 4807542.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 4807542, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -653,6 +975,13 @@ overpass = true
 name = "Palo Alto, CA"
 forecast.initial_pci = 83
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 2345290.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 2345290, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -666,6 +995,13 @@ hex_edge_m = 150
 name = "Santa Clara, CA"
 forecast.initial_pci = 74
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 9468489.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 9468489, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -685,6 +1021,13 @@ overpass = true
 name = "Sunnyvale, CA"
 forecast.initial_pci = 75
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 17513369.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 17513369, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 # --- Solano County ---
@@ -693,36 +1036,78 @@ overpass = true
 name = "Benicia, CA"
 forecast.initial_pci = 53
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3047794.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3047794, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Dixon, CA"
 forecast.initial_pci = 65
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 317982.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 317982, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Fairfield, CA"
 forecast.initial_pci = 64
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 3440585.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 3440585, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Rio Vista, CA"
 forecast.initial_pci = 60
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 146123.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 146123, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Suisun City, CA"
 forecast.initial_pci = 53
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1651657.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1651657, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Vacaville, CA"
 forecast.initial_pci = 73
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 9854716.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 9854716, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
@@ -731,6 +1116,13 @@ forecast.initial_pci = 44
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
 # No current_budget (2026-11-23): the cited $11.5M is a one-off council approval of Measure P funds, one funding source and only largely for paving.
 #     https://www.vallejosun.com/vallejo-city-council-looks-for-cuts-to-tackle-projected-20m-shortfall/
+forecast.current_budget = 5154568.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 5154568, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 # --- Sonoma County ---
@@ -782,16 +1174,37 @@ forecast.initial_pci = 54
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
 # No current_budget (2026-11-18): the cited $500K is a digout/repair CIP line, not the city's paving program.
 #     https://www.cityofsebastopol.gov/wp-content/uploads/2025/01/STAFF-REPORT_CIP-GP-Consistency-FY2025-26-with-attachments.pdf
+forecast.current_budget = 906290.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 906290, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Sonoma, CA"
 forecast.initial_pci = 63
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 942955.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 942955, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true
 
 [[cities]]
 name = "Windsor, CA"
 forecast.initial_pci = 70
 forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 1868101.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 1868101, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
 overpass = true

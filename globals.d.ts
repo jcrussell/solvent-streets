@@ -326,12 +326,13 @@ interface PvmtCitation {
 }
 
 // What current_budget covers and its sources (export.FundingJSON).
-// compare.json carries the grade alone.
+// compare.json carries grade and reported alone.
 interface PvmtFunding {
   grade: string;
   scope?: string;
   one_off?: boolean;
   partial?: boolean;
+  reported?: boolean;
   years?: number[];
   lines?: (PvmtCitation & { amount: number })[];
 }
