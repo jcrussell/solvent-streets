@@ -207,9 +207,9 @@ To reference a bead, end the subject with its ID:
 The `.beads/hooks/commit-msg` hook checks the Conventional Commit subject (not
 the bead ID). It runs when `core.hooksPath` is `.beads/hooks`, which `bd hooks
 install` sets, or set it yourself with `git config core.hooksPath
-.beads/hooks`. The check is `scripts/check-commit-msg.sh`, and `make
-test-hooks` tests it. Dependabot commits as `chore(deps):` and `ci(deps):`, so
-dependency bumps stay out of the release notes.
+.beads/hooks`. The check is `scripts/check-commit-msg.sh`, and `sh
+scripts/check-commit-msg_test.sh` tests it. Dependabot commits as `chore(deps):`
+and `ci(deps):`, so dependency bumps stay out of the release notes.
 
 ## Command-line conventions
 
@@ -310,8 +310,9 @@ smoke-tests a snapshot build on Linux (amd64) and macOS (arm64) runners
 WASM is embedded), so that example's path is release-blocking;
 `TestShippedExamplesLoad` (`integration/`) pins it and checks that every
 example still loads. GoReleaser then builds Linux and macOS binaries (amd64
-and arm64) and a `.deb`, and publishes them to GitHub Releases. `make
-release-dry-run` checks the build locally, but not the changelog filters.
+and arm64) and a `.deb`, and publishes them to GitHub Releases. `goreleaser
+release --snapshot --clean --skip=publish` checks the build locally, but not the
+changelog filters.
 
 The showcase at <https://joncrussell.com/solvent-streets/> is one `pvmt
 export` of [`examples/all/`](examples/all/pvmt.toml), which `[[include]]`s
