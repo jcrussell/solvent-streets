@@ -271,10 +271,7 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 		}
 		// With no streets to maintain there is no gap or insolvency to state.
 		if fc.CurrentBudget > 0 && len(primaryCohorts) > 0 {
-			currentRun := forecast.Simulate(
-				forecast.Scenario{Name: "current-budget", Label: "Current Budget", AnnualBudget: fc.CurrentBudget, Strategy: forecast.StrategyWorstFirst},
-				primaryCohorts, years, rtParams,
-			)
+			currentRun := forecast.CurrentBudgetRun(fc.CurrentBudget, primaryCohorts, years, rtParams)
 			if yr, ok := forecast.TippingPointYear(currentRun, rtParams.CycleYears); ok {
 				fe.TippingPointYear = &yr
 			}

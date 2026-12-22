@@ -265,3 +265,56 @@ func TestForecast_NoCityScopeFallsBackToEveryJurisdiction(t *testing.T) {
 		t.Errorf("--scope all rows = %v, want the fallback's rows %v", allRows, rows)
 	}
 }
+
+// TestForecast_CurrentBudget: with a current_budget, the roads forecast has
+// the run at that budget, as the dashboard's headline does; --scope all, which
+// the budget does not pay for, leaves it out.
+func TestForecast_CurrentBudget(t *testing.T) {
+	const fields = "resource_type,year,pci,budget_pci,budget_spend,budget_backlog"
+	cfg := &config.Config{
+		ConfigID: "test",
+		Forecast: config.ForecastConfig{HorizonYears: 30, CurrentBudget: 50_000,
+			Funding: &config.Funding{Scope: config.BudgetScopePavement, OneOff: true}},
+		Cities: []config.CityConfig{{Name: "Test City", Overpass: true}},
+	}
+	city := &cfg.Cities[0]
+	store := seedComputedCity(t, filepath.Join(t.TempDir(), "pvmt.db"), cfg, city)
+
+	rows := runForecastJSON(t, cfg, city, store, "--json", fields)
+	if len(rows) != 30 {
+		t.Fatalf("got %d rows, want one a year", len(rows))
+	}
+	for _, r := range rows {
+		if spend, _ := r["budget_spend"].(float64); math.Abs(spend-50_000) > 1e-6 {
+			t.Fatalf("year %v spends %v, want the whole budget", r["year"], r["budget_spend"])
+		}
+	}
+	last := rows[29]
+	if last["budget_pci"].(float64) <= last["pci"].(float64) || last["budget_backlog"].(float64) <= 0 {
+		t.Errorf("last year = %v, want better than doing nothing and a backlog", last)
+	}
+	for _, r := range runForecastJSON(t, cfg, city, store, "--json", fields, "--scope", "all") {
+		if _, ok := r["budget_pci"]; ok {
+			t.Fatalf("--scope all has a budget run: %v", r)
+		}
+	}
+
+	text := func(args ...string) string {
+		ios, _, stdout, _ := iostreams.Test()
+		f := cmdtest.Factory(ios, store, city, cfg)
+		f.CityFlagSet = func() bool { return true }
+		if err := cmdtest.Run(NewCmdForecast(f, nil), args...); err != nil {
+			t.Fatal(err)
+		}
+		return stdout.String()
+	}
+	out := text()
+	for _, want := range []string{"Current Budget", "Current budget funds at least ", "Tipping point: year "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if out := text("--scope", "all"); strings.Contains(out, "Current Budget") {
+		t.Errorf("--scope all reports the city's budget:\n%s", out)
+	}
+}

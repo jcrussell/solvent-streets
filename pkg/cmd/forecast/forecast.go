@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -50,6 +51,20 @@ type forecastRow struct {
 	Area         float64
 	AnnualNeed   float64
 	CostTier     string
+
+	// Budget is the same year at the city's current_budget: roads only, and
+	// nil when no budget is set or the scope is not the one it pays for.
+	Budget *fcpkg.ScenarioYear
+}
+
+// budgetValue is get of r's current-budget year, nil without one.
+func budgetValue(get func(*fcpkg.ScenarioYear) *float64) func(forecastRow) *float64 {
+	return func(r forecastRow) *float64 {
+		if r.Budget == nil {
+			return nil
+		}
+		return get(r.Budget)
+	}
 }
 
 var _ cmdutil.RowExporter = forecastRow{}
@@ -67,6 +82,9 @@ var forecastFields = cmdutil.Fields[forecastRow]{
 	cmdutil.Always("area", func(r forecastRow) any { return r.Area }),
 	cmdutil.Always("annual_need", func(r forecastRow) any { return r.AnnualNeed }),
 	cmdutil.Always("cost_tier", func(r forecastRow) any { return r.CostTier }),
+	cmdutil.OmitNil("budget_pci", budgetValue(func(y *fcpkg.ScenarioYear) *float64 { return &y.PCI })),
+	cmdutil.OmitNil("budget_spend", budgetValue(func(y *fcpkg.ScenarioYear) *float64 { return &y.AnnualSpend })),
+	cmdutil.OmitNil("budget_backlog", budgetValue(func(y *fcpkg.ScenarioYear) *float64 { return &y.DeferredBacklog })),
 }
 
 func NewCmdForecast(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
@@ -92,7 +110,14 @@ every jurisdiction's otherwise. --scope all forecasts every jurisdiction's
 pavement, the dashboard's "All" view. Nothing is stored and no snapshot is
 committed, and [forecast] settings are not part of the config hash, so a
 forecast edit takes effect here without a recompute. A city with nothing
-computed under its current settings exits 3.`,
+computed under its current settings exits 3.
+
+The yearly table is the do-nothing run. Funding Levels compares it with other
+budgets and, for roads, with the city's current_budget when one is set: the
+run the dashboard's Financials headline describes. In --json the budget_
+fields hold that run beside each do-nothing year. They are left out
+for a resource other than roads, without a current_budget, and under --scope
+all, since a city's budget pays for the pavement the city maintains.`,
 		Example: `  # Run baseline + scenario comparisons for every configured city
   pvmt forecast
 
@@ -215,6 +240,77 @@ func scopeLabel(scope string) string {
 		return "city-maintained"
 	}
 	return "all jurisdictions"
+}
+
+// currentRun is the forecast at a city's current_budget with what it takes to
+// hold the streets steady.
+type currentRun struct {
+	result    fcpkg.ScenarioResult
+	breakEven float64
+	// tippingPoint is 0 when the city does not reach it within the horizon.
+	tippingPoint int
+}
+
+// runCurrentBudget is t's run at fc's current_budget, computed as the
+// dashboard's headline is (export.buildResourceForecast). nil when there is no
+// budget or it does not pay for what is being forecast.
+func runCurrentBudget(t resource.Type, scopeFlag string, fc *config.ForecastConfig, cohorts []fcpkg.Cohort) *currentRun {
+	if t != resource.TypeRoads || scopeFlag != export.ForecastScopeCity || fc.CurrentBudget <= 0 || len(cohorts) == 0 {
+		return nil
+	}
+	p := fc.Params(string(t))
+	run := &currentRun{
+		result:    fcpkg.CurrentBudgetRun(fc.CurrentBudget, cohorts, fc.HorizonYears, p),
+		breakEven: fcpkg.BreakEvenBudget(cohorts, fc.HorizonYears, p, fcpkg.StrategyWorstFirst),
+	}
+	if yr, ok := fcpkg.TippingPointYear(run.result, p.CycleYears); ok {
+		run.tippingPoint = yr
+	}
+	return run
+}
+
+// addTo sets each baseline row's Budget to run's same year. A nil run adds
+// nothing.
+func (run *currentRun) addTo(rows []forecastRow) {
+	if run == nil {
+		return
+	}
+	for i := range min(len(rows), len(run.result.Years)) {
+		rows[i].Budget = &run.result.Years[i]
+	}
+}
+
+// renderFundingLevels prints the funding levels, led by the current budget
+// when there is one.
+func renderFundingLevels(ios *iostreams.IOStreams, current *currentRun, levels []fcpkg.ScenarioResult, funding *config.Funding, years int) error {
+	if current != nil {
+		levels = append([]fcpkg.ScenarioResult{current.result}, levels...)
+	}
+	if err := renderScenarioComparisons(ios, levels, years); err != nil {
+		return err
+	}
+	renderCurrentBudget(ios, current, funding, years)
+	return nil
+}
+
+// renderCurrentBudget prints what the current budget funds.
+func renderCurrentBudget(ios *iostreams.IOStreams, run *currentRun, funding *config.Funding, years int) {
+	if run == nil || run.breakEven <= 0 {
+		return
+	}
+	budget := run.result.Scenario.AnnualBudget
+	atLeast := ""
+	if funding.Grade() == config.BudgetGradeC {
+		atLeast = "at least "
+	}
+	// Rounded down, like the dashboard, so a city short of need never reads 100%.
+	fmt.Fprintf(ios.Out, "  Current budget funds %s%.0f%% of the %s a year it takes to hold these streets steady.\n",
+		atLeast, math.Floor(100*budget/run.breakEven), units.FormatDollars(run.breakEven))
+	if run.tippingPoint > 0 {
+		fmt.Fprintf(ios.Out, "  Tipping point: year %d, when the repairs put off add up to a full treatment cycle.\n\n", run.tippingPoint)
+		return
+	}
+	fmt.Fprintf(ios.Out, "  Tipping point: not within %d years.\n\n", years)
 }
 
 func renderScenarioComparisons(ios *iostreams.IOStreams, scenarios []fcpkg.ScenarioResult, years int) error {
@@ -371,17 +467,19 @@ func forecastAllResources(ctx context.Context, opts *Options, store db.Store, ci
 		reference := fcpkg.CollapseAllBands(fcpkg.ReferenceScenarios(sc.Cohorts, years, fc.Params(string(t))))
 		baseline := reference[0]
 		rows, total := baselineRows(citySlug, scope, rt, baseline)
+		current := runCurrentBudget(t, opts.Scope, fc, sc.Cohorts)
+		current.addTo(rows)
 		all = append(all, rows...)
 		forecasted = true
-
-		if opts.Exporter == nil {
-			if err := renderBaselineTable(ios, rt, scope, sc.Area, fc.InitialPCI, baseline, total, years, sys); err != nil {
+		if opts.Exporter != nil {
+			continue
+		}
+		if err := renderBaselineTable(ios, rt, scope, sc.Area, fc.InitialPCI, baseline, total, years, sys); err != nil {
+			return nil, err
+		}
+		if opts.Scenarios {
+			if err := renderFundingLevels(ios, current, reference[1:], fc.Funding, years); err != nil {
 				return nil, err
-			}
-			if opts.Scenarios {
-				if err := renderScenarioComparisons(ios, reference[1:], years); err != nil {
-					return nil, err
-				}
 			}
 		}
 	}

@@ -149,3 +149,9 @@ func FundingGap(breakEven, current float64) float64 {
 	}
 	return (breakEven - current) / current
 }
+
+// CurrentBudgetRun simulates cohorts at the city's current annual budget,
+// spent worst-first: the status quo the solvency figures describe.
+func CurrentBudgetRun(budget float64, cohorts []Cohort, years int, p *Params) ScenarioResult {
+	return Simulate(Scenario{Name: "current-budget", Label: "Current Budget", AnnualBudget: budget, Strategy: StrategyWorstFirst}, cohorts, years, p)
+}
