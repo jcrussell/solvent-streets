@@ -12,7 +12,7 @@ import (
 )
 
 // fakePrompter returns canned Confirm results. prompt.Stub can only pop
-// values, never errors, so the ErrAborted path needs its own fake.
+// values, never errors, so the ErrInterrupted path needs its own fake.
 type fakePrompter struct {
 	prompt.Stub
 	confirmVal bool
@@ -66,20 +66,17 @@ func TestConfirmDestructiveYesAnswerProceeds(t *testing.T) {
 	}
 }
 
-func TestConfirmDestructiveAbortCancels(t *testing.T) {
-	io, _, _, errOut := iostreams.Test()
+// Ctrl+C at the prompt is an interrupt, never a decline: ErrCancel would
+// exit 0 and let a chained next step run.
+func TestConfirmDestructiveInterruptIsNotDecline(t *testing.T) {
+	io, _, _, _ := iostreams.Test()
 	io.SetStdinTTY(true)
-	err := ConfirmDestructive(context.Background(), io, &fakePrompter{confirmErr: prompt.ErrAborted}, false, "?", "refused")
-	if !errors.Is(err, ErrCancel) {
-		t.Fatalf("got %v, want ErrCancel for aborted prompt", err)
+	err := ConfirmDestructive(context.Background(), io, &fakePrompter{confirmErr: prompt.ErrInterrupted}, false, "?", "refused")
+	if !errors.Is(err, prompt.ErrInterrupted) {
+		t.Errorf("got %v, want prompt.ErrInterrupted", err)
 	}
-	// Ctrl+C on the prompt is the same graceful cancel as answering no, and
-	// reads the same.
-	declined, _, _, declinedErr := iostreams.Test()
-	declined.SetStdinTTY(true)
-	_ = ConfirmDestructive(context.Background(), declined, &fakePrompter{confirmVal: false}, false, "?", "refused")
-	if errOut.String() == "" || errOut.String() != declinedErr.String() {
-		t.Errorf("stderr = %q, want what declining prints, %q", errOut.String(), declinedErr.String())
+	if errors.Is(err, ErrCancel) {
+		t.Errorf("got %v: an interrupted prompt must not be ErrCancel (exit 0)", err)
 	}
 }
 

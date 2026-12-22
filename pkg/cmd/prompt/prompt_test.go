@@ -85,8 +85,8 @@ func TestLiveConfirmScripted(t *testing.T) {
 func TestLiveConfirmCtrlCAborts(t *testing.T) {
 	p := prompt.NewLive(ttyIO(t, "\x03"))
 	_, err := p.Confirm(scriptedCtx(t), "?", false)
-	if !errors.Is(err, prompt.ErrAborted) {
-		t.Errorf("got %v, want ErrAborted", err)
+	if !errors.Is(err, prompt.ErrInterrupted) {
+		t.Errorf("got %v, want ErrInterrupted", err)
 	}
 }
 

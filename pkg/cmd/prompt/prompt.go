@@ -21,12 +21,13 @@ import (
 // non-interactive environments").
 var ErrNotTTY = errors.New("no TTY available for prompting")
 
-// ErrAborted is returned when the user aborts a prompt (Ctrl+C). Under
-// the live impl's raw terminal mode Ctrl+C is a key event that aborts
-// the form, not a SIGINT that kills the command — callers must treat
-// ErrAborted as cancellation of the whole operation and never retry-loop
-// on it, or Ctrl+C would trap the user in the prompt.
-var ErrAborted = errors.New("prompt aborted")
+// ErrInterrupted is returned when the user presses Ctrl+C at a prompt.
+// Under the live impl's raw terminal mode Ctrl+C is a key event that
+// aborts the form, not a SIGINT, so the root context never cancels; this
+// error stands in for that interrupt. It is never a declined answer:
+// callers return it (the runner exits 1, as for any interrupt) and never
+// retry-loop on it, or Ctrl+C would trap the user in the prompt.
+var ErrInterrupted = errors.New("interrupted")
 
 // Prompter is the surface every command depends on for interactive
 // input. Each method takes context.Context first so prompts inherit

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/hint"
+	"github.com/jcrussell/solvent-streets/pkg/cmd/prompt"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 
 	"github.com/spf13/cobra"
@@ -33,6 +34,9 @@ func TestExitCode(t *testing.T) {
 		// a site whose remaining checks never ran.
 		{"context canceled", context.Canceled, 1},
 		{"context canceled wrapped", fmt.Errorf("export: %w", context.Canceled), 1},
+		// Ctrl+C at a raw-mode prompt never cancels the root ctx; the
+		// prompter's ErrInterrupted stands in for it and must exit 1 too.
+		{"prompt interrupted", prompt.ErrInterrupted, 1},
 		{"flag error", &cmdutil.FlagError{Err: errors.New("--port out of range")}, 2},
 		{"flag error wrapped", fmt.Errorf("wrap: %w", &cmdutil.FlagError{Err: errors.New("bad")}), 2},
 		{"unknown command", errors.New(`unknown command "nope" for "pvmt"`), 2},

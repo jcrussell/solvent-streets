@@ -54,7 +54,7 @@ func (p *live) run(ctx context.Context, f huh.Field) error {
 		return ctx.Err()
 	}
 	if errors.Is(err, huh.ErrUserAborted) {
-		return ErrAborted
+		return ErrInterrupted
 	}
 	return err
 }

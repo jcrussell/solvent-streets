@@ -41,11 +41,12 @@ func ConfirmDestructive(ctx context.Context, io *iostreams.IOStreams, prompter p
 		)
 	}
 	ok, err := prompter.Confirm(ctx, question, false)
-	if errors.Is(err, prompt.ErrAborted) {
-		// Ctrl+C on the confirm is a graceful cancel, same as answering
-		// "no" — exit 0 via ErrCancel, not a confirm failure.
-		fmt.Fprintln(io.ErrOut, "Canceled.")
-		return ErrCancel
+	if errors.Is(err, prompt.ErrInterrupted) {
+		// Ctrl+C on the confirm is an interrupt, not a "no": it must not
+		// exit 0, or `pvmt gc && next-step` would run next-step after the
+		// user stopped the chain. Returned bare so the runner prints
+		// "Error: interrupted" and exits 1, like any other interrupt.
+		return err
 	}
 	if errors.Is(err, prompt.ErrNotTTY) {
 		// The prompter can refuse even when stdin passed the isatty check
