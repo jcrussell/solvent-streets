@@ -166,7 +166,7 @@ func runCompute(ctx context.Context, opts *Options) error {
 	if opts.Exporter != nil {
 		return doCompute(ctx, io.Discard, io.Discard, opts.IO.ErrOut, tui.NoopNotifier{}, opts)
 	}
-	if opts.IO.IsTTY() {
+	if opts.IO.CanRunTUI() {
 		city, err := opts.CurrentCity()
 		if err != nil {
 			return err
@@ -174,7 +174,7 @@ func runCompute(ctx context.Context, opts *Options) error {
 		label := fmt.Sprintf("Routing %s · %s", opts.Service, city.Name)
 		steps := []tui.Step{{Name: "Loading roads and facilities"}, {Name: "Building road graph"}, {Name: "Routing to hexes"}, {Name: "Saving metric"}}
 		done := tui.DoneConfig{SuccessMsg: fmt.Sprintf("%s coverage complete for %s", opts.Service, city.Name)}
-		return tui.Run(ctx, label, steps, done, func(ctx context.Context, out io.Writer, errOut io.Writer, notify tui.PhaseNotifier) error {
+		return tui.Run(ctx, tui.Terminal{In: opts.IO.In, Out: opts.IO.ErrOut}, label, steps, done, func(ctx context.Context, out io.Writer, errOut io.Writer, notify tui.PhaseNotifier) error {
 			return doCompute(ctx, out, out, errOut, notify, opts)
 		})
 	}

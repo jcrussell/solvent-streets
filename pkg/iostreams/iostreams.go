@@ -49,6 +49,7 @@ type IOStreams struct {
 
 	stdinIsTTY     bool
 	stdoutIsTTY    bool
+	stderrIsTTY    bool
 	isColorEnabled bool
 
 	colorScheme *ColorScheme
@@ -63,6 +64,7 @@ func System() *IOStreams {
 		ErrOut:         os.Stderr,
 		stdinIsTTY:     stdinTTY,
 		stdoutIsTTY:    stdoutTTY,
+		stderrIsTTY:    isTerminal(os.Stderr),
 		isColorEnabled: shouldEnableColor(stdoutTTY, os.LookupEnv),
 	}
 }
@@ -105,6 +107,14 @@ func (s *IOStreams) IsStdinTTY() bool { return s.stdinIsTTY }
 // human-vs-machine output decisions key off it.
 func (s *IOStreams) IsTTY() bool {
 	return s.stdoutIsTTY
+}
+
+// CanRunTUI reports whether a full-screen TUI can run: it reads keys from In
+// and renders to ErrOut, so both must be terminals. Out must be one too,
+// because a TUI shows the command's output in its own view; with Out
+// redirected, the data goes to Out as plain lines instead.
+func (s *IOStreams) CanRunTUI() bool {
+	return s.stdinIsTTY && s.stdoutIsTTY && s.stderrIsTTY
 }
 
 // SetTTY overrides the stdout TTY flag (useful in tests that want to

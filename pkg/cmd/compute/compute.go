@@ -216,7 +216,7 @@ func runCompute(ctx context.Context, opts *Options) error {
 		// only warnings (errOut) reach the user.
 		return doCompute(ctx, io.Discard, io.Discard, opts.IO.ErrOut, tui.NoopNotifier{}, opts)
 	}
-	if opts.IO.IsTTY() {
+	if opts.IO.CanRunTUI() {
 		return runComputeTUI(ctx, opts)
 	}
 	// Plain (non-TTY, non-JSON): result DATA goes to Out; human progress
@@ -241,7 +241,7 @@ func runComputeTUI(ctx context.Context, opts *Options) error {
 	done := tui.DoneConfig{
 		SuccessMsg: fmt.Sprintf("%s compute complete for %s", opts.ResourceType.Type(), city.Name),
 	}
-	return tui.Run(ctx, label, steps, done, func(ctx context.Context, out io.Writer, errOut io.Writer, notify tui.PhaseNotifier) error {
+	return tui.Run(ctx, tui.Terminal{In: opts.IO.In, Out: opts.IO.ErrOut}, label, steps, done, func(ctx context.Context, out io.Writer, errOut io.Writer, notify tui.PhaseNotifier) error {
 		// In the TUI both result DATA and progress chatter render through the
 		// progress writer (out); warnings render through the warn writer
 		// (errOut), so chatter shows as progress detail rather than as
