@@ -49,6 +49,9 @@ var sectionAliases = map[string]map[string]string{
 	"validation": {
 		"anchor": "6-how-the-cost-and-cycle-are-anchored",
 	},
+	"widths": {
+		"sampling": "from-readings-to-a-city",
+	},
 }
 
 // rootSections are sections that are also topics of their own, as

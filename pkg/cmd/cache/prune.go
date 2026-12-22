@@ -93,9 +93,9 @@ Three sweeps run, in order:
     a crash between the two writes, or a leftover temp file, leaves
     bytes that can never be served. These are always removed.
   - Age. Entries untouched for longer than --max-age are removed.
-    Entries are revalidated every [cache] ttl (a week by default), so
-    a month-old entry has gone at least four windows without being
-    wanted.
+    Entries are revalidated every [cache] ttl, so one left untouched
+    for many of those windows is no longer wanted
+    (` + cmdutil.HelpTopic("configuration", "cache") + `).
   - Size. If the cache is still over --max-size, whole entries are
     removed oldest-first until it fits. The ceiling covers the cache
     entries prune manages; bytes it deliberately leaves alone (a

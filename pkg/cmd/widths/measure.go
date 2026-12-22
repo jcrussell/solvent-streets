@@ -69,13 +69,10 @@ func NewCmdMeasure(f *cmdutil.Factory, runF func(context.Context, *MeasureOption
 		Long: `Measure the streets of every configured city, or of the one --city names,
 that the run has no widths of yet.
 
-A city with fewer than 400 candidate streets is read in full: every street,
-at a point every 30 m. Any other is read by a sample of 120 streets
-drawn of all classes together in proportion to length, each read all along
-it, and the streets outside the sample that the imagery fetched for it also
-shows are read too. A street's width is the median of the points the reader
-is confident of. --full reads every street of a larger city too, which
-takes the sampling out of its error and many times as long.
+A small city is read in full and a large one by a sample of its streets
+(` + cmdutil.HelpTopic("street-widths", "sampling") + `). --full reads every street
+of a large city too, which takes the sampling out of its error and many
+times as long.
 
 For each city the streets are drawn from its stored roads, the flights of
 the imagery service over them are looked up, the imagery the points need is
