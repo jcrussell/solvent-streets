@@ -134,6 +134,8 @@ overpass = true
 #  9.
 [[cities]]
 name = "Dallas, TX"
+forecast.initial_pci = 64
+forecast.initial_pci_cite = {source = "City pavement condition layer, mostly 2025 surveys, streets without alleys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=7daf2cce378b4335b2441096ba23c634", accessed = "2026-12-22"}
 overpass = true
 # 1,329,491 residents
 
@@ -267,6 +269,8 @@ overpass = true
 # 23.
 [[cities]]
 name = "El Paso, TX"
+forecast.initial_pci = 64
+forecast.initial_pci_cite = {source = "City PCI study, 2022, area-weighted", url = "https://www.arcgis.com/home/item.html?id=7c69312c7c794a84a9a2e25a7840792f", accessed = "2026-12-22"}
 forecast.current_budget = 35000000.0
 forecast.funding.scope = "pavement"
 forecast.funding.years = [2023, 2025]
@@ -407,6 +411,8 @@ overpass = true
 # 36.
 [[cities]]
 name = "Atlanta, GA"
+forecast.initial_pci = 63
+forecast.initial_pci_cite = {source = "City pavement inventory, 2024, asphalt streets, length-weighted", url = "https://www.arcgis.com/home/item.html?id=610262f168b14491983f5780e04411a1", accessed = "2026-12-22"}
 overpass = true
 # 529,110 residents
 

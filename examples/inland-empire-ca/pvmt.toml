@@ -12,8 +12,8 @@
 #   - min_hex_area scaled with hex area at both scopes: [grid] for the
 #     125 m grid, per city for the two larger edges.
 #
-# No city's PCI or budget is cited: the [forecast] values are illustrative
-# regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
+# Cities cite a PCI (initial_pci_cite) or budget (funding) where one was
+# found. The top-level [forecast] values are illustrative regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "inland-empire-ca"
 
@@ -113,6 +113,8 @@ overpass = true
 
 [[cities]]
 name = "Rialto, CA"
+forecast.initial_pci = 69
+forecast.initial_pci_cite = {source = "City pavement management layer, 2023 PCI, streets without alleys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=8f711b929d8f469cbf5afcd56656d10e", accessed = "2026-12-22"}
 forecast.current_budget = 11700929.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true

@@ -55,6 +55,8 @@ title = "Dallas–Fort Worth Pavement Analysis"
 
 [[cities]]
 name = "Dallas, TX"
+forecast.initial_pci = 64
+forecast.initial_pci_cite = {source = "City pavement condition layer, mostly 2025 surveys, streets without alleys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=7daf2cce378b4335b2441096ba23c634", accessed = "2026-12-22"}
 overpass = true
 
 [[cities]]
@@ -113,6 +115,8 @@ overpass = true
 
 [[cities]]
 name = "Lewisville, TX"
+forecast.initial_pci = 85
+forecast.initial_pci_cite = {source = "City pavement survey, 2025, streets without alleys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=3ff3fd8607da42baa3beaae370c99a14", accessed = "2026-12-22"}
 #@cite Census V2025 place estimates: 125,664 (Apr 2020 base) to 139,006 (Jul 2025), +10.6% over 5.25 yr
 #@cite     https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx (accessed 2026-11-14)
 forecast.growth_rate = 0.020
@@ -135,6 +139,8 @@ overpass = true
 
 [[cities]]
 name = "Mansfield, TX"
+forecast.initial_pci = 76
+forecast.initial_pci_cite = {source = "City pavement survey, 2025, city-owned streets, area-weighted", url = "https://www.arcgis.com/home/item.html?id=8f763c6362d9405cbf2eac0f09a4b71a", accessed = "2026-12-22"}
 #@cite Census V2025 place estimates: 72,624 (Apr 2020 base) to 84,444 (Jul 2025), +16.3% over 5.25 yr
 #@cite     https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx (accessed 2026-11-14)
 forecast.growth_rate = 0.031

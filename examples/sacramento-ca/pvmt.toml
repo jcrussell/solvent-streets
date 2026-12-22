@@ -9,8 +9,8 @@
 #     forecast horizon.
 #   - Per-city hex_edge_m overrides for the two largest cities.
 #
-# No city's PCI or budget is cited: the [forecast] values are illustrative
-# regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
+# Cities cite a PCI (initial_pci_cite) or budget (funding) where one was
+# found. The top-level [forecast] values are illustrative regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "sacramento-ca"
 
@@ -30,6 +30,10 @@ hex_edge_m = 200  # largest jurisdiction (~256 km²)
 
 [[cities]]
 name = "Elk Grove, CA"
+# PCI not byte-verified: read from a search excerpt. The city's segment layer
+# (ArcGIS item 17f9a01eee944c84a208141eb655baf4) averages 81.
+forecast.initial_pci = 80
+forecast.initial_pci_cite = {source = "City pavement maintenance page, citywide average", url = "https://elkgrovecity.org/street-maintenance/pavement-maintenance", accessed = "2026-12-22"}
 forecast.current_budget = 10401819.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true

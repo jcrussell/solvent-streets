@@ -58,8 +58,8 @@
 #     (Madison is 18.0%).
 #   - Urbana and Champaign both host the University of Illinois and both
 #     qualify on their own.
-#   - Forecasts ride the package defaults apart from the low growth rate:
-#     no town's PCI or street budget is cited here.
+#   - Forecasts ride the package defaults apart from the low growth rate and
+#     the towns that cite a PCI (initial_pci_cite) or a budget (funding).
 #
 # Ingest fetches 59 cities from Nominatim and Overpass, which takes hours.
 
@@ -127,6 +127,8 @@ overpass = true
 
 [[cities]]
 name = "Morgantown, WV"  # 43.1% students, pop. 30,273; West Virginia University
+forecast.initial_pci = 70
+forecast.initial_pci_cite = {source = "City road inventory, February 2024 ratings, area-weighted", url = "https://www.arcgis.com/home/item.html?id=0cc7517237394857afb52aac557b6ebe", accessed = "2026-12-22"}
 overpass = true
 
 [[cities]]
@@ -151,6 +153,8 @@ overpass = true
 
 [[cities]]
 name = "College Station, TX"  # 38.9% students, pop. 122,280; Texas A&M
+forecast.initial_pci = 88
+forecast.initial_pci_cite = {source = "City street PCI layer, inspected 2025-26, area-weighted", url = "https://www.arcgis.com/home/item.html?id=f9461ead1d9e4bc2b0922fe89a4c098a", accessed = "2026-12-22"}
 overpass = true
 hex_edge_m = 75  # ~133 km² of land
 
@@ -176,6 +180,8 @@ overpass = true
 
 [[cities]]
 name = "Kent, OH"  # 35.0% students, pop. 27,190; Kent State
+forecast.initial_pci = 64
+forecast.initial_pci_cite = {source = "2025 pavement condition map by the survey contractor, area-weighted", url = "https://www.arcgis.com/home/item.html?id=8dba16595bfc4c8884849fdf12e4385a", accessed = "2026-12-22"}
 overpass = true
 
 [[cities]]
@@ -315,6 +321,8 @@ overpass = true
 
 [[cities]]
 name = "Athens, GA"  # 26.4% students, pop. 126,987; University of Georgia
+forecast.initial_pci = 70
+forecast.initial_pci_cite = {source = "Athens-Clarke County PCI map, May 2021, length-weighted", url = "https://www.arcgis.com/home/item.html?id=8373a0b9a10049d391b91872ba3bd445", accessed = "2026-12-22"}
 overpass = true
 hex_edge_m = 100  # Athens-Clarke County, ~302 km² of land
 

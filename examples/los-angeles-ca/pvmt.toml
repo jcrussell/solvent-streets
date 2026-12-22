@@ -19,9 +19,8 @@
 #     Verdes/Rolling Hills enclaves, Rosemead) — the admin boundary is
 #     pinned to a specific OSM relation instead.
 #
-# Most cities run on the top-level [forecast] values, with no PCI or budget
-# of their own. Los Angeles, Long Beach, Pasadena, Glendale and Burbank cite
-# theirs (initial_pci_cite, funding). Ingest fetches 87 cities from
+# Cities cite a PCI (initial_pci_cite) or budget (funding) where one was
+# found, and otherwise run on the top-level [forecast] values. Ingest fetches 87 cities from
 # Nominatim and Overpass.
 
 config_id = "los-angeles-ca"
@@ -45,6 +44,8 @@ overpass = true
 
 [[cities]]
 name = "Alhambra, CA"
+forecast.initial_pci = 76
+forecast.initial_pci_cite = {source = "City pavement management map, 2024 scores on a 2020 survey, area-weighted", url = "https://www.arcgis.com/home/item.html?id=96157c1d8b6e4e34a0caf1c37cd28a60", accessed = "2026-12-22"}
 forecast.current_budget = 3561801.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -56,6 +57,8 @@ overpass = true
 
 [[cities]]
 name = "Arcadia, CA"
+forecast.initial_pci = 61
+forecast.initial_pci_cite = {source = "City pavement management map, 2021, length-weighted", url = "https://www.arcgis.com/home/item.html?id=5bfaa403b48f42bdbac18ac985223f4d", accessed = "2026-12-22"}
 forecast.current_budget = 4416334.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -299,6 +302,8 @@ overpass = true
 
 [[cities]]
 name = "El Monte, CA"
+forecast.initial_pci = 68
+forecast.initial_pci_cite = {source = "Pavement management plan map by the survey contractor IMS, 2022 survey aged to July 2023, area-weighted", url = "https://www.arcgis.com/home/item.html?id=e1a92bdc09fd4a118a5f7c5f74c7ad85", accessed = "2026-12-22"}
 forecast.current_budget = 5708863.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -488,6 +493,8 @@ overpass = true
 
 [[cities]]
 name = "Lancaster, CA"
+forecast.initial_pci = 52
+forecast.initial_pci_cite = {source = "City PCI layer, 2026 scores on 2021-24 surveys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=6bbc7307947a45588a4969586840bc5f", accessed = "2026-12-22"}
 forecast.current_budget = 16911765.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -729,6 +736,8 @@ boundary_relation_id = 2314271
 
 [[cities]]
 name = "Rosemead, CA"
+forecast.initial_pci = 77
+forecast.initial_pci_cite = {source = "City pavement management layer, 2022 survey, area-weighted", url = "https://www.arcgis.com/home/item.html?id=b29bad4a0bd34932840653fe7293194b", accessed = "2026-12-22"}
 overpass = true
 # Nominatim returns Rosemead only as a place node (no polygon); pin the
 # boundary=administrative relation (which lacks an admin_level tag in OSM).
@@ -851,6 +860,8 @@ overpass = true
 
 [[cities]]
 name = "South Pasadena, CA"
+forecast.initial_pci = 62
+forecast.initial_pci_cite = {source = "City pavement management layer, 2023 PCI, area-weighted", url = "https://www.arcgis.com/home/item.html?id=0414e5ec7b2148d4ba889c82ea3e0aa4", accessed = "2026-12-22"}
 forecast.current_budget = 532960.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
