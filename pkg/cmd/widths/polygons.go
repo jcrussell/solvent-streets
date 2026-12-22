@@ -8,6 +8,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/fsutil"
 	"github.com/jcrussell/solvent-streets/internal/httpio"
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/jcrussell/solvent-streets/internal/streetwidth"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -69,13 +70,22 @@ forest.
 	return cmd
 }
 
+// minCell and maxCell bound --cell. The layer is fetched one cell at a time
+// and the count goes as 1/cell², so a tiny cell is millions of requests; the
+// floor is a hundredth of the default. A cell over a degree asks one request
+// for more than any layer returns in one answer.
+const (
+	minCell = 0.0001
+	maxCell = 1.0
+)
+
 // Validate checks the flags.
 func (o *PolygonsOptions) Validate() error {
 	if o.Samples == "" || o.Layer == "" || o.Out == "" {
 		return cmdutil.FlagErrorf("--samples, --layer and --out are required")
 	}
-	if !(o.Cell > 0) {
-		return cmdutil.FlagErrorf("--cell must be above 0, got %v", o.Cell)
+	if !stats.IsFinite(o.Cell) || o.Cell < minCell || o.Cell > maxCell {
+		return cmdutil.FlagErrorf("--cell must be from %g to %g degrees, got %v", minCell, maxCell, o.Cell)
 	}
 	return nil
 }

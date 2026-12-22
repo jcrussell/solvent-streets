@@ -207,6 +207,12 @@ func TestFitAndPolygons_RefuseBadFlags(t *testing.T) {
 		{"fit", "--labels", "l.csv", "--out", "t", "--set", "a=g", "--cap", "a=0"},
 		{"polygons", "--samples", "s.csv"},
 		{"polygons", "--samples", "s.csv", "--layer", "http://x/query", "--out", "o.csv", "--cell", "0"},
+		{"polygons", "--samples", "s.csv", "--layer", "http://x/query", "--out", "o.csv", "--cell", "+Inf"},
+		{"polygons", "--samples", "s.csv", "--layer", "http://x/query", "--out", "o.csv", "--cell", "NaN"},
+		{"polygons", "--samples", "s.csv", "--layer", "http://x/query", "--out", "o.csv", "--cell", "1e-7"},
+		{"fit", "--labels", "l.csv", "--out", "t", "--set", "a=g", "--weight", "a=inf"},
+		{"fit", "--labels", "l.csv", "--out", "t", "--set", "a=g", "--conf-floor", "NaN"},
+		{"fit", "--labels", "l.csv", "--out", "t", "--set", "a=g", "--conf-floor", "+Inf"},
 		{"review", "--streets", "s.csv"},
 	} {
 		ios, _, _, _ := iostreams.Test()

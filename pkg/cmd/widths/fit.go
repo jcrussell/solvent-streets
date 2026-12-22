@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jcrussell/solvent-streets/internal/stats"
 	"github.com/jcrussell/solvent-streets/internal/streetwidth"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -159,12 +160,12 @@ func (o *FitOptions) validateNumbers() error {
 	}
 	for _, w := range o.Weights {
 		_, value, _ := strings.Cut(w, "=")
-		if x, err := strconv.ParseFloat(value, 64); err != nil || !(x > 0) {
+		if x, err := strconv.ParseFloat(value, 64); err != nil || !stats.IsFinite(x) || !(x > 0) {
 			return cmdutil.FlagErrorf("--weight %s: want a number above 0", w)
 		}
 	}
-	if o.ConfFloor < 0 {
-		return cmdutil.FlagErrorf("--conf-floor must not be negative, got %g", o.ConfFloor)
+	if !stats.IsFinite(o.ConfFloor) || o.ConfFloor < 0 {
+		return cmdutil.FlagErrorf("--conf-floor must be a number not below 0, got %g", o.ConfFloor)
 	}
 	if o.MaxTrees < 1 {
 		return cmdutil.FlagErrorf("--max-trees must be at least 1, got %d", o.MaxTrees)
