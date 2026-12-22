@@ -47,6 +47,10 @@
             'widths:Estimated widths': { weak: true, note: 'No street here has been measured, so the road area is an estimate from other cities\u2019 averages and map tags' },
         };
 
+        // DATA_DIMS are those tags' dimensions: they describe the city's data,
+        // not the city.
+        const DATA_DIMS = ['condition', 'budget', 'widths'];
+
         // The Play link in the tab bar carries the current city and tag
         // filters so the game opens on the same selection. Captured before any
         // query string is appended so re-syncs don't stack parameters.
@@ -75,7 +79,7 @@
          *   scope: string | null | undefined, snapshot: string | null, metric: string | null,
          *   view: string | null, budget: string | null, strategy: string | null,
          *   pci: string | null, cost: string | null, tiers: string | null,
-         *   top: string | null}} RouterState
+         *   top: string | null, q: string | null, sort: string | null, cols: string | null}} RouterState
          */
         const Router = {
             read() {
@@ -96,6 +100,9 @@
                     cost:     p.get('cost'),
                     tiers:    p.get('tiers'),
                     top:      p.get('top'),
+                    q:        p.get('q'),
+                    sort:     p.get('sort'),
+                    cols:     p.get('cols'),
                 };
             },
             current() {
@@ -136,13 +143,15 @@
                     // multiplier, tier costs) that differ from the city's seed.
                     ...modelURLState(onFinancials),
                     top:      (onCompare && compareTopOffered !== false && compareTopN !== COMPARE_TOP_DEFAULT) ? topParam(compareTopN) : null,
+                    // Explore's search, columns and sort, likewise.
+                    ...exploreURLState(tab === 'explore-tab'),
                 };
             },
             // url serializes a state object to this page's path + query string.
             /** @param {RouterState} s */
             url(s) {
                 const p = new URLSearchParams();
-                for (const k of /** @type {const} */ (['city', 'tab', 'view', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'top'])) {
+                for (const k of /** @type {const} */ (['city', 'tab', 'view', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'top', 'q', 'cols', 'sort'])) {
                     if (s[k]) p.set(k, k === 'tab' ? String(s[k]).replace(/-tab$/, '') : s[k]);
                 }
                 PvmtSelectors.urlTags(s.tags, TAG_DIMS).forEach(t => p.append('tag', t));
@@ -387,6 +396,16 @@
         var compareCharts = [];
         /** @type {Chart[]} */
         var aggregateCharts = [];
+        // Explore's search text, column set and sort (null: the set's own),
+        // which the URL carries on that tab.
+        /** @type {{q: string, cols: string, sort: PvmtTableSort | null}} */
+        var explore = { q: '', cols: 'money', sort: null };
+        /** @type {PvmtTableHandle<Record<string, any>> | null} */
+        var exploreTable = null;
+        // cityMetricsCache is every city's figures as last worked out, for
+        // the scope and units named by its key (loadCityMetrics).
+        /** @type {{key: string, list: Record<string, any>[], horizon: number} | null} */
+        var cityMetricsCache = null;
         // Aggregate's contribution table and the sort it keeps as it redraws.
         /** @type {PvmtTableHandle<Record<string, any>> | null} */
         var contribTable = null;
@@ -452,6 +471,7 @@
                 syncFilters();
             }
             // Only a tab counts: a ?tab= naming any other element is ignored.
+            setExploreState(init);
             const initTabBtn = tabButton(init.tab);
             const initTab = document.getElementById(/** @type {string} */ (init.tab));
             if (init.tab && !(initTabBtn && initTab && initTab.classList.contains('tab-content'))) {
@@ -465,6 +485,7 @@
                 // a selectTab() click would, so a deep-linked ?tab= for a
                 // lazy-loaded tab would otherwise hang on its loading spinner.
                 if (init.tab === 'aggregate-tab') loadAggregateData();
+                else if (init.tab === 'explore-tab') loadExplore();
                 else if (init.tab === 'compare-tab') loadCompareData();
                 else if (init.tab === 'materials-tab') loadMaterials();
             }
@@ -545,6 +566,8 @@
                 setFilters(targetTags, sel ? sel.value : '');
                 compareLoaded = false;
             }
+            // Only an Explore entry carries its search, columns and sort.
+            if (s.tab === 'explore-tab') setExploreState(s);
             if (cityChanged) selectCity(s.city, { push: false });
             if (s.tab)  selectTab(s.tab,   { push: false });
             // Only a Data entry carries a sub-tab; another tab's entry
@@ -703,6 +726,7 @@
             if (tabId === 'map-tab' && window._map) window._map.resize();
             if (tabId === 'data-tab') showDataView();
             if (WASM_TABS.includes(tabId)) bootWasm();
+            if (tabId === 'explore-tab') loadExplore();
             if (tabId === 'compare-tab') loadCompareData();
             if (tabId === 'aggregate-tab') loadAggregateData();
             if (tabId === 'materials-tab') loadMaterials();
@@ -3628,6 +3652,7 @@
             // data-bbox is [west, south, east, north], fitBounds' own order.
             map.fitBounds([[bboxParts[0], bboxParts[1]], [bboxParts[2], bboxParts[3]]], { padding: mapFitPadding() });
             setCityHeading(opt.textContent.trim());
+            renderCityPills();
             // Each city has its own snapshot list. Reset the picker on city
             // change so a snapshot the new city lacks is never requested.
             const snapEl = selectById('snapshot-picker');
@@ -5166,7 +5191,8 @@
             const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
             const defaultPCI = !!fe && fe.initial_pci_source === 'default';
             el.innerHTML = '<div class="lead">' + lead + '</div><div class="detail">' + detail
-                + '</div>' + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">† ' + DEFAULT_PCI_NOTE
+                + '</div><div class="city-pills">' + cityPills(currentCitySlug(), DATA_DIMS) + '</div>'
+                + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
                 + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
             el.style.display = 'block';
@@ -5214,11 +5240,11 @@
                 : text;
         }
 
-        // sourcesHTML is the headline's citations: where the city's budget and
-        // its starting condition come from. '' when neither is cited.
-        /** @param {PvmtForecastEntry | null | undefined} fe */
-        function sourcesHTML(fe) {
-            if (!fe) return '';
+        // sourceItems is a city's citations as list items: where its budget
+        // and its starting condition come from. [] when neither is cited.
+        /** @param {PvmtForecastEntry | null | undefined} fe @returns {string[]} */
+        function sourceItems(fe) {
+            if (!fe) return [];
             const items = [];
             const funding = fe.funding;
             if (funding && funding.lines && funding.lines.length > 0) {
@@ -5230,6 +5256,14 @@
                     + (caveat ? '. It is ' + caveat + '.' : '') + '</li>');
             }
             if (fe.initial_pci_cite) items.push('<li>Condition: ' + citationHTML(fe.initial_pci_cite) + '</li>');
+            return items;
+        }
+
+        // sourcesHTML is the Financials headline's citations, folded; ''
+        // when there are none.
+        /** @param {PvmtForecastEntry | null | undefined} fe */
+        function sourcesHTML(fe) {
+            const items = sourceItems(fe);
             return items.length > 0
                 ? '<details class="detail headline-sources" id="headline-sources"><summary>Sources</summary><ul>' + items.join('') + '</ul></details>'
                 : '';
@@ -6321,11 +6355,7 @@
             const set = (id, text) => { elementById(pre + id).textContent = text; };
             // The condition tile runs from the PCI the run started at to the
             // horizon's.
-            // A starting PCI that is the default, not a survey, carries the
-            // dagger of the headline's note (renderSolvencyHeadline).
-            const fe = roadsForecast(forecastData);
-            const assumed = !!fe && fe.initial_pci_source === 'default' && FORECAST_SEED && startPCI === Number(FORECAST_SEED.initial_pci);
-            set('-start-pci', String(shownPCI(startPCI)) + (assumed ? '†' : ''));
+            set('-start-pci', String(shownPCI(startPCI)));
             set('-end-pci', String(shownPCI(at ? at.pci : 0)));
             set('-pci-sub', 'Out of 100, today to ' + (forecastYearOne() + horizon - 1));
             set('-total-spend', fmtMoney(totalSpend));
@@ -6576,6 +6606,7 @@
             compareLoaded = false;
             const id = activeTab();
             if (id === 'compare-tab') loadCompareData();
+            else if (id === 'explore-tab') loadExplore();
             else if (id === 'aggregate-tab') loadAggregateData();
         }
 
@@ -6610,7 +6641,26 @@
             const control = /** @type {HTMLElement | null} */ (pill.closest('.filter-control'));
             applyFilters(change(selectedTags, tag));
             if (control) queryEl('.filter-add', control).focus();
+            // The Map and Financials show one city; the ones it shares the
+            // tag with are on Explore.
+            else if (!pill.closest('#explore-tab')) selectTab('explore-tab');
         });
+
+        // cityPills is a city's tags as pills, in dimension order; dims
+        // limits them to some dimensions.
+        /** @param {string} slug @param {string[]} [dims] @param {{plain?: boolean}} [opts] */
+        function cityPills(slug, dims, opts) {
+            const tags = cityTagsForSlug(slug);
+            return (TAG_DIMS || []).filter(d => !dims || dims.includes(d.name))
+                .flatMap(d => tags.filter(t => PvmtSelectors.dimOf(t) === d.name))
+                .map(t => pillHTML(t, opts)).join('');
+        }
+
+        // renderCityPills shows the tags of the city in view on the Map panel.
+        function renderCityPills() {
+            const el = document.getElementById('city-pills');
+            if (el) el.innerHTML = cityPills(currentCitySlug());
+        }
 
         // setFilters puts filters in force and shows them, keeping city, the
         // one in view, selected. It re-renders no tab.
@@ -6637,6 +6687,7 @@
         function syncFilters() {
             PvmtSelectors.syncFilterChip(document, CITIES, selectedTags, TAG_DIMS);
             queryAll('.filter-control').forEach(renderFilterControl);
+            renderCityPills();
             const shown = PvmtSelectors.filterCities(CITIES, selectedTags).length;
             const one = shown === 1;
             const cities = Object.keys(selectedTags).length > 0
@@ -6644,6 +6695,8 @@
                 : (one ? 'the one city' : 'all ' + shown + ' cities');
             const cmp = document.getElementById('compare-scope');
             if (cmp) cmp.textContent = 'How ' + cities + (one ? ' compares.' : ' compare.');
+            const exp = document.getElementById('explore-scope');
+            if (exp) exp.textContent = capitalize(cities) + ', and how ' + (one ? 'it is' : 'they are') + ' doing.';
             const agg = document.getElementById('aggregate-scope');
             if (agg) agg.textContent = capitalize(cities) +
                 ' as one fiscal entity: what does it cost to keep ' + (one ? 'it' : 'them') + ' solvent?';
@@ -6748,10 +6801,7 @@
             // guard so a later reopen re-renders in the new units, and re-render now
             // if Compare/Aggregate is the active tab. Both read the cached all-city
             // data — no refetch. Mirrors rerenderTagScopedTabs.
-            compareLoaded = false;
-            const id = activeTab();
-            if (id === 'compare-tab') loadCompareData();
-            else if (id === 'aggregate-tab') loadAggregateData();
+            rerenderTagScopedTabs();
         }
         queryAll('#units-toggle button').forEach((b) => {
             b.addEventListener('click', () => { selectUnits(b.dataset.units); });
@@ -6852,6 +6902,9 @@
         function extractMetrics(city) {
             /** @type {CityMetrics} */
             const m = { name: city.name, slug: city.slug };
+            const listed = cityBySlug(city.slug);
+            m.population = (listed && listed.population) || 0;
+            m.initialPCI = city.seed && city.seed.initial_pci > 0 ? city.seed.initial_pci : null;
             m.width = cityWidth(city.meta);
             m.missing = missingLayers(city.meta);
             m.partial = partialLayers(city.meta);
@@ -6993,7 +7046,276 @@
                 }
             }
 
+            // Solvency Score: today's budget over the hold-steady budget, roads
+            // only (docs/methodology.md). 100 = break-even, 50 = needs ~2x;
+            // a surplus is capped at 100. Coverage is uncapped, so it ranks
+            // over-funded cities apart. null without a cited budget. Rounded
+            // down like the Financials headline's share (fundedShareText), so
+            // the two agree and a city short of need never scores 100.
+            m.solvCoverage = m.currentBudget > 0 && m.breakEvenBudget > 0 ? m.currentBudget / m.breakEvenBudget : null;
+            m.solvScore = m.solvCoverage === null ? null : Math.floor(Math.min(100, m.solvCoverage * 100));
+
             return m;
+        }
+
+        // ── Explore tab ──
+
+        /**
+         * One figure the site shows for every city: a column of Explore and a
+         * line of its opened row.
+         * value is what it is and sorts by, null for a city without it.
+         * @typedef {object} Figure
+         * @property {string} key
+         * @property {string} label
+         * @property {'money' | 'streets' | 'upkeep'} group
+         * @property {string} [note] what the figure means
+         * @property {string[]} [needs] the layers it reads: a city missing one has no figure
+         * @property {(m: CityMetrics) => number | null} value
+         * @property {(m: CityMetrics) => number | null} [sort] what it sorts by, when not value
+         * @property {(v: number, horizon: number) => string} fmt HTML
+         * @property {(m: CityMetrics, horizon: number) => string} [detail] what the opened row adds (HTML)
+         * @property {(m: CityMetrics) => string} [why] why a city has no figure
+         */
+
+        // FIGURE_GROUPS are the column sets, with the figure each opens
+        // sorted by.
+        /** @type {{key: Figure['group'], label: string, sort: string}[]} */
+        const FIGURE_GROUPS = [
+            { key: 'money', label: 'Money', sort: 'score' },
+            { key: 'streets', label: 'Streets', sort: 'maintained' },
+            { key: 'upkeep', label: 'Upkeep', sort: 'backlog' },
+        ];
+
+        // figures lists every figure, at the live units and scope and the
+        // horizon the cities share. This is the one definition of each.
+        /** @param {number} horizon @returns {Figure[]} */
+        function figures(horizon) {
+            /** @param {number | null | undefined} v */
+            const some = (v) => v != null && v > 0 ? v : null;
+            /** @param {number} v */
+            const money = (v) => fmtMoney(v);
+            /** @param {number} v */
+            /** @param {CityMetrics} m */
+            const noBudget = (m) => m.currentBudget > 0 ? 'No hold-steady budget for this city' : 'No street budget is on file';
+            const per = areaLargeUnitSingular();
+            return [
+                { key: 'score', label: 'Solvency Score', group: 'money', needs: ['roads'],
+                  value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(v), why: noBudget,
+                  note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep the streets as they are; 50 needs about twice today\u2019s budget.' },
+                { key: 'pci', label: 'PCI', group: 'money', value: m => m.initialPCI, fmt: v => String(shownPCI(v)),
+                  note: 'Pavement Condition Index the forecast starts from, out of 100. Assumed for a city that cites no survey.' },
+                { key: 'budget', label: 'Budget', group: 'money', value: m => some(m.currentBudget), fmt: v => money(v) + '/yr', why: noBudget,
+                  note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
+                { key: 'hold', label: 'Hold steady', group: 'money', needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
+                  note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
+                { key: 'gap', label: 'Funding gap', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: v => (v >= 0 ? '+' : '') + v.toFixed(0) + '%', why: noBudget,
+                  note: 'How much the budget would have to change to hold the streets steady. Negative means it already more than does.' },
+                // Not within the forecast is an answer, later than any year.
+                { key: 'tipping', label: 'Tipping point', group: 'money', needs: ['roads'],
+                  value: m => m.currentBudget > 0 ? (m.tippingPointYear || Infinity) : null, why: noBudget,
+                  fmt: v => v === Infinity ? notWithinHTML(horizon) : inYearsText(v),
+                  note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
+
+                { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
+                { key: 'population', label: 'Population', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'Residents, from the census.' },
+                { key: 'city-area', label: 'City ' + areaLargeUnit(), group: 'streets', value: m => some(m.cityAreaLarge), fmt: fmtNum,
+                  note: 'The OpenStreetMap city boundary with open water removed. What a boundary takes in varies (Nashville\u2019s is its whole county), so compare with care.' },
+                { key: 'paved', label: 'Paved share', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.pctPaved), fmt: v => v.toFixed(1) + '%',
+                  note: 'The paved footprint over the city\u2019s land area. What a boundary takes in varies, so compare with care.' },
+                { key: 'width', label: 'Road width', group: 'streets', value: m => m.width ? toLengthShort(m.width.used) : null, fmt: v => v.toFixed(1) + ' ' + lengthShortUnit(),
+                  detail: m => m.width.range ? '<br><small>probably ' + m.width.range.map((/** @type {number} */ v) => toLengthShort(v).toFixed(1)).join('–') + '; map tags alone, ' + toLengthShort(m.width.tags).toFixed(1) + '</small>' : '',
+                  note: 'How wide the city\u2019s roads are on average, curb to curb.' },
+                { key: 'sidewalks', label: 'Sidewalk to road', group: 'streets', needs: ['roads', 'sidewalks'], value: m => some(m.sidewalkToRoadPct), fmt: v => v.toFixed(1) + '%',
+                  note: 'Sidewalk area as a share of road area.' },
+                { key: 'parking', label: 'Parking ' + areaLargeUnit(), group: 'streets', needs: ['parking'], value: m => some(m.parkingAreaLarge), fmt: fmtNum,
+                  note: 'The area of mapped parking lots and garages.' },
+                { key: 'spaces', label: 'Parking spaces', group: 'streets', needs: ['parking'], value: m => some(m.parkingSpaces), fmt: fmtNum,
+                  note: 'Estimated room in mapped lots and garages: the mapped capacity where there is one, else the footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + ' a space. Street parking is not counted.' },
+                { key: 'owned', label: 'City-owned', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.cityPct), fmt: v => v.toFixed(0) + '%',
+                  note: 'The share of the roads, parking and sidewalks that the city itself maintains.' },
+
+                { key: 'decay', label: 'Decay rate', group: 'upkeep', needs: RESOURCE_TYPES, value: m => some(m.blendedDecay), fmt: v => (v * 100).toFixed(2) + '%/yr',
+                  note: 'How fast the pavement wears with no repairs, averaged over the network by area.' },
+                { key: 'need', label: 'Year-1 need per ' + per, group: 'upkeep', needs: RESOURCE_TYPES, value: m => some(m.year1PerAreaUnit), fmt: money,
+                  detail: m => perAreaNote(m, m.year1AreaLarge, 'year 1'),
+                  note: 'What the network needs in repairs in the first year. ' + PER_AREA_TIP },
+                { key: 'backlog', label: horizon + '-year backlog per ' + per, group: 'upkeep', needs: RESOURCE_TYPES, value: m => some(m.horizonBacklogPerAreaUnit), fmt: money,
+                  detail: m => perAreaNote(m, m.horizonAreaLarge, 'year ' + (m.shortSeriesYears || horizon)) + shortSeriesNote(m),
+                  note: 'The repairs put off by the last forecast year if nothing is spent. ' + PER_AREA_TIP },
+            ];
+        }
+
+        // figureOf is a city's value for a figure (or what it sorts by): null
+        // when it has none, or lacks a layer the figure reads, whose zero
+        // would pass for a measurement.
+        /** @param {Figure} f @param {CityMetrics} m @param {boolean} [sorting] @returns {number | null} */
+        function figureOf(f, m, sorting) {
+            if ((f.needs || []).some(rt => m.unranked.includes(rt))) return null;
+            const v = sorting && f.sort ? f.sort(m) : f.value(m);
+            return v == null || Number.isNaN(v) ? null : v;
+        }
+
+        // figureHTML is that value as text, or a dash that says why not.
+        /** @param {Figure} f @param {CityMetrics} m @param {number} horizon */
+        function figureHTML(f, m, horizon) {
+            const v = figureOf(f, m);
+            if (v !== null) return f.fmt(v, horizon);
+            const lacks = (f.needs || []).some(rt => m.unranked.includes(rt));
+            const why = lacks ? unrankedLabel(m) : (f.why ? f.why(m) : 'No figure for this city');
+            return '<span class="no-figure" title="' + esc(why) + '">—</span>';
+        }
+
+        // loadCityMetrics is every city's figures in the live scope and
+        // units, whatever the filters: a city's figures do not depend on which
+        // others are shown.
+        async function loadCityMetrics() {
+            const data = await loadAllCityData();
+            const key = currentScope + ' ' + UNIT_SYSTEM;
+            if (!cityMetricsCache || cityMetricsCache.key !== key) {
+                const list = data.map(extractMetrics);
+                const horizon = applyRegionHorizon(list) || DEFAULT_HORIZON_YEARS;
+                cityMetricsCache = { key: key, list: list, horizon: horizon };
+            }
+            return cityMetricsCache;
+        }
+
+        // exploreSort is the sort in force: the reader's, else the column
+        // set's own.
+        /** @returns {PvmtTableSort} */
+        function exploreSort() {
+            const group = FIGURE_GROUPS.find(g => g.key === explore.cols) || FIGURE_GROUPS[0];
+            return explore.sort || { key: group.sort, dir: -1 };
+        }
+
+        // exploreURLState is Explore's share of Router.current: ?q=, ?cols=
+        // and ?sort= (a leading - for largest first), each only when it is not
+        // the default.
+        /** @param {boolean} on */
+        function exploreURLState(on) {
+            return {
+                q:    on && explore.q ? explore.q : null,
+                cols: on && explore.cols !== 'money' ? explore.cols : null,
+                sort: on && explore.sort ? (explore.sort.dir === -1 ? '-' : '') + explore.sort.key : null,
+            };
+        }
+
+        // setExploreState takes Explore's state from a URL or history entry.
+        // An unknown column set is the first; an unknown sort is dropped when
+        // the columns are known (renderExplore).
+        /** @param {{q?: string | null, cols?: string | null, sort?: string | null}} s */
+        function setExploreState(s) {
+            const cols = queryAll('#explore-cols button').map(b => b.dataset.cols);
+            const sort = s.sort || '';
+            explore = {
+                q: s.q || '',
+                cols: s.cols && cols.includes(s.cols) ? s.cols : 'money',
+                sort: sort ? { key: sort.replace(/^-/, ''), dir: sort.startsWith('-') ? -1 : 1 } : null,
+            };
+            const search = document.getElementById('explore-search');
+            if (search instanceof HTMLInputElement) search.value = explore.q;
+        }
+
+        async function loadExplore() {
+            if (CITIES.length === 0) return;
+            renderExplore(await loadCityMetrics());
+        }
+
+        // exploreMatches reports whether every word of the search is in the
+        // city's name or one of its tags.
+        /** @param {CityMetrics} m @param {string[]} words */
+        function exploreMatches(m, words) {
+            const text = [m.name].concat(cityTagsForSlug(m.slug).map(t => PvmtSelectors.tagLabel(t, TAG_DIMS))).join('\n').toLowerCase();
+            return words.every(w => text.includes(w));
+        }
+
+        // renderExplore draws the table for the filters, search, column set
+        // and sort in force. stay keeps the page of rows in view.
+        /** @param {{list: CityMetrics[], horizon: number}} metrics @param {boolean} [stay] */
+        function renderExplore(metrics, stay) {
+            const horizon = metrics.horizon;
+            const all = figures(horizon);
+            // PCI is what upkeep starts from, so it leads that set too.
+            const shown = all.filter(f => f.group === explore.cols || (explore.cols === 'upkeep' && f.key === 'pci'));
+            /** @type {PvmtTableColumn<CityMetrics>[]} */
+            const columns = [{
+                key: 'city', label: 'City', ascending: true, value: m => m.name, html: exploreCityHTML,
+            }];
+            shown.forEach((f, i) => {
+                columns.push({
+                    key: f.key, label: esc(f.label), title: esc(f.note || ''),
+                    cls: 'number' + (i >= 2 ? ' hide-sm' : ''),
+                    value: m => figureOf(f, m, true), html: m => figureHTML(f, m, horizon),
+                });
+            });
+            if (explore.sort && !columns.some(c => explore.sort && c.key === explore.sort.key)) explore.sort = null;
+            if (!exploreTable) {
+                exploreTable = PvmtTable.create(/** @type {HTMLTableElement} */ (elementById('explore-table')), {
+                    columns: columns, key: m => m.slug, noun: ['city', 'cities'], pager: elementById('explore-pager'),
+                    sort: exploreSort(), empty: 'No city matches the search and filters.',
+                    onSort: (s) => { explore.sort = s; Router.replace(); },
+                    detail: exploreDetail,
+                });
+            }
+            markPressed(queryAll('#explore-cols button'), b => b.dataset.cols === explore.cols);
+            const words = explore.q.toLowerCase().split(/\s+/).filter(Boolean);
+            exploreTable.set(columns, exploreSort());
+            exploreTable.setRows(metrics.list.filter(m => PvmtSelectors.matches(cityTagsForSlug(m.slug), selectedTags) && exploreMatches(m, words)), stay);
+            elementById('explore-loading').hidden = true;
+            elementById('explore-content').hidden = false;
+        }
+
+        // ROW_PILL_DIMS are the tags an Explore row shows: the state is in the
+        // city's name already.
+        const ROW_PILL_DIMS = ['group', 'size'].concat(DATA_DIMS);
+
+        /** @param {CityMetrics} m */
+        function exploreCityHTML(m) {
+            return '<div class="city-cell"><button type="button" class="row-toggle" aria-label="Details of ' + esc(m.name) + '"></button>' +
+                '<div><button type="button" class="city-link" data-open-city="' + esc(m.slug) + '">' + esc(m.name) + '</button>' +
+                '<div class="city-pills">' + cityPills(m.slug, ROW_PILL_DIMS) + '</div></div></div>';
+        }
+
+        // exploreDetail fills an opened row: every figure, what makes any of
+        // them uncertain, and where the budget and condition come from, which
+        // the city's own forecast.json carries and the rollup does not.
+        /** @param {CityMetrics} m @param {HTMLElement} into */
+        function exploreDetail(m, into) {
+            const horizon = cityMetricsCache ? cityMetricsCache.horizon : DEFAULT_HORIZON_YEARS;
+            const all = figures(horizon);
+            const weak = cityTagsForSlug(m.slug).filter(t => PILL_NOTES[t] && PILL_NOTES[t].weak);
+            into.innerHTML = '<div class="row-figures">' + FIGURE_GROUPS.map(g =>
+                '<div><h4>' + g.label + '</h4><dl>' + all.filter(f => f.group === g.key).map(f =>
+                    '<div><dt' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + esc(f.label) + '</dt><dd>' + figureHTML(f, m, horizon) +
+                    (f.detail && figureOf(f, m) !== null ? f.detail(m, horizon) : '') + '</dd></div>').join('') + '</dl></div>').join('') + '</div>' +
+                '<ul class="row-notes">' + weak.map(t => '<li>' + esc(PILL_NOTES[t].note) + '.</li>').join('') + '</ul>' +
+                '<div class="row-actions"><button type="button" data-open-city="' + esc(m.slug) + '">Open its finances</button>' +
+                '<button type="button" data-open-city="' + esc(m.slug) + '" data-open-tab="map-tab">Show on map</button></div>';
+            loadJSON(PvmtCommon.dataURL(cityPrefix(m.slug), 'forecast.json')).then((forecast) => {
+                queryEl('.row-notes', into).insertAdjacentHTML('beforeend', sourceItems(roadsForecast(forecast)).join(''));
+            });
+        }
+
+        {
+            const tab = document.getElementById('explore-tab');
+            const search = document.getElementById('explore-search');
+            if (tab) tab.addEventListener('click', (e) => {
+                const btn = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-open-city]') : null);
+                if (!btn) return;
+                const slug = btn.dataset.openCity || '';
+                if (slug !== currentCitySlug()) selectCity(slug, { push: false });
+                selectTab(btn.dataset.openTab || 'financials-tab');
+            });
+            if (search instanceof HTMLInputElement) search.addEventListener('input', () => {
+                explore.q = search.value.trim();
+                loadExplore();
+                Router.replaceSoon();
+            });
+            queryAll('#explore-cols button').forEach(b => b.addEventListener('click', () => {
+                explore.cols = b.dataset.cols || 'money';
+                explore.sort = null;
+                loadExplore();
+                Router.replace();
+            }));
         }
 
         // A Solvency Score card takes a medal only at or above this score:
@@ -7155,28 +7477,11 @@
             });
         }
 
-        // scoreCities sets each city's two scores: the primary Solvency Score
-        // (solvCoverage, solvScore; fiscal, the project's headline question)
-        // and a secondary Infrastructure Index (infraScore; a descriptive asset
-        // composite). See docs/methodology.md. It returns the cities with every
-        // layer, the ones the index can place.
+        // scoreCities sets each city's Infrastructure Index (infraScore; a
+        // descriptive asset composite). See docs/methodology.md. It returns
+        // the cities with every layer, the ones the index can place.
         /** @param {CityMetrics[]} allMetrics */
         function scoreCities(allMetrics) {
-            // Solvency Score: budget coverage ratio = current / hold-steady budget
-            // (roads only). 100 = break-even, 50 = needs ~2x, 25 = needs ~4x; surplus
-            // capped at 100 for display. Coverage (uncapped) is the ranking key so
-            // over-funded cities get distinct ranks (one gold). null when the city has
-            // no cited current_budget -> unrankable, shown N/A.
-            allMetrics.forEach((m) => {
-                m.solvCoverage = (m.currentBudget > 0 && m.breakEvenBudget > 0)
-                    ? m.currentBudget / m.breakEvenBudget
-                    : null;
-                // Rounded down like the Financials headline's share
-                // (fundedShareText), so the two agree and a city short of need
-                // never scores 100.
-                m.solvScore = m.solvCoverage === null ? null : Math.floor(Math.min(100, m.solvCoverage * 100));
-            });
-
             // Infrastructure Index: descriptive asset/scale/ownership/condition composite,
             // normalized across the compared cities. NOT a solvency judgment.
             // A city missing a layer is not scored: every component reads

@@ -583,6 +583,48 @@
         .cohort-table .total-row { font-weight: 600; border-top: 2px solid var(--border-strong); }
         .cohort-table .total-row td { border-bottom: none; }
         .cohort-table td.number { text-align: right; }
+        /* Explore: every city as a table row, its pills under its name. */
+        .explore-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+        .explore-bar input[type="search"] {
+            flex: 0 1 240px; min-width: 0; background: var(--panel); color: var(--text);
+            border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font-size: 14px;
+        }
+        .explore-bar .jurisdiction-toggle { margin-left: auto; }
+        #explore-table td { vertical-align: top; }
+        #explore-table td.number { white-space: nowrap; }
+        #explore-table .city-cell { min-width: 250px; }
+        #explore-table tr.table-opens { cursor: pointer; }
+        .city-cell { display: flex; align-items: flex-start; gap: 8px; }
+        .city-link { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--link); cursor: pointer; text-align: left; }
+        .city-link:hover { text-decoration: underline; }
+        .city-link:focus-visible, .row-toggle:focus-visible, .explore-bar input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .row-toggle {
+            flex: none; width: 20px; height: 20px; padding: 0; border: none; background: none;
+            color: var(--text-muted); font-size: 11px; line-height: 20px; cursor: pointer;
+        }
+        .row-toggle::before { content: "▶"; }
+        .row-toggle[aria-expanded="true"]::before { content: "▼"; }
+        .city-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+        #city-pills { margin: 0 0 12px; }
+        .city-pills:empty { display: none; }
+        .no-figure { color: var(--text-muted); cursor: help; }
+        .cohort-table tr.table-detail:hover, .table-detail { background: var(--panel-2); }
+        .table-detail td { padding: 16px 20px; }
+        .row-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 32px; }
+        .row-figures h4 { font-size: 13px; margin: 0 0 6px; color: var(--text-strong); }
+        .row-figures dl { margin: 0; }
+        .row-figures dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
+        .row-figures dt { color: var(--text-muted); }
+        .row-figures dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+        .row-notes { margin: 12px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+        .row-notes li { overflow-wrap: anywhere; }
+        .row-notes a { color: var(--link); }
+        .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .row-actions button {
+            background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
+            border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+        }
+        .row-actions button:hover { border-color: var(--accent); }
         /* A table.js table: its headers are sort buttons. */
         .data-table { margin-bottom: 8px; }
         .data-table th { cursor: default; white-space: nowrap; }
@@ -1008,6 +1050,13 @@
                     radial-gradient(farthest-side at 0 50%, rgba(0,0,0,0.18), transparent) left / 12px 100% no-repeat scroll,
                     radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,0.18), transparent) right / 12px 100% no-repeat scroll;
             }
+            /* Explore keeps the city and two figures; the rest are in the
+               opened row. */
+            #explore-table .hide-sm { display: none; }
+            #explore-table .city-cell { min-width: 0; }
+            .explore-bar input[type="search"] { flex: 1 1 100%; }
+            .explore-bar .jurisdiction-toggle { margin-left: 0; }
+            .table-detail td { padding: 12px 8px; }
             .cohort-table { font-size: 12px; }
             .cohort-table th, .cohort-table td { padding: 6px 6px; }
             .tier-row { grid-template-columns: 1fr 64px 64px 80px; gap: 6px; font-size: 12px; }
@@ -1036,6 +1085,7 @@
                 <button class="tab-btn" data-tab="materials-tab" id="materials-tab-btn" role="tab" aria-selected="false" aria-controls="materials-tab" tabindex="-1">Materials</button>
                 <button class="tab-btn" data-tab="data-tab" id="data-tab-btn" role="tab" aria-selected="false" aria-controls="data-tab" tabindex="-1">Data</button>
                 {{if .Cities}}
+                <button class="tab-btn" data-tab="explore-tab" id="explore-tab-btn" role="tab" aria-selected="false" aria-controls="explore-tab" tabindex="-1">Explore</button>
                 <button class="tab-btn" data-tab="compare-tab" id="compare-tab-btn" role="tab" aria-selected="false" aria-controls="compare-tab" tabindex="-1">Compare</button>
                 <button class="tab-btn" data-tab="aggregate-tab" id="aggregate-tab-btn" role="tab" aria-selected="false" aria-controls="aggregate-tab" tabindex="-1">Aggregate</button>
                 {{end}}
@@ -1127,6 +1177,7 @@
                 {{if .IsLiveServer}}<div id="latest-compute-badge" class="latest-compute-badge"{{if not .LatestCompute}} hidden{{end}}>Latest compute (not snapshotted)</div>{{end}}
                 <!-- Populated client-side by app.js renderCityStats() from meta.json,
                      which converts raw-metric values to the live unit system. -->
+                {{if .Cities}}<div class="city-pills" id="city-pills" role="group" aria-label="The city's tags"></div>{{end}}
                 <div id="stats"></div>
             </div>
         </div>
@@ -1362,6 +1413,28 @@
     </div>
 
     {{if .Cities}}
+    <div id="explore-tab" class="tab-content" role="tabpanel" aria-labelledby="explore-tab-btn">
+        <div class="compare">
+            <div class="page-lead">
+                <div class="lead" id="explore-scope">Every city, and how it is doing.</div>
+                <div class="detail">Sort any column, open a row for everything on file about a city, or click a tag to see only the cities that share it.</div>
+            </div>
+            <div class="explore-bar">
+                <input type="search" id="explore-search" placeholder="Search cities or tags" aria-label="Search cities or tags" autocomplete="off">
+                {{if .HasTagFilters}}{{template "filter_control" .}}{{end}}
+                <div class="jurisdiction-toggle" id="explore-cols" role="group" aria-label="Columns shown">
+                    <button type="button" class="active" aria-pressed="true" data-cols="money">Money</button>
+                    <button type="button" aria-pressed="false" data-cols="streets">Streets</button>
+                    <button type="button" aria-pressed="false" data-cols="upkeep">Upkeep</button>
+                </div>
+            </div>
+            <div class="compare-loading" id="explore-loading">Loading city data...</div>
+            <div id="explore-content" hidden>
+                <div class="table-scroll"><table class="cohort-table data-table" id="explore-table"></table></div>
+                <div id="explore-pager"></div>
+            </div>
+        </div>
+    </div>
     <div id="compare-tab" class="tab-content" role="tabpanel" aria-labelledby="compare-tab-btn">
         <div class="compare">
             <div class="page-lead">

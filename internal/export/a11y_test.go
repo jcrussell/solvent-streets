@@ -41,6 +41,7 @@ func TestDashboardTablistAria(t *testing.T) {
 		{"financials-tab-btn", "financials-tab", "false", "-1"},
 		{"materials-tab-btn", "materials-tab", "false", "-1"},
 		{"data-tab-btn", "data-tab", "false", "-1"},
+		{"explore-tab-btn", "explore-tab", "false", "-1"},
 		{"compare-tab-btn", "compare-tab", "false", "-1"},
 		{"aggregate-tab-btn", "aggregate-tab", "false", "-1"},
 		{"config-tab-btn", "config-tab", "false", "-1"},
