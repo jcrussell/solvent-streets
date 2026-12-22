@@ -448,34 +448,40 @@ its area does, so a class's area is about its length times its mean width.
 That holds less well for a short link beside a road of a higher class, which
 takes most of the link's pavement.
 
-## Compare-tab scores
+## Solvency Score
 
-**Solvency Score** (the headline). The road-budget coverage ratio,
-`current_budget / break_even_budget`, on a 0–100 scale, rounded down. 100 is
-funded to hold the network steady, 50 needs twice today's budget.
+The road-budget coverage ratio, `current_budget / break_even_budget`, on a
+0–100 scale, rounded down. 100 is funded to hold the network steady, 50 needs
+twice today's budget. Explore sorts by it and Compare shows it.
 
-- Over-funded cities cap at 100 for display but rank by their uncapped
-  coverage. Ties break on the later or absent tipping point.
-- Only a score of 50 or more takes a medal.
-- A city needs a cited `current_budget` to be scored. Without one it is
-  `N/A` and unranked.
-- A city marked **†** cites no pavement survey, so its forecast starts at the
-  default PCI and its score rests on that assumption.
+- Over-funded cities cap at 100 for display but sort by their uncapped
+  coverage.
+- A city needs a cited `current_budget` to be scored. Without one it shows a
+  dash and sorts last.
+- A city whose budget is over **3×** its hold-steady cost is not scored. No
+  city plausibly spends three times what its streets need, so the two likely
+  cover different streets: private ones the forecast leaves out, or work
+  beyond pavement. Its funding gap is the same ratio, so that is left out too.
+  Its dollar figures still show.
+- A city's tags say how good its data is
+  ([the values](configuration.md#tags)). `Assumed PCI` means the forecast
+  starts at the default PCI and the score rests on that assumption.
 
 Each cited budget is graded by what its source covers
 ([Sources](configuration.md#forecast)):
 
-| Grade | The cited figure is | Score |
+| Grade | The cited figure is | Shown as |
 |---|---|---|
-| A | a recurring budget for the whole pavement program | ranked, can take a medal |
-| B | recurring, but the source also pays for other street work, or it is reported spending rather than a budget | ranked, no medal |
-| C | one project's or year's estimate, or one line of the program | ranked as a lower bound (≥), no medal |
+| A | a recurring budget for the whole pavement program | `City budget` |
+| B | recurring, but the source also pays for other street work | `City budget`, with what it covers among the sources |
+| B | reported spending rather than a budget | `Reported spending` |
+| C | one project's or year's estimate, or one line of the program | `Partial budget`: the city may spend more, so Financials says "at least" |
 
 **Reported spending.** California cities report their street spending to the
 State Controller in one format. A California city with no cited budget is
 scored on the FY2021–25 average of its patching, overlay and sealing, and
 street reconstruction lines, if it reported spending in at least four of the
-five years and no negative year. Compare labels these scores. How well the
+five years and no negative year. Its tag says `Reported spending`. How well the
 reports match cited budgets is in
 [validation](validation.md#reported-spending-against-cited-budgets).
 
@@ -487,12 +493,13 @@ requires them whenever a street is resurfaced, so a resurfacing budget that
 includes them stays comparable
 ([why](#bare-construction-cost-vs-loaded-program-cost)).
 
-**Infrastructure Index** (secondary). A descriptive composite, min-max
-normalized across the compared cities: walkability 20%, asset scale 15%,
-city-owned share 20%, unit cost 20%, blended decay 25%. It is not a solvency
-judgment. It needs at least three cities with all of roads, parking and
-sidewalks; a city with a layer missing or partial is `N/A` and left out of
-the normalization.
+**A tag on Compare** is its typical city: for each figure, the median over the
+cities that carry the tag and have the figure. The column says how many that is
+when some lack it. Each figure's median is taken on its own, so a column is no
+one city, and its budget over its hold-steady cost need not equal its score. A
+tipping point past the forecast counts as later than any year within it. The
+per-area charts take the median year by year, and the road-class bars average
+each class's share, so that they add up to 100%.
 
 ## Parking space estimate
 

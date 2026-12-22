@@ -146,9 +146,13 @@ value is everything after the first colon.
 
 - `group` builds the selector's sections.
 - Every dimension with at least two values can be filtered by, from the gear
-  menu or a city's pills. A city passes with any of the values picked in a
-  dimension, and must pass every dimension. The filters apply on every tab and
-  are recorded in the URL as `?tag=dimension:value`, repeated.
+  menu, Explore or a city's pills. A city passes with any of the values picked
+  in a dimension, and must pass every dimension. The filters narrow the city
+  selector, Explore, Aggregate and Play, and are recorded in the URL as
+  `?tag=dimension:value`, repeated.
+- Any tag can be a column on Compare, as `?vs=dimension:value`. With nothing
+  picked, Compare sets the city in view against its own `group`, `size` and
+  `state` tags, leaving out one that fewer than five cities carry.
 - A city whose name ends in a comma and a US state, DC or territory postal
   code gets a `state:XX` tag at export. Any other code (`"Toronto, ON"`)
   derives none.
@@ -412,7 +416,7 @@ funding.lines = [
 A source belongs to the figure beside it. A city that sets its own
 `current_budget` or `initial_pci` does not take the top level's source for it.
 The scope and the three marks set the budget's grade
-([Compare-tab scores](methodology.md#compare-tab-scores)).
+([Solvency Score](methodology.md#solvency-score)).
 
 **One horizon per config.** Every city in a config, and so every city side by
 side on Compare and Aggregate, is forecast over the same years. A

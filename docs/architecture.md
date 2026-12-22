@@ -352,17 +352,18 @@ own. The resource colors are the exception for now: they come from Go
 | Good to bad: condition, cost tier, target met | green, amber, red |
 | Which scenario | neutral for the do-nothing baseline, two blues, a purple for the dashed what-if |
 | One series, or the one picked out among many | violet against a muted gray |
+| Which column on Compare | six hues, none green, amber or red |
 | Ordered classes | one violet, light to dark |
 | How much (the map), and condition on the Play board | yellow to brown |
-| Strength of evidence | one gray, light to dark |
+| Strength of evidence, and now against later on Compare | one gray, light to dark |
 
 A scenario's color follows what the scenario is, not its place in a list. Hue
-tells apart four things at most. More identities than that (the cities on
-Compare) are named by an axis or a tooltip, with only the city in view picked
-out.
+tells apart six things at most, and past four each is named beside its mark as
+well. That is why Compare stops at six columns. A column keeps its color as
+others come and go.
 
 The scenario lines are blue because Financials and Materials chart no
-resource. The series color is violet because Data, Compare and Aggregate do,
+resource. The series color is violet because Data and Aggregate do,
 and parking is blue there.
 
 One overlap is known: sidewalks and a fair condition are the same amber. They
@@ -407,7 +408,7 @@ code selects `.tab-btn` and `.tab-content` across the whole document. What
 the parking view needs from compute comes in the page config, so the page
 holds no copy of it.
 
-**One rollup for Compare.** The Compare and Aggregate tabs read a small slice
+**One rollup for every city.** Explore, Compare and Aggregate read a small slice
 of four data files for every city. A multi-city export writes that slice for
 all cities into one `compare.json`, in the same shape as the per-city files,
 so a large site loads it in one request rather than four per city. The

@@ -2,7 +2,7 @@
 // seed cohorts and the scenario area they read are the scope's own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, boardWith } from './harness.mjs';
+import { load, compareCities, figure } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 /** @param {(c: any) => void} [edit] */
@@ -58,7 +58,8 @@ test('Blended Decay reads the city cohorts under the city scope', async () => {
 // area falls back to the scope's maintained area.
 test('Year-1 need per area divides by the year-1 area', async () => {
   const c = city((x) => { x.scenarios.city[0].years[0].area = x.seed.city_maintained_area * 1.016; });
-  const { win } = await page('?scope=city');
+  const h = await page('?scope=city');
+  const { win } = h;
   const y1 = c.scenarios.city[0].years[0];
   const m = win.extractMetrics(c);
   const want = y1.annual_need / win.toAreaLarge(y1.area);
@@ -66,12 +67,10 @@ test('Year-1 need per area divides by the year-1 area', async () => {
   const base = y1.annual_need / win.toAreaLarge(c.seed.city_maintained_area);
   assert.ok(Math.abs(want - base) > 1e-3 * base, 'fixture cannot tell the two areas apart');
 
-  win.renderCompare([c, city()]);
-  // The ranking that shows Alpha at this per-area need names the area it
-  // divided by on Alpha's row.
-  const cat = boardWith(win.document, c.slug, win.PvmtCommon.fmtMoney(want));
-  assert.ok(cat, 'no ranking shows the year-1 need per area');
-  const row = cat.querySelector('.lb-row .lb-name').textContent;
+  // Compare names the area it divided by beside the figure.
+  compareCities(h, [c, city()]);
+  const row = figure(h, 'need', 0).textContent;
+  assert.ok(row.startsWith(win.PvmtCommon.fmtMoney(want)), row);
   assert.ok(row.includes(win.PvmtCommon.fmtNum(win.toAreaLarge(y1.area)) + ' ' + win.areaLargeUnit() + ' in year 1'), row);
   assert.ok(!row.includes(win.PvmtCommon.fmtNum(win.toAreaLarge(c.seed.city_maintained_area)) + ' '), 'the row names the base area: ' + row);
 

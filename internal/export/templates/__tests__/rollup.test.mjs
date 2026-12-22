@@ -4,7 +4,7 @@
 // 404 falls back to the per-city files without an error banner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, pageConfig } from './harness.mjs';
+import { load, pageConfig, figure } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 const withRollup = { ...fullData, 'compare.json': readFixture('compare.json') };
@@ -30,8 +30,8 @@ test('Compare renders the same from compare.json as from the per-city files', as
   assert.equal(perCityFiles(rollup.fetches()).length, 0,
     'with compare.json the tab must not fetch per-city files');
   assert.equal(perCityFiles(files.fetches()).length, 8, 'fallback did not fetch four files for each other city');
-  const board = (h) => h.doc.getElementById('leaderboard-list').innerHTML;
-  assert.ok(board(rollup).length > 0, 'leaderboard did not render from the rollup');
+  const board = (h) => h.doc.getElementById('compare-table').innerHTML;
+  assert.ok(board(rollup).length > 0, 'Compare did not render from the rollup');
   assert.equal(board(rollup), board(files));
 });
 
@@ -61,9 +61,9 @@ test('a compare.json of another format falls back to the per-city files', async 
 });
 
 // A layer a city has no data for is in its rollup entry as it is in its
-// meta.json, so the rollup leaves the city out of that layer's rankings
-// instead of ranking the gap as a zero.
-test('Compare leaves a city missing a layer unranked from compare.json too', async () => {
+// meta.json, so the rollup leaves the city out of the figures that read that layer
+// instead of counting the gap as a zero.
+test('Compare leaves a city missing a layer out of its medians from compare.json too', async () => {
   const noSidewalks = { ...fullData['meta.json'], missing_resources: ['sidewalks'] };
   const rollup = readFixture('compare.json');
   const cities = rollup.cities.map((/** @type {any} */ c) =>
@@ -75,9 +75,8 @@ test('Compare leaves a city missing a layer unranked from compare.json too', asy
   const fromFiles = await render(files, 'compare-tab');
 
   assert.equal(perCityFiles(fromRollup.fetches()).length, 0, 'the rollup was not read');
-  const unranked = (h) => Array.from(h.doc.querySelectorAll('#leaderboard-list .lb-row.lb-na'), (n) => n.getAttribute('data-slug'));
-  assert.ok(unranked(fromFiles).includes('beta-ca'), 'the per-city files rank Beta on a layer it lacks');
-  assert.deepEqual(unranked(fromRollup), unranked(fromFiles));
-  const board = (h) => h.doc.getElementById('leaderboard-list').innerHTML;
+  // Alpha against all three cities: two of them have the figure.
+  assert.match(figure(fromFiles, 'sidewalks', 1).textContent, /median of 2$/, 'the per-city files count Beta on a layer it lacks');
+  const board = (h) => h.doc.getElementById('compare-table').innerHTML;
   assert.equal(board(fromRollup), board(fromFiles));
 });

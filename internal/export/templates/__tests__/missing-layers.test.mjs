@@ -1,10 +1,9 @@
 // A layer that was never ingested is not a zero.
 // meta.json's missing_resources names it; the stats panel says the data is
-// unavailable, Compare keeps the city out of rankings that need the layer
-// (and out of their awards), and the Infrastructure Index leaves it unranked.
+// unavailable, and Compare and Explore show a dash that says why.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, openCity, boardWith } from './harness.mjs';
+import { load, openCity, compareCities, figure } from './harness.mjs';
 import { metaJSON, fullData } from './fixtures.mjs';
 
 const noSidewalks = {
@@ -17,9 +16,6 @@ const city = (slug, name, meta) => ({
   slug, name, meta,
   scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'],
 });
-
-// slugs lists the cities of a leaderboard block's rows matching sel, in order.
-const slugs = (root, sel) => Array.from(root.querySelectorAll(sel), (n) => n.getAttribute('data-slug'));
 
 // panel loads a city with `meta` and returns its stats-panel cards for the
 // resource type rt (a card is titled with its type), plus the window.
@@ -57,55 +53,33 @@ test('the stats panel says a missing layer is unavailable instead of showing 0',
   assert.ok(cards[0].querySelectorAll('.stat-value').length > 0);
 });
 
-// unrankedCard is the city's Infrastructure Index card, asserted unranked:
-// muted, without a place, and labeled as the page describes its gaps.
-/** @param {any} win @param {any} c */
-function unrankedCard(win, c) {
-  const card = win.document.querySelector(`#infra-cards .score-card[data-slug="${c.slug}"]`);
-  assert.ok(card, 'no Infrastructure Index card for ' + c.slug);
-  assert.ok(card.classList.contains('score-card-muted'), 'the card is not muted');
-  assert.equal(card.querySelector('.rank-medal').textContent, '', 'an unranked city shows a place');
-  const label = win.unrankedLabel(win.extractMetrics(c));
-  assert.ok(label.length > 0 && card.querySelector('.score-label').textContent.includes(label),
-    'the card does not say why it is unranked: ' + card.querySelector('.score-label').textContent);
-  return card;
+// withheld checks that Compare shows cities[0] a dash for the figure key, for
+// the reason the page gives for its layers, and the others a figure.
+/** @param {any} h @param {any[]} cities @param {string} key */
+function withheld(h, cities, key) {
+  compareCities(h, cities);
+  const why = h.win.unrankedLabel(h.win.extractMetrics(cities[0]));
+  const none = figure(h, key, 0).querySelector('.no-figure');
+  assert.ok(none, key + ' is shown for a city without the layer');
+  assert.equal(none.title, why);
+  for (let i = 1; i < cities.length; i++) assert.equal(figure(h, key, i).querySelector('.no-figure'), null);
+  // A figure that reads no layer still shows.
+  assert.equal(figure(h, 'city-area', 0).querySelector('.no-figure'), null);
+  return why;
 }
 
-test('Compare drops a city missing sidewalks from Walkability and its award', async () => {
-  const { win, doc, flush } = load({ data: fullData });
-  await flush();
-  const cities = [
-    city('alpha-ca', 'Alpha, CA', noSidewalks),
-    city('beta-ca', 'Beta, CA', metaJSON),
-    city('gamma-ca', 'Gamma, CA', metaJSON),
-  ];
-  win.renderCompare(cities);
-  await flush();
-  const [alpha, beta] = cities.map((c) => win.extractMetrics(c));
-  assert.deepEqual(Array.from(alpha.missing), ['sidewalks']);
-
-  // The sidewalk-to-road ranking: the one showing Beta at its ratio.
-  const walk = boardWith(doc, 'beta-ca', beta.sidewalkToRoadPct.toFixed(1) + '%');
-  assert.ok(walk, 'Walkability category rendered');
-  const ranked = slugs(walk, '.lb-row:not(.lb-na)');
-  assert.deepEqual(ranked.slice().sort(), ['beta-ca', 'gamma-ca'], 'Alpha is not ranked on a missing layer');
-  assert.deepEqual(slugs(walk, '.lb-row.lb-na'), ['alpha-ca']);
-  const award = walk.querySelector('.lb-award');
-  assert.doesNotMatch(award ? award.textContent : '', /Alpha/);
-
-  // A metric that reads no layer still ranks it: the city-area ranking.
-  const area = boardWith(doc, 'alpha-ca', win.PvmtCommon.fmtNum(alpha.cityAreaLarge) + ' ' + win.areaLargeUnit());
-  assert.ok(area, 'City Area needs no layer');
-  assert.ok(slugs(area, '.lb-row:not(.lb-na)').includes('alpha-ca'));
-
-  unrankedCard(win, cities[0]);
-  assert.ok(win.unrankedLabel(alpha).includes('sidewalks'), win.unrankedLabel(alpha));
+test('Compare shows no figure that reads a layer the city is missing', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const cities = [city('alpha-ca', 'Alpha, CA', noSidewalks), city('beta-ca', 'Beta, CA', metaJSON)];
+  assert.deepEqual(Array.from(h.win.extractMetrics(cities[0]).missing), ['sidewalks']);
+  for (const key of ['sidewalks', 'maintained', 'need']) assert.match(withheld(h, cities, key), /sidewalks/);
 });
 
 // A layer one of whose sources failed is partial (meta.json failing_sources):
-// its card keeps its data with a note, and Compare ranks the city like one
-// missing it, so a data gap cannot win a medal (Albany's 100% city-owned
-// roads came from ArcGIS alone).
+// its card keeps its data with a note, and Compare treats the city like one
+// missing it, so a data gap does not pass for a figure (Albany's 100%
+// city-owned roads came from ArcGIS alone).
 const partialRoads = {
   ...metaJSON,
   failing_sources: { roads: ['overpass'] },
@@ -161,32 +135,16 @@ test('a missing layer no source has says none is mapped, not not ingested', asyn
   assert.ok(why.includes(win.sourceNames(['overpass'])), why);
 });
 
-test('Compare keeps a city with partial roads out of City Ownership and its award', async () => {
-  const { win, doc, flush } = load({ data: fullData });
-  await flush();
-  const cities = [
-    city('alpha-ca', 'Alpha, CA', partialRoads),
-    city('beta-ca', 'Beta, CA', metaJSON),
-    city('gamma-ca', 'Gamma, CA', metaJSON),
-  ];
-  win.renderCompare(cities);
-  await flush();
-  const [alpha, beta] = cities.map((c) => win.extractMetrics(c));
+test('Compare treats partial roads as missing ones, and says which it is', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const cities = [city('alpha-ca', 'Alpha, CA', partialRoads), city('beta-ca', 'Beta, CA', metaJSON)];
+  const alpha = h.win.extractMetrics(cities[0]);
   assert.deepEqual(Array.from(alpha.partial), ['roads']);
   assert.deepEqual(Array.from(alpha.missing), []);
-
-  // The city-ownership ranking: the one showing Beta at its city-owned share.
-  const own = boardWith(doc, 'beta-ca', beta.cityPct.toFixed(0) + '%');
-  assert.ok(own, 'City Ownership category rendered');
-  assert.deepEqual(slugs(own, '.lb-row:not(.lb-na)').sort(), ['beta-ca', 'gamma-ca'], 'Alpha is not ranked on partial roads');
-  assert.deepEqual(slugs(own, '.lb-row.lb-na'), ['alpha-ca']);
-  const award = own.querySelector('.lb-award');
-  assert.doesNotMatch(award ? award.textContent : '', /Alpha/);
-
-  unrankedCard(win, cities[0]);
-  // A partial layer is described differently from a missing one.
-  assert.ok(win.unrankedLabel(alpha).includes('roads'), win.unrankedLabel(alpha));
-  assert.notEqual(win.unrankedLabel(alpha), win.unrankedLabel({ missing: alpha.partial, partial: [] }));
+  const why = withheld(h, cities, 'owned');
+  assert.match(why, /roads/);
+  assert.notEqual(why, h.win.unrankedLabel({ missing: alpha.partial, partial: [] }));
 });
 
 // A layer with features but no area reads as none mapped, as a missing one

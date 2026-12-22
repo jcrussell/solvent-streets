@@ -268,7 +268,7 @@ func TestScenariosJSON_Contract(t *testing.T) {
 
 // TestForecastJSON_Contract pins forecast.json: per-resource baselines and
 // funded scenarios, plus the roads-only solvency metrics behind the
-// Financials headline and the cross-city leaderboard.
+// Financials headline, Explore and Compare.
 func TestForecastJSON_Contract(t *testing.T) {
 	fc := exporttest.ForecastConfig()
 	got, err := BuildForecastsForCity(context.Background(), fixtureEntry(t), &fc)

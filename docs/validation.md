@@ -323,7 +323,7 @@ separately from this data.
 
 160 California cities with no cited budget are scored on what they reported to
 the State Controller
-([rule](methodology.md#compare-tab-scores)). The FY2021–25 averages were set
+([rule](methodology.md#solvency-score)). The FY2021–25 averages were set
 against the budgets this project cites:
 
 | | Cities | Reported ÷ cited: quartiles | Within 1.5× | Within 2× |

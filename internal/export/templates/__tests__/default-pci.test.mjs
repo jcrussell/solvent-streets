@@ -1,18 +1,12 @@
 // A city whose config cites no PCI forecasts from
 // the default condition, so its hold-steady budget and solvency score rest
 // on an assumed starting point. forecast.json's roads entry says so
-// (initial_pci_source "default"), and Compare and Financials mark the city with a †.
+// (initial_pci_source "default"), and Financials says it in words; elsewhere
+// the city's condition tag does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withSimulator } from './harness.mjs';
-import { metaJSON, scenariosJSON, forecastJSON, seedJSON, readFixture } from './fixtures.mjs';
-
-/** @param {string} name @param {boolean} assumed */
-function city(name, assumed) {
-  const forecast = readFixture('forecast.json').map((f) =>
-    f.resource_type === 'roads' ? { ...f, current_budget: 5e6, initial_pci_source: assumed ? 'default' : 'file' } : f);
-  return { slug: name.toLowerCase(), name, meta: metaJSON, scenarios: scenariosJSON, seed: seedJSON, forecast };
-}
+import { metaJSON, scenariosJSON, forecastJSON, seedJSON } from './fixtures.mjs';
 
 function ready(forecast = forecastJSON, url = undefined) {
   return withSimulator({
@@ -20,40 +14,6 @@ function ready(forecast = forecastJSON, url = undefined) {
     ...(url ? { url } : {}),
   });
 }
-
-test('Compare marks only the cities whose PCI is assumed, and explains the mark', async () => {
-  const h = await ready();
-  h.win.renderCompare([city('Alpha', true), city('Beta', false)]);
-  // On a card the mark is a corner badge, not text after the name.
-  const names = h.$$('#solvency-cards .city-name').map((el) => el.textContent);
-  assert.deepEqual(names.slice().sort(), ['Alpha', 'Beta']);
-  const card = (slug) => h.$(`#solvency-cards .score-card[data-slug="${slug}"]`);
-  const badge = card('alpha').querySelector(':scope > .default-pci-badge');
-  assert.ok(badge, 'the default-PCI city has no card badge');
-  // The badge is a mark, explained to a pointer and to a screen reader alike.
-  const mark = badge.textContent;
-  assert.equal(mark.trim().length, 1, 'the badge is a single mark, not a sentence');
-  assert.ok(badge.getAttribute('aria-label').trim().length > mark.length, 'the badge is not explained');
-  assert.equal(badge.getAttribute('title'), badge.getAttribute('aria-label'));
-  assert.equal(card('beta').querySelector('.default-pci-badge'), null, 'a city with a cited PCI is badged');
-  assert.equal(h.$$('#solvency-cards .default-pci').length, 0, 'a card still carries the inline mark');
-  assert.equal(h.win.document.getElementById('default-pci-note').hidden, false);
-  // The leaderboard marks Alpha's rows, and only Alpha's, with the same mark
-  // and explanation; the footnote the mark points at carries it too.
-  const marks = h.$$('#leaderboard-list .default-pci');
-  assert.ok(marks.length > 0, 'the leaderboard does not mark Alpha');
-  for (const m of marks) {
-    assert.equal(m.closest('.lb-row').getAttribute('data-slug'), 'alpha');
-    assert.equal(m.textContent, mark);
-    assert.equal(m.getAttribute('aria-label'), badge.getAttribute('aria-label'));
-  }
-  assert.ok(h.win.document.getElementById('default-pci-note').textContent.includes(mark),
-    'the footnote does not carry the mark it explains');
-
-  h.win.renderCompare([city('Beta', false), city('Gamma', false)]);
-  assert.equal(h.win.document.getElementById('default-pci-note').hidden, true,
-    'the footnote stays up with no marked city on the page');
-});
 
 test('the Financials headline names an assumed PCI', async () => {
   const assumed = forecastJSON.map((f) => (f.resource_type === 'roads' ? { ...f, initial_pci_source: 'default' } : f));

@@ -1,0 +1,248 @@
+// Compare sets up to six columns side by side, each a city or a tag, whose
+// column is the median over its cities. With none picked it sets the city in
+// view against its own tags. The fixture has three cities, too few for any tag
+// to stand as a peer, so specs of the opening set add more to the page config.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { load, params, compareCities, figure } from './harness.mjs';
+import { fullData, readFixture } from './fixtures.mjs';
+
+const roadsOf = (forecast) => forecast.find((f) => f.resource_type === 'roads');
+
+/** files is the three cities' data, their budgets the given shares of need. */
+function files(shares) {
+  const data = {};
+  for (const [slug, share] of Object.entries(shares)) {
+    const forecast = readFixture('forecast.json');
+    const fe = roadsOf(forecast);
+    fe.current_budget = share === null ? undefined : fe.break_even_budget * share;
+    fe.funding_gap = share === null ? undefined : 1 / share - 1;
+    data[`cities/${slug}/data/forecast.json`] = forecast;
+  }
+  return { ...data, ...fullData };
+}
+const data = files({ 'alpha-ca': 0.5, 'beta-ca': 0.8, 'gamma-or': null });
+
+async function page(query = '', opts = {}) {
+  const h = load({ data, url: 'https://example.test/index.html?tab=compare' + query, ...opts });
+  await h.flush(20);
+  return h;
+}
+const columns = (h) => h.$$('#compare-table [data-unpick]').map((b) => b.dataset.unpick);
+const picked = (h) => params(h.win).getAll('vs');
+async function click(h, sel) {
+  assert.ok(h.$(sel), 'nothing matches ' + sel);
+  h.$(sel).click();
+  await h.flush(12);
+}
+async function add(h, id) {
+  const sel = h.$('#compare-add');
+  sel.value = id;
+  assert.equal(sel.value, id, id + ' is not offered');
+  sel.dispatchEvent(new h.win.Event('change'));
+  await h.flush(12);
+}
+
+// crowd gives the config enough cities that Alpha's group and state have
+// peers, and its size does not.
+const crowd = (cfg) => {
+  for (let i = 0; i < 6; i++) cfg.cities.push({ slug: 'x' + i, name: 'X' + i, tags: ['Metro', 'state:CA', 'size:Over'] });
+};
+
+test('with nothing picked the city in view is set against its own tags', async () => {
+  const h = await page('&city=alpha-ca', { config: crowd });
+  assert.deepEqual(columns(h), ['alpha-ca', 'group:Metro', 'state:CA'], 'a tag too small to be typical is left out');
+  assert.deepEqual(picked(h), [], 'the opening set is in the URL');
+  assert.ok(h.$('#compare-scope').textContent.includes('Alpha, CA'));
+
+  // It follows the city in view, until something is picked.
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  assert.equal(columns(h)[0], 'beta-ca');
+});
+
+test('a city whose tags are all small is set against every city', async () => {
+  const h = await page('&city=alpha-ca');
+  assert.deepEqual(columns(h), ['alpha-ca', 'all']);
+});
+
+test('columns are added and dropped, kept in the URL, and Back undoes it', async () => {
+  const h = await page('&city=alpha-ca');
+  await add(h, 'gamma-or');
+  assert.deepEqual(columns(h), ['alpha-ca', 'all', 'gamma-or']);
+  assert.deepEqual(picked(h), ['alpha-ca', 'all', 'gamma-or']);
+  await click(h, '[data-unpick="all"]');
+  assert.deepEqual(picked(h), ['alpha-ca', 'gamma-or']);
+  // The picks stay when the city in view changes.
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  assert.deepEqual(columns(h), ['alpha-ca', 'gamma-or']);
+
+  h.win.history.go(-2);
+  await h.flush(20);
+  assert.deepEqual(columns(h), ['alpha-ca', 'all', 'gamma-or']);
+
+  await click(h, '#compare-reset');
+  assert.deepEqual(picked(h), []);
+  assert.deepEqual(columns(h), ['alpha-ca', 'all']);
+});
+
+test('?vs= keeps what names a city or a tag, once each, and stops at six', async () => {
+  const h = await page('&vs=alpha-ca&vs=nope&vs=alpha-ca&vs=group:Metro&vs=group:Nope&top=3');
+  assert.deepEqual(columns(h), ['alpha-ca', 'group:Metro']);
+  const full = await page('&vs=alpha-ca&vs=beta-ca&vs=gamma-or&vs=all&vs=group:Metro&vs=state:CA&vs=state:OR');
+  assert.equal(columns(full).length, 6);
+  assert.equal(full.$('#compare-add').disabled, true);
+  assert.ok(full.$('#compare-full').textContent.length > 0, 'the full list does not say why');
+});
+
+test('Compare ignores the tag filters', async () => {
+  const h = await page('&city=alpha-ca&vs=gamma-or&vs=all&tag=group:Metro');
+  assert.deepEqual(columns(h), ['gamma-or', 'all']);
+  assert.match(h.$('#compare-table thead').textContent, /typical of 3 cities/);
+});
+
+test('a tag shows the median of the cities that have the figure, and how many do', async () => {
+  const h = await page('&vs=alpha-ca&vs=beta-ca&vs=gamma-or&vs=all');
+  const score = (i) => figure(h, 'score', i).textContent;
+  assert.equal(score(0), '50');
+  assert.equal(score(1), '80');
+  assert.ok(figure(h, 'score', 2).querySelector('.no-figure[title]'), 'a missing score is not a dash with a reason');
+  assert.match(score(3), /^65\D+2$/, 'the median of 50 and 80, over two cities');
+  assert.equal(figure(h, 'width', 3).querySelector('small'), null, 'a figure every city has counts them');
+});
+
+test('median: the middle, or the mean of the middle two, with never-within-the-forecast last', async () => {
+  const { win } = await page();
+  assert.equal(win.median([]), null);
+  assert.equal(win.median([3, 1, 2]), 2);
+  assert.equal(win.median([10, 2, 9, 1]), 5.5, 'sorted as numbers');
+  assert.equal(win.median([Infinity, 4, Infinity]), Infinity);
+  assert.equal(win.median([Infinity, 4, 6]), 6);
+});
+
+test('a column keeps its color as others come and go', async () => {
+  const h = await page('&vs=alpha-ca&vs=beta-ca&vs=gamma-or');
+  const colors = () => Object.fromEntries(columns(h).map((id, i) => [id, h.$$('#compare-table .cat-dot')[i].getAttribute('style')]));
+  const before = colors();
+  assert.equal(new Set(Object.values(before)).size, 3);
+  await click(h, '[data-unpick="alpha-ca"]');
+  const after = colors();
+  assert.equal(after['beta-ca'], before['beta-ca']);
+  assert.equal(after['gamma-or'], before['gamma-or']);
+  await add(h, 'all');
+  assert.equal(new Set(Object.values(colors())).size, 3, 'a new column shares a color');
+});
+
+test('a budget over three times the hold-steady cost is not scored, but its dollars show', async () => {
+  const h = await page('&vs=alpha-ca&vs=beta-ca', { data: files({ 'alpha-ca': 3.5, 'beta-ca': 2.9 }) });
+  for (const key of ['score', 'gap']) {
+    const none = figure(h, key, 0).querySelector('.no-figure');
+    assert.ok(none, key + ' is shown');
+    assert.match(none.title, /3× the hold-steady cost/);
+  }
+  assert.equal(figure(h, 'budget', 0).querySelector('.no-figure'), null);
+  assert.equal(figure(h, 'hold', 0).querySelector('.no-figure'), null);
+  assert.equal(figure(h, 'score', 1).textContent, '100', 'a surplus under three times is capped');
+
+  h.win.selectTab('financials-tab');
+  await h.flush(12);
+  assert.match(h.$('#solvency-headline').textContent, /3× the hold-steady cost/);
+  assert.doesNotMatch(h.$('#solvency-headline .lead').textContent, /fully funds/);
+});
+
+test('the charts draw a line, a pair of bars and a full stack for each column', async () => {
+  const h = await page('&vs=alpha-ca&vs=all');
+  const last = (sel) => h.chartsOn(sel).at(-1);
+  const m = h.win.extractMetrics({ slug: 'alpha-ca', name: 'Alpha, CA', ...Object.fromEntries(
+    [['meta', 'meta'], ['scenarios', 'scenarios'], ['seed', 'forecast_seed'], ['forecast', 'forecast']].map(([k, f]) => [k, readFixture(f + '.json')])) });
+  h.win.applyRegionHorizon([m]);
+  const lines = last('#compare-cost-chart').data.datasets;
+  assert.deepEqual(Array.from(lines, (d) => d.label), ['Alpha, CA', 'All cities']);
+  // The line ends at the table's figure.
+  assert.ok(Math.abs(lines[0].data.at(-1) - m.horizonBacklogPerAreaUnit) < 1e-6);
+  const need = last('#compare-need-chart').data.datasets;
+  assert.ok(Math.abs(need[0].data[0] - m.year1PerAreaUnit) < 1e-6);
+  const mix = last('#compare-mix-chart').data.datasets;
+  for (const i of [0, 1]) assert.ok(Math.abs(mix.reduce((s, d) => s + d.data[i], 0) - 100) < 1e-6);
+});
+
+test('a city missing a layer is left out of the per-area charts by name', async () => {
+  const meta = { ...readFixture('meta.json'), missing_resources: ['sidewalks'] };
+  const h = await page('&vs=alpha-ca&vs=beta-ca', { data: { 'cities/alpha-ca/data/meta.json': meta, ...data } });
+  assert.deepEqual(Array.from(h.chartsOn('#compare-cost-chart').at(-1).data.datasets, (d) => d.label), ['Beta, CA']);
+  for (const el of h.$$('#compare-tab [data-left-out]')) assert.match(el.textContent, /Alpha, CA/);
+});
+
+test('Explore picks cities for Compare, up to six', async () => {
+  const h = load({ data, url: 'https://example.test/index.html?tab=explore' });
+  await h.flush(20);
+  assert.equal(h.$('#pick-bar').hidden, true);
+  for (const slug of ['alpha-ca', 'gamma-or']) await click(h, `.row-pick[data-pick="${slug}"]`);
+  assert.equal(h.$('#pick-bar').hidden, false);
+  assert.deepEqual(h.$$('#pick-bar [data-unpick]').map((b) => b.dataset.unpick), ['alpha-ca', 'gamma-or']);
+  // A redraw keeps the boxes.
+  await click(h, '#explore-table [data-sort="city"]');
+  assert.deepEqual(h.$$('.row-pick').filter((b) => b.checked).map((b) => b.dataset.pick).sort(), ['alpha-ca', 'gamma-or']);
+  await click(h, '#pick-go');
+  assert.ok(h.$('#compare-tab').classList.contains('active'));
+  assert.deepEqual(picked(h), ['alpha-ca', 'gamma-or']);
+});
+
+test('the filters in force become columns', async () => {
+  const h = load({ data, url: 'https://example.test/index.html?tab=explore&tag=group:Metro&tag=state:CA' });
+  await h.flush(20);
+  await click(h, '#compare-tags');
+  assert.deepEqual(columns(h), ['group:Metro', 'state:CA']);
+});
+
+// Compare's per-area figures depend on the scope, so the scope toggle must
+// re-render it, and a units round trip must not change it.
+test('Compare follows the scope toggle and Back, and a units round trip leaves it unchanged', async () => {
+  const h = await page('&city=alpha-ca');
+  const text = () => h.$('#compare-tab').textContent.replace(/\s+/g, ' ');
+  const city = text();
+  h.win.selectScope('all'); await h.flush(12);
+  const all = text();
+  assert.notEqual(all, city, 'the scope toggle did not re-render Compare');
+  const flip = () => h.win.selectUnits(h.get('UNIT_SYSTEM') === 'metric' ? 'imperial' : 'metric');
+  flip(); await h.flush(12);
+  assert.notEqual(text(), all, 'the units did not change');
+  flip(); await h.flush(12);
+  assert.equal(text(), all, 'a units round trip changed Compare');
+  h.win.history.back(); await h.flush(20);
+  assert.equal(text(), city, 'Back left the all-owner figures');
+});
+
+test('a tipping point past the forecast names the horizon, explained in a tooltip', async () => {
+  const at = (year) => {
+    const forecast = readFixture('forecast.json');
+    Object.assign(roadsOf(forecast), { current_budget: 1e6, tipping_point_year: year });
+    return { name: 'c' + year, meta: readFixture('meta.json'), scenarios: readFixture('scenarios.json'), seed: readFixture('forecast_seed.json'), forecast };
+  };
+  const h = load({ data: fullData });
+  await h.flush();
+  const horizon = compareCities(h, [at(null), at(12)]);
+  const never = figure(h, 'tipping', 0);
+  assert.match(never.textContent, new RegExp('\\b' + horizon + '\\b'));
+  assert.match(never.querySelector('[title]').title, new RegExp('\\b' + horizon + '\\b'));
+  // Forecast year 1 is this year, so year 12 is 11 years off.
+  assert.equal(figure(h, 'tipping', 1).textContent, 'In 11 yrs');
+  assert.equal(h.win.inYearsText(2), 'In 1 yr');
+  assert.equal(h.win.inYearsText(1), 'This year');
+});
+
+test('the road width shows the range it probably lies in and what map tags give', async () => {
+  const c = (widths) => ({ name: 'c', meta: { ...readFixture('meta.json'), widths }, scenarios: null, seed: null, forecast: [] });
+  const h = load({ data: fullData });
+  await h.flush();
+  h.win.selectUnits('metric');
+  compareCities(h, [
+    c({ scope: 'city', measured: true, total: { length_m: 1e5, mean_width_m: 11, mean_tag_width_m: 8, length_m_by_width_source: { read: 1e4 } }, uncertainty: { basis: 'sample', area_error: 0.1 } }),
+    c({ scope: 'city', measured: true, total: { length_m: 1e5, mean_width_m: 9.5, mean_tag_width_m: 7, length_m_by_width_source: { read: 1e4 } } }),
+    c(undefined),
+  ]);
+  assert.match(figure(h, 'width', 0).textContent, /^11\.0 m.*9\.9–12\.1.*8\.0/);
+  assert.equal(figure(h, 'width', 1).textContent, '9.5 m', 'a width with no error figure has no range');
+  assert.ok(figure(h, 'width', 2).querySelector('.no-figure'));
+});

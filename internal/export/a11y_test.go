@@ -164,13 +164,12 @@ func TestDashboardCompareChartLabels(t *testing.T) {
 	out := buf.String()
 
 	wantChartLabels := []string{
-		`id="compare-area-chart" role="img" aria-label="Infrastructure Breakdown chart"`,
 		`id="compare-mix-chart" role="img" aria-label="Road Network Composition chart"`,
 		// Canvas aria-labels are static HTML (not updated by JS), so they are
 		// kept horizon-agnostic; the visible <h3> titles carry the dynamic
 		// "N-Year" label set in renderCompare().
-		`id="compare-cost-chart" role="img" aria-label="Deferred backlog trajectory chart"`,
-		`id="compare-need-chart" role="img" aria-label="Year 1 vs final-year Maintenance Need chart"`,
+		`id="compare-cost-chart" role="img" aria-label="Deferred backlog per unit of area by year, a line for each column"`,
+		`id="compare-need-chart" role="img" aria-label="Year 1 and final-year need per unit of area, a pair of bars for each column"`,
 	}
 	for _, s := range wantChartLabels {
 		if !strings.Contains(out, s) {

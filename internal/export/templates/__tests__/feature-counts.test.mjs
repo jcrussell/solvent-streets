@@ -2,10 +2,10 @@
 // fetched OSM/ArcGIS features describes the ingest bounding box and how
 // mappers split ways, not the city, and it sat next to boundary-clipped area
 // ("7 features, 0 area"). meta.json carries none, the stats panel shows none,
-// and Compare has no feature-count category or award.
+// and Compare has no feature-count row.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, openCity } from './harness.mjs';
+import { load, openCity, compareCities } from './harness.mjs';
 import { metaJSON, fullData } from './fixtures.mjs';
 
 test('meta.json stats carry no feature_count', () => {
@@ -34,14 +34,15 @@ test('the stats panel shows no feature count', async () => {
   }
 });
 
-test('Compare ranks and awards nothing by feature count', async () => {
-  const { win, doc, flush } = load({ data: fullData });
+test('Compare shows no feature count', async () => {
+  const h = load({ data: fullData });
+  const { win, doc, flush } = h;
   await flush();
   const city = (slug, name) => ({ slug, name, meta: metaWithCounts(), scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'] });
   const cities = [city('alpha-ca', 'Alpha, CA'), city('beta-ca', 'Beta, CA')];
-  win.renderCompare(cities);
+  compareCities(h, cities);
   await flush();
-  assert.ok(doc.querySelectorAll('.lb-category').length > 0, 'no Compare categories rendered');
+  assert.ok(doc.querySelectorAll('#compare-table td').length > 0, 'Compare did not render');
   assert.ok(!planted(doc.getElementById('compare-tab').textContent), 'Compare shows a feature count');
   // Twice the count would be a region total.
   assert.ok(!Object.values(win.extractMetrics(cities[0])).some((v) => v === PLANTED || v === 2 * PLANTED),

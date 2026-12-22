@@ -31,6 +31,13 @@
         // a single-city page, which has no selector to filter.
         const TAG_DIMS = PVMT_CONFIG.tag_dimensions;
 
+        // MAX_SCORED_COVERAGE is the largest multiple of its hold-steady cost a
+        // city's budget is scored at. No city plausibly spends three times
+        // what its streets need: a figure past it prices streets the forecast
+        // does not (private ones, or a neighbor's), or work beyond pavement.
+        const MAX_SCORED_COVERAGE = 3;
+        const MISMATCH_NOTE = 'the budget is over ' + MAX_SCORED_COVERAGE + '× the hold-steady cost, so the two likely cover different streets';
+
         // PILL_NOTES says what each data-quality tag means (config's
         // ConditionTagValue, BudgetTagValue and WidthsTagValue values), and
         // marks the ones that make the city's figures less certain. Pills are
@@ -79,7 +86,7 @@
          *   scope: string | null | undefined, snapshot: string | null, metric: string | null,
          *   view: string | null, budget: string | null, strategy: string | null,
          *   pci: string | null, cost: string | null, tiers: string | null,
-         *   top: string | null, q: string | null, sort: string | null, cols: string | null}} RouterState
+         *   vs: string[], q: string | null, sort: string | null, cols: string | null}} RouterState
          */
         const Router = {
             read() {
@@ -99,7 +106,7 @@
                     pci:      p.get('pci'),
                     cost:     p.get('cost'),
                     tiers:    p.get('tiers'),
-                    top:      p.get('top'),
+                    vs:       p.getAll('vs'),
                     q:        p.get('q'),
                     sort:     p.get('sort'),
                     cols:     p.get('cols'),
@@ -142,7 +149,8 @@
                     // And the model settings (strategy, Initial PCI, cost
                     // multiplier, tier costs) that differ from the city's seed.
                     ...modelURLState(onFinancials),
-                    top:      (onCompare && compareTopOffered !== false && compareTopN !== COMPARE_TOP_DEFAULT) ? topParam(compareTopN) : null,
+                    // Compare's columns, when the reader picked them.
+                    vs:       onCompare ? comparePicks : [],
                     // Explore's search, columns and sort, likewise.
                     ...exploreURLState(tab === 'explore-tab'),
                 };
@@ -151,10 +159,11 @@
             /** @param {RouterState} s */
             url(s) {
                 const p = new URLSearchParams();
-                for (const k of /** @type {const} */ (['city', 'tab', 'view', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'top', 'q', 'cols', 'sort'])) {
+                for (const k of /** @type {const} */ (['city', 'tab', 'view', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'q', 'cols', 'sort'])) {
                     if (s[k]) p.set(k, k === 'tab' ? String(s[k]).replace(/-tab$/, '') : s[k]);
                 }
                 PvmtSelectors.urlTags(s.tags, TAG_DIMS).forEach(t => p.append('tag', t));
+                (s.vs || []).forEach(id => p.append('vs', id));
                 const qs = p.toString();
                 return location.pathname + (qs ? '?' + qs : '');
             },
@@ -361,37 +370,23 @@
         // Compare/Aggregate tab state. These MUST be initialized above the
         // applyInitialState IIFE: for a deep link (?tab=aggregate/compare)
         // the IIFE synchronously calls loadAggregateData()/loadCompareData(), which
-        // set the *Loaded guards and create allCityDataPromise. If their `var ... =`
-        // initializers stayed further down in the script, evaluation would re-run
-        // those initializers in place and wipe the guards + discard the in-flight
-        // promise cache (var hoists the declaration but runs the initializer in
-        // place), defeating the dedupe and leaving stale scope figures.
-        var compareLoaded = false;
-        // Compare shows the top compareTopN cities in each tile section (0:
-        // all of them), chosen with #compare-top and routed as ?top=. A site
-        // with no more cities than the default shows every tile and no
-        // selector.
-        const COMPARE_TOP_OPTIONS = [3, 10, 25, 0];
-        const COMPARE_TOP_DEFAULT = 10;
-        // The charts follow N up to COMPARE_CHART_MAX cities: past that a bar
-        // per city is too thin to read.
-        const COMPARE_CHART_MAX = 25;
+        // create allCityDataPromise. If its `var ... =` initializer stayed
+        // further down in the script, evaluation would re-run it in place and
+        // discard the in-flight promise cache (var hoists the declaration but
+        // runs the initializer in place), defeating the dedupe.
+        // Compare's columns as picked (see the Compare tab below), none for the
+        // city in view against its tags, and the --cat-* slot each column in
+        // view has.
+        const COMPARE_MAX = 6;
+        const COMPARE_ALL = 'all';
+        const COMPARE_FULL_NOTE = 'Compare holds ' + COMPARE_MAX + ' columns: remove one to add another.';
+        /** @type {string[]} */
+        var comparePicks = [];
+        /** @type {Map<string, number>} */
+        const compareSlots = new Map();
         // Road classes, minor to major: the order Road Network Composition
         // stacks and shades them in (--ord-1..7).
         const ROAD_CLASS_ORDER = ['service', 'residential', 'tertiary', 'secondary', 'primary', 'trunk', 'motorway'];
-        var compareTopN = COMPARE_TOP_DEFAULT;
-        // Whether this site offers the selector: null until Compare first
-        // renders its tiles.
-        /** @type {boolean | null} */
-        var compareTopOffered = null;
-        /** @param {string | null | undefined} v @returns {number} */
-        function parseTop(v) {
-            if (v === 'all') return 0;
-            const n = Number(v);
-            return COMPARE_TOP_OPTIONS.includes(n) && n > 0 ? n : COMPARE_TOP_DEFAULT;
-        }
-        /** @param {number} n */
-        function topParam(n) { return n === 0 ? 'all' : String(n); }
         /** @type {Chart[]} */
         var compareCharts = [];
         /** @type {Chart[]} */
@@ -472,6 +467,7 @@
             }
             // Only a tab counts: a ?tab= naming any other element is ignored.
             setExploreState(init);
+            comparePicks = parsePicks(init.vs);
             const initTabBtn = tabButton(init.tab);
             const initTab = document.getElementById(/** @type {string} */ (init.tab));
             if (init.tab && !(initTabBtn && initTab && initTab.classList.contains('tab-content'))) {
@@ -504,7 +500,6 @@
                 dataView = init.view;
                 showDataView();
             }
-            compareTopN = parseTop(init.top);
             // Settle the budget and the model settings
             // before the replaceState below, or it would serialize the defaults
             // and drop a shared ?budget= / ?pci= ... from the
@@ -535,7 +530,6 @@
             // Update currentScope from URL state before kicking off reloads
             // (selectCity → loadCityData → buildBlendedHexFC reads currentScope).
             // No ?scope= is the default, city-only.
-            const scopeBefore = currentScope;
             currentScope = s.scope === 'all' ? 'all' : 'city';
             // A city with data in one scope only never writes ?scope= (its
             // scope row is hidden), so on a same-city entry repair the scope
@@ -546,9 +540,6 @@
                 if (scenarioData) currentScope = effectiveScope(scenarioData, currentScope);
             }
             syncScopeToggle();
-            // Compare renders once per scope; an entry in another scope needs
-            // it re-rendered, as selectScope does.
-            if (currentScope !== scopeBefore) compareLoaded = false;
             // Only fire selectCity when the city actually changed. selectCity
             // resets the snapshot picker (snapshots are per-city), so calling it
             // on a same-city snapshot-only navigation would clobber targetSnap
@@ -556,18 +547,16 @@
             // below handles that case explicitly.
             // Restore the tag filters before the tab switch below: selectTab
             // kicks off loadCompareData/loadAggregateData, which read
-            // selectedTags via scopeCityData. Clearing compareLoaded here (not
-            // after) is what lets that one-shot loader re-render; otherwise the
-            // leaderboard keeps the previous filter's rows while the URL claims
-            // otherwise.
+            // selectedTags via scopeCityData.
             const targetTags = s.tags || {};
             const tagChanged = !PvmtSelectors.sameFilters(selectedTags, targetTags);
             if (tagChanged) {
                 setFilters(targetTags, sel ? sel.value : '');
-                compareLoaded = false;
             }
             // Only an Explore entry carries its search, columns and sort.
             if (s.tab === 'explore-tab') setExploreState(s);
+            // Nor does any but a Compare entry carry its columns.
+            if (s.tab === 'compare-tab') { comparePicks = parsePicks(s.vs); syncPicks(); }
             if (cityChanged) selectCity(s.city, { push: false });
             if (s.tab)  selectTab(s.tab,   { push: false });
             // Only a Data entry carries a sub-tab; another tab's entry
@@ -598,12 +587,6 @@
             // key directly, as the deep-link path does; selectHexMetric would
             // see an empty map and collapse to coverage.
             // Only an entry with the same data in view repaints in place.
-            // Compare's tile count; the tiles redraw in place.
-            const targetTop = parseTop(s.top);
-            if (targetTop !== compareTopN) {
-                compareTopN = targetTop;
-                renderCompareTiles();
-            }
             const targetMetric = s.metric || DEFAULT_METRIC;
             if (cityChanged || snapshotChanged) hexMetric = targetMetric;
             else if (targetMetric !== hexMetric) selectHexMetric(targetMetric, { push: false });
@@ -3660,10 +3643,8 @@
             loadSnapshots(slug);
             loadCityData();
             loadFinancials();
-            // The tiles pin the city in view when the top N cuts it, so a
-            // switch redraws them; before Compare has rendered, only marks.
-            if (compareTiles.solvency.length || compareTiles.infra.length) renderCompareTiles();
-            else markCurrentCity();
+            // With no columns picked Compare follows the city in view.
+            if (activeTab() === 'compare-tab') loadCompareData();
             reloadMaterialsIfActive();
             if (!opts || opts.push !== false) Router.push();
         }
@@ -3932,13 +3913,13 @@
             const a = area === undefined ? m.scopeAreaLarge : area;
             if (!(a > 0)) return '';
             const of = year && a !== m.scopeAreaLarge ? ' in ' + year : '';
-            return ' <span class="lb-note" title="' + PER_AREA_TIP + '">(÷ ' + fmtNum(a) + ' ' + areaLargeUnit() + of + ')</span>';
+            return ' <span class="fig-note" title="' + PER_AREA_TIP + '">(÷ ' + fmtNum(a) + ' ' + areaLargeUnit() + of + ')</span>';
         }
 
         /** @param {CityMetrics} m */
         function shortSeriesNote(m) {
             if (!m.shortSeriesYears) return '';
-            return ' <span class="lb-note" title="This city’s forecast ends at year ' + m.shortSeriesYears +
+            return ' <span class="fig-note" title="This city’s forecast ends at year ' + m.shortSeriesYears +
                 '; its last year is shown.">(through year ' + m.shortSeriesYears + ')</span>';
         }
 
@@ -4154,22 +4135,58 @@
         // axis, since there is nothing behind it to hide.
         /**
          * @param {string} canvasId @param {string[]} yearLabels @param {string} axis
-         * @param {{label: string, data: number[], token: string}[]} lines
+         * @param {{label: string, data: (number | null)[], token: string}[]} lines
+         * @param {boolean} [named] name each line, at its end where there is room, else in a legend
          * @returns {Chart}
          */
-        function yearlyLines(canvasId, yearLabels, axis, lines) {
+        function yearlyLines(canvasId, yearLabels, axis, lines, named) {
             const lone = lines.length === 1;
+            const ends = !!named && canvasById(canvasId).clientWidth >= LINE_NAMES_MIN_PX;
             return new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById(canvasId).getContext('2d')), {
                 type: 'line',
-                data: { labels: yearLabels, datasets: lines.map(l => ({ label: l.label, data: l.data, borderColor: themed(l.token), backgroundColor: themed(l.token, lone ? '22' : undefined), fill: lone, tension: 0.3, borderWidth: 2.5 })) },
+                data: { labels: yearLabels, datasets: lines.map(l => ({ label: l.label, data: l.data, borderColor: themed(l.token), backgroundColor: themed(l.token, lone ? '22' : undefined), fill: lone, tension: 0.3, borderWidth: 2.5, ...(named ? { pointRadius: 0, pointHoverRadius: 4 } : {}) })) },
                 options: {
                     responsive: true,
                     scales: { y: { ...moneyAxis(axis), beginAtZero: true } },
-                    plugins: { verticalCrosshair: false, legend: { display: false }, tooltip: { callbacks: { label: (c) => (lone ? '' : c.dataset.label + ': ') + fmtMoney(Number(c.raw)) } } },
+                    layout: { padding: { right: ends ? LINE_NAMES_PX : 0 } },
+                    plugins: { verticalCrosshair: false, legend: { display: !!named && !ends, position: 'bottom' }, tooltip: { callbacks: { label: (c) => (lone && !named ? '' : c.dataset.label + ': ') + fmtMoney(Number(c.raw)) } } },
                     interaction: { mode: 'index', intersect: false }
-                }
+                },
+                plugins: ends ? [lineNamesPlugin] : [],
             });
         }
+
+        // lineNamesPlugin writes each line's name past its last point, beside
+        // a dash of its color, moved down where two would overlap. It takes
+        // LINE_NAMES_PX of the chart, so one under LINE_NAMES_MIN_PX wide has
+        // a legend instead.
+        const LINE_NAMES_PX = 190;
+        const LINE_NAMES_MIN_PX = 640;
+        /** @type {import('chart.js').Plugin} */
+        const lineNamesPlugin = {
+            id: 'lineNames',
+            afterDatasetsDraw(chart) {
+                const ends = chart.data.datasets.map((ds, i) => {
+                    const pts = chart.getDatasetMeta(i).data.filter((_, j) => ds.data[j] != null);
+                    const last = pts[pts.length - 1];
+                    return { name: ds.label || '', at: last ? last.y : NaN, i: i };
+                }).filter(e => !Number.isNaN(e.at)).sort((a, b) => a.at - b.at);
+                const step = 16, ctx = chart.ctx, x = chart.chartArea.right + 8;
+                // Down from the first, then up from the axis if they ran past it.
+                ends.forEach((e, k) => { if (k > 0) e.at = Math.max(e.at, ends[k - 1].at + step); });
+                for (let k = ends.length - 1, floor = chart.chartArea.bottom; k >= 0; k--, floor -= step) ends[k].at = Math.min(ends[k].at, floor);
+                ctx.save();
+                ctx.font = '12px system-ui, sans-serif';
+                ctx.textBaseline = 'middle';
+                for (const e of ends) {
+                    ctx.fillStyle = String(chart.getDatasetMeta(e.i).controller.getStyle(0, false).borderColor);
+                    ctx.fillRect(x, e.at - 1.5, 12, 3);
+                    ctx.fillStyle = cssVar('--text');
+                    ctx.fillText(e.name, x + 18, e.at, LINE_NAMES_PX - 30);
+                }
+                ctx.restore();
+            },
+        };
 
         // lineOptions is a scenario line chart's options: the lines compared
         // year by year in one tooltip, y as given, legend below.
@@ -5171,6 +5188,10 @@
                     : name + ' funds ' + atLeast + '<span class="num">' + fundedShareText(budget, breakEven) + '</span> of its streets’ upkeep.';
                 detail = 'It spends ' + atLeast + fmtMoney(budget) + (funded ? ' a year, at least the ' : ' of the ')
                     + fmtMoney(breakEven) + ' a year it takes to hold its streets steady.';
+                if (budget > MAX_SCORED_COVERAGE * breakEven) {
+                    lead = name + ' has no solvency score.';
+                    detail += ' Not scored: ' + MISMATCH_NOTE + '.';
+                }
                 if (roads.tipping_point_year) {
                     const cycle = Math.round((FORECAST_SEED && FORECAST_SEED.treatment_cycle_years) || FORECAST_DEFAULTS.treatment_cycle_years);
                     detail += (atLeast ? ' If that is all it spends, by' : ' By') + ' <span class="num">' + (forecastYearOne() + roads.tipping_point_year - 1)
@@ -5203,18 +5224,6 @@
         // a lower bound.
         /** @param {PvmtFunding | null | undefined} funding */
         function isLowerBound(funding) { return !!funding && funding.grade === 'C'; }
-
-        // budgetNote flags a leaderboard row whose budget is reported spending or
-        // a lower bound.
-        /** @param {CityMetrics} m */
-        function budgetNote(m) {
-            if (m.funding && m.funding.reported) {
-                return ' <span class="lb-note" title="Scored on ' + budgetCaveat(m.funding) + '">(reported spending)</span>';
-            }
-            return isLowerBound(m.funding)
-                ? ' <span class="lb-note" title="The cited budget is ' + budgetCaveat(m.funding) + '">≥ budget</span>'
-                : '';
-        }
 
         // budgetCaveat says what keeps a budget from being the whole pavement
         // program: '' when it is that, or when the config does not say.
@@ -6479,10 +6488,9 @@
                 adv.classList.contains('visible') ? 'Hide advanced options' : 'Advanced options';
         });
 
-        // ── Compare tab ──
-        // State vars (compareLoaded/compareCharts/aggregateCharts/
-        // allCityDataPromise) are declared+initialized above the applyInitialState
-        // IIFE — see the note there — so a deep link does not get its guards wiped.
+        // ── Every city's data ──
+        // State vars (compareCharts/aggregateCharts/allCityDataPromise) are declared+initialized above the applyInitialState
+        // IIFE — see the note there — so a deep link does not get them wiped.
 
         // Shared per-city fetch for the Compare and Aggregate tabs. Cache the
         // in-flight Promise (not the resolved data) so two near-simultaneous
@@ -6580,30 +6588,15 @@
             });
         }
 
-        async function loadCompareData() {
-            if (compareLoaded || CITIES.length === 0) return;
-            compareLoaded = true;
-            renderCompare(scopeCityData(await loadAllCityData()));
-        }
-
-        // Aggregate is NOT one-shot: every call re-renders over the cached
-        // all-city data (extractMetrics reads currentScope live).
         async function loadAggregateData() {
             if (CITIES.length === 0) return;
             renderAggregate(scopeCityData(await loadAllCityData()));
         }
 
-        // rerenderTagScopedTabs re-runs whichever of Compare/Aggregate is
-        // active after the tag filters or the scope changed. Compare is one-shot
-        // (compareLoaded gates its only render), so reset that guard to force a
-        // re-render; Aggregate always re-renders. Only the active tab is re-run
-        // — the other picks up selectedTags when next opened. renderAggregate
-        // recomputes regionHasBothScopes from the filtered set and re-reveals
-        // the city/all-jurisdiction toggle accordingly. Shared with popstate,
-        // which needs the same guard reset when a history entry changes the
-        // filters.
+        // rerenderTagScopedTabs re-runs whichever of Explore, Compare and
+        // Aggregate is active after the tag filters, scope or units changed.
+        // Another picks the change up when next opened.
         function rerenderTagScopedTabs() {
-            compareLoaded = false;
             const id = activeTab();
             if (id === 'compare-tab') loadCompareData();
             else if (id === 'explore-tab') loadExplore();
@@ -6693,8 +6686,7 @@
             const cities = Object.keys(selectedTags).length > 0
                 ? 'the ' + shown + (one ? ' city that matches' : ' cities that match') + ' your filters'
                 : (one ? 'the one city' : 'all ' + shown + ' cities');
-            const cmp = document.getElementById('compare-scope');
-            if (cmp) cmp.textContent = 'How ' + cities + (one ? ' compares.' : ' compare.');
+            syncPicks();
             const exp = document.getElementById('explore-scope');
             if (exp) exp.textContent = capitalize(cities) + ', and how ' + (one ? 'it is' : 'they are') + ' doing.';
             const agg = document.getElementById('aggregate-scope');
@@ -6797,10 +6789,7 @@
             // Materials reloads unconditionally on tab open, so only the active
             // tab needs an immediate reload.
             reloadMaterialsIfActive();
-            // Compare is a one-shot (compareLoaded gates its only render): reset the
-            // guard so a later reopen re-renders in the new units, and re-render now
-            // if Compare/Aggregate is the active tab. Both read the cached all-city
-            // data — no refetch. Mirrors rerenderTagScopedTabs.
+            // Explore, Compare and Aggregate format from cached data: no refetch.
             rerenderTagScopedTabs();
         }
         queryAll('#units-toggle button').forEach((b) => {
@@ -6828,40 +6817,10 @@
             return sqm > 0 ? toAreaLarge(sqm) : m.totalAreaLarge;
         }
 
-        // defaultPCIMark flags a city whose condition is the default PCI
-        // because its config cites no survey (forecast.json's
-        // initial_pci_source "default"): its
-        // hold-steady budget and solvency score rest on an assumed starting
-        // condition.
+        // DEFAULT_PCI_NOTE is what Financials says of a city whose condition is
+        // the default PCI because its config cites no survey (forecast.json's
+        // initial_pci_source "default").
         const DEFAULT_PCI_NOTE = 'Condition assumed: no cited pavement survey, so the forecast starts at the default PCI';
-        /** @param {{defaultPCI?: boolean}} m */
-        function defaultPCIMark(m) {
-            return m && m.defaultPCI
-                ? ' <span class="default-pci" title="' + DEFAULT_PCI_NOTE + '" aria-label="' + DEFAULT_PCI_NOTE + '">†</span>'
-                : '';
-        }
-        // defaultPCIBadge is the same flag on a Compare score card: a pill in
-        // the card's top-right corner, where it reads at a glance beside the
-        // medal and score. A leaderboard row has no corner and keeps the
-        // inline mark.
-        /** @param {{defaultPCI?: boolean}} m */
-        function defaultPCIBadge(m) {
-            return m && m.defaultPCI
-                ? '<span class="default-pci-badge" role="img" title="' + DEFAULT_PCI_NOTE + '" aria-label="' + DEFAULT_PCI_NOTE + '">†</span>'
-                : '';
-        }
-
-        // widthsAssumedMark flags a city none of whose streets has been
-        // measured (meta.json widths.measured false): its road area rests on
-        // other cities' average widths, or on map tags.
-        const WIDTHS_ASSUMED_NOTE = 'Road widths assumed: no street has been measured here, so the road area is an estimate from other cities\' averages and map tags';
-        /** @param {{width?: {measured: boolean} | null}} m */
-        function widthsAssumedMark(m) {
-            return m && m.width && !m.width.measured
-                ? ' <span class="default-pci widths-assumed" role="img" title="' + WIDTHS_ASSUMED_NOTE + '" aria-label="' + WIDTHS_ASSUMED_NOTE + '">‡</span>'
-                : '';
-        }
-
         // cityWidth is what the Compare tab reads of a city's road widths
         // (meta.json widths, the same object in compare.json): the average
         // width its roads are drawn to, the width map tags alone would give,
@@ -6931,8 +6890,8 @@
                 m[t + 'SqM'] = statByType[t] ? statByType[t].area : 0;
             }
             // Estimated parking spaces (lots + garages); 0 when the city was
-            // computed before the estimate existed, which the leaderboard
-            // category filters out rather than ranking at zero.
+            // computed before the estimate existed, which shows as no
+            // figure rather than none.
             m.parkingSpaces = statByType.parking ? (statByType.parking.parking_spaces || 0) : 0;
 
             // City area and pct paved from meta
@@ -6947,12 +6906,10 @@
 
             // Ratios
             m.sidewalkToRoadPct = m.roadsSqM > 0 ? (m.sidewalksSqM / m.roadsSqM * 100) : 0;
-            m.parkingToRoadPct = m.roadsSqM > 0 ? (m.parkingSqM / m.roadsSqM * 100) : 0;
             m.cityPct = 0;
 
             // Road cohorts from seed
             m.cohorts = {};
-            m.cityRoadsSqM = 0;
             if (city.seed && city.seed.cohorts) {
                 city.seed.cohorts.forEach((c) => {
                     if (c.resource_type === 'roads') {
@@ -7012,30 +6969,14 @@
             // per-resource ForecastExport — find the roads element). These are
             // nullable: tippingPointYear/fundingGap are present only for cities
             // with a configured (cited) current_budget; breakEvenBudget is
-            // present for any city with roads. Leaderboard categories filter on
-            // these so a missing metric never corrupts a sort/bar.
+            // present for any city with roads.
             m.breakEvenBudget = null; m.tippingPointYear = null; m.fundingGap = null; m.currentBudget = 0;
-            m.defaultPCI = false;
-            m.funding = null;
-            m.solvencyRoadsAreaLarge = 0; // the city-maintained roads the solvency figures price
             // The file may hold something other than a list.
             if (city.forecast && /** @type {Partial<PvmtForecastEntry[]>} */ (city.forecast).find) {
                 const roadsFe = roadsForecast(city.forecast);
                 if (roadsFe) {
                     if (roadsFe.break_even_budget > 0) m.breakEvenBudget = roadsFe.break_even_budget;
                     m.currentBudget = roadsFe.current_budget || 0;
-                    m.defaultPCI = roadsFe.initial_pci_source === 'default';
-                    m.funding = roadsFe.funding || null;
-                    // Today's area of the roads the solvency figures price:
-                    // the city's own (meta city_stats) when it has any, as
-                    // forecast.json prices them, else every owner's. Not
-                    // forecast roads_area, which is year 1's, grown a year.
-                    const ownRoads = city.meta && (city.meta.city_stats || []).find((st) => { return st.resource_type === 'roads'; });
-                    const anyRoads = city.meta && (city.meta.stats || []).find((st) => { return st.resource_type === 'roads'; });
-                    const pricedRoads = ownRoads || anyRoads;
-                    m.solvencyRoadsOwn = !!ownRoads;
-                    if (pricedRoads && pricedRoads.area > 0) m.solvencyRoadsAreaLarge = toAreaLarge(pricedRoads.area);
-                    else if (roadsFe.roads_area > 0) m.solvencyRoadsAreaLarge = toAreaLarge(roadsFe.roads_area);
                     if (roadsFe.current_budget > 0) {
                         // tipping_point_year is null when solvent through horizon.
                         if (roadsFe.tipping_point_year) m.tippingPointYear = roadsFe.tipping_point_year;
@@ -7053,6 +6994,10 @@
             // down like the Financials headline's share (fundedShareText), so
             // the two agree and a city short of need never scores 100.
             m.solvCoverage = m.currentBudget > 0 && m.breakEvenBudget > 0 ? m.currentBudget / m.breakEvenBudget : null;
+            // Past MAX_SCORED_COVERAGE neither it nor the funding gap, the
+            // same ratio, says anything about the city; the dollars still show.
+            m.mismatched = m.solvCoverage !== null && m.solvCoverage > MAX_SCORED_COVERAGE;
+            if (m.mismatched) { m.solvCoverage = null; m.fundingGap = null; }
             m.solvScore = m.solvCoverage === null ? null : Math.floor(Math.min(100, m.solvCoverage * 100));
 
             return m;
@@ -7096,11 +7041,11 @@
             const money = (v) => fmtMoney(v);
             /** @param {number} v */
             /** @param {CityMetrics} m */
-            const noBudget = (m) => m.currentBudget > 0 ? 'No hold-steady budget for this city' : 'No street budget is on file';
+            const noBudget = (m) => m.mismatched ? 'Not scored: ' + MISMATCH_NOTE : m.currentBudget > 0 ? 'No hold-steady budget for this city' : 'No street budget is on file';
             const per = areaLargeUnitSingular();
             return [
                 { key: 'score', label: 'Solvency Score', group: 'money', needs: ['roads'],
-                  value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(v), why: noBudget,
+                  value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(Math.floor(v)), why: noBudget,
                   note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep the streets as they are; 50 needs about twice today\u2019s budget.' },
                 { key: 'pci', label: 'PCI', group: 'money', value: m => m.initialPCI, fmt: v => String(shownPCI(v)),
                   note: 'Pavement Condition Index the forecast starts from, out of 100. Assumed for a city that cites no survey.' },
@@ -7113,7 +7058,7 @@
                 // Not within the forecast is an answer, later than any year.
                 { key: 'tipping', label: 'Tipping point', group: 'money', needs: ['roads'],
                   value: m => m.currentBudget > 0 ? (m.tippingPointYear || Infinity) : null, why: noBudget,
-                  fmt: v => v === Infinity ? notWithinHTML(horizon) : inYearsText(v),
+                  fmt: v => v === Infinity ? notWithinHTML(horizon) : inYearsText(Math.round(v)),
                   note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
 
                 { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
@@ -7270,7 +7215,7 @@
 
         /** @param {CityMetrics} m */
         function exploreCityHTML(m) {
-            return '<div class="city-cell"><button type="button" class="row-toggle" aria-label="Details of ' + esc(m.name) + '"></button>' +
+            return '<div class="city-cell">' + pickBox(m) + '<button type="button" class="row-toggle" aria-label="Details of ' + esc(m.name) + '"></button>' +
                 '<div><button type="button" class="city-link" data-open-city="' + esc(m.slug) + '">' + esc(m.name) + '</button>' +
                 '<div class="city-pills">' + cityPills(m.slug, ROW_PILL_DIMS) + '</div></div></div>';
         }
@@ -7296,15 +7241,7 @@
         }
 
         {
-            const tab = document.getElementById('explore-tab');
             const search = document.getElementById('explore-search');
-            if (tab) tab.addEventListener('click', (e) => {
-                const btn = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-open-city]') : null);
-                if (!btn) return;
-                const slug = btn.dataset.openCity || '';
-                if (slug !== currentCitySlug()) selectCity(slug, { push: false });
-                selectTab(btn.dataset.openTab || 'financials-tab');
-            });
             if (search instanceof HTMLInputElement) search.addEventListener('input', () => {
                 explore.q = search.value.trim();
                 loadExplore();
@@ -7318,706 +7255,337 @@
             }));
         }
 
-        // A Solvency Score card takes a medal only at or above this score:
-        // 50 is a budget of half the hold-steady need (see Methodology).
-        const SOLVENCY_MEDAL_MIN = 50;
-        // The roads-solvency leaderboards (funding gap, years to insolvency)
-        // hold their medals to the same floor, so a city far short of its
-        // hold-steady budget is not crowned for being the least bad. The
-        // score is null only for a city without a hold-steady figure; its
-        // funding gap then stands in (a score of 50 is a gap of +100%).
-        /** @param {CityMetrics} m */
-        function solvencyMedalOK(m) {
-            if (!budgetMedalOK(m)) return false;
-            if (m.solvScore != null) return m.solvScore >= SOLVENCY_MEDAL_MIN;
-            return m.fundingGap != null && m.fundingGap <= (100 / SOLVENCY_MEDAL_MIN - 1) * 100;
-        }
-
-        // budgetMedalOK: a medal needs a budget known to cover the whole
-        // pavement program. A broader (grade B) or lower-bound (grade C) one
-        // is still ranked. A budget the config does not describe is taken as
-        // stated.
-        /** @param {CityMetrics} m */
-        function budgetMedalOK(m) { return !m.funding || m.funding.grade === 'A'; }
-
         // currentCitySlug is the slug of the city in view.
         function currentCitySlug() {
             return slugOfPrefix(DATA_PREFIX);
         }
 
-        // INFRA_MIN_CITIES is the fewest complete cities in view the
-        // Infrastructure Index is scored over (renderCompare).
-        const INFRA_MIN_CITIES = 3;
+        // ── Compare tab ──
+        // Up to COMPARE_MAX columns side by side, each a city or a tag, whose
+        // column is its typical city: the median over its cities. A column is
+        // named by an id: a city's slug, a tag in its URL form ("group:Bay
+        // Area"), or COMPARE_ALL for every city. comparePicks holds the ids
+        // the reader chose; with none chosen the city in view is set against
+        // its own tags. The tag filters do not touch it: it shows exactly the
+        // columns picked.
 
-        // markCurrentCity highlights the city in view on the Compare cards and
-        // leaderboard rows: a class for the eye, aria-current and hidden text
-        // for a screen reader. Run after each render and on a city switch.
-        function markCurrentCity() {
-            markWidthChartCity();
-            markCostChartCity();
-            const slug = currentCitySlug();
-            queryAll('#compare-tab .current-city-cue').forEach(el => el.remove());
-            queryAll('#compare-tab .score-card[data-slug], #compare-tab .lb-row[data-slug]').forEach(el => {
-                const on = el.getAttribute('data-slug') === slug;
-                el.classList.toggle('current-city', on);
-                if (on) el.setAttribute('aria-current', 'true');
-                else el.removeAttribute('aria-current');
-                const name = el.querySelector('.city-name, .lb-name');
-                if (on && name) {
-                    const cue = document.createElement('span');
-                    cue.className = 'current-city-cue visually-hidden';
-                    cue.textContent = ' (selected city)';
-                    // Beside the name, not inside it, so the name's own text
-                    // stays the city's name.
-                    name.after(cue);
-                }
-            });
+        // COMPARE_PEER_DIMS are the dimensions the opening columns come from.
+        // The data-quality ones describe a city's data, not the city.
+        const COMPARE_PEER_DIMS = ['group', 'size', 'state'];
+        // COMPARE_PEERS_MIN is the fewest cities whose median says something
+        // about the city beside them.
+        const COMPARE_PEERS_MIN = 5;
+
+        // tagID is a tag's column id; tagOfID the tag back, undefined when no
+        // city carries it.
+        /** @param {string} tag @returns {string} */
+        function tagID(tag) {
+            return PvmtSelectors.urlTags({ [PvmtSelectors.dimOf(tag)]: [tag] }, TAG_DIMS)[0];
+        }
+        /** @param {string} id @returns {string | undefined} */
+        function tagOfID(id) {
+            return (TAG_DIMS || []).flatMap(d => d.values).map(v => v.tag).find(t => tagID(t) === id);
         }
 
-        // compareTiles holds each tile section's cards and each leaderboard's
-        // rows, ranked first, as renderCompare built them, and the ranked
-        // cities and drawing of the charts; renderCompareTiles draws the top
-        // compareTopN of each.
-        // Each leaderboard category keeps its ranked rows and its n/a rows
-        // apart, so the top N cuts the ranking and an n/a row shows only
-        // under a board drawn in full.
-        /** @type {{solvency: string[], infra: string[], boards: {head: string, ranked: string[], na: string[]}[], chartCities: {infra: CityMetrics[], solvency: CityMetrics[]}, drawCharts: ((n: number) => void) | null}} */
-        var compareTiles = { solvency: [], infra: [], boards: [], chartCities: { infra: [], solvency: [] }, drawCharts: null };
-        function renderCompareTiles() {
-            const solvEl = document.getElementById('solvency-cards');
-            const infraEl = document.getElementById('infra-cards');
-            if (!solvEl || !infraEl) return;
-            const total = Math.max(compareTiles.solvency.length, compareTiles.infra.length);
-            const bar = document.getElementById('compare-toolbar');
-            const sel = selectById('compare-top');
-            // Only a site the default would cut short gets the selector.
-            // Until the first tiles arrive the size is unknown, and a ?top=
-            // stays in the URL; a site without the selector drops it.
-            const offered = total > COMPARE_TOP_DEFAULT;
-            const wasOffered = compareTopOffered;
-            if (total > 0) compareTopOffered = offered;
-            if (wasOffered !== false && compareTopOffered === false && compareTopN !== COMPARE_TOP_DEFAULT &&
-                activeTab() === 'compare-tab') Router.replace();
-            const n = offered && compareTopN > 0 ? Math.min(compareTopN, total) : total;
-            if (bar) bar.hidden = !offered;
-            if (sel && offered) {
-                // A count that would show every city reads as All.
-                sel.innerHTML = COMPARE_TOP_OPTIONS.filter(o => o > 0 && o < total)
-                    .map(o => '<option value="' + o + '">' + o + '</option>').join('') + '<option value="all">All</option>';
-                sel.value = n >= total ? 'all' : String(n);
-                const of = document.getElementById('compare-top-of');
-                if (of) of.textContent = 'of ' + total + ' cities';
-            }
-            // The city in view stays findable when the top N cuts it: its
-            // card or row follows the cut, under its rank.
-            const slugAttr = 'data-slug="' + esc(currentCitySlug() || '') + '"';
-            /** @param {string[]} list @param {string} cls */
-            // A section's unranked cards (muted, appended after the ranked)
-            // carry no rank: the city in view among them is "not ranked".
-            const pinned = (list, cls) => {
-                const i = list.findIndex(h => h.includes(slugAttr));
-                if (i < n) return '';
-                const ranked = list.filter(h => !h.includes('score-card-muted')).length;
-                const where = i < ranked ? 'rank ' + (i + 1) + ' of ' + ranked : 'not ranked';
-                return '<div class="' + cls + ' pinned-city-note">' + esc(currentCityName()) + ': ' + where + '</div>' + list[i];
-            };
-            solvEl.innerHTML = compareTiles.solvency.slice(0, n).join('') + pinned(compareTiles.solvency, 'cards-pinned');
-            infraEl.innerHTML = compareTiles.infra.slice(0, n).join('') + pinned(compareTiles.infra, 'cards-pinned');
-            const lbEl = document.getElementById('leaderboard-list');
-            if (lbEl) lbEl.innerHTML = compareTiles.boards.map((b) => {
-                const cut = b.ranked.length > n;
-                const more = cut ? b.ranked.length - n : 0;
-                return '<div class="lb-category">' + b.head + b.ranked.slice(0, n).join('') +
-                    (cut ? '<div class="lb-more">' + more + ' more ' + (more === 1 ? 'city' : 'cities') + ' not shown</div>' + pinned(b.ranked, 'lb-more') : b.na.join('')) +
-                    '</div>';
-            }).join('');
-            markCurrentCity();
-            const chartN = Math.min(n, COMPARE_CHART_MAX);
-            if (compareTiles.drawCharts) compareTiles.drawCharts(chartN);
-            // Each chart says which cities it plots.
-            const shown = /** @param {number} count @param {string} by */ (count, by) =>
-                count >= total ? 'All ' + total + ' cities' : 'Top ' + count + ' by ' + by;
-            queryAll('#compare-charts [data-rank]').forEach(el => {
-                el.textContent = shown(chartN, el.getAttribute('data-rank') === 'infra' ? 'Infrastructure Index' : 'Solvency Score');
-            });
-        }
-        {
-            const sel = selectById('compare-top');
-            if (sel) sel.addEventListener('change', () => {
-                compareTopN = parseTop(sel.value);
-                renderCompareTiles();
-                Router.push();
-            });
-            // The jump to the charts scrolls the tab rather than following
-            // the fragment, which would add a history entry and a popstate.
-            const jump = document.getElementById('compare-jump');
-            const charts = document.getElementById('compare-charts');
-            if (jump && charts) jump.addEventListener('click', (e) => {
-                e.preventDefault();
-                charts.scrollIntoView({ block: 'start' });
-            });
+        // compareLabel names a column.
+        /** @param {string} id */
+        function compareLabel(id) {
+            if (id === COMPARE_ALL) return 'All cities';
+            const city = cityBySlug(id);
+            return city ? city.name : PvmtSelectors.tagLabel(tagOfID(id) || id, TAG_DIMS);
         }
 
-        // COMPARE_MEDALS and COMPARE_RANK_CLASSES dress the top three places
-        // of a Compare ranking.
-        const COMPARE_MEDALS = ['\u{1F947}', '\u{1F948}', '\u{1F949}'];
-        const COMPARE_RANK_CLASSES = ['rank-1', 'rank-2', 'rank-3'];
-
-        // normalizeAcross scales each city's m[key] to 0..1 across arr, 1 the
-        // best (the highest, or with higherBetter false the lowest); every
-        // city is 1 when they all tie.
-        /** @param {CityMetrics[]} arr @param {string} key @param {boolean} higherBetter */
-        function normalizeAcross(arr, key, higherBetter) {
-            const vals = arr.map((m) => { return m[key]; });
-            const mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
-            if (mx === mn) return arr.map(() => { return 1; });
-            return arr.map((m) => {
-                const n = (m[key] - mn) / (mx - mn);
-                return higherBetter ? n : (1 - n);
-            });
+        // parsePicks keeps the ids that name a city or a tag, once each, up
+        // to COMPARE_MAX.
+        /** @param {string[] | null | undefined} ids @returns {string[]} */
+        function parsePicks(ids) {
+            return Array.from(new Set(ids || [])).filter(id => id === COMPARE_ALL || !!cityBySlug(id) || !!tagOfID(id)).slice(0, COMPARE_MAX);
         }
 
-        // scoreCities sets each city's Infrastructure Index (infraScore; a
-        // descriptive asset composite). See docs/methodology.md. It returns
-        // the cities with every layer, the ones the index can place.
-        /** @param {CityMetrics[]} allMetrics */
-        function scoreCities(allMetrics) {
-            // Infrastructure Index: descriptive asset/scale/ownership/condition composite,
-            // normalized across the compared cities. NOT a solvency judgment.
-            // A city missing a layer is not scored: every component reads
-            // every layer, and its zeros would also skew the others' scale.
-            const complete = allMetrics.filter((m) => { return m.unranked.length === 0; });
-            const walkN = normalizeAcross(complete, 'sidewalkToRoadPct', true);
-            const sizeN = normalizeAcross(complete, 'totalAreaLarge', true);
-            const cityN = normalizeAcross(complete, 'cityPct', true);
-            const costN = normalizeAcross(complete, 'year1PerAreaUnit', false);
-            const decayN = normalizeAcross(complete, 'blendedDecay', false);
-            allMetrics.forEach((m) => { m.infraScore = null; });
-            // The index places a city among the others in view: with fewer
-            // than three there is no spread to place it in (one city alone
-            // would score 100), so none is scored.
-            if (complete.length >= INFRA_MIN_CITIES) complete.forEach((m, i) => {
-                m.infraScore = Math.round((walkN[i] * 0.2 + sizeN[i] * 0.15 + cityN[i] * 0.2 + costN[i] * 0.2 + decayN[i] * 0.25) * 100);
-            });
-            return complete;
+        // peerColumns is the opening set for a city: itself and its tags, or
+        // every city when none of its tags has enough of them.
+        /** @param {string} slug @returns {string[]} */
+        function peerColumns(slug) {
+            const tags = cityTagsForSlug(slug);
+            const peers = COMPARE_PEER_DIMS.flatMap(dim => tags.filter(t => PvmtSelectors.dimOf(t) === dim))
+                .filter(t => CITIES.filter(c => (c.tags || []).includes(t)).length >= COMPARE_PEERS_MIN).map(tagID);
+            return [slug].concat(peers.length > 0 ? peers : [COMPARE_ALL]).slice(0, COMPARE_MAX);
         }
 
-        // Strict-position ranks over an already-sorted list: one #1, no shared medals.
-        /** @param {CityMetrics[]} list */
-        function assignRanks(list) { list.forEach((m, i) => { m.rank = i + 1; }); return list; }
-
-        // A medal needs a field: with fewer than two ranked cities the one
-        // city would take gold by default, so
-        // opts.ranked is passed false then and no medal is drawn. A medal
-        // also needs a score of at least opts.medalMin, where one is set:
-        // a city funded at a few percent of hold steady is not on a podium,
-        // whatever its place. opts.medalPlace is the card's place among the
-        // cities that can take a medal, when that is not its rank (0: it
-        // cannot). A ranked card without a medal shows its rank.
-        /**
-         * @param {CityMetrics} m
-         * @param {{ranked: boolean, value: string | number, label: string, breakdown: string, medalMin?: number | null, medalPlace?: number, atLeast?: boolean, muted?: boolean}} opts
-         */
-        function scoreCard(m, opts) {
-            const place = opts.medalPlace == null ? m.rank : opts.medalPlace;
-            const podium = opts.ranked && place >= 1 && place <= 3 && (opts.medalMin == null || /** @type {number} */ (opts.value) >= opts.medalMin);
-            const medal = podium ? COMPARE_MEDALS[place - 1] : (opts.ranked ? '#' + m.rank : '');
-            const cls = podium ? (' ' + COMPARE_RANK_CLASSES[place - 1]) : '';
-            return '<div class="score-card' + cls + (opts.muted ? ' score-card-muted' : '') + '" data-slug="' + esc(m.slug || '') + '">' +
-                defaultPCIBadge(m) +
-                '<div class="rank-medal' + (podium ? '' : ' rank-num') + '">' + medal + '</div>' +
-                '<div class="city-name">' + esc(m.name) + '</div>' +
-                '<div class="score-value">' + (opts.atLeast ? '≥' : '') + opts.value + '</div>' +
-                '<div class="score-label">' + opts.label + '</div>' +
-                '<div class="score-breakdown">' + opts.breakdown + '</div>' +
-            '</div>';
+        // compareColumns is the ids in view.
+        function compareColumns() {
+            return comparePicks.length > 0 ? comparePicks : peerColumns(currentCitySlug());
         }
 
-        /** @param {CityMetrics} m @param {number} compareHorizon */
-        function solvencyBreakdown(m, compareHorizon) {
-            const atMost = isLowerBound(m.funding) ? '≤ ' : '';
-            const gap = m.fundingGap !== null ? (atMost + (m.fundingGap >= 0 ? '+' : '') + m.fundingGap.toFixed(0) + '%') : '—';
-            const insolv = m.currentBudget > 0
-                ? (m.tippingPointYear ? inYearsText(m.tippingPointYear) : notWithinHTML(compareHorizon))
-                : '—';
-            return (m.currentBudget > 0 ? '<div class="sb-row"><span>' + (m.funding && m.funding.reported ? 'Reported Spending' : 'Current Budget') + '</span><span>' + (atMost ? '≥ ' : '') + fmtMoney(m.currentBudget) + '/yr</span></div>' : '') +
-                (m.breakEvenBudget > 0 ? '<div class="sb-row"><span>Hold-Steady Budget</span><span>' + fmtMoney(m.breakEvenBudget) + '/yr</span></div>' : '') +
-                '<div class="sb-row"><span>Funding Gap</span><span>' + gap + '</span></div>' +
-                // The budgets above price city-maintained roads only, so
-                // show that network, not the all-resource total.
-                (m.solvencyRoadsAreaLarge > 0 ? '<div class="sb-row"><span>' + (m.solvencyRoadsOwn ? 'City-Maintained Roads' : 'Roads (every owner)') + '</span><span>' + fmtNum(m.solvencyRoadsAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' : '') +
-                '<div class="sb-row"><span>Tipping point</span><span>' + insolv + '</span></div>';
+        // setPicks is a reader's change of the columns, from Compare or
+        // Explore. Dropping the last one returns to the opening set.
+        /** @param {string[]} ids */
+        function setPicks(ids) {
+            comparePicks = parsePicks(ids);
+            syncPicks();
+            if (activeTab() !== 'compare-tab') return;
+            loadCompareData();
+            Router.push();
         }
 
+        // pickPill is a column as a pill that drops it.
+        /** @param {string} id */
+        function pickPill(id) {
+            const label = esc(compareLabel(id));
+            return '<button type="button" class="pill" data-unpick="' + esc(id) + '" aria-label="Stop comparing ' + label + '">' + label + ' <span aria-hidden="true">×</span></button>';
+        }
+
+        // pickBox is Explore's checkbox for a city: off when there is no room
+        // for another column.
         /** @param {CityMetrics} m */
-        function infraBreakdown(m) {
-            return (m.cityAreaLarge > 0 ? '<div class="sb-row"><span>City Area</span><span>' + fmtNum(m.cityAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' : '') +
-                (m.pctPaved > 0 ? '<div class="sb-row"><span title="Paved Share divides the paved footprint by the land area inside the city boundary. Boundary scope varies across cities, so cross-city comparison is approximate.">Paved Share <span class="sb-note">ⓘ</span></span><span>' + m.pctPaved.toFixed(1) + '%</span></div>' : '') +
-                '<div class="sb-row"><span title="' + MAINTAINED_AREA_TIP + '">Maintained Area (' + scopeName() + ')</span><span>' + fmtNum(m.totalAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
-                '<div class="sb-row"><span>Roads</span><span>' + fmtNum(m.roadsAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
-                '<div class="sb-row"><span>Parking</span><span>' + fmtNum(m.parkingAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
-                '<div class="sb-row"><span>Sidewalks</span><span>' + fmtNum(m.sidewalksAreaLarge) + ' ' + areaLargeUnit() + '</span></div>' +
-                '<div class="sb-row"><span>Sidewalk/Road</span><span>' + m.sidewalkToRoadPct.toFixed(1) + '%</span></div>' +
-                (m.parkingSpaces > 0 ? '<div class="sb-row"><span>Parking Spaces</span><span>' + fmtNum(m.parkingSpaces) + '</span></div>' : '') +
-                '<div class="sb-row"><span>City-Owned</span><span>' + m.cityPct.toFixed(0) + '%</span></div>' +
-                '<div class="sb-row"><span>Blended Decay</span><span>' + (m.blendedDecay * 100).toFixed(2) + '%/yr</span></div>';
+        function pickBox(m) {
+            const on = comparePicks.includes(m.slug);
+            const full = !on && comparePicks.length >= COMPARE_MAX;
+            return '<input type="checkbox" class="row-pick" data-pick="' + esc(m.slug) + '" aria-label="Compare ' + esc(m.name) + '"' +
+                (on ? ' checked' : '') + (full ? ' disabled' : '') + ' title="' + (full ? COMPARE_FULL_NOTE : 'Compare this city') + '">';
         }
 
-        // leaderboardCategories are the Compare leaderboards, data-driven:
-        // each ranks the cities on one metric at the horizon.
-        /**
-         * One Compare leaderboard: the CityMetrics key it ranks on, how it
-         * reads, and which cities it can place.
-         * @typedef {{key: string, label: string, award?: string, higher: boolean, needs?: string[],
-         *   filter?: (m: CityMetrics) => boolean, medalIf?: (m: CityMetrics) => boolean,
-         *   fmt: (v: number) => string, note?: string, rowNote?: (m: CityMetrics) => string}} LeaderboardCategory
-         */
-        /** @param {number} compareHorizon @returns {LeaderboardCategory[]} */
-        function leaderboardCategories(compareHorizon) {
-            return [
-                { key: 'cityAreaLarge', label: 'City Area', award: 'Largest City', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, note: 'City Area is the OpenStreetMap city boundary with open water removed. Boundary scope varies (e.g. Nashville is consolidated with Davidson County), so cross-city comparison is approximate.' },
-                { key: 'pctPaved', needs: RESOURCE_TYPES,  label: 'Paved Share (' + scopeName() + ')', award: 'Most Paved', higher: true, fmt: function(v) { return v.toFixed(1) + '%'; }, note: 'Paved Share divides the paved footprint by each city\'s boundary with open water removed. Boundary scope varies across cities (e.g. Nashville is consolidated with Davidson County), so cross-city comparison is approximate.' },
-                { key: 'totalAreaLarge', needs: RESOURCE_TYPES,  label: 'Maintained Area (' + scopeName() + ')', award: 'Biggest Network', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); }, note: MAINTAINED_AREA_TIP },
-                { key: 'sidewalkToRoadPct', needs: ['roads', 'sidewalks'],  label: 'Walkability (Sidewalk-to-Road Ratio)', award: 'Most Walkable', higher: true, fmt: function(v) { return v.toFixed(1) + '%'; } },
-                { key: 'parkingAreaLarge', needs: ['parking'],  label: 'Parking Infrastructure', award: 'Most Parking', higher: true, fmt: function(v) { return fmtNum(v) + ' ' + areaLargeUnit(); } },
-                // No award of its own: "Most Parking" above already crowns parking, and two parking medals would be noise.
-                { key: 'parkingSpaces', needs: ['parking'],  label: 'Parking Spaces (' + scopeName() + ')', higher: true, filter: function(m) { return m.parkingSpaces > 0; }, fmt: fmtNum, note: 'Estimated vehicle capacity of mapped lots and garages: the OSM capacity tag where present, otherwise lot footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + ' per space (× levels for structured parking). On-street parking is not counted. Cities computed before the estimate existed are omitted.' },
-                { key: 'cityPct', needs: RESOURCE_TYPES,  label: 'City Ownership Share', award: 'Most City-Owned', higher: true, fmt: function(v) { return v.toFixed(0) + '%'; } },
-                { key: 'blendedDecay', needs: RESOURCE_TYPES,  label: 'Blended Decay Rate (lower is better)', award: 'Slowest Decay', higher: false, fmt: function(v) { return (v * 100).toFixed(2) + '%/yr'; } },
-                { key: 'year1PerAreaUnit', needs: RESOURCE_TYPES,  rowNote: function(m) { return perAreaNote(m, m.year1AreaLarge, 'year 1'); }, note: PER_AREA_TIP, label: 'Year-1 Need per ' + areaLargeUnitSingular(), award: 'Lowest Need per ' + areaLargeUnitSingular(), higher: false, fmt: function(v) { return fmtMoney(v); } },
-                // The backlog at the horizon per unit of network (same scope as
-                // the need): per area, so size alone does not win (raw dollars
-                // made the smallest city "Least Deferred"). A city whose
-                // forecast stops short of the horizon is flagged on its row.
-                { key: 'horizonBacklogPerAreaUnit', needs: RESOURCE_TYPES,  rowNote: function(m) { return perAreaNote(m, m.horizonAreaLarge, 'year ' + (m.shortSeriesYears || compareHorizon)) + shortSeriesNote(m); }, note: PER_AREA_TIP, label: compareHorizon + '-Year Deferred Backlog per ' + areaLargeUnitSingular(), award: 'Least Deferred per ' + areaLargeUnitSingular(), higher: false, fmt: function(v) { return fmtMoney(v); } },
-                // Roads-only solvency metrics. filter excludes cities that lack
-                // the metric (no cited budget / no roads) so a null value never
-                // produces a NaN sort key or a corrupt bar width.
-                { key: 'fundingGap', needs: ['roads'],  rowNote: budgetNote, label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
-                { key: 'tippingPointYear', needs: ['roads'],  rowNote: budgetNote, label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
-            ];
-        }
-
-        // leaderboard is one Compare leaderboard: its heading, the cities it
-        // ranks and those it lists as n/a; null when no city has the metric.
-        /** @param {LeaderboardCategory} cat @param {CityMetrics[]} allMetrics */
-        function leaderboard(cat, allMetrics) {
-            // Restrict to cities that actually have this metric. Without
-            // this, a null/undefined value yields NaN sort keys and bar
-            // widths that corrupt the whole category.
-            // A city missing a layer the metric reads is listed below the
-            // ranking as n/a instead of ranked on a zero.
-            /** @param {CityMetrics} m @returns {string[]} */
-            const lacks = function(m) { return (cat.needs || []).filter((rt) => { return m.unranked.includes(rt); }); };
-            const unavailable = allMetrics.filter((m) => { return lacks(m).length > 0; });
-            const pool = allMetrics.filter((m) => { return lacks(m).length === 0 && (!cat.filter || cat.filter(m)); });
-            if (pool.length === 0) return null;
-            const sorted = pool.slice().sort((a, b) => {
-                return cat.higher ? (b[cat.key] - a[cat.key]) : (a[cat.key] - b[cat.key]);
+        // syncPicks shows the picks on Explore: each row's box, and the bar
+        // that lists them and leads to Compare. The boxes change in place, so
+        // the one just clicked keeps the focus.
+        function syncPicks() {
+            const full = comparePicks.length >= COMPARE_MAX;
+            queryAll('#explore-table .row-pick').forEach((box) => {
+                if (!(box instanceof HTMLInputElement)) return;
+                box.checked = comparePicks.includes(box.dataset.pick || '');
+                box.disabled = full && !box.checked;
+                box.title = box.disabled ? COMPARE_FULL_NOTE : 'Compare this city';
             });
-            const vals = sorted.map((m) => { return m[cat.key]; });
-            // Floor at 0 before the zero repair. The funding-gap metric is
-            // signed (negative when over-funded), so a scope where EVERY
-            // city is over-funded yields a negative maxVal -- and dividing
-            // a negative value by a negative max gives a positive ratio, so
-            // every bar clamped to full width and the ranking the bars
-            // exist to show conveyed nothing. Flooring renders over-funded
-            // cities as an empty bar instead, which is what the mixed-sign
-            // case already does via the [0,100] clamp below.
-            let maxVal = Math.max(0, Math.max.apply(null, vals));
-            if (maxVal === 0) maxVal = 1;
-
-            // Medals run down the board and stop at the first city under
-            // the floor: a board sorted by something other than the
-            // score (insolvency year) must not show a silver without a
-            // gold. A city whose budget cannot take a medal is passed over.
-            let medalists = sorted;
-            if (cat.medalIf) {
-                const medalIf = /** @type {(m: CityMetrics) => boolean} */ (cat.medalIf);
-                medalists = sorted.filter(budgetMedalOK);
-                const firstFail = medalists.findIndex((m) => { return !medalIf(m); });
-                if (firstFail >= 0) medalists = medalists.slice(0, firstFail);
+            const bar = document.getElementById('pick-bar');
+            if (bar) {
+                bar.hidden = comparePicks.length === 0;
+                queryEl('.pick-list', bar).innerHTML = comparePicks.map(pickPill).join('');
             }
-            const ranked = sorted.map((m, i) => {
-                // Clamp to [0,100]: the funding-gap metric is signed
-                // (negative when over-funded), which would otherwise produce
-                // an invalid bar width. maxVal is floored at 0 above, so the
-                // over-funded case lands at 0% here rather than overflowing.
-                const pct = Math.max(0, Math.min(100, m[cat.key] / maxVal * 100)).toFixed(1);
-                const place = medalists.indexOf(m);
-                const medalIcon = (sorted.length >= 2 && place >= 0 && place < COMPARE_MEDALS.length) ? COMPARE_MEDALS[place] : (i + 1) + '.';
-                return '<div class="lb-row" data-slug="' + esc(m.slug || '') + '">' +
-                    '<span class="lb-medal">' + medalIcon + '</span>' +
-                    '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + widthsAssumedMark(m) + (cat.rowNote ? cat.rowNote(m) : '') + '</span>' +
-                    '<div class="lb-bar-wrap"><div class="lb-bar" style="width:' + pct + '%"></div></div>' +
-                    '<span class="lb-val">' + cat.fmt(m[cat.key]) + '</span>' +
-                '</div>';
-            });
-            const na = unavailable.map((m) => {
-                return '<div class="lb-row lb-na" data-slug="' + esc(m.slug || '') + '">' +
-                    '<span class="lb-medal">–</span>' +
-                    '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + widthsAssumedMark(m) + '</span>' +
-                    '<div class="lb-bar-wrap"></div>' +
-                    '<span class="lb-val" title="No complete ' + esc(lacks(m).join(', ')) + ' data for this city">n/a</span>' +
-                '</div>';
-            });
-
-            const noteIcon = cat.note ? ' <span class="lb-note" title="' + cat.note.replace(/"/g, '&quot;') + '">ⓘ</span>' : '';
-            return {
-                head: '<div class="lb-title"><h4>' + cat.label + noteIcon + '</h4>' + (cat.award && sorted.length >= 2 && medalists.length > 0 ? '<span class="lb-award">' + COMPARE_MEDALS[0] + ' ' + cat.award + ': ' + esc(medalists[0].name) + '</span>' : '') + '</div>',
-                ranked: ranked, na: na,
-            };
+            const tags = document.getElementById('compare-tags');
+            if (tags) tags.hidden = Object.keys(selectedTags).length === 0;
         }
 
-        // drawCompareCharts draws the Compare charts over the top n cities of
-        // each ranking (chartCities), the backlog lines over forecastYears.
-        /**
-         * @param {number} n
-         * @param {{infra: CityMetrics[], solvency: CityMetrics[]}} chartCities
-         * @param {CityMetrics[]} allMetrics
-         * @param {number} compareHorizon
-         * @param {number} forecastYears
-         */
-        function drawCompareCharts(n, chartCities, allMetrics, compareHorizon, forecastYears) {
-            const infraCities = chartCities.infra.slice(0, n);
-            const solvCities = chartCities.solvency.slice(0, n);
-            destroyCharts(compareCharts);
-            drawWidthChart(allMetrics);
-
-            // 1. Stacked area breakdown
-            compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-area-chart').getContext('2d')), {
-                type: 'bar',
-                data: {
-                    labels: infraCities.map((m) => { return m.name; }),
-                    datasets: RESOURCE_TYPES.map(t => ({ label: RESOURCE_NAMES[t], data: infraCities.map(m => m[t + 'AreaLarge']), backgroundColor: layerColors[t] }))
-                },
-                options: {
-                    responsive: true,
-                    scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: capitalize(areaLargeUnit()) } } },
-                    plugins: { verticalCrosshair: false, legend: { position: 'top' } }
-                }
-            }));
-
-            // 2. Road classification mix (100% stacked)
-            /** @type {Record<string, boolean>} */
-            const classNames = {};
-            infraCities.forEach((m) => { Object.keys(m.cohorts).forEach((k) => { classNames[k] = true; }); });
-            // Road classes are a hierarchy, so they stack and shade in its
-            // order, minor to major; a class outside it comes last, muted.
-            const classRank = function(/** @type {string} */ cls) { const i = ROAD_CLASS_ORDER.indexOf(cls); return i < 0 ? ROAD_CLASS_ORDER.length : i; };
-            const classes = Object.keys(classNames).sort((a, b) => { return classRank(a) - classRank(b) || a.localeCompare(b); });
-
-            compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-mix-chart').getContext('2d')), {
-                type: 'bar',
-                data: {
-                    labels: infraCities.map((m) => { return m.name; }),
-                    datasets: classes.map((cls) => {
-                        return {
-                            label: cls,
-                            data: infraCities.map((m) => {
-                                const total = Object.values(m.cohorts).reduce((s, v) => { return s + v; }, 0);
-                                return total > 0 ? ((m.cohorts[cls] || 0) / total * 100) : 0;
-                            }),
-                            backgroundColor: themed(ROAD_CLASS_ORDER.includes(cls) ? '--ord-' + (classRank(cls) + 1) : '--series-muted')
-                        };
-                    })
-                },
-                options: {
-                    responsive: true,
-                    scales: {
-                        x: { stacked: true },
-                        y: { stacked: true, max: 100, title: { display: true, text: '% of Road Network' },
-                             ticks: { callback: function(v) { return v + '%'; } } }
-                    },
-                    plugins: {
-                        verticalCrosshair: false,
-                        legend: { position: 'top' },
-                        tooltip: { callbacks: { label: function(ctx) { return ctx.dataset.label + ': ' + Number(ctx.raw).toFixed(1) + '%'; } } }
-                    }
-                }
-            }));
-
-            // 3. Cost trajectory to the horizon (line chart). A city whose
-            // forecast stops short ends its line there.
-            const yearLabels = [];
-            for (let i = 1; i <= forecastYears; i++) yearLabels.push('Year ' + i);
-
-            const costCanvas = new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-cost-chart').getContext('2d')), {
-                type: 'line',
-                data: {
-                    labels: yearLabels,
-                    // Ten cities cannot be told apart by color, so only the
-                    // city in view is picked out (markCostChartCity) and
-                    // the tooltip names the line under the pointer.
-                    datasets: solvCities.map((m) => {
-                        const inView = function() { return m.slug === currentCitySlug(); };
-                        const color = function() { return cssVar(inView() ? '--series' : '--series-muted'); };
-                        return {
-                            label: m.name,
-                            data: m.baselineYears.slice(0, forecastYears).map((/** @type {PvmtScenarioYear} */ y) => { return y.deferred_backlog; }),
-                            borderColor: color,
-                            backgroundColor: color,
-                            fill: false,
-                            tension: 0.3,
-                            pointRadius: 0,
-                            pointHoverRadius: 4,
-                            borderWidth: function() { return inView() ? 3 : 1.5; }
-                        };
-                    })
-                },
-                options: {
-                    responsive: true,
-                    scales: {
-                        y: { ...moneyAxis('Deferred Backlog ($)'), beginAtZero: true }
-                    },
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(/** @type {any} */ c) { return c.dataset.label + ': ' + fmtMoney(c.parsed.y); } } } },
-                    interaction: { mode: 'nearest', intersect: false }
-                }
+        document.addEventListener('click', (e) => {
+            const btn = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-unpick], [data-open-city]') : null);
+            if (!btn) return;
+            if (btn.dataset.unpick) {
+                setPicks(compareColumns().filter(id => id !== btn.dataset.unpick));
+                return;
+            }
+            const slug = btn.dataset.openCity || '';
+            if (slug !== currentCitySlug()) selectCity(slug, { push: false });
+            selectTab(btn.dataset.openTab || 'financials-tab');
+        });
+        {
+            const table = document.getElementById('explore-table');
+            if (table) table.addEventListener('change', (e) => {
+                const box = e.target;
+                if (!(box instanceof HTMLInputElement) || !box.dataset.pick) return;
+                const slug = box.dataset.pick;
+                setPicks(box.checked ? comparePicks.concat(slug) : comparePicks.filter(id => id !== slug));
             });
-            compareCharts.push(costCanvas);
-            costChart = { chart: costCanvas, slugs: solvCities.map((m) => { return m.slug; }) };
-            markCostChartCity();
+            /** @param {string} id @param {() => void} fn */
+            const onClick = (id, fn) => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('click', fn);
+            };
+            onClick('pick-go', () => selectTab('compare-tab'));
+            onClick('pick-clear', () => setPicks([]));
+            onClick('compare-reset', () => setPicks([]));
+            onClick('compare-tags', () => {
+                comparePicks = parsePicks(PvmtSelectors.listTags(selectedTags, TAG_DIMS).map(tagID));
+                syncPicks();
+                selectTab('compare-tab');
+            });
+            const add = selectById('compare-add');
+            if (add) add.addEventListener('change', () => {
+                if (add.value) setPicks(compareColumns().concat(add.value));
+            });
+        }
 
-            // 4. Year 1 vs the horizon year's need
+        async function loadCompareData() {
+            if (CITIES.length === 0) return;
+            renderCompare(await loadCityMetrics());
+        }
+
+        // median is the middle of vals (the mean of the two middle ones when
+        // they are even in number), null when there are none.
+        /** @param {number[]} vals @returns {number | null} */
+        function median(vals) {
+            if (vals.length === 0) return null;
+            const s = vals.slice().sort((a, b) => (a === b ? 0 : a < b ? -1 : 1));
+            const mid = Math.floor(s.length / 2);
+            return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+        }
+
+        // compareColors keeps a column's color while it is in view, whatever
+        // is added or dropped beside it.
+        /** @param {string[]} ids */
+        function compareColors(ids) {
+            for (const id of compareSlots.keys()) if (!ids.includes(id)) compareSlots.delete(id);
+            for (const id of ids) {
+                if (compareSlots.has(id)) continue;
+                const used = Array.from(compareSlots.values());
+                compareSlots.set(id, Array.from({ length: COMPARE_MAX }, (_, i) => i + 1).find(n => !used.includes(n)) || 1);
+            }
+        }
+
+        /**
+         * One column: a city (one member) or a tag (all of its cities).
+         * @typedef {{id: string, label: string, isCity: boolean, members: CityMetrics[], token: string}} CompareColumn
+         */
+
+        // renderCompare draws the columns in view: their table, then the
+        // charts.
+        /** @param {{list: CityMetrics[], horizon: number}} metrics */
+        function renderCompare(metrics) {
+            const ids = compareColumns();
+            compareColors(ids);
+            /** @type {CompareColumn[]} */
+            const cols = ids.map((id) => {
+                const tag = tagOfID(id);
+                return {
+                    id: id, label: compareLabel(id), isCity: !!cityBySlug(id), token: '--cat-' + compareSlots.get(id),
+                    members: metrics.list.filter(m => id === COMPARE_ALL || m.slug === id || (tag !== undefined && cityTagsForSlug(m.slug).includes(tag))),
+                };
+            });
+            const chosen = comparePicks.length > 0;
+            elementById('compare-scope').textContent = chosen ? 'Side by side: ' + cols.map(c => c.label).join(' · ')
+                : 'How does ' + currentCityName() + ' compare with cities like it?';
+            elementById('compare-reset').hidden = !chosen;
+            renderCompareAdd(ids);
+            elementById('compare-table').innerHTML = compareTableHTML(cols, metrics.horizon);
+            elementById('compare-loading').hidden = true;
+            elementById('compare-content').hidden = false;
+            drawCompareCharts(cols, metrics.horizon);
+        }
+
+        // renderCompareAdd fills the list a column is added from: tags with
+        // how many cities each has, then the cities.
+        /** @param {string[]} ids */
+        function renderCompareAdd(ids) {
+            const add = selectById('compare-add');
+            if (!add) return;
+            const full = ids.length >= COMPARE_MAX;
+            /** @param {string} id @param {string} text */
+            const option = (id, text) => (ids.includes(id) ? '' : '<option value="' + esc(id) + '">' + esc(text) + '</option>');
+            add.innerHTML = '<option value="">+ Add a city or tag</option>' + option(COMPARE_ALL, 'All cities') +
+                (TAG_DIMS || []).map(d => '<optgroup label="' + esc(d.label) + '">' + d.values.map(v =>
+                    option(tagID(v.tag), v.label + ' (' + CITIES.filter(c => (c.tags || []).includes(v.tag)).length + ')')).join('') + '</optgroup>').join('') +
+                '<optgroup label="Cities">' + CITIES.slice().sort(PvmtSelectors.byName).map(c => option(c.slug, c.name)).join('') + '</optgroup>';
+            add.value = '';
+            add.disabled = full;
+            elementById('compare-full').textContent = full ? COMPARE_FULL_NOTE : '';
+        }
+
+        // compareTableHTML is the table: a column each, a row for every
+        // figure, in the groups Explore's column sets have.
+        /** @param {CompareColumn[]} cols @param {number} horizon */
+        function compareTableHTML(cols, horizon) {
+            const all = figures(horizon);
+            const head = cols.map(c => '<th scope="col"><div class="compare-head"><span class="cat-dot" style="background:var(' + c.token + ')"></span>' +
+                (c.isCity ? '<button type="button" class="city-link" data-open-city="' + esc(c.id) + '">' + esc(c.label) + '</button>' : '<span>' + esc(c.label) + '</span>') +
+                (cols.length > 1 ? '<button type="button" class="compare-drop" data-unpick="' + esc(c.id) + '" aria-label="Remove ' + esc(c.label) + '">×</button>' : '') + '</div>' +
+                (c.isCity ? '<div class="city-pills">' + cityPills(c.id, DATA_DIMS) + '</div>'
+                    : '<small>typical of ' + fmtNum(c.members.length) + (c.members.length === 1 ? ' city' : ' cities') + '</small>') + '</th>').join('');
+            /** @param {Figure} f @param {CompareColumn} c */
+            const cell = (f, c) => {
+                if (c.isCity) return c.members.map(m => figureHTML(f, m, horizon) + (f.detail && figureOf(f, m) !== null ? '<small>' + f.detail(m, horizon) + '</small>' : '')).join('');
+                const vals = c.members.map(m => figureOf(f, m)).filter(v => v !== null);
+                const mid = median(vals);
+                if (mid === null) return '<span class="no-figure" title="None of these cities has this figure">—</span>';
+                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>median of ' + fmtNum(vals.length) + '</small>' : '');
+            };
+            return '<thead><tr><td></td>' + head + '</tr></thead>' + FIGURE_GROUPS.map(g =>
+                '<tbody><tr class="compare-group"><th scope="rowgroup" colspan="' + (cols.length + 1) + '">' + g.label + '</th></tr>' +
+                all.filter(f => f.group === g.key).map(f => '<tr data-figure="' + f.key + '"><th scope="row"' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + esc(f.label) + '</th>' +
+                    cols.map(c => '<td class="number">' + cell(f, c) + '</td>').join('') + '</tr>').join('') + '</tbody>').join('');
+        }
+
+        // priced is a column's cities whose per-area dollars can be drawn:
+        // with a forecast, an area to divide by, and every layer it prices.
+        /** @param {CompareColumn} c */
+        function priced(c) {
+            return c.members.filter(m => m.unranked.length === 0 && m.baselineYears.length > 0 && m.scopeAreaLarge > 0);
+        }
+
+        // drawCompareCharts draws the columns' charts. The dollars are per
+        // unit of area, so a small and a large city compare fairly; a tag's
+        // are the median over its cities, year by year.
+        /** @param {CompareColumn[]} cols @param {number} horizon */
+        function drawCompareCharts(cols, horizon) {
+            destroyCharts(compareCharts);
+            const per = areaLargeUnitSingular();
+            elementById('compare-cost-title').textContent = horizon + '-Year Deferred Backlog per ' + capitalize(per);
+            elementById('compare-need-title').textContent = 'Year 1 vs Year ' + horizon + ' Need per ' + capitalize(per);
+            const drawn = cols.filter(c => priced(c).length > 0);
+            const left = cols.filter(c => !drawn.includes(c)).map(c => c.label);
+            queryAll('#compare-tab [data-left-out]').forEach((el) => {
+                el.textContent = left.length > 0 ? 'Left out for want of data: ' + left.join('; ') + '.' : '';
+            });
+
+            /** @param {CityMetrics} m @param {number} i */
+            const backlogAt = (m, i) => {
+                const y = m.baselineYears[i];
+                return y ? y.deferred_backlog / (y.area > 0 ? toAreaLarge(y.area) : m.scopeAreaLarge) : null;
+            };
+            const years = Array.from({ length: horizon }, (_, i) => i);
+            compareCharts.push(yearlyLines('compare-cost-chart', years.map(i => 'Year ' + (i + 1)), 'Backlog per ' + per + ' ($)', drawn.map(c => ({
+                label: c.label, token: c.token,
+                data: years.map(i => median(priced(c).map(m => backlogAt(m, i)).filter(v => v !== null))),
+            })), true));
+
+            // Two grays, now and later: the columns' colors and the road
+            // classes' violet mean something else on this tab.
             compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-need-chart').getContext('2d')), {
                 type: 'bar',
                 data: {
-                    labels: solvCities.map((m) => { return m.name; }),
+                    labels: drawn.map(c => c.label),
                     datasets: [
-                        {
-                            label: 'Year 1 Need',
-                            data: solvCities.map((m) => { return m.year1Need; }),
-                            backgroundColor: themed('--series')
-                        },
-                        {
-                            label: 'Year ' + compareHorizon + ' Need',
-                            data: solvCities.map((m) => { return m.horizonNeed; }),
-                            backgroundColor: themed('--ord-2')
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    scales: {
-                        y: { ...moneyAxis('Annual Need ($)'), beginAtZero: true }
-                    },
-                    plugins: {
-                        verticalCrosshair: false,
-                        legend: { position: 'top' },
-                        tooltip: { callbacks: { label: function(ctx) { return ctx.dataset.label + ': ' + fmtMoney(Number(ctx.raw)); } } }
-                    }
-                }
-            }));
-        }
-
-        /** @param {PvmtCityData[]} cityData */
-        function renderCompare(cityData) {
-            const allMetrics = cityData.map(extractMetrics);
-
-            // One horizon for the titles, the leaderboard label and every
-            // city's figure at it (applyRegionHorizon; Aggregate uses the same
-            // call). With no forecast in the set the titles take the default,
-            // as the Financials tab does.
-            const forecastYears = applyRegionHorizon(allMetrics);
-            const compareHorizon = forecastYears || DEFAULT_HORIZON_YEARS;
-            const costTitleEl = document.getElementById('compare-cost-title');
-            // The chart plots each city's deferred backlog: the title says so.
-            if (costTitleEl) costTitleEl.textContent = compareHorizon + '-Year Deferred Backlog Trajectory';
-            const needTitleEl = document.getElementById('compare-need-title');
-            if (needTitleEl) needTitleEl.textContent = 'Year 1 vs Year ' + compareHorizon + ' Maintenance Need';
-
-            const complete = scoreCities(allMetrics);
-
-            // Solvency cards: scored cities ranked (desc coverage, tie-break later/no
-            // insolvency), then budget-less cities appended as muted N/A.
-            const solvScored = assignRanks(allMetrics.filter((m) => { return m.solvScore !== null; })
-                .sort((a, b) => {
-                    if (b.solvCoverage !== a.solvCoverage) return b.solvCoverage - a.solvCoverage;
-                    // Later (or no) insolvency first. Compared, not subtracted:
-                    // two solvent cities are Infinity - Infinity, which is NaN.
-                    const ya = a.tippingPointYear || Infinity, yb = b.tippingPointYear || Infinity;
-                    return ya === yb ? 0 : (yb > ya ? 1 : -1);
-                }));
-            const solvUnscored = allMetrics.filter((m) => { return m.solvScore === null; });
-            const medalists = solvScored.filter(budgetMedalOK);
-            const solvCards = solvScored.map((m) => {
-                return scoreCard(m, { ranked: solvScored.length >= 2, medalMin: SOLVENCY_MEDAL_MIN, medalPlace: medalists.indexOf(m) + 1, atLeast: isLowerBound(m.funding) && Number(m.solvScore) < 100, value: m.solvScore, label: m.funding && m.funding.reported ? 'Solvency Score, on reported spending' : 'Solvency Score', breakdown: solvencyBreakdown(m, compareHorizon) });
-            }).concat(solvUnscored.map((m) => {
-                return scoreCard(m, { ranked: false, muted: true, value: 'N/A', label: 'No cited budget — unranked', breakdown: solvencyBreakdown(m, compareHorizon) });
-            }));
-            compareTiles.solvency = solvCards;
-            const defaultNote = document.getElementById('default-pci-note');
-            if (defaultNote) defaultNote.hidden = !allMetrics.some((m) => { return m.defaultPCI; });
-            const lowerNote = document.getElementById('lower-bound-note');
-            if (lowerNote) lowerNote.hidden = !solvScored.some((m) => { return isLowerBound(m.funding); });
-            const reportedNote = document.getElementById('reported-spending-note');
-            if (reportedNote) reportedNote.hidden = !solvScored.some((m) => { return !!m.funding && !!m.funding.reported; });
-            const widthsNote = document.getElementById('widths-assumed-note');
-            if (widthsNote) widthsNote.hidden = !allMetrics.some((m) => { return m.width && !m.width.measured; });
-
-            // Infrastructure Index cards: every city with every layer places;
-            // one missing a layer is shown unranked.
-            const infraScored = complete.length >= INFRA_MIN_CITIES;
-            const infraRanked = assignRanks(complete.slice().sort((a, b) => { return b.infraScore - a.infraScore; }));
-            compareTiles.infra = infraRanked.map((m) => {
-                return infraScored
-                    ? scoreCard(m, { ranked: infraRanked.length >= 2, value: m.infraScore, label: 'Infrastructure Index', breakdown: infraBreakdown(m) })
-                    : scoreCard(m, { ranked: false, muted: true, value: '—', label: 'Not scored: the index compares ' + INFRA_MIN_CITIES + ' or more cities in view', breakdown: infraBreakdown(m) });
-            }).concat(allMetrics.filter((m) => { return m.unranked.length > 0; }).map((m) => {
-                return scoreCard(m, { ranked: false, muted: true, value: 'N/A', label: unrankedLabel(m) + ' — unranked', breakdown: infraBreakdown(m) });
-            }));
-
-            compareTiles.boards = /** @type {{head: string, ranked: string[], na: string[]}[]} */ (leaderboardCategories(compareHorizon).map(cat => leaderboard(cat, allMetrics)).filter(Boolean));
-            // The charts plot the top N of a ranking each: the infrastructure
-            // charts the Infrastructure Index's, the money charts the
-            // Solvency Score's (cities without a cited budget last), as the
-            // tiles above list them.
-            compareTiles.chartCities = {
-                infra: infraRanked.concat(allMetrics.filter((m) => { return m.unranked.length > 0; })),
-                solvency: solvScored.concat(solvUnscored),
-            };
-            compareTiles.drawCharts = (/** @type {number} */ n) => drawCompareCharts(n, compareTiles.chartCities, allMetrics, compareHorizon, forecastYears);
-            renderCompareTiles();
-
-            elementById('compare-loading').style.display = 'none';
-            elementById('compare-content').style.display = 'block';
-        }
-
-        // drawWidthChart draws the Compare tab's road width chart: every city
-        // in scope that has a width summary, narrowest to widest, each with
-        // the average width its roads are drawn to, the range that width
-        // probably lies in, and the width map tags alone would give. It plots
-        // all of them whatever "Show top" says: a top ten by solvency says
-        // nothing about widths, and a mark per city stays readable at
-        // hundreds. City names sit on the axis up to COMPARE_CHART_MAX
-        // cities; past that the tooltip names the city under the pointer. The
-        // card hides when no city has a summary.
-        /** @param {CityMetrics[]} metrics */
-        function drawWidthChart(metrics) {
-            const card = document.getElementById('compare-width-card');
-            const canvas = document.getElementById('compare-width-chart');
-            if (!card || !(canvas instanceof HTMLCanvasElement)) return;
-            const cities = metrics.filter((m) => { return m.width; }).sort((a, b) => { return a.width.used - b.width.used; });
-            card.hidden = cities.length === 0;
-            if (cities.length === 0) return;
-            const conv = function(/** @type {number} */ v) { return Math.round(toLengthShort(v) * 10) / 10; };
-            const unit = lengthShortUnit();
-            const measured = cities.filter((m) => { return m.width.measured; }).length;
-            const scope = document.getElementById('compare-width-scope');
-            if (scope) {
-                scope.textContent = (cities.length === 1 ? '1 city' : 'All ' + cities.length + ' cities with width data') + ', narrowest to widest. ' +
-                    measured + ' measured' + (cities.length > measured ? ', ' + (cities.length - measured) + ' not yet measured' : '') + '.';
-            }
-            const MEASURED = '--series', ESTIMATED = '--series-muted';
-            // ringed is a mark's border: the city in view is ringed in the
-            // text color, any other takes its fill.
-            const ringed = function(/** @type {string} */ token) {
-                return function(/** @type {any} */ ctx) { return cssVar(cities[ctx.dataIndex].slug === currentCitySlug() ? '--text-strong' : token); };
-            };
-            const chart = new Chart(/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')), {
-                data: {
-                    labels: cities.map((m) => { return m.name; }),
-                    datasets: [
-                        {
-                            type: 'line', label: 'Average road width (measured city)', showLine: false, order: 1,
-                            data: cities.map((m) => { return m.width.measured ? conv(m.width.used) : null; }),
-                            pointStyle: 'circle', pointBackgroundColor: themed(MEASURED), pointBorderColor: ringed(MEASURED), pointHoverRadius: 7,
-                        },
-                        {
-                            type: 'line', label: 'Average road width (not yet measured: an estimate)', showLine: false, order: 1,
-                            data: cities.map((m) => { return m.width.measured ? null : conv(m.width.used); }),
-                            pointStyle: 'rectRot', pointBackgroundColor: themed(ESTIMATED), pointBorderColor: ringed(ESTIMATED), pointHoverRadius: 8,
-                        },
-                        {
-                            type: 'line', label: 'What map tags alone would give', showLine: false, order: 2,
-                            data: cities.map((m) => { return conv(m.width.tags); }),
-                            pointStyle: 'circle', pointBackgroundColor: 'rgba(0,0,0,0)', pointBorderColor: themed(ESTIMATED), pointBorderWidth: 2, pointRadius: 3, pointHoverRadius: 5,
-                        },
-                        {
-                            type: 'bar', label: 'Uncertainty: the range the average probably lies in', order: 3,
-                            data: /** @type {any} */ (cities.map((m) => { return m.width.range ? [conv(m.width.range[0]), conv(m.width.range[1])] : null; })),
-                            backgroundColor: function(/** @type {any} */ ctx) { return cssVar(cities[ctx.dataIndex].width.measured ? MEASURED : ESTIMATED) + '40'; },
-                            borderWidth: 0, borderRadius: 3, borderSkipped: false, maxBarThickness: 14, categoryPercentage: 0.9, barPercentage: 0.9,
-                        },
+                        { label: 'Year 1', data: drawn.map(c => median(priced(c).map(m => m.year1PerAreaUnit))), backgroundColor: themed('--evidence-2') },
+                        { label: 'Year ' + horizon, data: drawn.map(c => median(priced(c).map(m => m.horizonNeed / m.horizonAreaLarge))), backgroundColor: themed('--evidence-5') },
                     ],
                 },
                 options: {
                     responsive: true,
-                    // The plot fills .compare-width-plot, whose height is fixed.
-                    maintainAspectRatio: false,
-                    interaction: { mode: 'index', intersect: false },
-                    scales: {
-                        x: { ticks: { display: cities.length <= COMPARE_CHART_MAX, autoSkip: false, maxRotation: 60 }, grid: { display: false } },
-                        // The marks are positions, not bars from zero: the
-                        // axis fits the widths so cities can be told apart.
-                        y: { beginAtZero: false, title: { display: true, text: 'Average road width (' + unit + ')' } },
-                    },
-                    plugins: {
-                        verticalCrosshair: false,
-                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } },
-                        tooltip: {
-                            filter: function(/** @type {any} */ item) { return item.raw != null; },
-                            callbacks: {
-                                label: function(/** @type {any} */ ctx) {
-                                    const m = cities[ctx.dataIndex];
-                                    if (ctx.dataset.type === 'bar') {
-                                        return 'Probably between ' + ctx.raw[0].toFixed(1) + ' and ' + ctx.raw[1].toFixed(1) + ' ' + unit +
-                                            (m.width.measured ? '' : ' (other cities\' averages tend to run high)');
-                                    }
-                                    if (ctx.datasetIndex === 2) return 'Map tags alone: ' + ctx.raw.toFixed(1) + ' ' + unit;
-                                    return 'Average road width: ' + ctx.raw.toFixed(1) + ' ' + unit + (m.width.measured ? ' (measured)' : ' (not measured: an estimate)');
-                                },
-                            },
-                        },
-                    },
+                    scales: { y: { ...moneyAxis('Need per ' + per + ' ($)'), beginAtZero: true } },
+                    plugins: { verticalCrosshair: false, legend: { position: 'top' }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + fmtMoney(Number(ctx.raw)) } } },
                 },
-            });
-            compareCharts.push(chart);
-            widthChart = { chart: chart, slugs: cities.map((m) => { return m.slug; }) };
-            markWidthChartCity();
+            }));
+
+            // Road classes are a hierarchy, so they stack and shade in its
+            // order, minor to major; a class outside it comes last, muted. A
+            // tag's bar averages its cities' shares, which still sum to 100.
+            const mixed = cols.map(c => ({ label: c.label, shares: c.members.map(roadShares).filter(s => s !== null) })).filter(c => c.shares.length > 0);
+            /** @param {string} cls */
+            const rank = (cls) => { const i = ROAD_CLASS_ORDER.indexOf(cls); return i < 0 ? ROAD_CLASS_ORDER.length : i; };
+            const classes = Array.from(new Set(mixed.flatMap(c => c.shares.flatMap(s => Object.keys(s))))).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+            compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-mix-chart').getContext('2d')), {
+                type: 'bar',
+                data: {
+                    labels: mixed.map(c => c.label),
+                    datasets: classes.map(cls => ({
+                        label: cls,
+                        data: mixed.map(c => c.shares.reduce((sum, s) => sum + (s[cls] || 0), 0) / c.shares.length),
+                        backgroundColor: themed(ROAD_CLASS_ORDER.includes(cls) ? '--ord-' + (rank(cls) + 1) : '--series-muted'),
+                    })),
+                },
+                options: {
+                    responsive: true,
+                    scales: { x: { stacked: true }, y: { stacked: true, max: 100, title: { display: true, text: '% of Road Network' }, ticks: { callback: v => v + '%' } } },
+                    plugins: { verticalCrosshair: false, legend: { position: 'top' }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + Number(ctx.raw).toFixed(1) + '%' } } },
+                },
+            }));
         }
 
-        // widthChart is the road width chart as last drawn and the slugs of
-        // its cities in axis order, so the city in view can be picked out
-        // again when it changes without redrawing the chart.
-        /** @type {{chart: Chart, slugs: string[]} | null} */
-        var widthChart = null;
-
-        // markWidthChartCity rings the city in view on the road width chart
-        // and makes its mark larger.
-        function markWidthChartCity() {
-            if (!widthChart || !compareCharts.includes(widthChart.chart)) return;
-            const slug = currentCitySlug();
-            const slugs = widthChart.slugs;
-            widthChart.chart.data.datasets.slice(0, 2).forEach((/** @type {any} */ ds, /** @type {number} */ i) => {
-                const base = i === 0 ? 4 : 5;
-                ds.pointRadius = slugs.map((s) => { return s === slug ? base + 3 : base; });
-                ds.pointBorderWidth = slugs.map((s) => { return s === slug ? 3 : 1; });
-            });
-            widthChart.chart.update('none');
-            const ringed = document.getElementById('compare-width-ringed');
-            if (ringed) ringed.textContent = slugs.includes(slug) ? ' The ringed mark is ' + currentCityName() + '.' : '';
-        }
-
-        // costChart is the cost trajectory as last drawn and the slugs of its
-        // lines in dataset order.
-        /** @type {{chart: Chart, slugs: string[]} | null} */
-        var costChart = null;
-
-        // markCostChartCity draws the city in view's line over the others
-        // (its color and weight follow the view on their own) and says which
-        // line it is, or that the city is not one of them.
-        function markCostChartCity() {
-            if (!costChart || !compareCharts.includes(costChart.chart)) return;
-            const slug = currentCitySlug();
-            const slugs = costChart.slugs;
-            costChart.chart.data.datasets.forEach((/** @type {any} */ ds, /** @type {number} */ i) => { ds.order = slugs[i] === slug ? 0 : 1; });
-            costChart.chart.update('none');
-            const marked = document.getElementById('compare-cost-marked');
-            if (marked) {
-                marked.textContent = (slugs.includes(slug) ? 'The heavy line is ' + currentCityName() + '.' : currentCityName() + ' is not one of these lines.') +
-                    ' Point at a line for its city.';
-            }
+        // roadShares is a city's road area by class, in percent; null without
+        // roads.
+        /** @param {CityMetrics} m @returns {Record<string, number> | null} */
+        function roadShares(m) {
+            /** @type {[string, number][]} */
+            const areas = Object.entries(m.cohorts);
+            const total = areas.reduce((s, [, v]) => s + v, 0);
+            return total > 0 && !m.unranked.includes('roads') ? Object.fromEntries(areas.map(([k, v]) => [k, v / total * 100])) : null;
         }
 
         // Whole-config region rollup: treat every city as one fiscal entity
@@ -8180,7 +7748,7 @@
             /** @type {PvmtTableColumn<CityMetrics>[]} */
             const columns = [
                 { key: 'name', label: 'City', ascending: true, value: m => m.name,
-                  html: m => esc(m.name) + (m.hasForecasts ? shortSeriesNote(m) : ' <span class="lb-note" title="No forecast data">(no forecast)</span>') },
+                  html: m => esc(m.name) + (m.hasForecasts ? shortSeriesNote(m) : ' <span class="fig-note" title="No forecast data">(no forecast)</span>') },
                 { key: 'area', label: 'Maintained Area', cls: 'number', title: 'Roads + parking + sidewalks in the scope in view, summed as the forecast prices them',
                   value: m => m.totalAreaLarge, html: m => fmtNum(m.totalAreaLarge) + ' ' + unit },
                 forecastCol('need', 'Year-1 Need', m => m.year1Need, fmtMoney),

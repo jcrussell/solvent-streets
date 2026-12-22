@@ -399,20 +399,26 @@ export async function openCity({ units, ...opts } = {}) {
   return h;
 }
 
-// boardWith returns the Compare leaderboard category (.lb-category) that
-// ranks the city `slug` at the value text `value`. A category carries no key
-// in the DOM, so a spec names the one it means by the figure the metric
-// produces for a city (formatted with the page's own helpers) rather than by
-// the category's title. `value` is the whole value text, or a pattern for it.
-// More than one match throws, so a figure two categories share is noticed.
-/** @param {Document} doc @param {string} slug @param {string | RegExp} value */
-export function boardWith(doc, slug, value) {
-  const is = (/** @type {string} */ text) => (typeof value === 'string' ? text === value : value.test(text));
-  const hits = Array.from(doc.querySelectorAll('#leaderboard-list .lb-category')).filter((c) =>
-    Array.from(c.querySelectorAll('.lb-row')).some((r) =>
-      r.getAttribute('data-slug') === slug && is(r.querySelector('.lb-val').textContent)));
-  if (hits.length > 1) throw new Error(`${hits.length} leaderboard categories rank ${slug} at ${value}`);
-  return hits[0] || null;
+// compareCities draws Compare over cities, objects as loadAllCityData gives
+// them, one column each, and returns the horizon they share. The page knows
+// only the fixture's cities, so each stands in for one of those, in order.
+/** @param {any} h load's return @param {any[]} cities */
+export function compareCities(h, cities) {
+  const slugs = ['alpha-ca', 'beta-ca', 'gamma-or'].slice(0, cities.length);
+  if (cities.length > slugs.length) throw new Error('the fixture has only three cities');
+  const list = cities.map((c, i) => h.win.extractMetrics({ ...c, slug: slugs[i] }));
+  const horizon = h.win.applyRegionHorizon(list);
+  h.win.eval('comparePicks = ' + JSON.stringify(slugs));
+  h.win.renderCompare({ list, horizon });
+  return horizon;
+}
+
+// figure is Compare's cell for a figure's key in its i-th column.
+/** @param {any} h @param {string} key @param {number} i @returns {HTMLElement} */
+export function figure(h, key, i) {
+  const row = h.$(`#compare-table tr[data-figure="${key}"]`);
+  if (!row) throw new Error('Compare has no row ' + key);
+  return row.querySelectorAll('td')[i];
 }
 
 // ---- Shared spec helpers ---------------------------------------------------

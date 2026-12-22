@@ -2,7 +2,7 @@
 // extractMetrics -> renderAggregate path over the exporter's fixture files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, boardWith } from './harness.mjs';
+import { load, compareCities, figure } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 /**
@@ -68,7 +68,6 @@ test('Year-1 need per acre divides the city-scope need by the city-maintained ar
   assert.equal(dollars(headline(doc, CARD.perArea)), Math.round(want));
 
   // Compare shows the same city at the same figure.
-  win.renderCompare([mostlyState, city('Beta')]);
   const m = win.extractMetrics(mostlyState);
   assert.equal(Math.round(m.year1PerAreaUnit), Math.round(want));
 });
@@ -117,8 +116,8 @@ test('Area-Weighted PCI weights each city by the area its PCI describes', async 
 
 // The resource colors are the page config's
 // (PVMT_CONFIG.layer_colors, which also colors the map toggles), so the
-// Aggregate mix chart and Compare's stacked area chart cannot drift from them.
-test('the resource charts take their colors from the page config', async () => {
+// Aggregate mix chart cannot drift from them.
+test('the resource chart takes its colors from the page config', async () => {
   const { win, get, chartsOn } = await page([city('Alpha'), city('Beta')]);
   const config = get('PVMT_CONFIG.layer_colors');
   for (const t of ['roads', 'parking', 'sidewalks']) {
@@ -128,37 +127,32 @@ test('the resource charts take their colors from the page config', async () => {
   Object.assign(config, { roads: '#010101', parking: '#020202', sidewalks: '#030303' });
   win.__charts.length = 0;
   win.renderAggregate([city('Alpha'), city('Beta')]);
-  win.renderCompare([city('Alpha'), city('Beta')]);
 
   const mix = chartsOn('#aggregate-mix-chart').at(-1);
   assert.ok(mix, 'the Aggregate mix chart did not render');
   assert.deepEqual(Array.from(mix.data.datasets[0].backgroundColor), ['#010101', '#020202', '#030303']);
-
-  const stacked = chartsOn('#compare-area-chart').at(-1);
-  assert.ok(stacked, 'the Compare area chart did not render');
-  assert.deepEqual(Array.from(stacked.data.datasets, (d) => d.backgroundColor),['#010101', '#020202', '#030303']);
 });
 
 // A per-area figure shows the area it divides by: the Aggregate card names the
-// summed year-1 area and the scope it is read in, and each row of Compare's
-// per-area ranking names that city's own.
-test('the per-area card and ranking show the denominator and scope they divide by', async () => {
+// summed year-1 area and the scope it is read in, and each city on
+// Compare its own.
+test('the per-area card and Compare show the denominator and scope they divide by', async () => {
   for (const query of ['', '?scope=all']) {
     const cities = [city('Alpha'), city('Beta', (c) => { c.seed.city_maintained_area /= 2; c.seed.maintained_area /= 2; })];
-    const { win, doc } = await page(cities, query);
+    const h = await page(cities, query);
+    const { win, doc } = h;
     const ms = cities.map((c) => win.extractMetrics(c));
     const denominator = ms.reduce((sum, m) => sum + m.year1AreaLarge, 0);
     const sub = card(doc, CARD.perArea).querySelector('.sub').textContent;
     assert.ok(sub.includes(win.PvmtCommon.fmtNum(denominator) + ' ' + win.areaLargeUnit()), query + ': ' + sub);
     assert.ok(sub.includes(win.scopeName()), query + ': ' + sub);
 
-    win.renderCompare(cities);
-    const cat = boardWith(doc, 'alpha', win.PvmtCommon.fmtMoney(ms[0].year1PerAreaUnit));
-    assert.ok(cat, query + ': no ranking shows Alpha at its year-1 need per area');
-    for (const m of ms) {
-      const name = cat.querySelector(`.lb-row[data-slug="${m.slug}"] .lb-name`).textContent;
-      assert.ok(name.includes(win.PvmtCommon.fmtNum(m.year1AreaLarge) + ' ' + win.areaLargeUnit()), query + ': ' + name);
-    }
+    compareCities(h, cities);
+    ms.forEach((m, i) => {
+      const text = figure(h, 'need', i).textContent;
+      assert.ok(text.startsWith(win.PvmtCommon.fmtMoney(m.year1PerAreaUnit)), query + ': ' + text);
+      assert.ok(text.includes(win.PvmtCommon.fmtNum(m.year1AreaLarge) + ' ' + win.areaLargeUnit()), query + ': ' + text);
+    });
   }
   // The two scopes are told apart by name.
   const names = [];

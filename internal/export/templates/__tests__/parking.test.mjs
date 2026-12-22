@@ -1,11 +1,9 @@
 // Estimated parking spaces on the dashboard: the
 // stats panel shows the count for the parking card only, Compare's metric
-// extraction reads it (0 when absent, so the leaderboard filter drops the city
-// rather than ranking it at zero), and the spaces category renders without an
-// award of its own.
+// extraction reads it, and a city without the estimate shows a dash, not zero.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, openCity, boardWith } from './harness.mjs';
+import { load, openCity, compareCities, figure } from './harness.mjs';
 import { metaJSON, fullData } from './fixtures.mjs';
 
 const fixtureSpaces = metaJSON.stats.find((s) => s.resource_type === 'parking').parking_spaces;
@@ -39,24 +37,15 @@ test('extractMetrics reads parkingSpaces and defaults to 0 when absent', async (
   const withSpaces = win.extractMetrics({ name: 'A', slug: 'a', meta: { stats: [{ resource_type: 'parking', area: 10, parking_spaces: 321 }] }, scenarios: null, seed: null, forecast: [] });
   assert.equal(withSpaces.parkingSpaces, 321);
   const without = win.extractMetrics({ name: 'B', slug: 'b', meta: { stats: [{ resource_type: 'parking', area: 10 }] }, scenarios: null, seed: null, forecast: [] });
-  assert.equal(without.parkingSpaces, 0, 'a meta without the estimate must read as 0 so the leaderboard filter drops it');
+  assert.equal(without.parkingSpaces, 0, 'a meta without the estimate must read as 0, which shows as no figure');
 });
 
-test('the Compare leaderboard ranks parking spaces without a second parking award', async () => {
-  const { win, doc, flush } = load({ data: fullData });
-  await flush();
-  const city = (slug, name) => ({ slug, name, meta: metaJSON, scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'] });
-  const cities = [city('alpha-ca', 'Alpha, CA'), city('beta-ca', 'Beta, CA')];
-  win.renderCompare(cities);
-  await flush();
-  const m = win.extractMetrics(cities[0]);
-  assert.equal(m.parkingSpaces, fixtureSpaces);
-  // Two parking rankings, found by the figure each shows: the spaces and the
-  // area. The area one gives the parking award; the spaces one adds none.
-  const spaces = boardWith(doc, 'alpha-ca', fixtureSpaces.toLocaleString('en-US'));
-  assert.ok(spaces, 'missing the parking-spaces category');
-  assert.equal(spaces.querySelector('.lb-award'), null, 'the spaces category must not add an award');
-  const area = boardWith(doc, 'alpha-ca', win.PvmtCommon.fmtNum(m.parkingAreaLarge) + ' ' + win.areaLargeUnit());
-  assert.ok(area, 'missing the parking-area category');
-  assert.ok(area.querySelector('.lb-award'), 'the parking-area category gives the parking award');
+test('Compare shows the parking spaces, and a dash without the estimate', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const city = (meta) => ({ name: 'c', meta, scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'] });
+  const noSpaces = (stats) => stats.map((s) => ({ ...s, parking_spaces: undefined }));
+  compareCities(h, [city(metaJSON), city({ ...metaJSON, stats: noSpaces(metaJSON.stats), city_stats: noSpaces(metaJSON.city_stats) })]);
+  assert.equal(figure(h, 'spaces', 0).textContent, fixtureSpaces.toLocaleString('en-US'));
+  assert.ok(figure(h, 'spaces', 1).querySelector('.no-figure'));
 });

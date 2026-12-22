@@ -78,6 +78,16 @@ for (const [name, theme] of Object.entries(THEMES)) {
   test(`${name}: good, fair and poor are told apart`, () => assertApart(pick(theme, STATUS), name));
   test(`${name}: the scenario lines are told apart`, () => assertApart(pick(theme, SCENARIOS), name));
 
+  test(`${name}: Compare's columns are told apart, and none passes for a condition`, () => {
+    const cats = pick(theme, [1, 2, 3, 4, 5, 6].map((n) => '--cat-' + n));
+    assertApart(cats, name);
+    for (const [token, hex] of Object.entries(cats)) {
+      for (const [what, other] of Object.entries(pick(theme, STATUS))) {
+        assert.ok(distance(hex, other, 'normal') >= 15, `${name}: ${token} ${hex} passes for ${what} ${other}`);
+      }
+    }
+  });
+
   // Good to bad is read the same everywhere, so no other chart color may
   // pass for one of its three. The series colors also share tabs with the
   // resource colors (Data, Compare, Aggregate); the scenario lines do not.

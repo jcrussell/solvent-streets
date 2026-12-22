@@ -7,7 +7,8 @@ condition and repair costs, by default over the next 30 years, and Materials
 estimates the asphalt that work takes. Data lays out what the figures are
 built from: the city's pavement, roads and their widths, parking, people and
 services, and the sources behind each. Where several cities are loaded,
-Compare ranks them side by side and Aggregate adds them up as one network.
+Explore lists them in a table to search and sort, Compare sets a few side by
+side, and Aggregate adds them up as one network.
 Config shows the settings its figures are computed under, and Play turns the
 paving budget into a game.
 
@@ -54,7 +55,8 @@ tiles below it where its streets are headed at that rate.
 The **Solvency Score** puts that share on a scale of 0 to 100. A score of
 100 means the city spends enough to hold its streets steady; 50 means it
 would need twice today's budget. A city that cites no budget cannot be
-scored and shows N/A.
+scored and shows a dash, and neither can one whose budget is over three times
+its hold-steady cost, since the two likely cover different streets.
 
 A city that falls far enough behind reaches its **tipping point**: the year
 its postponed repairs add up to a full repair cycle of work, a whole network's
@@ -75,8 +77,8 @@ computed](../../../docs/methodology.md#color-by).
   national averages for how fast pavement wears and typical contractor
   prices, not on a city's own engineering data.
 - **Starting condition is often assumed.** Where a city cites no pavement
-  survey, every street starts at PCI 70 and the city is marked †. Its score
-  rests on that assumption.
+  survey, every street starts at PCI 70 and the city is tagged Assumed PCI.
+  Its score rests on that assumption.
 - **OpenStreetMap coverage varies.** Where volunteers have mapped few
   parking lots or sidewalks, those figures run low. City boundaries are
   OpenStreetMap's too, and can lag recent annexations.

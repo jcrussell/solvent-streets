@@ -172,3 +172,12 @@ test('play: the start screen offers the configured horizon and opens on it', asy
   const { $$ } = await bootBoard(seedJSON);
   assert.deepEqual($$('#horizon-buttons .btn.active').map((b) => b.dataset.horizon), [String(seedJSON.horizon_years)]);
 });
+
+test('the About tab links the full methodology on GitHub, in a new tab', () => {
+  const link = served('index.html').querySelector('#about-tab a[href$="/docs/methodology.md"]');
+  assert.ok(link, 'the About tab has no link to docs/methodology.md');
+  assert.match(link.getAttribute('href'),
+    /^https:\/\/github\.com\/jcrussell\/solvent-streets\/blob\/[^/]+\/docs\/methodology\.md$/);
+  assert.equal(link.getAttribute('target'), '_blank');
+  assert.equal(link.getAttribute('rel'), 'noopener');
+});

@@ -4,7 +4,7 @@
 // legend is drawn from the colors the Play map paints with.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, compareCities } from './harness.mjs';
 import { fullData, scenariosJSON, readFixture } from './fixtures.mjs';
 
 const baseline = scenariosJSON.city.find((s) => s.scenario.name === 'baseline');
@@ -30,11 +30,15 @@ test('Compare reads the baseline even when the set does not list it first', asyn
     meta: readFixture('meta.json'), scenarios: baselineLast(),
     seed: readFixture('forecast_seed.json'), forecast: readFixture('forecast.json'),
   });
-  h.win.renderCompare([city('Alpha'), city('Beta')]);
+  compareCities(h, [city('Alpha'), city('Beta')]);
 
   const chart = h.chartsOn('#compare-cost-chart').at(-1);
   assert.ok(chart, 'the cost-trajectory chart did not render');
-  assert.deepEqual(Array.from(chart.data.datasets[0].data), baseline.years.map((y) => y.deferred_backlog));
+  // Per unit of the area each year's network has.
+  baseline.years.forEach((y, i) => {
+    const want = y.deferred_backlog / h.win.toAreaLarge(y.area);
+    assert.ok(Math.abs(chart.data.datasets[0].data[i] - want) <= 1e-9 * want, `year ${i + 1}`);
+  });
 });
 
 test('Financials reads the same baseline from the same set', async () => {
