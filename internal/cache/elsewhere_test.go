@@ -76,13 +76,13 @@ func TestCachingTransport_WarnsWhenTheMissIsCachedUnderAnotherEndpoint(t *testin
 
 func TestCachingTransport_NoElsewhereWarning(t *testing.T) {
 	cases := map[string]struct {
-		ctx  context.Context
-		body string
+		bypass bool
+		body   string
 	}{
 		// The request is cached under no endpoint: a plain miss.
-		"nothing cached for this body": {context.Background(), "data=uncached"},
+		"nothing cached for this body": {false, "data=uncached"},
 		// --force asked for a live fetch, so there is nothing to point out.
-		"bypass": {WithBypass(context.Background()), "data=a"},
+		"bypass": {true, "data=a"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -94,7 +94,11 @@ func TestCachingTransport_NoElsewhereWarning(t *testing.T) {
 			var warnings strings.Builder
 			ct := NewTransport(http.DefaultTransport, dir, time.Hour)
 			ct.Warn = &warnings
-			post(t, tc.ctx, ct, live.URL+"/api/interpreter", tc.body)
+			ctx := t.Context()
+			if tc.bypass {
+				ctx = WithBypass(ctx)
+			}
+			post(t, ctx, ct, live.URL+"/api/interpreter", tc.body)
 			if warnings.Len() != 0 {
 				t.Errorf("unexpected warning: %s", warnings.String())
 			}

@@ -152,7 +152,7 @@ func (e *cacheEntry) complete() bool { return (e.hasBody && e.hasMeta) || e.hasM
 // the scan never stat-ed have no known size, so there BytesRemaining is a
 // lower bound.
 func Prune(ctx context.Context, dir string, opts PruneOptions) (*PruneReport, error) {
-	p := &pruneRun{ctx: ctx, opts: opts, report: &PruneReport{}, now: time.Now()}
+	p := &pruneRun{opts: opts, report: &PruneReport{}, now: time.Now()}
 	entries, temps, err := scanCacheDir(ctx, dir, p.report)
 	if err != nil {
 		// A canceled scan hands back what it grouped so far. Nothing was
@@ -168,22 +168,22 @@ func Prune(ctx context.Context, dir string, opts PruneOptions) (*PruneReport, er
 		return p.report, err
 	}
 
-	live := p.sweepIncomplete(entries, temps)
+	live := p.sweepIncomplete(ctx, entries, temps)
 
 	// Oldest first: the age pass reads as a prefix of this order and the
 	// size pass evicts from the same end (LRU by mtime).
 	slices.SortFunc(live, func(a, b *cacheEntry) int { return a.mtime.Compare(b.mtime) })
 
-	kept := p.sweepByAge(live)
-	p.sweepBySize(kept)
+	kept := p.sweepByAge(ctx, live)
+	p.sweepBySize(ctx, kept)
 
 	return p.report, errors.Join(p.errs...)
 }
 
 // pruneRun carries the mutable state of one sweep so the passes don't
-// thread four parameters each.
+// thread four parameters each. The run's ctx is passed to each pass, not
+// kept here.
 type pruneRun struct {
-	ctx    context.Context
 	opts   PruneOptions
 	report *PruneReport
 	now    time.Time
@@ -193,8 +193,8 @@ type pruneRun struct {
 // canceled reports whether the run should stop, recording the cancellation
 // once so errors.Join surfaces it exactly once no matter how many sweeps
 // observe it.
-func (p *pruneRun) canceled() bool {
-	err := p.ctx.Err()
+func (p *pruneRun) canceled(ctx context.Context) bool {
+	err := ctx.Err()
 	if err == nil {
 		return false
 	}
@@ -223,10 +223,10 @@ func (p *pruneRun) evict(e *cacheEntry) bool {
 
 // sweepIncomplete removes what can never be served — half-written pairs
 // and leftover temp files — and returns the complete entries.
-func (p *pruneRun) sweepIncomplete(entries map[string]*cacheEntry, temps []*cacheEntry) []*cacheEntry {
+func (p *pruneRun) sweepIncomplete(ctx context.Context, entries map[string]*cacheEntry, temps []*cacheEntry) []*cacheEntry {
 	live := make([]*cacheEntry, 0, len(entries))
 	for _, e := range entries {
-		if p.canceled() {
+		if p.canceled(ctx) {
 			// Stop removing, but keep the accounting honest: an entry we
 			// never examined survived the sweep, which is exactly what
 			// `live` means to the passes downstream.
@@ -250,7 +250,7 @@ func (p *pruneRun) sweepIncomplete(entries map[string]*cacheEntry, temps []*cach
 		p.sweepResidue(e)
 	}
 	for i, tmp := range temps {
-		if p.canceled() {
+		if p.canceled(ctx) {
 			// Credit what we never reached, the same way the entry loop
 			// above hands its unexamined entries to `live`. Breaking without
 			// this made an interrupted sweep under-report BytesRemaining by
@@ -298,13 +298,13 @@ func (p *pruneRun) sweepResidue(e *cacheEntry) {
 
 // sweepByAge removes entries whose most recent write is past MaxAge and
 // returns the survivors, still oldest-first.
-func (p *pruneRun) sweepByAge(live []*cacheEntry) []*cacheEntry {
+func (p *pruneRun) sweepByAge(ctx context.Context, live []*cacheEntry) []*cacheEntry {
 	if p.opts.MaxAge <= 0 {
 		return live
 	}
 	kept := live[:0:0]
 	for i, e := range live {
-		if p.canceled() {
+		if p.canceled(ctx) {
 			// Everything not yet examined survives, so hand it on: the size
 			// pass credits its bytes to BytesRemaining.
 			kept = append(kept, live[i:]...)
@@ -324,7 +324,7 @@ func (p *pruneRun) sweepByAge(live []*cacheEntry) []*cacheEntry {
 
 // sweepBySize evicts oldest-first until the surviving entries fit under
 // MaxSize.
-func (p *pruneRun) sweepBySize(kept []*cacheEntry) {
+func (p *pruneRun) sweepBySize(ctx context.Context, kept []*cacheEntry) {
 	var remaining int64
 	for _, e := range kept {
 		remaining += e.size
@@ -335,7 +335,7 @@ func (p *pruneRun) sweepBySize(kept []*cacheEntry) {
 		}
 		// Breaking here leaves every unprocessed entry's size in `remaining`,
 		// which is credited to BytesRemaining below — no accounting fixup needed.
-		if p.canceled() {
+		if p.canceled(ctx) {
 			break
 		}
 		// Decrement unconditionally: the entry has been processed either

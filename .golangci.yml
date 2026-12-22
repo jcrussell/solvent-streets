@@ -19,6 +19,7 @@ linters:
     - asciicheck
     - bidichk
     - bodyclose
+    - containedctx
     - copyloopvar
     - depguard
     - dupl
@@ -142,6 +143,10 @@ linters:
         - name: error-naming
         - name: error-return
         - name: increment-decrement
+        # A test helper takes t first, then ctx.
+        - name: context-as-argument
+          arguments:
+            - allowTypesBefore: "*testing.T,testing.TB"
   exclusions:
     presets: []
     # node_modules is npm's tree for the eslint/tsc gate on the template JS.

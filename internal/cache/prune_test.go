@@ -164,9 +164,9 @@ func TestPrune_CanceledSweepStopsAndReportsIt(t *testing.T) {
 // without racing it. Mirrors the helper of the same name in
 // pkg/cmd/checksite.
 type cancelAfterNProbes struct {
-	context.Context
-	n     int
-	after int
+	context.Context //nolint:containedctx // a context wrapper holds its parent
+	n               int
+	after           int
 }
 
 func (c *cancelAfterNProbes) Err() error {

@@ -791,9 +791,9 @@ func addMultiCityExample(t *testing.T, dir, exSlug, citySlug string, totalPaved,
 // the real path, since Main installs signal.NotifyContext and the first Ctrl-C
 // cancels the context rather than killing the process.
 type cancelAfterNProbes struct {
-	context.Context
-	n     int
-	after int
+	context.Context //nolint:containedctx // a context wrapper holds its parent
+	n               int
+	after           int
 }
 
 func (c *cancelAfterNProbes) Err() error {
