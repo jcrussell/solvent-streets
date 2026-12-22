@@ -453,6 +453,9 @@
         .solvency-headline .lead .num, .page-lead .lead .num { color: var(--accent); }
         .solvency-headline .detail, .page-lead .detail { font-size: 14px; color: var(--text-muted); margin-top: 8px; }
         .solvency-headline a { color: var(--link); }
+        .headline-sources summary { cursor: pointer; }
+        .headline-sources ul { margin: 6px 0 0; padding-left: 20px; }
+        .headline-sources li { margin-top: 4px; overflow-wrap: anywhere; }
         .default-pci { color: var(--text-muted); cursor: help; }
         /* The default-PCI flag on a Compare score card (defaultPCIBadge):
            a quiet pill in the corner, clear of the centered medal. */
@@ -1396,6 +1399,7 @@
                 <div class="score-sub">Can each city afford to hold its street network steady? Higher is more solvent. Cities without a cited current budget are unranked.</div>
                 <div class="score-cards" id="solvency-cards"></div>
                 <div class="score-sub" id="default-pci-note" hidden>† Condition assumed: the city cites no pavement survey, so its forecast starts at the default PCI and its score is less certain.</div>
+                <div class="score-sub" id="lower-bound-note" hidden>&ge; Lower bound: the cited budget is one project or one part of the city's pavement program, so the city may spend more. It is ranked at the least it can score, without a medal.</div>
                 <h3 class="score-section-title">Infrastructure Index <span class="lb-note" title="A descriptive composite of asset scale, ownership share, walkability, cost and decay — scored 0–100 relative to the cities in view, so a city's score changes with the filter. It is NOT a solvency judgment; use the Solvency Score above for fiscal health.">ⓘ</span></h3>
                 <div class="score-sub">Asset scale, ownership, walkability &amp; condition — a descriptive index, not a solvency judgment. Scored relative to the cities in view, so it changes with the filter.</div>
                 <div class="score-cards" id="infra-cards"></div>

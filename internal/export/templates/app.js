@@ -5155,14 +5155,15 @@
             if (hasBudget) {
                 const budget = roads.current_budget;
                 const funded = budget >= breakEven;
+                const atLeast = isLowerBound(fe && fe.funding) ? 'at least ' : '';
                 lead = funded
                     ? name + ' fully funds its streets’ upkeep.'
-                    : name + ' funds <span class="num">' + fundedShareText(budget, breakEven) + '</span> of its streets’ upkeep.';
-                detail = 'It spends ' + fmtMoney(budget) + (funded ? ' a year, at least the ' : ' of the ')
+                    : name + ' funds ' + atLeast + '<span class="num">' + fundedShareText(budget, breakEven) + '</span> of its streets’ upkeep.';
+                detail = 'It spends ' + atLeast + fmtMoney(budget) + (funded ? ' a year, at least the ' : ' of the ')
                     + fmtMoney(breakEven) + ' a year it takes to hold its streets steady.';
                 if (roads.tipping_point_year) {
                     const cycle = Math.round((FORECAST_SEED && FORECAST_SEED.treatment_cycle_years) || FORECAST_DEFAULTS.treatment_cycle_years);
-                    detail += ' By <span class="num">' + (forecastYearOne() + roads.tipping_point_year - 1)
+                    detail += (atLeast ? ' If that is all it spends, by' : ' By') + ' <span class="num">' + (forecastYearOne() + roads.tipping_point_year - 1)
                         + '</span> the repairs it has put off add up to ' + cycle + ' years’ worth of upkeep: its '
                         + '<a href="#what-solvent-means-here" data-about-link>tipping point</a>.';
                 }
@@ -5180,10 +5181,68 @@
             const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
             const defaultPCI = !!fe && fe.initial_pci_source === 'default';
             el.innerHTML = '<div class="lead">' + lead + '</div><div class="detail">' + detail
-                + '</div>' + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">† ' + DEFAULT_PCI_NOTE
+                + '</div>' + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">† ' + DEFAULT_PCI_NOTE
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
                 + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
             el.style.display = 'block';
+        }
+
+        // A grade C budget is one project or one line of the pavement program
+        // (config.Funding.Grade), so the city may spend more: what it funds is
+        // a lower bound.
+        /** @param {PvmtFunding | null | undefined} funding */
+        function isLowerBound(funding) { return !!funding && funding.grade === 'C'; }
+
+        // lowerBoundNote flags a leaderboard row whose budget is a lower bound.
+        /** @param {CityMetrics} m */
+        function lowerBoundNote(m) {
+            return isLowerBound(m.funding)
+                ? ' <span class="lb-note" title="The cited budget is ' + budgetCaveat(m.funding) + '">≥ budget</span>'
+                : '';
+        }
+
+        // budgetCaveat says what keeps a budget from being the whole pavement
+        // program: '' when it is that, or when the config does not say.
+        /** @param {PvmtFunding | null | undefined} funding */
+        function budgetCaveat(funding) {
+            if (!funding) return '';
+            if (funding.one_off === undefined && funding.partial === undefined && isLowerBound(funding)) return 'one project or one part of its pavement program, so the city may spend more';
+            if (funding.one_off) return 'one project’s or one year’s estimate, so the city may spend more';
+            if (funding.partial) return 'one part of its pavement program, so the city may spend more';
+            if (funding.scope === 'streets') return 'drawn from a program that also pays for sidewalks and curbs';
+            if (funding.scope === 'highways') return 'all road spending, more than pavement alone';
+            return '';
+        }
+
+        // citationHTML links a cited figure's source. The config refuses a URL
+        // that is not http(s); the check here covers a site exported by hand.
+        /** @param {PvmtCitation} c */
+        function citationHTML(c) {
+            const text = esc(c.source);
+            return /^https?:\/\//.test(c.url)
+                ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener"' + (c.accessed ? ' title="Read ' + esc(c.accessed) + '"' : '') + '>' + text + '</a>'
+                : text;
+        }
+
+        // sourcesHTML is the headline's citations: where the city's budget and
+        // its starting condition come from. '' when neither is cited.
+        /** @param {PvmtForecastEntry | null | undefined} fe */
+        function sourcesHTML(fe) {
+            if (!fe) return '';
+            const items = [];
+            const funding = fe.funding;
+            if (funding && funding.lines && funding.lines.length > 0) {
+                const lines = funding.lines;
+                const caveat = budgetCaveat(funding);
+                const years = (funding.years || []).map(String);
+                items.push('<li>Budget' + (years.length > 0 ? ' (fiscal ' + years.join('–') + ')' : '') + ': '
+                    + lines.map((l) => { return (lines.length > 1 ? fmtMoney(l.amount) + ', ' : '') + citationHTML(l); }).join('; ')
+                    + (caveat ? '. It is ' + caveat + '.' : '') + '</li>');
+            }
+            if (fe.initial_pci_cite) items.push('<li>Condition: ' + citationHTML(fe.initial_pci_cite) + '</li>');
+            return items.length > 0
+                ? '<details class="detail headline-sources" id="headline-sources"><summary>Sources</summary><ul>' + items.join('') + '</ul></details>'
+                : '';
         }
 
         // yourSettingsHTML is the headline's line for controls moved off the
@@ -6911,6 +6970,7 @@
             // these so a missing metric never corrupts a sort/bar.
             m.breakEvenBudget = null; m.tippingPointYear = null; m.fundingGap = null; m.currentBudget = 0;
             m.defaultPCI = false;
+            m.funding = null;
             m.solvencyRoadsAreaLarge = 0; // the city-maintained roads the solvency figures price
             // The file may hold something other than a list.
             if (city.forecast && /** @type {Partial<PvmtForecastEntry[]>} */ (city.forecast).find) {
@@ -6919,6 +6979,7 @@
                     if (roadsFe.break_even_budget > 0) m.breakEvenBudget = roadsFe.break_even_budget;
                     m.currentBudget = roadsFe.current_budget || 0;
                     m.defaultPCI = roadsFe.initial_pci_source === 'default';
+                    m.funding = roadsFe.funding || null;
                     // Today's area of the roads the solvency figures price:
                     // the city's own (meta city_stats) when it has any, as
                     // forecast.json prices them, else every owner's. Not
@@ -6952,9 +7013,17 @@
         // funding gap then stands in (a score of 50 is a gap of +100%).
         /** @param {CityMetrics} m */
         function solvencyMedalOK(m) {
+            if (!budgetMedalOK(m)) return false;
             if (m.solvScore != null) return m.solvScore >= SOLVENCY_MEDAL_MIN;
             return m.fundingGap != null && m.fundingGap <= (100 / SOLVENCY_MEDAL_MIN - 1) * 100;
         }
+
+        // budgetMedalOK: a medal needs a budget known to cover the whole
+        // pavement program. A broader (grade B) or lower-bound (grade C) one
+        // is still ranked. A budget the config does not describe is taken as
+        // stated.
+        /** @param {CityMetrics} m */
+        function budgetMedalOK(m) { return !m.funding || m.funding.grade === 'A'; }
 
         // currentCitySlug is the slug of the city in view.
         function currentCitySlug() {
@@ -7144,21 +7213,23 @@
         // opts.ranked is passed false then and no medal is drawn. A medal
         // also needs a score of at least opts.medalMin, where one is set:
         // a city funded at a few percent of hold steady is not on a podium,
-        // whatever its place. A ranked card
-        // without a medal shows its rank.
+        // whatever its place. opts.medalPlace is the card's place among the
+        // cities that can take a medal, when that is not its rank (0: it
+        // cannot). A ranked card without a medal shows its rank.
         /**
          * @param {CityMetrics} m
-         * @param {{ranked: boolean, value: string | number, label: string, breakdown: string, medalMin?: number | null, muted?: boolean}} opts
+         * @param {{ranked: boolean, value: string | number, label: string, breakdown: string, medalMin?: number | null, medalPlace?: number, atLeast?: boolean, muted?: boolean}} opts
          */
         function scoreCard(m, opts) {
-            const podium = opts.ranked && m.rank <= 3 && (opts.medalMin == null || /** @type {number} */ (opts.value) >= opts.medalMin);
-            const medal = podium ? COMPARE_MEDALS[m.rank - 1] : (opts.ranked ? '#' + m.rank : '');
-            const cls = podium ? (' ' + COMPARE_RANK_CLASSES[m.rank - 1]) : '';
+            const place = opts.medalPlace == null ? m.rank : opts.medalPlace;
+            const podium = opts.ranked && place >= 1 && place <= 3 && (opts.medalMin == null || /** @type {number} */ (opts.value) >= opts.medalMin);
+            const medal = podium ? COMPARE_MEDALS[place - 1] : (opts.ranked ? '#' + m.rank : '');
+            const cls = podium ? (' ' + COMPARE_RANK_CLASSES[place - 1]) : '';
             return '<div class="score-card' + cls + (opts.muted ? ' score-card-muted' : '') + '" data-slug="' + esc(m.slug || '') + '">' +
                 defaultPCIBadge(m) +
                 '<div class="rank-medal' + (podium ? '' : ' rank-num') + '">' + medal + '</div>' +
                 '<div class="city-name">' + esc(m.name) + '</div>' +
-                '<div class="score-value">' + opts.value + '</div>' +
+                '<div class="score-value">' + (opts.atLeast ? '≥' : '') + opts.value + '</div>' +
                 '<div class="score-label">' + opts.label + '</div>' +
                 '<div class="score-breakdown">' + opts.breakdown + '</div>' +
             '</div>';
@@ -7166,11 +7237,12 @@
 
         /** @param {CityMetrics} m @param {number} compareHorizon */
         function solvencyBreakdown(m, compareHorizon) {
-            const gap = m.fundingGap !== null ? ((m.fundingGap >= 0 ? '+' : '') + m.fundingGap.toFixed(0) + '%') : '—';
+            const atMost = isLowerBound(m.funding) ? '≤ ' : '';
+            const gap = m.fundingGap !== null ? (atMost + (m.fundingGap >= 0 ? '+' : '') + m.fundingGap.toFixed(0) + '%') : '—';
             const insolv = m.currentBudget > 0
                 ? (m.tippingPointYear ? inYearsText(m.tippingPointYear) : notWithinHTML(compareHorizon))
                 : '—';
-            return (m.currentBudget > 0 ? '<div class="sb-row"><span>Current Budget</span><span>' + fmtMoney(m.currentBudget) + '/yr</span></div>' : '') +
+            return (m.currentBudget > 0 ? '<div class="sb-row"><span>Current Budget</span><span>' + (atMost ? '≥ ' : '') + fmtMoney(m.currentBudget) + '/yr</span></div>' : '') +
                 (m.breakEvenBudget > 0 ? '<div class="sb-row"><span>Hold-Steady Budget</span><span>' + fmtMoney(m.breakEvenBudget) + '/yr</span></div>' : '') +
                 '<div class="sb-row"><span>Funding Gap</span><span>' + gap + '</span></div>' +
                 // The budgets above price city-maintained roads only, so
@@ -7223,8 +7295,8 @@
                 // Roads-only solvency metrics. filter excludes cities that lack
                 // the metric (no cited budget / no roads) so a null value never
                 // produces a NaN sort key or a corrupt bar width.
-                { key: 'fundingGap', needs: ['roads'],  label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
-                { key: 'tippingPointYear', needs: ['roads'],  label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
+                { key: 'fundingGap', needs: ['roads'],  rowNote: lowerBoundNote, label: 'Street Funding Gap (roads, lower is better)', award: 'Smallest Funding Gap', higher: false, medalIf: solvencyMedalOK, filter: function(m) { return m.fundingGap !== null; }, fmt: function(v) { return (v >= 0 ? '+' : '') + v.toFixed(0) + '%'; }, note: 'Funding gap = (hold-steady budget − current budget) / current budget, computed on roads/streets only. Shown only for cities with a cited current_budget. Negative means the budget already exceeds the hold-steady level.' },
+                { key: 'tippingPointYear', needs: ['roads'],  rowNote: lowerBoundNote, label: 'Tipping Point (roads, later is better)', award: 'Latest Tipping Point', higher: true, medalIf: solvencyMedalOK, filter: function(m) { return m.tippingPointYear !== null; }, fmt: function(v) { return inYearsText(v); }, note: 'The year a city’s streets reach their tipping point at its current budget: the roads repair backlog adds up to a full repair cycle of work, a whole network’s worth of treatment, more than it could catch up on. Shown only for cities with a cited budget that reach it within the forecast; the share of upkeep funded is the main comparison for the rest.' }
             ];
         }
 
@@ -7260,12 +7332,13 @@
             // Medals run down the board and stop at the first city under
             // the floor: a board sorted by something other than the
             // score (insolvency year) must not show a silver without a
-            // gold.
-            let medalRows = sorted.length;
+            // gold. A city whose budget cannot take a medal is passed over.
+            let medalists = sorted;
             if (cat.medalIf) {
                 const medalIf = /** @type {(m: CityMetrics) => boolean} */ (cat.medalIf);
-                const firstFail = sorted.findIndex((m) => { return !medalIf(m); });
-                if (firstFail >= 0) medalRows = firstFail;
+                medalists = sorted.filter(budgetMedalOK);
+                const firstFail = medalists.findIndex((m) => { return !medalIf(m); });
+                if (firstFail >= 0) medalists = medalists.slice(0, firstFail);
             }
             const ranked = sorted.map((m, i) => {
                 // Clamp to [0,100]: the funding-gap metric is signed
@@ -7273,7 +7346,8 @@
                 // an invalid bar width. maxVal is floored at 0 above, so the
                 // over-funded case lands at 0% here rather than overflowing.
                 const pct = Math.max(0, Math.min(100, m[cat.key] / maxVal * 100)).toFixed(1);
-                const medalIcon = (sorted.length >= 2 && i < 3 && i < COMPARE_MEDALS.length && i < medalRows) ? COMPARE_MEDALS[i] : (i + 1) + '.';
+                const place = medalists.indexOf(m);
+                const medalIcon = (sorted.length >= 2 && place >= 0 && place < COMPARE_MEDALS.length) ? COMPARE_MEDALS[place] : (i + 1) + '.';
                 return '<div class="lb-row" data-slug="' + esc(m.slug || '') + '">' +
                     '<span class="lb-medal">' + medalIcon + '</span>' +
                     '<span class="lb-name">' + esc(m.name) + defaultPCIMark(m) + widthsAssumedMark(m) + (cat.rowNote ? cat.rowNote(m) : '') + '</span>' +
@@ -7292,7 +7366,7 @@
 
             const noteIcon = cat.note ? ' <span class="lb-note" title="' + cat.note.replace(/"/g, '&quot;') + '">ⓘ</span>' : '';
             return {
-                head: '<div class="lb-title"><h4>' + cat.label + noteIcon + '</h4>' + (cat.award && sorted.length >= 2 && medalRows > 0 ? '<span class="lb-award">' + COMPARE_MEDALS[0] + ' ' + cat.award + ': ' + esc(sorted[0].name) + '</span>' : '') + '</div>',
+                head: '<div class="lb-title"><h4>' + cat.label + noteIcon + '</h4>' + (cat.award && sorted.length >= 2 && medalists.length > 0 ? '<span class="lb-award">' + COMPARE_MEDALS[0] + ' ' + cat.award + ': ' + esc(medalists[0].name) + '</span>' : '') + '</div>',
                 ranked: ranked, na: na,
             };
         }
@@ -7467,14 +7541,17 @@
                     return ya === yb ? 0 : (yb > ya ? 1 : -1);
                 }));
             const solvUnscored = allMetrics.filter((m) => { return m.solvScore === null; });
+            const medalists = solvScored.filter(budgetMedalOK);
             const solvCards = solvScored.map((m) => {
-                return scoreCard(m, { ranked: solvScored.length >= 2, medalMin: SOLVENCY_MEDAL_MIN, value: m.solvScore, label: 'Solvency Score', breakdown: solvencyBreakdown(m, compareHorizon) });
+                return scoreCard(m, { ranked: solvScored.length >= 2, medalMin: SOLVENCY_MEDAL_MIN, medalPlace: medalists.indexOf(m) + 1, atLeast: isLowerBound(m.funding) && Number(m.solvScore) < 100, value: m.solvScore, label: 'Solvency Score', breakdown: solvencyBreakdown(m, compareHorizon) });
             }).concat(solvUnscored.map((m) => {
                 return scoreCard(m, { ranked: false, muted: true, value: 'N/A', label: 'No cited budget — unranked', breakdown: solvencyBreakdown(m, compareHorizon) });
             }));
             compareTiles.solvency = solvCards;
             const defaultNote = document.getElementById('default-pci-note');
             if (defaultNote) defaultNote.hidden = !allMetrics.some((m) => { return m.defaultPCI; });
+            const lowerNote = document.getElementById('lower-bound-note');
+            if (lowerNote) lowerNote.hidden = !solvScored.some((m) => { return isLowerBound(m.funding); });
             const widthsNote = document.getElementById('widths-assumed-note');
             if (widthsNote) widthsNote.hidden = !allMetrics.some((m) => { return m.width && !m.width.measured; });
 

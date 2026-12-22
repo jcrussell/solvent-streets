@@ -136,6 +136,10 @@ type ForecastExport struct {
 	// a page can flag figures built on the default PCI.
 	// Roads only, like the figures.
 	InitialPCISource config.SourceKind `json:"initial_pci_source,omitempty"`
+	// InitialPCICite and Funding say where the starting condition and
+	// CurrentBudget come from; omitted when the config does not say. Roads only.
+	InitialPCICite *CitationJSON `json:"initial_pci_cite,omitempty"`
+	Funding        *FundingJSON  `json:"funding,omitempty"`
 
 	// totalArea is the resource's stored all-scope total area, and
 	// cityTotalArea its city-scope one (hasCityTotal false when it has none):
@@ -259,6 +263,11 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 		}
 		if fc.CurrentBudget > 0 {
 			fe.CurrentBudget = fc.CurrentBudget
+			fe.Funding = newFundingJSON(fc.Funding)
+		}
+		if fc.InitialPCICite != nil {
+			cite := newCitationJSON(*fc.InitialPCICite)
+			fe.InitialPCICite = &cite
 		}
 		// With no streets to maintain there is no gap or insolvency to state.
 		if fc.CurrentBudget > 0 && len(primaryCohorts) > 0 {

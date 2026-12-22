@@ -314,6 +314,26 @@ interface PvmtForecastEntry {
   funding_gap?: number;
   roads_area?: number;
   initial_pci_source?: string;
+  initial_pci_cite?: PvmtCitation;
+  funding?: PvmtFunding;
+}
+
+// Where a cited figure comes from (export.CitationJSON).
+interface PvmtCitation {
+  source: string;
+  url: string;
+  accessed?: string;
+}
+
+// What current_budget covers and its sources (export.FundingJSON).
+// compare.json carries the grade alone.
+interface PvmtFunding {
+  grade: string;
+  scope?: string;
+  one_off?: boolean;
+  partial?: boolean;
+  years?: number[];
+  lines?: (PvmtCitation & { amount: number })[];
 }
 
 // One road class of a roads stat (export.StatClassJSON).

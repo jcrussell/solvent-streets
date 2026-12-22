@@ -460,9 +460,18 @@ funded to hold the network steady, 50 needs twice today's budget.
 - A city marked **†** cites no pavement survey, so its forecast starts at the
   default PCI and its score rests on that assumption.
 
-A cited budget must be a recurring roads budget. A single-year program, a
-broad capital category, one grant line, or a figure that bundles sidewalks in
-an unknown share is not comparable with a roads-only need. ADA curb ramps
+Each cited budget is graded by what its source covers
+([Sources](configuration.md#forecast)):
+
+| Grade | The cited figure is | Score |
+|---|---|---|
+| A | a recurring budget for the whole pavement program | ranked, can take a medal |
+| B | recurring, but the source also pays for other street work | ranked, no medal |
+| C | one project's or year's estimate, or one line of the program | ranked as a lower bound (≥), no medal |
+
+A broad capital category, one grant line, or a figure that bundles sidewalks
+in an unknown share is not cited at all: it is not comparable with a
+roads-only need, and it bounds nothing. ADA curb ramps
 rebuilt as part of resurfacing are not bundled sidewalk work: federal law
 requires them whenever a street is resurfaced, so a resurfacing budget that
 includes them stays comparable
