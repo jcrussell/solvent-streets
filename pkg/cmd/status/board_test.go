@@ -249,3 +249,22 @@ func TestBoard_CombinedPass(t *testing.T) {
 		t.Error("--incomplete alone lists the combined pass, which has nothing to ingest")
 	}
 }
+
+func TestTruncateCell(t *testing.T) {
+	tests := []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"short", 10, "short"},
+		{"exactly10!", 10, "exactly10!"},
+		{"eleven runes", 10, "eleven ru…"},
+		{"a\n  b\tc", 10, "a b c"},
+		{"ééééééééééé", 5, "éééé…"},
+	}
+	for _, tt := range tests {
+		if got := truncateCell(tt.in, tt.n); got != tt.want {
+			t.Errorf("truncateCell(%q, %d) = %q, want %q", tt.in, tt.n, got, tt.want)
+		}
+	}
+}

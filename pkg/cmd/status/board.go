@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jcrussell/solvent-streets/internal/coherence"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/services"
+	"github.com/jcrussell/solvent-streets/internal/textutil"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
 )
@@ -267,10 +269,10 @@ func printBoard(ios *iostreams.IOStreams, rows []boardRow) error {
 
 func truncateCell(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
-	if len([]rune(s)) <= n {
+	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
-	return string([]rune(s)[:n-1]) + "…"
+	return textutil.TruncateRunes(s, n-1, "…")
 }
 
 // boardHelp is the --all part of `pvmt status --help`.
