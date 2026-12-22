@@ -253,6 +253,12 @@ func (c *Config) BoundarySimplifyM() float64 {
 	return cmp.Or(c.Export.BoundarySimplifyM, DefaultBoundarySimplifyM)
 }
 
+// The URL schemes a config may name.
+const (
+	schemeHTTPS = "https"
+	schemeHTTP  = "http"
+)
+
 type ForecastConfig struct {
 	InitialPCI   float64       `toml:"initial_pci"`            // starting PCI, in (0, 100]; 0 means "use default 85"
 	DecayRate    float64       `toml:"decay_rate"`             // PCI decay k-value, 0 = use class defaults
@@ -274,6 +280,12 @@ type ForecastConfig struct {
 	// the budget-dependent metrics for that city. Must be a cited figure
 	// in shipped examples (the site makes dollar claims about named cities).
 	CurrentBudget float64 `toml:"current_budget,omitempty"`
+
+	// InitialPCICite and Budget say where InitialPCI and CurrentBudget come
+	// from. Each belongs to the figure beside it: a layer that sets the figure
+	// also replaces (or clears) its source.
+	InitialPCICite *Citation `toml:"initial_pci_cite,omitempty"`
+	Funding        *Funding  `toml:"funding,omitempty"`
 
 	// CostMultiplier multiplies the cost tiers to turn BARE construction prices
 	// into the LOADED program cost a municipality actually budgets. Berkeley's
@@ -363,6 +375,19 @@ func (fc *ForecastConfig) Validate() error {
 	}
 	if err := in.Validate(forecastInputNames); err != nil {
 		return fmt.Errorf("forecast.%w", err)
+	}
+	if fc.InitialPCICite != nil {
+		if fc.InitialPCI == 0 {
+			return errors.New("forecast.initial_pci_cite describes initial_pci, which is not set beside it")
+		}
+		if err := fc.InitialPCICite.validate("initial_pci_cite"); err != nil {
+			return fmt.Errorf("forecast.%w", err)
+		}
+	}
+	if fc.Funding != nil {
+		if err := fc.Funding.validate(fc.CurrentBudget); err != nil {
+			return fmt.Errorf("forecast.%w", err)
+		}
 	}
 	return nil
 }
@@ -1071,11 +1096,11 @@ func validateArcGISURL(at string, city CityConfig) error {
 	case err != nil || u.Host == "":
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("%s.arcgis_url %q is not a URL with a host", at, redact.URL(raw)))
-	case u.Scheme == "https":
+	case u.Scheme == schemeHTTPS:
 		return nil
-	case u.Scheme == "http" && city.AllowPrivateArcGIS:
+	case u.Scheme == schemeHTTP && city.AllowPrivateArcGIS:
 		return nil
-	case u.Scheme == "http":
+	case u.Scheme == schemeHTTP:
 		return errors.Join(ErrInvalidConfig, hint.With(
 			fmt.Errorf("%s.arcgis_url %q must be an https:// URL", at, redact.URL(raw)),
 			"use the layer's https:// URL, or set allow_private_arcgis = true for a self-hosted http:// endpoint"))

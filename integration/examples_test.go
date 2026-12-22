@@ -3,6 +3,7 @@ package integration
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -76,8 +77,11 @@ func TestShippedExamplesAgreeOnCitedFigures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// source is what the config says of the figure: an initial_pci_cite or a
+	// funding. nil means the figure is stated without one.
 	type cite struct {
 		value   float64
+		source  any
 		example string
 	}
 	seen := make(map[string]cite)
@@ -95,22 +99,36 @@ func TestShippedExamplesAgreeOnCitedFigures(t *testing.T) {
 			if city.Forecast == nil {
 				continue
 			}
-			for field, value := range map[string]float64{
-				"initial_pci":    city.Forecast.InitialPCI,
-				"current_budget": city.Forecast.CurrentBudget,
-			} {
-				if value == 0 {
+			figures := map[string]cite{
+				"initial_pci":    {value: city.Forecast.InitialPCI},
+				"current_budget": {value: city.Forecast.CurrentBudget},
+			}
+			if c := city.Forecast.InitialPCICite; c != nil {
+				figures["initial_pci"] = cite{value: city.Forecast.InitialPCI, source: c.URL}
+			}
+			if f := city.Forecast.Funding; f != nil {
+				figures["current_budget"] = cite{value: city.Forecast.CurrentBudget, source: *f}
+			}
+			for field, figure := range figures {
+				if figure.value == 0 {
 					continue
 				}
+				figure.example = example
 				key := city.Name + " " + field
+				// The site makes claims about named cities on these figures.
+				if figure.source == nil {
+					t.Errorf("%s: examples/%s does not say where it comes from", key, example)
+				}
 				first, ok := seen[key]
 				if !ok {
-					seen[key] = cite{value, example}
+					seen[key] = figure
 					continue
 				}
 				repeated++
-				if first.value != value {
-					t.Errorf("%s: %v in examples/%s, %v in examples/%s", key, first.value, first.example, value, example)
+				if first.value != figure.value {
+					t.Errorf("%s: %v in examples/%s, %v in examples/%s", key, first.value, first.example, figure.value, example)
+				} else if !reflect.DeepEqual(first.source, figure.source) {
+					t.Errorf("%s: examples/%s and examples/%s source it differently:\n%+v\n%+v", key, first.example, example, first.source, figure.source)
 				}
 			}
 		}

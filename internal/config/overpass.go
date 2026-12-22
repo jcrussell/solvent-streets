@@ -32,7 +32,7 @@ func checkOverpassURL(s string) string {
 	switch {
 	case err != nil:
 		return "is not a valid URL"
-	case u.Scheme != "https":
+	case u.Scheme != schemeHTTPS:
 		return "must be an https:// URL"
 	case u.Opaque != "" || u.Host == "":
 		return "has no host"

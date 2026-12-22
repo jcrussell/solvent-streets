@@ -237,7 +237,7 @@ func applyCityForecastProv(fc *ForecastConfig, p *forecastProvenance, city *City
 	slug := city.Slug()
 	ov := city.Forecast
 	if validInitialPCI(ov.InitialPCI) {
-		fc.InitialPCI = ov.InitialPCI
+		fc.InitialPCI, fc.InitialPCICite = ov.InitialPCI, ov.InitialPCICite
 		p.InitialPCI = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.initial_pci", slug)}
 	}
 	if ov.DecayRate > 0 {
@@ -259,7 +259,7 @@ func applyCityForecastProv(fc *ForecastConfig, p *forecastProvenance, city *City
 		p.CostTiers = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.cost_tiers", slug)}
 	}
 	if ov.CurrentBudget > 0 {
-		fc.CurrentBudget = ov.CurrentBudget
+		fc.CurrentBudget, fc.Funding = ov.CurrentBudget, ov.Funding
 		p.CurrentBudget = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.current_budget", slug)}
 	}
 	// A positive test is the correct presence check here, unlike growth_rate
@@ -281,7 +281,7 @@ func applyEnvForecastProv(fc *ForecastConfig, p *forecastProvenance) {
 		p.HorizonYears = Source{Kind: SourceEnv, Detail: EnvForecastHorizonYears}
 	}
 	if f, ok := envOverride(EnvForecastInitialPCI, parseInitialPCIEnv); ok {
-		fc.InitialPCI = f
+		fc.InitialPCI, fc.InitialPCICite = f, nil
 		p.InitialPCI = Source{Kind: SourceEnv, Detail: EnvForecastInitialPCI}
 	}
 }

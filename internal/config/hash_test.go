@@ -565,6 +565,11 @@ func baseHashConfig() *Config {
 	}
 }
 
+// fundingLine is a mutation that gives the config a budget of the one line l.
+func fundingLine(l FundingLine) func(c *Config) {
+	return func(c *Config) { c.Forecast.Funding = &Funding{Lines: []FundingLine{l}} }
+}
+
 // configFieldRules is the classification CONTRIBUTING.md asks a new config
 // field to be added to. Keys are "Type.Field" for every struct type reachable
 // from Config through nested fields.
@@ -610,8 +615,24 @@ var configFieldRules = map[string]fieldRule{
 	"ForecastConfig.CostTiers":           {class: nested},
 	"ForecastConfig.TreatmentCycleYears": {simulated, func(c *Config) { c.Forecast.TreatmentCycleYears = 8 }},
 	"ForecastConfig.CurrentBudget":       {simulated, func(c *Config) { c.Forecast.CurrentBudget = 1e6 }},
+	"ForecastConfig.InitialPCICite":      {class: nested},
+	"ForecastConfig.Funding":             {class: nested},
 	"ForecastConfig.CostMultiplier":      {simulated, func(c *Config) { c.Forecast.CostMultiplier = 1.5 }},
 	"ForecastConfig.growthRateSet":       {class: plumbing},
+
+	// Where a figure comes from: shown on the site, read by no producer.
+	"Citation.Source":      {presentation, func(c *Config) { c.Forecast.InitialPCICite = &Citation{Source: "s"} }},
+	"Citation.URL":         {presentation, func(c *Config) { c.Forecast.InitialPCICite = &Citation{URL: "https://example.com"} }},
+	"Citation.Accessed":    {presentation, func(c *Config) { c.Forecast.InitialPCICite = &Citation{Accessed: "2026-01-01"} }},
+	"Funding.Scope":        {presentation, func(c *Config) { c.Forecast.Funding = &Funding{Scope: BudgetScopeStreets} }},
+	"Funding.OneOff":       {presentation, func(c *Config) { c.Forecast.Funding = &Funding{OneOff: true} }},
+	"Funding.Partial":      {presentation, func(c *Config) { c.Forecast.Funding = &Funding{Partial: true} }},
+	"Funding.Years":        {presentation, func(c *Config) { c.Forecast.Funding = &Funding{Years: []int{2026}} }},
+	"Funding.Lines":        {class: nested},
+	"FundingLine.Amount":   {presentation, fundingLine(FundingLine{Amount: 1})},
+	"FundingLine.Source":   {presentation, fundingLine(FundingLine{Source: "s"})},
+	"FundingLine.URL":      {presentation, fundingLine(FundingLine{URL: "https://example.com"})},
+	"FundingLine.Accessed": {presentation, fundingLine(FundingLine{Accessed: "2026-01-01"})},
 
 	"CostTierCfg.MinPCI":     {simulated, func(c *Config) { c.Forecast.CostTiers[0].MinPCI = 1 }},
 	"CostTierCfg.MaxPCI":     {simulated, func(c *Config) { c.Forecast.CostTiers[0].MaxPCI = 100 }},

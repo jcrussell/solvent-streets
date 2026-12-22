@@ -512,11 +512,19 @@ func gridConflict(name string, kept, ignored float64) string {
 // from "no growth" and a negative rate is a legitimate shrinking network.
 func unionForecast(dst, src *ForecastConfig) []string {
 	var conflicts []string
+	// A source follows its figure: it is taken with a backfilled figure, or
+	// when both files state the same figure and only the later one cites it.
 	unionFloat(&dst.InitialPCI, src.InitialPCI, "forecast.initial_pci", &conflicts)
+	if dst.InitialPCICite == nil && dst.InitialPCI == src.InitialPCI {
+		dst.InitialPCICite = src.InitialPCICite
+	}
 	unionFloat(&dst.DecayRate, src.DecayRate, "forecast.decay_rate", &conflicts)
 	unionGrowthRate(dst, src, &conflicts)
 	unionFloat(&dst.TreatmentCycleYears, src.TreatmentCycleYears, "forecast.treatment_cycle_years", &conflicts)
 	unionFloat(&dst.CurrentBudget, src.CurrentBudget, "forecast.current_budget", &conflicts)
+	if dst.Funding == nil && dst.CurrentBudget == src.CurrentBudget {
+		dst.Funding = src.Funding
+	}
 	unionFloat(&dst.CostMultiplier, src.CostMultiplier, "forecast.cost_multiplier", &conflicts)
 
 	switch {
