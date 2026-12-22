@@ -352,7 +352,7 @@ means is in the [methodology](methodology.md). Every setting except
 
 | Key | Default | Range | Sets |
 |---|---|---|---|
-| `initial_pci` | 85 | (0, 100] | the network's average starting condition ([Data sources](methodology.md#data-sources)) |
+| `initial_pci` | 70 | (0, 100] | the network's average starting condition ([Data sources](methodology.md#data-sources)) |
 | `decay_rate` | per class | 0–1 | the annual decay constant of a typical road; every road class scales with it ([Decay model](methodology.md#decay-model)) |
 | `growth_rate` | 0 | −0.5–0.5 | linear annual growth of paved area, as a fraction ([Area growth](methodology.md#area-growth)) |
 | `horizon_years` | 30 | 1–200 | the forecast horizon, one per config |

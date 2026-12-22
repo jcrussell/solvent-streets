@@ -451,7 +451,7 @@ tags = ["Top 50"]
 //
 // Before the union, the national list's cited initial_pci and current_budget
 // were dropped for five named cities in examples/all, replacing a cited PCI of
-// 63 with the default 85 and disabling the solvency metrics that gate on
+// 63 with the default 70 and disabling the solvency metrics that gate on
 // CurrentBudget > 0 — publishing a fabricated optimistic 20-year projection
 // for a named city.
 func TestInclude_BackfillsUnsetFieldsSilently(t *testing.T) {

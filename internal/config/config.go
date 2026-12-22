@@ -42,7 +42,7 @@ const (
 	// floor cannot reject a legitimate config, while capping a large city near
 	// ~1.5e6 cells -- slow but survivable.
 	MinHexEdgeM       = 10.0
-	DefaultInitialPCI = 85.0
+	DefaultInitialPCI = 70.0
 	// DefaultHorizonYears is the forecast horizon when forecast.horizon_years is
 	// unset. One config has one horizon: forecast.horizon_years is top-level only, and
 	// [[include]]d files must agree with the file that includes them, so
@@ -260,7 +260,7 @@ const (
 )
 
 type ForecastConfig struct {
-	InitialPCI   float64       `toml:"initial_pci"`            // starting PCI, in (0, 100]; 0 means "use default 85"
+	InitialPCI   float64       `toml:"initial_pci"`            // starting PCI, in (0, 100]; 0 means "use default 70"
 	DecayRate    float64       `toml:"decay_rate"`             // PCI decay k-value, 0 = use class defaults
 	GrowthRate   float64       `toml:"growth_rate"`            // annual pavement growth rate (0.01 = 1%)
 	HorizonYears int           `toml:"horizon_years,omitzero"` // forecast horizon, default 30; top-level only

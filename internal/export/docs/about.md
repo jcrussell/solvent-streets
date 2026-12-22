@@ -75,7 +75,7 @@ computed](../../../docs/methodology.md#color-by).
   national averages for how fast pavement wears and typical contractor
   prices, not on a city's own engineering data.
 - **Starting condition is often assumed.** Where a city cites no pavement
-  survey, every street starts at PCI 85 and the city is marked †. Its score
+  survey, every street starts at PCI 70 and the city is marked †. Its score
   rests on that assumption.
 - **OpenStreetMap coverage varies.** Where volunteers have mapped few
   parking lots or sidewalks, those figures run low. City boundaries are

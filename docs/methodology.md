@@ -28,7 +28,9 @@ city is *solvent* when its budget covers the need.
   water subtracted so that cities with lakes or coastline compare fairly.
 - **Population.** 2020 Census blocks from the Census Bureau's TIGERweb
   ([Population and per-resident figures](#population-and-per-resident-figures)).
-- **Initial PCI.** A stand-in value from config or the interactive slider.
+- **Initial PCI.** A stand-in value from config or the interactive slider: a
+  city's published network average where one is cited, otherwise 70
+  ([where 70 comes from](validation.md#starting-condition)).
   pvmt does not ingest field-measured PCI and makes no claim that the
   starting condition matches reality. Changing this input is the way to
   explore sensitivity to it.

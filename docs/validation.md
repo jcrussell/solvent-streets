@@ -236,6 +236,31 @@ what is left is smaller than the uncertainty in the unit costs (§3). This is
 one city, whose survey areas come from its own section widths rather than
 this project's.
 
+### Starting condition
+
+A city with no cited PCI starts at 70. That is the middle of the 142 example
+cities that cite one (2026-12-22):
+
+| | Cities | Mean | Quartiles | At 85 or above |
+|---|---|---|---|---|
+| all cited | 142 | 67.9 | 61.75 / 69.5 / 75 | 3 |
+| outside California | 27 | 69.6 | median 71 | |
+
+The default was 85 until then, which missed the cited figures by 17.1 points on
+average. 70 misses them by 7.5, so a city marked † can easily be 10 points off
+either way. The cited cities are those that publish a figure, and 115 of them
+are in California, so they are not a random sample.
+
+Most cited figures are averages a city or region published. For 19 cities the
+average is this project's own, taken over the street segments in a public map
+layer from the city or its survey contractor, weighted by area where the layer
+gives widths and by length otherwise. A layer was used only if it covers the
+city's network, says when the condition dates from, and does not fill unrated
+or merely planned streets with a perfect score. Eight of 29 candidates failed.
+On 14 cities that already cited a published figure, the same averaging came
+within about 4 points for ten and 7 to 8 points off for four, some of them from
+surveys in different years.
+
 ## 5. Treatment cycle
 
 Cities treat a slice of their network each year, not the whole of it. The

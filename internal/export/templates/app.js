@@ -5479,7 +5479,7 @@
 
         // The markup carries aria-valuenow alongside the native value, and AT
         // honors the ARIA value over the native one. Nothing kept it in step,
-        // so a screen reader read the shipped default (85 / 1x) for the life of
+        // so a screen reader read the shipped default (70 / 1x) for the life of
         // the page no matter where the slider actually sat. Call this wherever
         // a slider's value changes: at seed time and on every drag.
         /** @param {HTMLInputElement} slider */

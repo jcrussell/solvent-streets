@@ -129,7 +129,7 @@ func TestShow_SourcesEmitsKeyValueSourceLines(t *testing.T) {
 		"display.units = metric (env:PVMT_UNITS)",
 		"grid.hex_edge_m = 100 (file:grid.hex_edge_m)",
 		"forecast.horizon_years = 25 (file:forecast.horizon_years)",
-		"forecast.initial_pci = 85 (default)",
+		"forecast.initial_pci = 70 (default)",
 		"cities[detroit].hex_edge_m = 75 (file:cities[detroit].hex_edge_m)",
 	}
 	for _, w := range wants {
