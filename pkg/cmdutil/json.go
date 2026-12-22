@@ -301,13 +301,19 @@ func buildExporter(jsonFields, jqExpr, tmplStr string, validFields []string, out
 // set. It runs at build time (PreRunE) so a syntax error surfaces as a
 // FlagError (exit 2) before the command body runs, rather than after the
 // full compute inside Write (exit 1).
-func parseFilters(jqExpr, tmplStr string) (*gojq.Query, *template.Template, error) {
+func parseFilters(jqExpr, tmplStr string) (*gojq.Code, *template.Template, error) {
 	if jqExpr != "" {
 		query, err := gojq.Parse(jqExpr)
 		if err != nil {
 			return nil, nil, FlagErrorf("invalid jq expression: %w", err)
 		}
-		return query, nil, nil
+		// Compile, not just Parse: Parse accepts an undefined function or
+		// variable, which would then fail at write time, after the work.
+		code, err := gojq.Compile(query)
+		if err != nil {
+			return nil, nil, FlagErrorf("invalid jq expression: %w", err)
+		}
+		return code, nil, nil
 	}
 	if tmplStr != "" {
 		tmpl, err := template.New("").Parse(tmplStr)
@@ -324,7 +330,7 @@ func parseFilters(jqExpr, tmplStr string) (*gojq.Query, *template.Template, erro
 // document. Commands get one from AddDocumentJSONFlags; it is nil when
 // --json was not given.
 type DocumentExporter struct {
-	query *gojq.Query
+	query *gojq.Code
 	tmpl  *template.Template
 }
 
@@ -425,7 +431,7 @@ func (e *jsonExporter) Write(ios *iostreams.IOStreams, rows []map[string]any) er
 // FlagError rather than after the command body runs.
 type jqFilterExporter struct {
 	baseExporter
-	query *gojq.Query
+	query *gojq.Code
 }
 
 func (e *jqFilterExporter) Write(ios *iostreams.IOStreams, rows []map[string]any) error {
@@ -437,7 +443,7 @@ func (e *jqFilterExporter) Write(ios *iostreams.IOStreams, rows []map[string]any
 }
 
 // writeJQ runs query over input and prints each result as indented JSON.
-func writeJQ(ios *iostreams.IOStreams, query *gojq.Query, input any) error {
+func writeJQ(ios *iostreams.IOStreams, query *gojq.Code, input any) error {
 	iter := query.Run(input)
 	for {
 		v, ok := iter.Next()

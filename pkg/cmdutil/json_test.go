@@ -112,9 +112,13 @@ func TestBuildExporter_TrimsSpacedFields(t *testing.T) {
 func TestJQFilterExporter_Write(t *testing.T) {
 	t.Run("selector over rows", func(t *testing.T) {
 		ios, _, out, _ := iostreams.Test()
-		query, err := gojq.Parse(".[].name")
+		parsed, err := gojq.Parse(".[].name")
 		if err != nil {
 			t.Fatalf("parse: %v", err)
+		}
+		query, err := gojq.Compile(parsed)
+		if err != nil {
+			t.Fatalf("compile: %v", err)
 		}
 		e := &jqFilterExporter{
 			fields: []string{"name", "count"},
@@ -245,6 +249,17 @@ func TestBuildExporter_ParsesExpressionsEarly(t *testing.T) {
 		assertFlagError(t, err)
 		if e != nil {
 			t.Errorf("exporter should not be set on parse failure, got %T", e)
+		}
+	})
+	// gojq.Parse accepts a call to a function that does not exist; only
+	// Compile rejects it. Without the compile step this ran the whole
+	// command and failed at write time, exit 1.
+	t.Run("undefined jq function is a FlagError", func(t *testing.T) {
+		var e Exporter
+		err := buildExporter("name", "nosuchfn", "", validFields, &e)
+		assertFlagError(t, err)
+		if e != nil {
+			t.Errorf("exporter should not be set on compile failure, got %T", e)
 		}
 	})
 	t.Run("bad template is a FlagError", func(t *testing.T) {
