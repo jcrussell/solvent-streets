@@ -27,6 +27,21 @@ updates:
         patterns:
           - "*"
 
+  # Dev tools pinned as go tool lines (golangci-lint, govulncheck, byob). A
+  # byob bump is the cue to run its upgrade: go tool -modfile=tools/go.mod
+  # byob upgrade --dry-run.
+  - package-ecosystem: gomod
+    directory: /tools
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      tools:
+        patterns:
+          - "*"
+
   # npm: "dependencies" are the libraries the exported pages load
   # (maplibre-gl, chart.js; internal/export/libs.go), embedded by `make build`
   # and served from the site, or from their CDN when a binary was built
