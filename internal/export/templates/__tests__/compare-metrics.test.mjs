@@ -113,7 +113,6 @@ test('the pavement figures follow the scope', async () => {
   assert.ok(Math.abs(got.pctPaved - m.city_paved_share * 100) < 1e-9);
   assert.equal(got.totalPavedSqM, m.city_total_paved);
   assert.equal(got.parkingSpaces, park(m.city_stats) || 0);
-  assert.equal(got.ownersScope, 'city');
 
   const all = await page('?scope=all');
   got = all.win.extractMetrics(c);

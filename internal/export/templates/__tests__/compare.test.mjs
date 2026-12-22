@@ -246,3 +246,52 @@ test('the road width shows the range it probably lies in and what map tags give'
   assert.equal(figure(h, 'width', 1).textContent, '9.5 m', 'a width with no error figure has no range');
   assert.ok(figure(h, 'width', 2).querySelector('.no-figure'));
 });
+
+test('the range of a city never measured is centered below the width used', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  h.win.selectUnits('metric');
+  compareCities(h, [{ name: 'c', scenarios: null, seed: null, forecast: [], meta: { ...readFixture('meta.json'), widths: {
+    scope: 'city', measured: false, total: { length_m: 1e5, mean_width_m: 11, mean_tag_width_m: 8 },
+    uncertainty: { basis: 'none', area_error: 0.1, area_bias: 0.1 } } } }]);
+  assert.match(figure(h, 'width', 0).textContent, /^11\.0 m.*9\.0–11\.0/);
+});
+
+test('a tag column says how many of its cities have an assumed PCI', async () => {
+  const h = await page('&vs=alpha-ca&vs=group:Metro', {
+    config: (cfg) => cfg.cities.forEach((c) => { c.tags = c.tags.filter((t) => !t.startsWith('condition:')).concat('condition:' + (c.slug === 'alpha-ca' ? 'Cited' : 'Assumed') + ' PCI'); }),
+  });
+  assert.match(figure(h, 'pci', 1).textContent, /1 of 2 assumed$/);
+  assert.equal(figure(h, 'pci', 0).querySelector('small'), null);
+});
+
+test('the focus moves to the next column when one is dropped', async () => {
+  const h = await page('&vs=alpha-ca&vs=beta-ca&vs=gamma-or');
+  const drop = async (id) => { h.$(`#compare-table [data-unpick="${id}"]`).focus(); await click(h, `#compare-table [data-unpick="${id}"]`); };
+  await drop('beta-ca');
+  assert.equal(h.doc.activeElement.dataset.unpick, 'gamma-or');
+  await drop('gamma-or');
+  assert.equal(h.doc.activeElement.id, 'compare-add', 'one column has nothing to drop');
+});
+
+test('the focus stays on the page when the sixth column closes the list', async () => {
+  const h = await page('&vs=alpha-ca&vs=beta-ca&vs=gamma-or&vs=all&vs=group:Metro');
+  h.$('#compare-add').focus();
+  await add(h, 'state:CA');
+  assert.equal(h.$('#compare-add').disabled, true);
+  assert.equal(h.doc.activeElement.dataset.unpick, 'state:CA');
+});
+
+test('"Compare these tags" keeps the cities picked and says when they do not all fit', async () => {
+  const tags = ['group:Metro', 'state:CA', 'state:OR'];
+  const h = load({ data, url: 'https://example.test/index.html?tab=explore&' + tags.map((t) => 'tag=' + t).join('&') });
+  await h.flush(20);
+  assert.equal(h.$('#compare-tags').textContent, 'Compare these tags');
+  h.win.eval("comparePicks = ['alpha-ca', 'beta-ca', 'gamma-or', 'all']; syncPicks()");
+  assert.doesNotMatch(h.$('#compare-tags').textContent, /first/, 'three cities and three tags fit');
+  await click(h, '#compare-tags');
+  assert.deepEqual(columns(h), ['alpha-ca', 'beta-ca', 'gamma-or', ...tags]);
+  // The fixture has no fourth tag to filter by, so repeat one.
+  h.win.eval("selectedTags = { ...selectedTags, group: ['Metro', 'Metro'] }; syncPicks()");
+  assert.match(h.$('#compare-tags').textContent, /first 6/);
+});

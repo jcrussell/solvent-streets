@@ -352,7 +352,7 @@ own. The resource colors are the exception for now: they come from Go
 | Good to bad: condition, cost tier, target met | green, amber, red |
 | Which scenario | neutral for the do-nothing baseline, two blues, a purple for the dashed what-if |
 | One series, or the one picked out among many | violet against a muted gray |
-| Which column on Compare | six hues, none green, amber or red |
+| Which column on Compare | six hues, none close to a good-to-bad color |
 | Ordered classes | one violet, light to dark |
 | How much (the map), and condition on the Play board | yellow to brown |
 | Strength of evidence, and now against later on Compare | one gray, light to dark |

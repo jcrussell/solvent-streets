@@ -121,6 +121,24 @@ window.PvmtTable = (function () {
                     : c.label) + '</th>';
         }
 
+        const CONTROLS = 'button, input, a[href]';
+        // keepFocus notes which control in the rows has the focus, for a
+        // redraw that removes it, and returns what gives it back: the same
+        // control in the same row or, once that row is gone, in the first.
+        function keepFocus() {
+            const at = doc.activeElement;
+            const tr = at && tbody.contains(at) ? /** @type {HTMLElement | null} */ (at.closest('tr[data-key]')) : null;
+            if (!at || !tr) return () => {};
+            const i = Array.from(tr.querySelectorAll(CONTROLS)).indexOf(at);
+            const key = tr.dataset.key;
+            return () => {
+                const same = Array.from(tbody.rows).find((r) => { return r.dataset.key === key; }) || tbody.rows[0];
+                const controls = /** @type {NodeListOf<HTMLElement>} */ (same.querySelectorAll(CONTROLS));
+                const next = controls[Math.min(i, controls.length - 1)];
+                if (next) next.focus({ preventScroll: same.dataset.key === key });
+            };
+        }
+
         function draw() {
             const col = columns.find((c) => { return c.key === sort.key; });
             const value = col && col.value;
@@ -130,6 +148,7 @@ window.PvmtTable = (function () {
             const from = page * PAGE_SIZE;
             const shown = sorted.slice(from, from + PAGE_SIZE);
 
+            const refocus = keepFocus();
             thead.innerHTML = '<tr>' + columns.map(headerHTML).join('') + '</tr>';
             tbody.textContent = '';
             for (const row of shown) {
@@ -146,6 +165,8 @@ window.PvmtTable = (function () {
             if (shown.length === 0) {
                 tbody.innerHTML = '<tr><td class="table-empty" colspan="' + columns.length + '">' + (opts.empty || 'Nothing matches.') + '</td></tr>';
             }
+
+            refocus();
 
             const [one, many] = opts.noun;
             part('.table-count').textContent = sorted.length > PAGE_SIZE

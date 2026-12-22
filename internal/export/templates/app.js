@@ -44,9 +44,9 @@
         // the one way the site says so.
         /** @type {Record<string, {weak: boolean, note: string}>} */
         const PILL_NOTES = {
-            'condition:Cited PCI': { weak: false, note: 'The starting condition comes from a cited pavement survey' },
+            'condition:Cited PCI': { weak: false, note: 'The starting condition is a figure given for this city, usually from its published pavement survey' },
             'condition:Assumed PCI': { weak: true, note: 'No pavement survey is cited, so the forecast starts at the default PCI' },
-            'budget:City budget': { weak: false, note: 'The budget is a cited yearly figure from the city' },
+            'budget:City budget': { weak: false, note: 'The budget is a yearly figure given for this city, usually from its own published budget' },
             'budget:Partial budget': { weak: true, note: 'The cited budget is one project or one part of the pavement program, so the city may spend more' },
             'budget:Reported spending': { weak: true, note: 'No budget was found, so this is the average the city reported spending on its streets, and it can be well off' },
             'budget:No budget': { weak: true, note: 'No street budget is on file, so the city has no score' },
@@ -130,7 +130,7 @@
                 // The Financials budget, likewise, only once the reader has
                 // set one: the default (today's budget) needs no URL.
                 const onFinancials = tab === 'financials-tab';
-                // Compare's tile count, likewise, once it is not the default.
+                // Compare's columns, likewise, once the reader has picked some.
                 const onCompare = tab === 'compare-tab';
                 // The Data tab's sub-tab, likewise: Pavement is the default.
                 const onData = tab === 'data-tab';
@@ -395,6 +395,9 @@
         // which the URL carries on that tab.
         /** @type {{q: string, cols: string, sort: PvmtTableSort | null}} */
         var explore = { q: '', cols: 'money', sort: null };
+        // exploreShown is the search, columns and filters last drawn: while
+        // they stand, a redraw keeps the page of rows in view.
+        var exploreShown = '';
         /** @type {PvmtTableHandle<Record<string, any>> | null} */
         var exploreTable = null;
         // cityMetricsCache is every city's figures as last worked out, for
@@ -468,6 +471,8 @@
             // Only a tab counts: a ?tab= naming any other element is ignored.
             setExploreState(init);
             comparePicks = parsePicks(init.vs);
+            const unknown = (init.vs || []).filter((/** @type {string} */ id) => parsePicks([id]).length === 0);
+            if (unknown.length > 0) console.warn('Ignoring ?vs=' + unknown.join(', ') + ': no such city or tag');
             const initTabBtn = tabButton(init.tab);
             const initTab = document.getElementById(/** @type {string} */ (init.tab));
             if (init.tab && !(initTabBtn && initTab && initTab.classList.contains('tab-content'))) {
@@ -694,6 +699,10 @@
         /** @param {HTMLElement} btn @param {Element} content */
         function showTab(btn, content) {
             queryAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+            // Focus in the tab being left would be lost with it.
+            const focused = document.activeElement;
+            const from = focused && focused.closest('.tab-content');
+            if (from && from !== content) btn.focus({ preventScroll: true });
             queryAll('.tab-content').forEach(c => c.classList.toggle('active', c === content));
             syncTabAria();
             revealTabButton(btn);
@@ -1026,7 +1035,7 @@
         // missingLayers is meta.json's missing_resources: the resources the
         // city's compute had no features for (an ingest that failed or never
         // ran). They are not zeros, so the page says the data is unavailable
-        // and leaves the city out of rankings that need them.
+        // and gives the city no figure that needs them.
         /** @param {PvmtMeta | null} meta @returns {string[]} */
         function missingLayers(meta) {
             return (meta && Array.isArray(meta.missing_resources)) ? meta.missing_resources : [];
@@ -1071,7 +1080,7 @@
             return s.charAt(0).toUpperCase() + s.slice(1);
         }
 
-        // unrankedLabel describes the layers that keep m out of a ranking.
+        // unrankedLabel describes the layers that keep m from having a figure.
         /** @param {any} m @returns {string} */
         function unrankedLabel(m) {
             const parts = [];
@@ -6629,14 +6638,19 @@
             const pill = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('button.pill[data-tag]') : null);
             if (!pill) return;
             const tag = pill.dataset.tag || '';
-            const change = PvmtSelectors.hasTag(selectedTags, tag) ? PvmtSelectors.withoutTag : PvmtSelectors.withTag;
+            const drop = PvmtSelectors.hasTag(selectedTags, tag);
             // The pill is redrawn, so focus moves to the control it was in.
             const control = /** @type {HTMLElement | null} */ (pill.closest('.filter-control'));
-            applyFilters(change(selectedTags, tag));
-            if (control) queryEl('.filter-add', control).focus();
+            const holder = pill.closest('[id]');
             // The Map and Financials show one city; the ones it shares the
-            // tag with are on Explore.
-            else if (!pill.closest('#explore-tab')) selectTab('explore-tab');
+            // tag with are on Explore. applyFilters records both changes.
+            if (!drop && !control && !pill.closest('#explore-tab')) selectTab('explore-tab', { push: false });
+            applyFilters((drop ? PvmtSelectors.withoutTag : PvmtSelectors.withTag)(selectedTags, tag));
+            if (control) queryEl('.filter-add', control).focus();
+            else if (drop && holder && !pill.isConnected) {
+                const again = Array.from(holder.querySelectorAll('button.pill')).find(b => b instanceof HTMLElement && b.dataset.tag === tag);
+                if (again instanceof HTMLElement) again.focus();
+            }
         });
 
         // cityPills is a city's tags as pills, in dimension order; dims
@@ -6694,6 +6708,31 @@
                 ' as one fiscal entity: what does it cost to keep ' + (one ? 'it' : 'them') + ' solvent?';
         }
 
+        // onChoose runs fn with the value the reader chooses from an "Add"
+        // list. In a closed list some browsers change the value on every arrow
+        // key or letter, so a change made that way waits for Enter, and is
+        // dropped when the focus leaves without it.
+        /** @param {HTMLSelectElement} select @param {(value: string) => void} fn */
+        function onChoose(select, fn) {
+            let browsing = false;
+            select.addEventListener('pointerdown', () => { browsing = false; });
+            select.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && browsing && select.value) {
+                    // Or the key press would land on what fn focuses.
+                    e.preventDefault();
+                    browsing = false;
+                    fn(select.value);
+                    return;
+                }
+                // Alt+arrow, F4 and Space open the list; a space can also be
+                // part of a name being typed.
+                const opens = e.altKey || e.key === 'F4' || (e.key === ' ' && !select.value);
+                browsing = !opens && e.key !== 'Enter';
+            });
+            select.addEventListener('change', () => { if (!browsing && select.value) fn(select.value); });
+            select.addEventListener('blur', () => { browsing = false; select.value = ''; });
+        }
+
         // renderFilterControl fills one filter control (the filter_control
         // partial): the filters in force as pills with a way to clear them,
         // and a list to add one from, each with the cities it would show. A
@@ -6714,7 +6753,7 @@
         }
         queryAll('.filter-control').forEach((control) => {
             const add = /** @type {HTMLSelectElement} */ (queryEl('.filter-add', control));
-            add.addEventListener('change', () => { if (add.value) applyFilters(PvmtSelectors.withTag(selectedTags, add.value)); });
+            onChoose(add, tag => applyFilters(PvmtSelectors.withTag(selectedTags, tag)));
             queryEl('.filter-pills', control).addEventListener('click', (e) => {
                 if (!(e.target instanceof Element) || !e.target.closest('.filter-clear')) return;
                 applyFilters({});
@@ -6821,12 +6860,11 @@
         // the default PCI because its config cites no survey (forecast.json's
         // initial_pci_source "default").
         const DEFAULT_PCI_NOTE = 'Condition assumed: no cited pavement survey, so the forecast starts at the default PCI';
-        // cityWidth is what the Compare tab reads of a city's road widths
+        // cityWidth is what Explore and Compare read of a city's road widths
         // (meta.json widths, the same object in compare.json): the average
         // width its roads are drawn to, the width map tags alone would give,
-        // both in meters, whether any street was measured, and how far the
-        // road area may be off as a fraction. null for a city with no stored
-        // summary.
+        // and the range the true average probably lies in, all in meters. null
+        // for a city with no stored summary.
         /** @param {PvmtMeta | null} meta */
         function cityWidth(meta) {
             const w = meta && meta.widths;
@@ -6843,9 +6881,6 @@
             return {
                 used: used,
                 tags: w.total.mean_tag_width_m,
-                measured: !!w.measured,
-                basis: u ? u.basis : '',
-                error: error,
                 range: error > 0 ? [center * (1 - error), center * (1 + error)] : null,
             };
         }
@@ -6853,7 +6888,7 @@
         /**
          * One city's Compare/Aggregate figures (extractMetrics): a bag
          * filled in field by field, some keyed by resource type
-         * (roadsAreaLarge, parkingSqM, ...), and read by the rankings and
+         * (roadsAreaLarge, parkingSqM, ...), and read by the figures and
          * charts by name.
          * @typedef {Record<string, any>} CityMetrics
          */
@@ -6867,14 +6902,13 @@
             m.width = cityWidth(city.meta);
             m.missing = missingLayers(city.meta);
             m.partial = partialLayers(city.meta);
-            // unranked: the layers a ranking that reads them cannot trust.
+            // unranked: the layers a figure that reads them cannot trust.
             m.unranked = m.missing.concat(m.partial);
 
             // Per-type area from meta, in the scope in view: the city's own
             // (city_stats) under the city scope when it has any, else every
             // owner's (dataScope, the Map panel's and Data tab's rule).
             const sc = city.meta ? dataScope(city.meta) : null;
-            m.ownersScope = sc && sc.city ? 'city' : 'all';
             /** @type {Record<string, PvmtStat>} */
             const statByType = {};
             if (sc && sc.stats.length > 0) {
@@ -7019,6 +7053,7 @@
          * @property {(m: CityMetrics) => number | null} [sort] what it sorts by, when not value
          * @property {(v: number, horizon: number) => string} fmt HTML
          * @property {(m: CityMetrics, horizon: number) => string} [detail] what the opened row adds (HTML)
+         * @property {(ms: CityMetrics[]) => string} [typical] what a tag's column on Compare adds under the median (HTML)
          * @property {(m: CityMetrics) => string} [why] why a city has no figure
          */
 
@@ -7048,6 +7083,10 @@
                   value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(Math.floor(v)), why: noBudget,
                   note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep the streets as they are; 50 needs about twice today\u2019s budget.' },
                 { key: 'pci', label: 'PCI', group: 'money', value: m => m.initialPCI, fmt: v => String(shownPCI(v)),
+                  typical: (ms) => {
+                      const assumed = ms.filter(m => cityTagsForSlug(m.slug).includes('condition:Assumed PCI')).length;
+                      return assumed > 0 ? fmtNum(assumed) + ' of ' + fmtNum(ms.length) + ' assumed' : '';
+                  },
                   note: 'Pavement Condition Index the forecast starts from, out of 100. Assumed for a city that cites no survey.' },
                 { key: 'budget', label: 'Budget', group: 'money', value: m => some(m.currentBudget), fmt: v => money(v) + '/yr', why: noBudget,
                   note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
@@ -7174,9 +7213,9 @@
         }
 
         // renderExplore draws the table for the filters, search, column set
-        // and sort in force. stay keeps the page of rows in view.
-        /** @param {{list: CityMetrics[], horizon: number}} metrics @param {boolean} [stay] */
-        function renderExplore(metrics, stay) {
+        // and sort in force.
+        /** @param {{list: CityMetrics[], horizon: number}} metrics */
+        function renderExplore(metrics) {
             const horizon = metrics.horizon;
             const all = figures(horizon);
             // PCI is what upkeep starts from, so it leads that set too.
@@ -7192,7 +7231,12 @@
                     value: m => figureOf(f, m, true), html: m => figureHTML(f, m, horizon),
                 });
             });
-            if (explore.sort && !columns.some(c => explore.sort && c.key === explore.sort.key)) explore.sort = null;
+            const sortKey = explore.sort && explore.sort.key;
+            if (sortKey && !columns.some(c => c.key === sortKey)) {
+                console.warn('Ignoring ?sort=' + sortKey + ': these columns have no such figure');
+                explore.sort = null;
+                if (activeTab() === 'explore-tab') Router.replace();
+            }
             if (!exploreTable) {
                 exploreTable = PvmtTable.create(/** @type {HTMLTableElement} */ (elementById('explore-table')), {
                     columns: columns, key: m => m.slug, noun: ['city', 'cities'], pager: elementById('explore-pager'),
@@ -7204,7 +7248,9 @@
             markPressed(queryAll('#explore-cols button'), b => b.dataset.cols === explore.cols);
             const words = explore.q.toLowerCase().split(/\s+/).filter(Boolean);
             exploreTable.set(columns, exploreSort());
-            exploreTable.setRows(metrics.list.filter(m => PvmtSelectors.matches(cityTagsForSlug(m.slug), selectedTags) && exploreMatches(m, words)), stay);
+            const showing = JSON.stringify([explore.q, explore.cols, selectedTags]);
+            exploreTable.setRows(metrics.list.filter(m => PvmtSelectors.matches(cityTagsForSlug(m.slug), selectedTags) && exploreMatches(m, words)), showing === exploreShown);
+            exploreShown = showing;
             elementById('explore-loading').hidden = true;
             elementById('explore-content').hidden = false;
         }
@@ -7318,14 +7364,25 @@
         }
 
         // setPicks is a reader's change of the columns, from Compare or
-        // Explore. Dropping the last one returns to the opening set.
+        // Explore. Dropping the last one returns to the opening set. It
+        // resolves once they are drawn.
         /** @param {string[]} ids */
-        function setPicks(ids) {
+        async function setPicks(ids) {
             comparePicks = parsePicks(ids);
             syncPicks();
             if (activeTab() !== 'compare-tab') return;
-            loadCompareData();
             Router.push();
+            await loadCompareData();
+        }
+
+        // focusUnpick moves the focus to the i-th button in list that drops a
+        // column, or the last, or, with none left, the control that adds one.
+        /** @param {Element} list @param {number} i */
+        function focusUnpick(list, i) {
+            const left = /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('[data-unpick]'));
+            const next = left[Math.min(i, left.length - 1)] ||
+                document.getElementById(activeTab() === 'compare-tab' ? 'compare-add' : 'explore-search');
+            if (next) next.focus();
         }
 
         // pickPill is a column as a pill that drops it.
@@ -7362,14 +7419,25 @@
                 queryEl('.pick-list', bar).innerHTML = comparePicks.map(pickPill).join('');
             }
             const tags = document.getElementById('compare-tags');
-            if (tags) tags.hidden = Object.keys(selectedTags).length === 0;
+            if (tags) {
+                tags.hidden = Object.keys(selectedTags).length === 0;
+                tags.textContent = filterColumns().length > COMPARE_MAX ? 'Compare these tags (first ' + COMPARE_MAX + ' columns)' : 'Compare these tags';
+            }
+        }
+
+        // filterColumns is what "Compare these tags" asks for: the cities
+        // already picked, then a column for each filter in force.
+        function filterColumns() {
+            return comparePicks.filter(id => !!cityBySlug(id)).concat(PvmtSelectors.listTags(selectedTags, TAG_DIMS).map(tagID));
         }
 
         document.addEventListener('click', (e) => {
             const btn = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-unpick], [data-open-city]') : null);
             if (!btn) return;
             if (btn.dataset.unpick) {
-                setPicks(compareColumns().filter(id => id !== btn.dataset.unpick));
+                const list = btn.closest('.pick-list') || elementById('compare-table');
+                const at = Array.from(list.querySelectorAll('[data-unpick]')).indexOf(btn);
+                setPicks(compareColumns().filter(id => id !== btn.dataset.unpick)).then(() => focusUnpick(list, at));
                 return;
             }
             const slug = btn.dataset.openCity || '';
@@ -7390,16 +7458,19 @@
                 if (el) el.addEventListener('click', fn);
             };
             onClick('pick-go', () => selectTab('compare-tab'));
-            onClick('pick-clear', () => setPicks([]));
-            onClick('compare-reset', () => setPicks([]));
+            // Both buttons hide themselves.
+            onClick('pick-clear', () => { setPicks([]); elementById('explore-search').focus(); });
+            onClick('compare-reset', async () => { await setPicks([]); elementById('compare-add').focus(); });
             onClick('compare-tags', () => {
-                comparePicks = parsePicks(PvmtSelectors.listTags(selectedTags, TAG_DIMS).map(tagID));
+                comparePicks = parsePicks(filterColumns());
                 syncPicks();
                 selectTab('compare-tab');
             });
             const add = selectById('compare-add');
-            if (add) add.addEventListener('change', () => {
-                if (add.value) setPicks(compareColumns().concat(add.value));
+            if (add) onChoose(add, async (id) => {
+                await setPicks(compareColumns().concat(id));
+                // The sixth column turns the list off under the focus.
+                if (add.disabled) focusUnpick(elementById('compare-table'), COMPARE_MAX);
             });
         }
 
@@ -7494,7 +7565,9 @@
                 const vals = c.members.map(m => figureOf(f, m)).filter(v => v !== null);
                 const mid = median(vals);
                 if (mid === null) return '<span class="no-figure" title="None of these cities has this figure">—</span>';
-                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>median of ' + fmtNum(vals.length) + '</small>' : '');
+                const about = f.typical ? f.typical(c.members) : '';
+                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>median of ' + fmtNum(vals.length) + '</small>' : '') +
+                    (about ? '<small>' + about + '</small>' : '');
             };
             return '<thead><tr><td></td>' + head + '</tr></thead>' + FIGURE_GROUPS.map(g =>
                 '<tbody><tr class="compare-group"><th scope="rowgroup" colspan="' + (cols.length + 1) + '">' + g.label + '</th></tr>' +

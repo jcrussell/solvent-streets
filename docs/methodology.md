@@ -317,9 +317,8 @@ reported for every city. Read it precisely:
 - It is in today's dollars. Compare it with a current budget, not with a
   future year's appropriation.
 
-**Funding gap.** `(break-even − current budget) / current budget`, the
-primary cross-city ranking metric. Negative when a city budgets at or above
-hold-steady. Needs a current budget.
+**Funding gap.** `(break-even − current budget) / current budget`. Negative
+when a city budgets at or above hold-steady. Needs a current budget.
 
 **Tipping point.** The first forecast year in which the cumulative deferred
 backlog reaches one full treatment cycle of deferred work: `N` times the
@@ -680,8 +679,8 @@ type, and grade separation beyond what OSM encodes.
 - Boundaries are OpenStreetMap's. Where OSM lags the Census, a city is
   smaller than its legal limits, and where OSM maps a consolidated
   government, the city is that whole area.
-- Where OSM maps few parking lots or sidewalks, that layer's figures and
-  rankings undercount the city.
+- Where OSM maps few parking lots or sidewalks, that layer's figures
+  undercount the city.
 - Jurisdiction is read from tags ([Area figures](#area-figures)), so it is as
   good as the tagging. A city lot with no owner or public access tag counts
   as private, and so does a service road the city maintains, which understates

@@ -74,6 +74,7 @@ test('the sort, columns and search are in the URL and come back from it', async 
 
 test('an unknown sort or column set in the URL is ignored', async () => {
   const h = await explore('&cols=nope&sort=-nope');
+  assert.equal(params(h.win).get('sort'), null, 'the unknown sort stays in the URL');
   assert.deepEqual(rows(h), ['gamma-or', 'alpha-ca', 'beta-ca']);
 });
 
@@ -124,4 +125,84 @@ test('the Map panel shows the city\'s tags; one opens the cities that share it',
   await click(h, '#city-pills .pill[data-tag="state:OR"]');
   assert.ok(h.$('#explore-tab').classList.contains('active'));
   assert.deepEqual(rows(h), ['gamma-or']);
+});
+
+test('budgets past hold steady tie at 100 but sort by how far past', async () => {
+  const h = await explore('', cityFiles({ 'alpha-ca': 1.2, 'beta-ca': 2.5, 'gamma-or': 1.8 }));
+  assert.equal(cell(h, 'alpha-ca', 'score').textContent, cell(h, 'beta-ca', 'score').textContent);
+  assert.deepEqual(rows(h), ['beta-ca', 'gamma-or', 'alpha-ca']);
+});
+
+test('a Map pill is one step of history, and dropping a filter there stays on the Map', async () => {
+  const h = load({ data: files, url: 'https://example.test/index.html?city=gamma-or' });
+  await h.flush(12);
+  const before = h.win.history.length;
+  await click(h, '#city-pills .pill[data-tag="state:OR"]');
+  assert.equal(h.win.history.length, before + 1);
+  h.win.selectTab('map-tab');
+  h.$('#city-pills .pill[data-tag="state:OR"]').focus();
+  await click(h, '#city-pills .pill[data-tag="state:OR"]');
+  assert.ok(h.$('#map-tab').classList.contains('active'));
+  assert.deepEqual(params(h.win).getAll('tag'), []);
+  assert.equal(h.doc.activeElement.dataset.tag, 'state:OR', 'the pill lost the focus');
+});
+
+test('the focus stays on a row pill when its click redraws the table', async () => {
+  const h = await explore();
+  const sel = '#explore-table tr[data-key="alpha-ca"] .pill[data-tag="Metro"]';
+  h.$(sel).focus();
+  await click(h, sel);
+  assert.equal(h.doc.activeElement, h.$(sel));
+});
+
+test('leaving a tab with the focus in it moves the focus to the new tab', async () => {
+  const h = await explore();
+  h.$('#explore-table [data-open-city="gamma-or"]').focus();
+  await click(h, '#explore-table [data-open-city="gamma-or"]');
+  assert.equal(h.doc.activeElement.dataset.tab, 'financials-tab');
+});
+
+// Some browsers change a closed list's value on every arrow key.
+test('an arrow key in the closed filter list picks nothing until Enter', async () => {
+  const h = await explore();
+  const add = h.$('#explore-tab .filter-add');
+  const key = (k) => add.dispatchEvent(new h.win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const arrow = () => {
+    key('ArrowDown');
+    add.value = 'Metro';
+    add.dispatchEvent(new h.win.Event('change'));
+  };
+  add.focus();
+  arrow();
+  await h.flush(12);
+  assert.deepEqual(params(h.win).getAll('tag'), []);
+  add.blur();
+  assert.equal(add.value, '', 'a value not chosen still shows');
+  add.focus();
+  arrow();
+  key('Enter');
+  await h.flush(12);
+  assert.deepEqual(params(h.win).getAll('tag'), ['group:Metro']);
+});
+
+test('the page of rows survives a redraw and a visit to another tab, not a search', async () => {
+  const h = load({
+    data: files, url: 'https://example.test/index.html?tab=explore',
+    config: (cfg) => { for (let i = 0; i < 30; i++) cfg.cities.push({ slug: 'x' + i, name: 'X' + i, tags: [] }); },
+  });
+  await h.flush(40);
+  const page = () => h.$('#explore-pager .table-page').textContent;
+  await click(h, '#explore-pager [data-step="1"]');
+  assert.match(page(), /^Page 2/);
+  h.win.selectUnits(h.get('UNIT_SYSTEM') === 'metric' ? 'imperial' : 'metric');
+  await h.flush(12);
+  assert.match(page(), /^Page 2/, 'the units moved it');
+  h.win.selectTab('about-tab');
+  h.win.selectTab('explore-tab');
+  await h.flush(12);
+  assert.match(page(), /^Page 2/, 'another tab moved it');
+  h.$('#explore-search').value = 'x';
+  h.$('#explore-search').dispatchEvent(new h.win.Event('input'));
+  await h.flush(12);
+  assert.match(page(), /^Page 1/);
 });

@@ -247,9 +247,9 @@ cities that cite one (2026-12-22):
 | outside California | 27 | 69.6 | median 71 | |
 
 The default was 85 until then, which missed the cited figures by 17.1 points on
-average. 70 misses them by 7.5, so a city marked † can easily be 10 points off
-either way. The cited cities are those that publish a figure, and 115 of them
-are in California, so they are not a random sample.
+average. 70 misses them by 7.5, so a city tagged Assumed PCI can easily be 10
+points off either way. The cited cities are those that publish a figure, and
+115 of them are in California, so they are not a random sample.
 
 Most cited figures are averages a city or region published. For 19 cities the
 average is this project's own, taken over the street segments in a public map
