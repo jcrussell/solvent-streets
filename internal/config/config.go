@@ -731,6 +731,9 @@ func parseConfig(data []byte) (*Config, error) {
 	if err := checkCacheTTL(md, cfg.Cache.TTL); err != nil {
 		return nil, err
 	}
+	if err := refuseExplicitZeros(data); err != nil {
+		return nil, err
+	}
 	// A file that declares [[include]] may legitimately have no [[cities]] of
 	// its own — the cities arrive from the merge in Load. Defer the ≥1-city
 	// requirement to the post-merge Validate then; still validate every other

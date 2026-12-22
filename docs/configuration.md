@@ -289,6 +289,9 @@ computed at, so export checks the threshold against that edge and warns.
 **`[display].units`** is `imperial` (the default) or `metric`. It changes
 presentation only.
 
+Leave a key out to get its default: `hex_edge_m = 0`, `min_hex_area = 0` and
+`units = ""` are refused.
+
 ## HTTP cache (`[cache]`)
 
 **`ttl`** is how long a cached upstream response is served before pvmt asks
@@ -356,10 +359,11 @@ means is in the [methodology](methodology.md). Every setting except
 | `cost_tiers` | 3 tiers | PCI 0–101 | treatment cost per m² by PCI band ([Cost model](methodology.md#cost-model)) |
 | `cost_multiplier` | 1.0 | 0–5 | a factor on every tier's cost ([Bare construction cost vs. loaded program cost](methodology.md#bare-construction-cost-vs-loaded-program-cost)) |
 | `treatment_cycle_years` | 12 | 1–40 | the share of the network treated per year, 1/N ([Treatment cycle](methodology.md#treatment-cycle)) |
-| `current_budget` | unset | ≥ 0 | the annual pavement budget in dollars; enables the tipping point and funding gap ([Solvency metrics](methodology.md#solvency-metrics-streetsroads-only)) |
+| `current_budget` | unset | > 0 | the annual pavement budget in dollars; enables the tipping point and funding gap ([Solvency metrics](methodology.md#solvency-metrics-streetsroads-only)) |
 
-Except for `growth_rate`, a `0` means "use the default". A per-city
-`growth_rate = 0` overrides the top level.
+Leave a key out to get its default. Writing `0` is refused, except for
+`growth_rate`, where `0` is a rate: a per-city `growth_rate = 0` overrides the
+top level.
 
 **Cost tiers.** A tier is one `[[forecast.cost_tiers]]` table with `min_pci`,
 `max_pci`, `cost_per_sqm` and a `label`. Bands must not overlap. A gap is
