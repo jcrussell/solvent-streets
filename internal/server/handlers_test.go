@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1065,8 +1066,9 @@ func TestHandleCitiesList_DerivesStateTag(t *testing.T) {
 	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || len(got[0].Tags) != 2 || got[0].Tags[0] != "Bay Area" || got[0].Tags[1] != "state:CA" {
-		t.Errorf("/api/cities tags = %+v; want [Bay Area state:CA]", got)
+	want := []string{"Bay Area", "state:CA", "condition:Assumed PCI", "budget:No budget"}
+	if len(got) != 1 || !slices.Equal(got[0].Tags, want) {
+		t.Errorf("/api/cities tags = %+v; want %v", got, want)
 	}
 }
 

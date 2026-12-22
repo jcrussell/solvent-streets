@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -469,7 +468,11 @@ func (entry CityEntry) Info(ctx context.Context) (CityInfo, error) {
 	if err != nil {
 		return CityInfo{}, err
 	}
-	tags, err := entry.tags(ctx)
+	population, err := entry.population(ctx)
+	if err != nil {
+		return CityInfo{}, err
+	}
+	tags, err := entry.tags(ctx, population)
 	if err != nil {
 		return CityInfo{}, err
 	}
@@ -481,34 +484,51 @@ func (entry CityEntry) Info(ctx context.Context) (CityInfo, error) {
 		// This is the one place the derived tags are applied, so
 		// cities.json, PVMT_CONFIG.cities, the selector groups and
 		// /api/cities all see the same tags.
-		Tags: tags,
+		Tags:       tags,
+		Population: population,
 	}, nil
 }
 
-// tags is the city's tags as the site shows them: EffectiveTags (the
-// config's, plus the derived state:XX) and, unless the config names one, the
-// size:... band of the city's census population (config.SizeTag), summed
-// over its hexes. A city with no census population has no size tag.
-func (entry CityEntry) tags(ctx context.Context) ([]string, error) {
-	tags := entry.City.EffectiveTags()
-	for _, t := range tags {
-		if dim, _ := config.ParseTag(t); dim == config.SizeTagDimension {
-			return tags, nil
-		}
-	}
+// population is the city's census population summed over its hexes, 0 when
+// none is stored.
+func (entry CityEntry) population(ctx context.Context) (float64, error) {
 	rows, err := entry.Store.ListHexMetrics(ctx, metric.Population, "")
 	if err != nil {
-		return nil, fmt.Errorf("listing population: %w", err)
+		return 0, fmt.Errorf("listing population: %w", err)
 	}
 	var population float64
 	for _, r := range rows {
 		population += r.Value
 	}
-	size, ok := config.SizeTag(population)
+	return geo.RoundTo(population, 0), nil
+}
+
+// tags is the city's tags as the site shows them: EffectiveTags (the config's
+// and its state) and, in each dimension the config does not name, one derived
+// from the city's data: its population band, where its starting PCI comes
+// from, what kind of budget is on file and whether its widths were measured.
+// A city with no census population or no width summary has no such tag, and an
+// entry with no Config none of the forecast's.
+func (entry CityEntry) tags(ctx context.Context, population float64) ([]string, error) {
+	tags := config.WithDerivedTag(entry.City.EffectiveTags(), config.SizeTagDimension, config.SizeTagValue(population))
+	if entry.Config != nil {
+		fc := entry.Config.ResolvedForecast(&entry.City)
+		tags = config.WithDerivedTag(tags, config.ConditionTagDimension,
+			config.ConditionTagValue(entry.Config.InitialPCISource(&entry.City).Kind))
+		tags = config.WithDerivedTag(tags, config.BudgetTagDimension, config.BudgetTagValue(&fc))
+	}
+	widths, ok, err := loadCityWidths(ctx, entry)
+	if err != nil {
+		return nil, err
+	}
 	if !ok {
 		return tags, nil
 	}
-	return append(slices.Clone(tags), size), nil
+	value := config.WidthsEstimated
+	if widths.total.Measured() > 0 {
+		value = config.WidthsMeasured
+	}
+	return config.WithDerivedTag(tags, config.WidthsTagDimension, value), nil
 }
 
 // LatestComputeEntry returns entry pinned to latest, a latest compute read a

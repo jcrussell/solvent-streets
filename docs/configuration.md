@@ -153,9 +153,17 @@ value is everything after the first colon.
   derives none.
 - A city with census population gets a `size:` tag at export for its band:
   `Under 25k`, `25k–100k`, `100k–500k` or `500k+`.
+- Three more dimensions say how good the city's data is:
+  - `condition:` is `Cited PCI` or `Assumed PCI`, by whether an `initial_pci`
+    is set for it.
+  - `budget:` is `City budget`, `Partial budget` (one project, or one line of
+    the program), `Reported spending` or `No budget`, from `current_budget` and
+    `funding`.
+  - `widths:` is `Measured widths` or `Estimated widths`, by whether any street
+    width was read from imagery. A city whose roads have not been computed has
+    neither.
 
-A `state:` or `size:` tag in the config takes precedence over the derived
-one.
+A tag in the config takes precedence over the derived one in its dimension.
 
 ## Including other configs (`[[include]]`)
 

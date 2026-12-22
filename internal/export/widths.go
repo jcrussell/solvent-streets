@@ -224,34 +224,52 @@ func UncertaintyBasis(t results.RoadWidth) string {
 	return ""
 }
 
+// cityWidths is the road width summary the site shows for a city.
+type cityWidths struct {
+	scope  string // "city", or "all" for a city with no roads of its own
+	widths []results.RoadWidth
+	total  results.RoadWidth // the row over every class
+}
+
+// loadCityWidths reads entry's stored width summary; ok is false when its
+// roads compute stored none (never computed, or computed before it existed).
+func loadCityWidths(ctx context.Context, entry CityEntry) (out cityWidths, ok bool, err error) {
+	out.scope = "city"
+	out.widths, err = results.LoadRoadWidths(ctx, entry.Store, resource.TypeRoads.With(resource.ScopeCity))
+	if err == nil && len(out.widths) == 0 {
+		out.scope = "all"
+		out.widths, err = results.LoadRoadWidths(ctx, entry.Store, resource.TypeRoads)
+	}
+	if err != nil {
+		return out, false, fmt.Errorf("road widths: %w", err)
+	}
+	i := slices.IndexFunc(out.widths, func(w results.RoadWidth) bool { return w.Class == "" })
+	if i < 0 {
+		return out, false, nil
+	}
+	out.total = out.widths[i]
+	return out, true, nil
+}
+
 // addWidths sets meta.Widths to the city's WidthsJSON, leaving it nil for a
 // city whose roads compute stored no summary (never computed, or computed
 // before it existed). latest says the entry reads a latest compute, whose
 // stored readings it then describes.
 func addWidths(ctx context.Context, entry CityEntry, latest bool, meta *MetaJSON) error {
-	scope := "city"
-	widths, err := results.LoadRoadWidths(ctx, entry.Store, resource.TypeRoads.With(resource.ScopeCity))
-	if err == nil && len(widths) == 0 {
-		scope = "all"
-		widths, err = results.LoadRoadWidths(ctx, entry.Store, resource.TypeRoads)
+	stored, ok, err := loadCityWidths(ctx, entry)
+	if err != nil || !ok {
+		return err
 	}
-	if err != nil {
-		return fmt.Errorf("road widths: %w", err)
-	}
-	total := slices.IndexFunc(widths, func(w results.RoadWidth) bool { return w.Class == "" })
-	if total < 0 {
-		return nil
-	}
-	t := widths[total]
+	t := stored.total
 	out := &WidthsJSON{
-		Scope:       scope,
+		Scope:       stored.scope,
 		Measured:    t.Measured() > 0,
 		Total:       widthClassJSON(t),
 		Classes:     []WidthClassJSON{},
 		AreaChange:  geo.RoundTo(t.Length*(t.MeanWidth-t.MeanTagWidth), 0),
 		Uncertainty: widthUncertainty(t),
 	}
-	for _, w := range widths {
+	for _, w := range stored.widths {
 		if w.Class != "" {
 			out.Classes = append(out.Classes, widthClassJSON(w))
 		}

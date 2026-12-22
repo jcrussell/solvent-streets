@@ -37,6 +37,8 @@ type CityInfo struct {
 	// optgroups (a city appears under each of its tags) and by app.js to scope
 	// compare/aggregate to a tagged subset.
 	Tags []string `json:"tags,omitempty"`
+	// Population is the city's census residents, omitted when none is stored.
+	Population float64 `json:"population,omitempty"`
 }
 
 // CityGroup is one tag value with the cities that carry it. Tag is the full
@@ -602,7 +604,7 @@ var ResourceColors = map[string]string{
 // The default dimension (config.DefaultTagDimension) always comes first — even
 // when no city carries a plain tag, so the city selector's <optgroup> source is
 // always index 0 and untagged cities still render as bare options — followed by
-// the other dimensions sorted by name. Within a dimension, groups are ordered
+// the other dimensions (config.CompareTagDimensions). Within a dimension, groups are ordered
 // non-empty tags first, ascending by label, with cities ascending by name. The untagged ("Other") group appears only in the
 // default dimension: a city lacking a tag in some other dimension is simply not
 // a member of that dimension. The input slice is not mutated. Returns nil when
@@ -624,8 +626,8 @@ func GroupCitiesByDimension(cities []CityInfo) []TagDimension {
 			names = append(names, d)
 		}
 	}
-	slices.Sort(names)
-	names = append([]string{config.DefaultTagDimension}, names...)
+	names = append(names, config.DefaultTagDimension)
+	slices.SortFunc(names, config.CompareTagDimensions)
 
 	dims := make([]TagDimension, 0, len(names))
 	for _, name := range names {
@@ -705,16 +707,13 @@ func groupCitiesInDimension(cities []CityInfo, dim string) []CityGroup {
 	return groups
 }
 
-// tagCompare orders two tags of dimension dim for the selectors: the size
-// dimension's population bands by size (config.SizeTagRank), then every tag
+// tagCompare orders two tags of dimension dim for the selectors: a derived
+// dimension's values in their own order (config.TagValueRank), then every tag
 // by its label, case-insensitively, then by the raw tag, so the order is
 // total.
 func tagCompare(dim, x, y string) int {
-	size := 0
-	if dim == config.SizeTagDimension {
-		size = cmp.Compare(config.SizeTagRank(config.TagLabel(x)), config.SizeTagRank(config.TagLabel(y)))
-	}
-	return cmp.Or(size,
+	return cmp.Or(
+		cmp.Compare(config.TagValueRank(dim, config.TagLabel(x)), config.TagValueRank(dim, config.TagLabel(y))),
 		strings.Compare(strings.ToLower(config.TagLabel(x)), strings.ToLower(config.TagLabel(y))),
 		strings.Compare(x, y))
 }

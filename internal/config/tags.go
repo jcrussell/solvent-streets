@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -21,10 +22,31 @@ const DefaultTagDimension = "group"
 const StateTagDimension = "state"
 
 // SizeTagDimension is the dimension of the per-city population band the
-// exporter derives from the city's census population (SizeTag), so cities of
+// exporter derives from the city's census population (SizeTagValue), so cities of
 // a size can be compared with each other. An explicit "size:..." tag in the
 // config takes precedence over the derivation.
 const SizeTagDimension = "size"
+
+// The dimensions that say how good a city's data is, each derived at export
+// unless the config names one: where the starting PCI comes from, what kind of
+// budget is on file, and whether its street widths were measured. A label
+// makes sense on its own, since the site shows it as a pill with no heading.
+const (
+	ConditionTagDimension = "condition"
+	BudgetTagDimension    = "budget"
+	WidthsTagDimension    = "widths"
+
+	ConditionCited   = "Cited PCI"
+	ConditionAssumed = "Assumed PCI"
+
+	BudgetCity     = "City budget"
+	BudgetPartial  = "Partial budget"
+	BudgetReported = "Reported spending"
+	BudgetNone     = "No budget"
+
+	WidthsMeasured  = "Measured widths"
+	WidthsEstimated = "Estimated widths"
+)
 
 // sizeBand is one population band of the size dimension.
 type sizeBand struct {
@@ -32,7 +54,7 @@ type sizeBand struct {
 	label string
 }
 
-// sizeBands are SizeTag's population bands, smallest first: each holds the
+// sizeBands are SizeTagValue's population bands, smallest first: each holds the
 // cities below its upper bound and at or above the previous one's.
 var sizeBands = []sizeBand{
 	{25_000, "Under 25k"},
@@ -41,30 +63,95 @@ var sizeBands = []sizeBand{
 	{math.Inf(1), "500k+"},
 }
 
-// SizeTag is the "size:..." tag for a city of population residents: its
-// band in sizeBands. false for a city with no census population.
-func SizeTag(population float64) (string, bool) {
+// tagValueOrder lists the derived values of each dimension the filters show in
+// an order of their own: sizes smallest first, data best first.
+var tagValueOrder = map[string][]string{
+	SizeTagDimension: func() []string {
+		out := make([]string, 0, len(sizeBands))
+		for _, b := range sizeBands {
+			out = append(out, b.label)
+		}
+		return out
+	}(),
+	ConditionTagDimension: {ConditionCited, ConditionAssumed},
+	BudgetTagDimension:    {BudgetCity, BudgetPartial, BudgetReported, BudgetNone},
+	WidthsTagDimension:    {WidthsMeasured, WidthsEstimated},
+}
+
+// dataTagDimensions are the data-quality dimensions in the order the site
+// lists them, after every dimension that describes the city itself.
+var dataTagDimensions = []string{ConditionTagDimension, BudgetTagDimension, WidthsTagDimension}
+
+// CompareTagDimensions orders dimensions for the site: the default dimension,
+// then the others by name, then the data-quality ones in their own order.
+func CompareTagDimensions(a, b string) int {
+	rank := func(d string) int {
+		if d == DefaultTagDimension {
+			return -1
+		}
+		return slices.Index(dataTagDimensions, d) + 1
+	}
+	return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(a, b))
+}
+
+// TagValueRank is where value comes among dim's derived values
+// (tagValueOrder). A value that is not one of them (an explicit config tag)
+// ranks after them all, and every value of any other dimension ranks alike.
+func TagValueRank(dim, value string) int {
+	order := tagValueOrder[dim]
+	if i := slices.Index(order, value); i >= 0 {
+		return i
+	}
+	return len(order)
+}
+
+// WithDerivedTag returns tags with "dim:value" added, or tags itself when value
+// is empty or a tag in dim is there already: what the config says wins over
+// what the exporter derives. It never writes to tags's backing array.
+func WithDerivedTag(tags []string, dim, value string) []string {
+	if value == "" || slices.ContainsFunc(tags, func(t string) bool {
+		d, _ := ParseTag(t)
+		return d == dim
+	}) {
+		return tags
+	}
+	return append(slices.Clone(tags), dim+":"+value)
+}
+
+// ConditionTagValue is the condition value of a city whose resolved
+// initial_pci comes from kind (Config.InitialPCISource).
+func ConditionTagValue(kind SourceKind) string {
+	if kind == SourceDefault {
+		return ConditionAssumed
+	}
+	return ConditionCited
+}
+
+// BudgetTagValue is the budget value of a city forecast under fc.
+func BudgetTagValue(fc *ForecastConfig) string {
+	switch {
+	case fc.CurrentBudget <= 0:
+		return BudgetNone
+	case fc.Funding.Grade() == BudgetGradeC:
+		return BudgetPartial
+	case fc.Funding != nil && fc.Funding.Reported:
+		return BudgetReported
+	}
+	return BudgetCity
+}
+
+// SizeTagValue is the size value for a city of population residents: its band
+// in sizeBands, or "" for a city with no census population.
+func SizeTagValue(population float64) string {
 	if !(population > 0) {
-		return "", false
+		return ""
 	}
 	for _, b := range sizeBands {
 		if population < b.below {
-			return SizeTagDimension + ":" + b.label, true
+			return b.label
 		}
 	}
-	return "", false
-}
-
-// SizeTagRank orders the size dimension's values smallest band first, so
-// the filter lists them by size rather than alphabetically. A value that is
-// not a band (an explicit config tag) ranks after every band.
-func SizeTagRank(value string) int {
-	if i := slices.IndexFunc(sizeBands, func(b sizeBand) bool {
-		return b.label == value
-	}); i >= 0 {
-		return i
-	}
-	return len(sizeBands)
+	return ""
 }
 
 // tagDimRe is the shape a dimension name must have. Lowercase so "state:CA"
@@ -154,16 +241,6 @@ func StateFromName(name string) (string, bool) {
 // never the receiver's own backing array when a tag is added; when nothing is
 // added the receiver's slice is returned as-is and must not be mutated.
 func (c *CityConfig) EffectiveTags() []string {
-	for _, t := range c.Tags {
-		if dim, _ := ParseTag(t); dim == StateTagDimension {
-			return c.Tags
-		}
-	}
-	st, ok := StateFromName(c.Name)
-	if !ok {
-		return c.Tags
-	}
-	out := make([]string, 0, len(c.Tags)+1)
-	out = append(out, c.Tags...)
-	return append(out, StateTagDimension+":"+st)
+	st, _ := StateFromName(c.Name)
+	return WithDerivedTag(c.Tags, StateTagDimension, st)
 }

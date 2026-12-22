@@ -46,6 +46,15 @@ const (
 	exportBoundaryB = `{"type":"Polygon","coordinates":[[[-121.5,37.5],[-121.4,37.5],[-121.4,37.6],[-121.5,37.6],[-121.5,37.5]]]}`
 )
 
+// cityTags is info's tags without the ones that rate the city's data, which
+// every entry with a Config has.
+func cityTags(info CityInfo) []string {
+	return slices.DeleteFunc(slices.Clone(info.Tags), func(tag string) bool {
+		dim, _ := config.ParseTag(tag)
+		return dim == config.ConditionTagDimension || dim == config.BudgetTagDimension || dim == config.WidthsTagDimension
+	})
+}
+
 // TestCityEntry_InfoMapsTags: Info() carries the city's Tags into CityInfo — the
 // source of tags for cities.json and the index CITIES array.
 func TestCityEntry_InfoMapsTags(t *testing.T) {
@@ -55,7 +64,7 @@ func TestCityEntry_InfoMapsTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Info: %v", err)
 	}
-	if got := strings.Join(info.Tags, ","); got != "Bay Area,Top 50" {
+	if got := strings.Join(cityTags(info), ","); got != "Bay Area,Top 50" {
 		t.Errorf("Info().Tags = %v; want [Bay Area Top 50]", info.Tags)
 	}
 	// A ", XX" name suffix derives a state tag after the explicit ones; an
@@ -66,7 +75,7 @@ func TestCityEntry_InfoMapsTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Info (derived): %v", err)
 	}
-	if got := strings.Join(dinfo.Tags, ","); got != "Bay Area,state:CA" {
+	if got := strings.Join(cityTags(dinfo), ","); got != "Bay Area,state:CA" {
 		t.Errorf("Info().Tags = %v; want [Bay Area state:CA]", dinfo.Tags)
 	}
 	explicit := exportTestEntry(&config.Config{}, "Kansas City, MO", "kansas-city-mo", exportBoundaryA, nil)
@@ -75,7 +84,7 @@ func TestCityEntry_InfoMapsTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Info (explicit state): %v", err)
 	}
-	if got := strings.Join(einfo.Tags, ","); got != "state:KS" {
+	if got := strings.Join(cityTags(einfo), ","); got != "state:KS" {
 		t.Errorf("Info().Tags = %v; want [state:KS]", einfo.Tags)
 	}
 	// An untagged city with no state suffix yields no tags.
@@ -84,7 +93,7 @@ func TestCityEntry_InfoMapsTags(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Info (untagged): %v", err)
 	}
-	if len(uinfo.Tags) != 0 {
+	if len(cityTags(uinfo)) != 0 {
 		t.Errorf("untagged city Info().Tags = %v; want empty", uinfo.Tags)
 	}
 }
@@ -114,17 +123,77 @@ func TestCityEntry_InfoDerivesSize(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Equal(info.Tags, []string{tc.want}) {
+		if !slices.Equal(cityTags(info), []string{tc.want}) {
 			t.Errorf("population %v: tags %v, want [%s]", tc.pops, info.Tags, tc.want)
+		}
+		if want := tc.pops[0] + tc.pops[1]; info.Population != want {
+			t.Errorf("population %v: Population = %v, want %v", tc.pops, info.Population, want)
 		}
 	}
 	explicit := withPopulation("Reno", 1_000_000)
 	explicit.City.Tags = []string{"size:Metro"}
-	if info, err := explicit.Info(context.Background()); err != nil || !slices.Equal(info.Tags, []string{"size:Metro"}) {
+	if info, err := explicit.Info(context.Background()); err != nil || !slices.Equal(cityTags(info), []string{"size:Metro"}) {
 		t.Errorf("explicit size tag: tags %v (err %v), want [size:Metro]", info.Tags, err)
 	}
-	if info, err := withPopulation("Reno").Info(context.Background()); err != nil || len(info.Tags) != 0 {
+	if info, err := withPopulation("Reno").Info(context.Background()); err != nil || len(cityTags(info)) != 0 {
 		t.Errorf("no census data: tags %v (err %v), want none", info.Tags, err)
+	}
+}
+
+// TestCityEntry_InfoDerivesDataTags: each city is tagged with how good its
+// data is, by what its config and stored width summary say, and an explicit
+// tag in one of those dimensions wins.
+func TestCityEntry_InfoDerivesDataTags(t *testing.T) {
+	budget := func(f *config.Funding) *config.ForecastConfig {
+		return &config.ForecastConfig{CurrentBudget: 1e6, Funding: f}
+	}
+	cited := budget(&config.Funding{Scope: config.BudgetScopePavement})
+	cited.InitialPCI = 60
+	widths := func(readCount int) []db.CityMetric {
+		w := results.RoadWidth{Length: 9000, MeanWidth: 10, MeanTagWidth: 9}
+		if readCount > 0 {
+			w.Read, w.ReadCount = 4000, readCount
+		}
+		return results.RoadWidthRows(resource.TypeRoads, []results.RoadWidth{w})
+	}
+	for _, tc := range []struct {
+		name     string
+		tags     []string
+		forecast *config.ForecastConfig
+		widths   []db.CityMetric
+		want     []string
+	}{
+		{"nothing on file", nil, nil, nil,
+			[]string{"condition:Assumed PCI", "budget:No budget"}},
+		{"everything on file", nil, cited, widths(900),
+			[]string{"condition:Cited PCI", "budget:City budget", "widths:Measured widths"}},
+		{"undescribed budget, widths not read", nil, budget(nil), widths(0),
+			[]string{"condition:Assumed PCI", "budget:City budget", "widths:Estimated widths"}},
+		{"broader budget", nil, budget(&config.Funding{Scope: config.BudgetScopeStreets}), nil,
+			[]string{"condition:Assumed PCI", "budget:City budget"}},
+		{"one project", nil, budget(&config.Funding{Scope: config.BudgetScopePavement, OneOff: true}), nil,
+			[]string{"condition:Assumed PCI", "budget:Partial budget"}},
+		{"reported spending", nil, budget(&config.Funding{Scope: config.BudgetScopePavement, Reported: true}), nil,
+			[]string{"condition:Assumed PCI", "budget:Reported spending"}},
+		{"part of reported spending", nil, budget(&config.Funding{Scope: config.BudgetScopePavement, Reported: true, Partial: true}), nil,
+			[]string{"condition:Assumed PCI", "budget:Partial budget"}},
+		{"explicit tags win", []string{"condition:Surveyed", "budget:Bond"}, nil, widths(900),
+			[]string{"condition:Surveyed", "budget:Bond", "widths:Measured widths"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := exportTestEntry(&config.Config{}, "Reno", "reno", exportBoundaryA, nil)
+			entry.City.Tags = tc.tags
+			entry.City.Forecast = tc.forecast
+			store := entry.Store.(*dbtest.MockStore)
+			store.CityMetrics = append(store.CityMetrics, tc.widths...)
+			info, err := entry.Info(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(info.Tags, tc.want) {
+				t.Errorf("tags %v, want %v", info.Tags, tc.want)
+			}
+		})
 	}
 }
 

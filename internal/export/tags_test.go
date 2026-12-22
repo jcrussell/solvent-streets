@@ -314,6 +314,32 @@ func TestGroupCitiesByDimension_SizeBySize(t *testing.T) {
 	}
 }
 
+// TestGroupCitiesByDimension_DataTagsLast: the dimensions that rate a city's
+// data follow the ones that describe the city, each with its best data first.
+func TestGroupCitiesByDimension_DataTagsLast(t *testing.T) {
+	got := GroupCitiesByDimension([]CityInfo{
+		{Name: "A", Tags: []string{"zone:Hot", "widths:Estimated widths", "budget:No budget", "condition:Assumed PCI"}},
+		{Name: "B", Tags: []string{"state:CA", "widths:Measured widths", "budget:City budget", "condition:Cited PCI"}},
+		{Name: "C", Tags: []string{"budget:Partial budget"}},
+		{Name: "D", Tags: []string{"budget:Reported spending"}},
+	})
+	var names, budgets []string
+	for _, d := range got {
+		names = append(names, d.Name)
+		if d.Name == config.BudgetTagDimension {
+			for _, g := range d.Groups {
+				budgets = append(budgets, g.Label)
+			}
+		}
+	}
+	if want := []string{"group", "state", "zone", "condition", "budget", "widths"}; !slices.Equal(names, want) {
+		t.Errorf("dimensions %v, want %v", names, want)
+	}
+	if want := []string{"City budget", "Partial budget", "Reported spending", "No budget"}; !slices.Equal(budgets, want) {
+		t.Errorf("budget values %v, want %v", budgets, want)
+	}
+}
+
 // TestGroupCitiesByDimension_DefaultAlwaysFirst: a city list with only
 // non-default tags still yields the default dimension at index 0 (holding every
 // city as untagged), because the selector template reads index 0.
