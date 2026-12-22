@@ -17,7 +17,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jcrussell/solvent-streets/internal/build"
 	"github.com/jcrussell/solvent-streets/internal/cache"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -506,7 +505,6 @@ func New() *cmdutil.Factory {
 	slog.SetDefault(logger)
 
 	f := &cmdutil.Factory{
-		AppVersion:     build.Version,
 		ExecutableName: "pvmt",
 		IOStreams:      ios,
 		Config:         configFactory(ios),

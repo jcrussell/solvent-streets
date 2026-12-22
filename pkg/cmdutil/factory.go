@@ -23,7 +23,6 @@ import (
 )
 
 type Factory struct {
-	AppVersion     string
 	ExecutableName string
 	IOStreams      *iostreams.IOStreams
 	HttpClient     func() (*http.Client, error)
