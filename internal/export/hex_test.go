@@ -1038,3 +1038,19 @@ func TestBuildHexGeoJSON_WholeHexesCarryNoGeometry(t *testing.T) {
 		t.Errorf("%d features without geometry, %d with; the fixture should have both", bare, kept)
 	}
 }
+
+// TestHexAreaShareRounding pins hexgrid's property precision: whole square
+// meters, two decimals for a sub-m² sliver (which must not read as no
+// pavement), and shares to a tenth of a percent.
+func TestHexAreaShareRounding(t *testing.T) {
+	for in, want := range map[float64]float64{1539.25: 1539, 1539.5: 1540, 1: 1, 0.034: 0.03, 0.004: 0, 0: 0} {
+		if got := hexArea(in); got != want {
+			t.Errorf("hexArea(%v) = %v; want %v", in, got, want)
+		}
+	}
+	for in, want := range map[float64]float64{0.1588: 0.159, 0.0004: 0, 0.9996: 1, 1: 1} {
+		if got := hexShare(in); got != want {
+			t.Errorf("hexShare(%v) = %v; want %v", in, got, want)
+		}
+	}
+}

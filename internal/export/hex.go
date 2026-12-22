@@ -144,6 +144,23 @@ func round2(v float64) float64 { return geo.RoundTo(v, 2) }
 // round4 rounds a 0..1 share to four decimals (a hundredth of a percent).
 func round4(v float64) float64 { return geo.RoundTo(v, 4) }
 
+// hexArea rounds a hex's paved area (m²) for hexgrid.geojson: to a whole
+// square meter, the finest the page shows it at in metric (fmtArea), and to
+// two decimals below 1 m², so a sliver of pavement still reads as present
+// rather than as zero. The per-hex figure is an estimate from inferred
+// widths; a whole m² is far below its error.
+func hexArea(v float64) float64 {
+	if math.Abs(v) >= 1 {
+		return math.Round(v)
+	}
+	return round2(v)
+}
+
+// hexShare rounds a hex's 0..1 paved share for hexgrid.geojson to three
+// decimals, a tenth of a percent: the page shows whole percents and colours
+// on bands far wider than that.
+func hexShare(v float64) float64 { return geo.RoundTo(v, 3) }
+
 // roundSig rounds v to digits significant figures. Unlike round2 it never
 // flattens a nonzero magnitude to zero, which matters for values a consumer
 // validates as strictly positive at any scale (hexgrid's k — the game engine
@@ -200,7 +217,7 @@ func aggregateHexStats(ctx context.Context, entry CityEntry) (map[string]*hexAgg
 				// for both scopes: sameCoverage compares the maps exactly, so
 				// asymmetric rounding would silently switch off the city_same
 				// dedup for every parking hex.
-				a.set(res, scope, round2(st.Area), round4(st.Share), math.Round(spaces[st.HexID]))
+				a.set(res, scope, hexArea(st.Area), hexShare(st.Share), math.Round(spaces[st.HexID]))
 			}
 		}
 	}
