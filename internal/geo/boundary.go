@@ -295,7 +295,7 @@ func (b *Boundary) clipHexesWhole(ctx context.Context, hexes []Hex, counter *ato
 		if len(candidates) == 0 {
 			return nil
 		}
-		clipped, ok := clipHexToCandidates(h, candidates)
+		clipped, ok := clipHexToCandidates(ctx, h, candidates)
 		if !ok {
 			return nil
 		}

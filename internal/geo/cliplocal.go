@@ -210,7 +210,7 @@ func (lc *localClipper) clip(ctx context.Context, cell geom.Envelope, piece geom
 		return // no boundary near any member: every one is outside
 	}
 	if len(members) <= localClipLeafHexes || depth >= localClipMaxDepth {
-		lc.clipLeaf(piece, members, out)
+		lc.clipLeaf(ctx, piece, members, out)
 		return
 	}
 	lo, hi, _ := cell.MinMaxXYs()
@@ -271,7 +271,7 @@ func (lc *localClipper) cut(piece geom.Geometry, cell geom.Envelope) geom.Geomet
 
 // clipLeaf clips each member against the parts of piece its envelope meets,
 // as clipHexesWhole clips against the boundary parts it meets.
-func (lc *localClipper) clipLeaf(piece geom.Geometry, members []int, out []*Hex) {
+func (lc *localClipper) clipLeaf(ctx context.Context, piece geom.Geometry, members []int, out []*Hex) {
 	defer lc.done(len(members))
 	parts := piece.Dump()
 	for _, i := range members {
@@ -286,7 +286,7 @@ func (lc *localClipper) clipLeaf(piece geom.Geometry, members []int, out []*Hex)
 		if len(candidates) == 0 {
 			continue
 		}
-		if c, ok := clipHexToCandidates(h, candidates); ok {
+		if c, ok := clipHexToCandidates(ctx, h, candidates); ok {
 			out[i] = &c
 		}
 	}

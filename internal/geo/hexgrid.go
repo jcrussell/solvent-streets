@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"math"
 	"slices"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/peterstace/simplefeatures/geom"
 
+	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
@@ -235,7 +235,7 @@ func ComputeHexPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry
 	idx := NewGeomIndexFromGeoms(geoms)
 
 	perHex := ParallelMap(ctx, hexes, func(_ int, h Hex) []HexGroupArea {
-		return hexPartition(h, idx, labels, stronger)
+		return hexPartition(ctx, h, idx, labels, stronger)
 	}, counter)
 
 	areas := make(map[string]float64)
@@ -259,7 +259,7 @@ const minShareArea = 1e-2
 // hexPartition is the per-hex body of ComputeHexPartition. It walks the groups
 // present in h from strongest to weakest, growing one union: a group's area is
 // what its fragments add to the union of every stronger group's.
-func hexPartition(h Hex, idx *GeomIndex, labels []string, stronger func(a, b string) int) []HexGroupArea {
+func hexPartition(ctx context.Context, h Hex, idx *GeomIndex, labels []string, stronger func(a, b string) int) []HexGroupArea {
 	ids := idx.SearchIDs(h.Geom.Envelope())
 	if len(ids) == 0 {
 		return nil
@@ -282,7 +282,7 @@ func hexPartition(h Hex, idx *GeomIndex, labels []string, stronger func(a, b str
 		if err != nil {
 			// A rare topology error. The group claims nothing in this hex,
 			// so say so: its area is missing from the hex and its totals.
-			slog.Default().Warn("hex partition: union failed; the group's area in this hex is dropped",
+			logs.From(ctx).Warn("hex partition: union failed; the group's area in this hex is dropped",
 				"hex", h.ID, "group", label, "error", err)
 			continue
 		}
@@ -525,7 +525,7 @@ func allVertices(g geom.Geometry, f func(geom.XY) bool) bool {
 // keeping the stored geometry clean, not avoiding a panic.) For the
 // normal clean-polygon case Intersection already returns a pure polygon and
 // RetainPolygonal is a no-op.
-func clipHexToCandidates(h Hex, candidates []geom.Geometry) (Hex, bool) {
+func clipHexToCandidates(ctx context.Context, h Hex, candidates []geom.Geometry) (Hex, bool) {
 	var clipped geom.Geometry
 	for _, cand := range candidates {
 		inter, err := geom.Intersection(h.Geom, cand)
@@ -536,7 +536,7 @@ func clipHexToCandidates(h Hex, candidates []geom.Geometry) (Hex, bool) {
 		if err != nil || poly.IsEmpty() {
 			continue
 		}
-		clipped = mergeClipped(clipped, poly)
+		clipped = mergeClipped(ctx, clipped, poly)
 	}
 	if clipped.IsEmpty() {
 		return h, false
@@ -545,7 +545,7 @@ func clipHexToCandidates(h Hex, candidates []geom.Geometry) (Hex, bool) {
 	return h, true
 }
 
-func mergeClipped(existing, addition geom.Geometry) geom.Geometry {
+func mergeClipped(ctx context.Context, existing, addition geom.Geometry) geom.Geometry {
 	if existing.IsEmpty() {
 		return addition
 	}
@@ -555,9 +555,8 @@ func mergeClipped(existing, addition geom.Geometry) geom.Geometry {
 		// (Hex, bool)/nil-style clip path and can't grow an error return without
 		// rippling to every caller, so we keep the larger-area operand as a
 		// best-effort fallback — but log the loss so a dropped clip fragment is
-		// visible instead of silently vanishing. slog.Default matches the
-		// package's logging (internal/logs falls back to slog.Default).
-		slog.Warn("geo: mergeClipped union failed, keeping larger-area operand",
+		// visible instead of silently vanishing.
+		logs.From(ctx).Warn("geo: mergeClipped union failed, keeping larger-area operand",
 			"err", err,
 			"existing_area", existing.Area(),
 			"addition_area", addition.Area())
