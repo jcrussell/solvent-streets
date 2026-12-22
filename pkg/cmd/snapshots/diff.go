@@ -14,6 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/metric"
+	"github.com/jcrussell/solvent-streets/internal/par"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/textutil"
@@ -211,6 +212,32 @@ func runDiff(ctx context.Context, opts *DiffOptions) error {
 // many cities' grids in memory.
 const diffParallelism = 4
 
+// compareEach calls compare(ctx, i) for every i in [0, n), diffParallelism
+// at a time, and returns the first error. A panic in compare is recovered on
+// its worker, starts no further comparison, and is raised again here (as a
+// *par.Panic carrying the worker's stack) once every running comparison has
+// returned: recovery.Guard on this goroutine could never see it otherwise.
+func compareEach(ctx context.Context, n int, compare func(ctx context.Context, i int) error) error {
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(diffParallelism)
+	var catch par.Catcher
+	for i := range n {
+		if catch.Panicked() {
+			break
+		}
+		g.Go(func() error {
+			defer catch.Recover()
+			if catch.Panicked() {
+				return nil
+			}
+			return compare(gctx, i)
+		})
+	}
+	err := g.Wait()
+	catch.Repanic()
+	return err
+}
+
 // diffCities compares every city of citiesA (of snapshot a) and citiesB (of
 // b): the ones in both first, the largest relative change in paved area
 // first, then the ones in only one, by slug. compared counts the first.
@@ -240,20 +267,16 @@ func diffCities(ctx context.Context, root db.RootStorer, cfg *config.Config, a, 
 	}
 
 	rows = make([]diffRow, len(both))
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(diffParallelism)
-	for i, p := range both {
-		g.Go(func() error {
-			row, err := diffCity(gctx, root, cfg, p.a, p.b)
-			if err != nil {
-				return err
-			}
-			row.ComputeEpochA, row.ComputeEpochB = a.ComputeEpoch, b.ComputeEpoch
-			rows[i] = row
-			return nil
-		})
-	}
-	if err := g.Wait(); err != nil {
+	err = compareEach(ctx, len(both), func(ctx context.Context, i int) error {
+		row, err := diffCity(ctx, root, cfg, both[i].a, both[i].b)
+		if err != nil {
+			return err
+		}
+		row.ComputeEpochA, row.ComputeEpochB = a.ComputeEpoch, b.ComputeEpoch
+		rows[i] = row
+		return nil
+	})
+	if err != nil {
 		return nil, 0, err
 	}
 	slices.SortStableFunc(rows, func(x, y diffRow) int {

@@ -14,6 +14,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/metric"
+	"github.com/jcrussell/solvent-streets/internal/par"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/internal/units"
@@ -294,5 +295,44 @@ func TestSameResults(t *testing.T) {
 		if got := sameResults(base, tc.b); got != tc.want {
 			t.Errorf("%s: sameResults = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A comparison that panics on a worker must reach the caller as a
+// *par.Panic carrying the worker's stack, not kill the process (where
+// recovery.Guard on the calling goroutine could never see it).
+func TestCompareEach_WorkerPanicReraisedOnCaller(t *testing.T) {
+	var got any
+	func() {
+		defer func() { got = recover() }()
+		_ = compareEach(t.Context(), 8, func(_ context.Context, i int) error {
+			if i == 3 {
+				panic("boom in city 3")
+			}
+			return nil
+		})
+	}()
+	p, ok := got.(*par.Panic)
+	if !ok {
+		t.Fatalf("recovered %T (%v), want *par.Panic", got, got)
+	}
+	if p.Value != "boom in city 3" {
+		t.Errorf("panic value = %v, want %q", p.Value, "boom in city 3")
+	}
+	if !strings.Contains(string(p.Stack), "TestCompareEach_WorkerPanicReraisedOnCaller") {
+		t.Errorf("panic stack lacks the worker frame:\n%s", p.Stack)
+	}
+}
+
+func TestCompareEach_ReturnsFirstError(t *testing.T) {
+	want := errors.New("city 2 failed")
+	err := compareEach(t.Context(), 5, func(_ context.Context, i int) error {
+		if i == 2 {
+			return want
+		}
+		return nil
+	})
+	if !errors.Is(err, want) {
+		t.Errorf("compareEach() = %v, want %v", err, want)
 	}
 }
