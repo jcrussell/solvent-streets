@@ -1038,14 +1038,14 @@ func TestApplyMigration_SkipsAlreadyRecordedVersion(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = d.Close() })
 
-	if _, err := d.ExecContext(ctx, `CREATE TABLE schema_version (version INTEGER NOT NULL)`); err != nil {
+	if _, err := d.ExecContext(ctx, `CREATE TABLE schema_version (version INTEGER NOT NULL, sha256 TEXT NOT NULL DEFAULT '')`); err != nil {
 		t.Fatalf("create schema_version: %v", err)
 	}
 	if _, err := d.ExecContext(ctx, `INSERT INTO schema_version (version) VALUES (7)`); err != nil {
 		t.Fatalf("seed version: %v", err)
 	}
 
-	if err := applyMigration(ctx, d, "007_x.sql", 7, `CREATE TABLE must_not_exist (id INTEGER);`); err != nil {
+	if err := applyMigration(ctx, d, "007_x.sql", 7, `CREATE TABLE must_not_exist (id INTEGER);`, "abc"); err != nil {
 		t.Fatalf("applyMigration on an already-recorded version: %v", err)
 	}
 

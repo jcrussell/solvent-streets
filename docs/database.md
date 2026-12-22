@@ -162,6 +162,12 @@ migration is never rewritten: that would be a new generation, and every user's
 database rebuilt. How to make a schema change is in
 [CONTRIBUTING](../CONTRIBUTING.md#schema-changes).
 
+`schema_version` records each applied migration's sha256. A migration added
+since the last release is a draft that may still change, so a database that
+applied a different draft of a file is refused too, and rebuilt like one from
+another generation. Rows recorded before the hash column existed carry no
+hash and are trusted.
+
 ## Runs and snapshots
 
 A *run* is one producer's output for one city. The producers are the roads,

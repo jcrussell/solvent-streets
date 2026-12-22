@@ -59,6 +59,8 @@ own. The error says which way the mismatch runs:
 - `schema generation N is newer than this pvmt's M`: a newer pvmt created it.
   Upgrade pvmt instead.
 - `not a pvmt database`: the file is some other program's SQLite database.
+- `built from an earlier draft of NNN_name.sql`: a development build applied a
+  version of that migration which changed before release.
 
 The refused file is left untouched. To start over, move it aside with its
 companions:

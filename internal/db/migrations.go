@@ -3,7 +3,9 @@ package db
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -199,14 +201,60 @@ func readGeneration(ctx context.Context, q rowQueryer) (gen, tables int, err err
 // statement in its own implicit txn otherwise, which is unsafe for the
 // kind of CREATE/INSERT/DROP/RENAME sequences migrations contain.
 func migrateFS(ctx context.Context, d *sql.DB, source fs.FS, root string) error {
-	currentVersion, err := ensureSchemaVersion(ctx, d)
+	recorded, err := ensureSchemaVersion(ctx, d)
+	if err != nil {
+		return err
+	}
+	currentVersion := 0
+	for v := range recorded {
+		currentVersion = max(currentVersion, v)
+	}
+
+	migrations, err := listMigrations(source, root)
 	if err != nil {
 		return err
 	}
 
+	for _, m := range migrations {
+		data, err := fs.ReadFile(source, root+"/"+m.name)
+		if err != nil {
+			return fmt.Errorf("read migration %s: %w", m.name, err)
+		}
+		sum := migrationHash(data)
+
+		// An applied migration is checked against the file without a
+		// transaction, so opening a healthy database never takes the write
+		// lock.
+		if got, ok := recorded[m.version]; ok {
+			if err := checkApplied(m.name, got, sum); err != nil {
+				return err
+			}
+			continue
+		}
+		if m.version <= currentVersion {
+			continue
+		}
+
+		if err := applyMigration(ctx, d, m.name, m.version, string(data), sum); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// pending is one migration file: its numeric version prefix and its name.
+type pending struct {
+	version int
+	name    string
+}
+
+// listMigrations returns the .sql files under root with a numeric version
+// prefix, in ascending version order, and refuses two that share a version.
+func listMigrations(source fs.FS, root string) ([]pending, error) {
 	entries, err := fs.ReadDir(source, root)
 	if err != nil {
-		return fmt.Errorf("read migrations dir: %w", err)
+		return nil, fmt.Errorf("read migrations dir: %w", err)
 	}
 
 	// Parse the numeric version prefix up front, then sort by the parsed
@@ -214,10 +262,6 @@ func migrateFS(ctx context.Context, d *sql.DB, source fs.FS, root string) error 
 	// "10_*.sql" before "2_*.sql", applying dependency-ordered DDL
 	// backward. Entries without a ".sql" suffix or a valid numeric
 	// prefix are dropped here, before the sort.
-	type pending struct {
-		version int
-		name    string
-	}
 	var migrations []pending
 	for _, entry := range entries {
 		if !strings.HasSuffix(entry.Name(), ".sql") {
@@ -244,49 +288,108 @@ func migrateFS(ctx context.Context, d *sql.DB, source fs.FS, root string) error 
 	// duplicate INSERT, but only by accident and with a misleading error.
 	for i := 1; i < len(migrations); i++ {
 		if migrations[i].version == migrations[i-1].version {
-			return fmt.Errorf("duplicate migration version %d: %s and %s",
+			return nil, fmt.Errorf("duplicate migration version %d: %s and %s",
 				migrations[i].version, migrations[i-1].name, migrations[i].name)
 		}
 	}
+	return migrations, nil
+}
 
-	for _, m := range migrations {
-		if m.version <= currentVersion {
-			continue
-		}
+// migrationHash is the hex sha256 schema_version records for a migration
+// file's bytes.
+func migrationHash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
 
-		data, err := fs.ReadFile(source, root+"/"+m.name)
-		if err != nil {
-			return fmt.Errorf("read migration %s: %w", m.name, err)
-		}
-
-		if err := applyMigration(ctx, d, m.name, m.version, string(data)); err != nil {
-			return err
-		}
+// checkApplied compares the hash recorded when migration name was applied
+// with the hash of the file this build ships. A row recorded before
+// schema_version had a hash column carries "" and is trusted. Any other
+// difference means the database ran an earlier draft of the file: its schema
+// is not the one this build expects, and no later migration can repair that.
+func checkApplied(name, recorded, file string) error {
+	if recorded == "" || recorded == file {
+		return nil
 	}
-
-	return nil
+	return fmt.Errorf("%w: built from an earlier draft of %s", ErrIncompatibleDatabase, name)
 }
 
 // ensureSchemaVersion creates the schema_version bookkeeping table and its
-// one-row-per-migration index, and returns the highest recorded version. The
+// one-row-per-migration index, and returns each recorded version's hash. The
 // index is enforced from the start: a concurrent first run that loses the
 // race fails its INSERT loudly instead of recording a duplicate (see the
 // in-transaction probe in applyMigration).
-func ensureSchemaVersion(ctx context.Context, d *sql.DB) (int, error) {
-	if _, err := d.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)`); err != nil {
-		return 0, fmt.Errorf("create schema_version: %w", err)
+func ensureSchemaVersion(ctx context.Context, d *sql.DB) (map[int]string, error) {
+	if _, err := d.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_version (
+		version INTEGER NOT NULL,
+		sha256  TEXT    NOT NULL DEFAULT ''
+	)`); err != nil {
+		return nil, fmt.Errorf("create schema_version: %w", err)
 	}
 	if _, err := d.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_schema_version_version ON schema_version(version)`); err != nil {
-		return 0, fmt.Errorf("index schema_version: %w", err)
+		return nil, fmt.Errorf("index schema_version: %w", err)
 	}
-	var version int
-	if err := d.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_version`).Scan(&version); err != nil {
-		return 0, fmt.Errorf("get schema version: %w", err)
+	if err := addHashColumn(ctx, d); err != nil {
+		return nil, err
 	}
-	return version, nil
+	rows, err := d.QueryContext(ctx, `SELECT version, sha256 FROM schema_version`)
+	if err != nil {
+		return nil, fmt.Errorf("get schema versions: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	recorded := map[int]string{}
+	for rows.Next() {
+		var v int
+		var sum string
+		if err := rows.Scan(&v, &sum); err != nil {
+			return nil, fmt.Errorf("get schema versions: %w", err)
+		}
+		recorded[v] = sum
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("get schema versions: %w", err)
+	}
+	return recorded, nil
 }
 
-func applyMigration(ctx context.Context, d *sql.DB, name string, version int, data string) (retErr error) {
+// addHashColumn gives a schema_version table created before the sha256
+// column the column, once; its existing rows read "" and are trusted. The
+// check runs first without a transaction, so only a database that still
+// lacks the column takes the write lock, and it checks again under the lock
+// because another process may have added it meanwhile.
+func addHashColumn(ctx context.Context, d *sql.DB) (retErr error) {
+	const probe = `SELECT COUNT(*) FROM pragma_table_info('schema_version') WHERE name = 'sha256'`
+	var has int
+	if err := d.QueryRowContext(ctx, probe).Scan(&has); err != nil {
+		return fmt.Errorf("inspect schema_version: %w", err)
+	}
+	if has > 0 {
+		return nil
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("add schema_version.sha256: %w", err)
+	}
+	defer func() {
+		if retErr != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	if err := tx.QueryRowContext(ctx, probe).Scan(&has); err != nil {
+		return fmt.Errorf("inspect schema_version: %w", err)
+	}
+	if has == 0 {
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE schema_version ADD COLUMN sha256 TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("add schema_version.sha256: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("add schema_version.sha256: %w", err)
+	}
+	return nil
+}
+
+func applyMigration(ctx context.Context, d *sql.DB, name string, version int, data, sum string) (retErr error) {
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin migration %s: %w", name, err)
@@ -310,22 +413,26 @@ func applyMigration(ctx context.Context, d *sql.DB, name string, version int, da
 	// WAL mode the loser of a race fails its write with a snapshot/busy error
 	// instead of silently duplicating. SetMaxOpenConns(1) only serializes
 	// within one process, so it does not cover this on its own.
-	var applied int
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM schema_version WHERE version = ?`, version).Scan(&applied); err != nil {
-		return fmt.Errorf("check migration %s: %w", name, err)
-	}
-	if applied > 0 {
+	var recorded string
+	switch err := tx.QueryRowContext(ctx,
+		`SELECT sha256 FROM schema_version WHERE version = ?`, version).Scan(&recorded); {
+	case err == nil:
+		// Another process applied it first: check it ran this file.
+		if err := checkApplied(name, recorded, sum); err != nil {
+			return err
+		}
 		if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 			return fmt.Errorf("rollback migration %s: %w", name, err)
 		}
 		return nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return fmt.Errorf("check migration %s: %w", name, err)
 	}
 
 	if _, err := tx.ExecContext(ctx, data); err != nil {
 		return fmt.Errorf("exec migration %s: %w", name, err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_version (version) VALUES (?)`, version); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_version (version, sha256) VALUES (?, ?)`, version, sum); err != nil {
 		return fmt.Errorf("record migration %s: %w", name, err)
 	}
 

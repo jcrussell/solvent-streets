@@ -175,6 +175,9 @@ rebuilt. `TestReleasedMigrations_Unchanged` pins each shipped migration's hash
 to the generation; add a migration's hash there in the release that ships it.
 `make release-check`, which the release workflow runs, fails while any
 migration is unpinned.
+Until then a new migration is a draft to edit in place: the runner records
+each file's sha256 in `schema_version`, so a database that applied an earlier
+draft is refused rather than run on the wrong schema.
 
 ## Commit messages
 
