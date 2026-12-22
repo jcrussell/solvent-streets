@@ -47,7 +47,7 @@ func LookupSnapshot(ctx context.Context, root SnapshotReader, name string) (*db.
 // completion. usage is the flag's help text.
 func AddSnapshotFlag(cmd *cobra.Command, f *Factory, p *string, usage string) {
 	cmd.Flags().StringVar(p, "snapshot", "", usage)
-	_ = cmd.RegisterFlagCompletionFunc("snapshot", SnapshotNameCompletion(f, -1))
+	MustRegisterFlagCompletion(cmd, "snapshot", SnapshotNameCompletion(f, -1))
 }
 
 // CheckSnapshotFlag refuses a malformed --snapshot name as a usage error; ""

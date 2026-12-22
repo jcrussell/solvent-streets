@@ -209,7 +209,7 @@ func AddJSONFlags(cmd *cobra.Command, exporter *Exporter, validFields []string) 
 	cmd.Flags().StringVar(&jqExpr, "jq", "", "Filter JSON output using a jq expression (requires --json)")
 	cmd.Flags().StringVar(&tmplStr, "template", "", "Format JSON output using a Go template (requires --json)")
 	cmd.MarkFlagsMutuallyExclusive("jq", "template")
-	_ = cmd.RegisterFlagCompletionFunc("json", jsonFieldCompletion(validFields))
+	MustRegisterFlagCompletion(cmd, "json", jsonFieldCompletion(validFields))
 	registerFilterCompletion(cmd)
 
 	oldPreRun := cmd.PreRunE
@@ -248,7 +248,7 @@ func jsonFieldCompletion(validFields []string) cobra.CompletionFunc {
 // expression is not a file name.
 func registerFilterCompletion(cmd *cobra.Command) {
 	for _, name := range []string{"jq", "template"} {
-		_ = cmd.RegisterFlagCompletionFunc(name, cobra.NoFileCompletions)
+		MustRegisterFlagCompletion(cmd, name, cobra.NoFileCompletions)
 	}
 }
 

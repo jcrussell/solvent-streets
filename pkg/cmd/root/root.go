@@ -123,13 +123,13 @@ func NewCmdRoot(f *cmdutil.Factory) *cobra.Command {
 	cmdutil.AddCityOverride(cmd, f)
 	var unitSystem cmdutil.UnitSystem
 	cmd.PersistentFlags().Var(&unitSystem, "units", "Display units: metric or imperial (overrides config)")
-	_ = cmd.RegisterFlagCompletionFunc("units", cmdutil.UnitSystemCompletion())
+	cmdutil.MustRegisterFlagCompletion(cmd, "units", cmdutil.UnitSystemCompletion())
 
 	var verbose int
 	var logLevel cmdutil.LogLevel
 	cmd.PersistentFlags().CountVarP(&verbose, "verbose", "v", "Increase log verbosity (-v=info, -vv=debug)")
 	cmd.PersistentFlags().Var(&logLevel, "log-level", "Set the log level (debug|info|warn|error); overrides -v")
-	_ = cmd.RegisterFlagCompletionFunc("log-level", cmdutil.LogLevelCompletion())
+	cmdutil.MustRegisterFlagCompletion(cmd, "log-level", cmdutil.LogLevelCompletion())
 
 	// Must run before addSubcommands: subcommands snapshot f.UnitSystem
 	// into their Options structs at construction time, and Go function

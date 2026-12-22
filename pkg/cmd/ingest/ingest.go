@@ -82,7 +82,7 @@ func NewCmdIngest(f *cmdutil.Factory, rt resource.Source, runF func(context.Cont
 
 	source := &cmdutil.SourceFlag{Value: &opts.Source, Valid: sourceValues(rt)}
 	cmd.Flags().Var(source, "source", "Data source ("+strings.Join(source.Valid, "|")+")")
-	_ = cmd.RegisterFlagCompletionFunc("source", source.Completion())
+	cmdutil.MustRegisterFlagCompletion(cmd, "source", source.Completion())
 	cmd.Flags().BoolVar(&opts.Force, "force", false, "Bypass the HTTP cache and re-fetch the city boundary")
 	cmd.Flags().BoolVar(&opts.RebuildBoundary, "rebuild-boundary", false, "Re-resolve the stored city boundary and its water strip, through the HTTP cache")
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunIngestUsage)

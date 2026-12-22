@@ -74,7 +74,7 @@ imply.
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunDeleteUsage)
 	cmd.Flags().BoolVarP(&opts.Yes, "yes", "y", false, "Skip the interactive confirmation")
 	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Emit the report as JSON instead of text")
-	_ = cmd.RegisterFlagCompletionFunc("resource", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+	cmdutil.MustRegisterFlagCompletion(cmd, "resource", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return resourceNames(), cobra.ShellCompDirectiveNoFileComp
 	})
 	return cmd

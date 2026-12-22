@@ -2,6 +2,7 @@ package cmdutil
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,4 +74,16 @@ func DefaultNoFileCompletion(root *cobra.Command) {
 		}
 	}
 	walk(root)
+}
+
+// MustRegisterFlagCompletion registers fn as the completion of cmd's flag
+// name, and panics when cobra refuses it (no such flag, or one already
+// registered). Cobra reports those as an error that is easy to discard, and
+// a discarded one silently drops the completion; a panic fails the command
+// tree's construction, so every test that builds the command catches a
+// typoed flag name.
+func MustRegisterFlagCompletion(cmd *cobra.Command, name string, fn cobra.CompletionFunc) {
+	if err := cmd.RegisterFlagCompletionFunc(name, fn); err != nil {
+		panic(fmt.Sprintf("registering completion for --%s on %q: %v", name, cmd.CommandPath(), err))
+	}
 }

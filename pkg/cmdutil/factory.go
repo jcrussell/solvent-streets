@@ -123,7 +123,7 @@ func (c *storeCache) get(key string, build func() (db.Store, error)) (db.Store, 
 // during command construction (not per-request), so the mutation is safe.
 func AddCityOverride(cmd *cobra.Command, f *Factory) {
 	cmd.PersistentFlags().StringP("city", "c", "", "Target city name or slug")
-	_ = cmd.RegisterFlagCompletionFunc("city", CitySlugCompletion(f))
+	MustRegisterFlagCompletion(cmd, "city", CitySlugCompletion(f))
 	f.CurrentCity = cityOverrideFunc(cmd, f, f.CurrentCity)
 	f.CityFlagSet = func() bool {
 		fl := cmd.PersistentFlags().Lookup("city")

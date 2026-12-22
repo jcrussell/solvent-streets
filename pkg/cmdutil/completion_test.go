@@ -62,3 +62,17 @@ func TestDefaultNoFileCompletion(t *testing.T) {
 		t.Errorf("check-site: directive %v, want its own FilterDirs", d)
 	}
 }
+
+// A completion for a flag the command does not have is a bug in the command
+// tree: it must fail where the tree is built, not drop the completion.
+func TestMustRegisterFlagCompletion_PanicsOnUnknownFlag(t *testing.T) {
+	cmd := &cobra.Command{Use: "x"}
+	cmd.Flags().String("real", "", "")
+	MustRegisterFlagCompletion(cmd, "real", cobra.NoFileCompletions)
+	defer func() {
+		if recover() == nil {
+			t.Error("MustRegisterFlagCompletion(\"typo\") did not panic")
+		}
+	}()
+	MustRegisterFlagCompletion(cmd, "typo", cobra.NoFileCompletions)
+}

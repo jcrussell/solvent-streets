@@ -132,7 +132,7 @@ what is stored makes the computes that read the attribute stale.`,
 	cmd.Flags().StringVar(&opts.Observed, "observed", "", "Date the features were observed, YYYY-MM-DD, for rows without their own")
 	cmd.Flags().BoolVar(&opts.DryRun, "dry-run", false, cmdutil.DryRunStoreUsage)
 	cmdutil.AddDocumentJSONFlags(cmd, &opts.JSON, "Emit the report as JSON instead of text")
-	_ = cmd.RegisterFlagCompletionFunc("resource", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+	cmdutil.MustRegisterFlagCompletion(cmd, "resource", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return resourceNames(), cobra.ShellCompDirectiveNoFileComp
 	})
 	return cmd

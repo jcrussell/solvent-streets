@@ -96,7 +96,7 @@ func NewCmdMetrics(f *cmdutil.Factory, rt resource.Source, runF func(context.Con
 		cmd.MarkFlagsMutuallyExclusive("hex", "kind")
 		cmd.MarkFlagsMutuallyExclusive("class", "kind")
 	}
-	_ = cmd.RegisterFlagCompletionFunc("scope", cobra.FixedCompletions(scopeNames(), cobra.ShellCompDirectiveNoFileComp))
+	cmdutil.MustRegisterFlagCompletion(cmd, "scope", cobra.FixedCompletions(scopeNames(), cobra.ShellCompDirectiveNoFileComp))
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, jsonFields)
 	return cmd
 }

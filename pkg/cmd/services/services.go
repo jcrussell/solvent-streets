@@ -55,7 +55,7 @@ turnout and threshold, and [[cities.facilities]] adds hand-placed stations:
 	cmd.AddCommand(NewCmdList(f, &service, nil))
 	cmd.PersistentFlags().StringVar(&service, "service", services.DefaultService,
 		"Service to act on ("+strings.Join(services.Names(), "|")+")")
-	_ = cmd.RegisterFlagCompletionFunc("service", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+	cmdutil.MustRegisterFlagCompletion(cmd, "service", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return services.Names(), cobra.ShellCompDirectiveNoFileComp
 	})
 	// Resolve --service into the shared Facility before any subcommand runs.

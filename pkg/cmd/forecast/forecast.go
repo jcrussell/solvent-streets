@@ -123,7 +123,7 @@ computed under its current settings exits 3.`,
 
 	cmd.Flags().BoolVar(&opts.Scenarios, "scenarios", true, "Run scenario comparisons")
 	cmd.Flags().StringVar(&opts.Scope, "scope", export.ForecastScopeCity, "Pavement to forecast: city (city-maintained, when the city has any) or all (every jurisdiction)")
-	_ = cmd.RegisterFlagCompletionFunc("scope", cobra.FixedCompletions(forecastScopes, cobra.ShellCompDirectiveNoFileComp))
+	cmdutil.MustRegisterFlagCompletion(cmd, "scope", cobra.FixedCompletions(forecastScopes, cobra.ShellCompDirectiveNoFileComp))
 	cmdutil.AddSnapshotFlag(cmd, f, &opts.Snapshot, "Forecast from the snapshot with this name instead of each city's latest compute (pvmt snapshots list)")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, forecastFields.Names())
 
