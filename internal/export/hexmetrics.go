@@ -299,7 +299,7 @@ func buildMetricJSON(ctx context.Context, entry CityEntry, spec hexmetric.Spec, 
 	m := MetricJSON{Label: spec.Label, Unit: spec.Unit, Format: spec.Format, Source: spec.Source, Scale: spec.Scale, Group: spec.Group, Order: spec.Order, ThresholdS: threshold, Values: make(map[string]float64, len(rows))}
 	refIDs := map[string]bool{}
 	for _, r := range rows {
-		m.Values[r.HexID] = roundMetric(r.Value)
+		m.Values[r.HexID] = roundHexValue(r.Value, spec.Format)
 		if r.Ref != "" {
 			refIDs[r.Ref] = true
 		}
@@ -551,6 +551,23 @@ func summarizeMetric(spec hexmetric.Spec, rows []db.HexMetric, unreachable int, 
 		sum.WithinThresholdShare = &share
 	}
 	return sum, true
+}
+
+// roundHexValue rounds one hex's value of a stored metric for
+// hex-metrics.json to what the page can show of it: a time to the whole
+// second (fmtMetric shows m:ss from the rounded second), anything else to
+// three significant figures. The page shows a count below 1,000 as a whole
+// number and above it compactly (1.2K), a share as a whole percent, and a
+// density as a whole number per km² or sq mi, where three figures move at
+// most the last digit of a four-digit density. A road width of 10 m or more
+// keeps one decimal, within 0.05 m, where a reading is good to about 1 m.
+// Region totals and means sum many hexes, so the error stays a fraction of a per cent of the figure.
+// meta.json's summaries are computed from the stored values, not these.
+func roundHexValue(v float64, format string) float64 {
+	if format == hexmetric.FormatMinutes {
+		return math.Round(v)
+	}
+	return roundSig(v, 3)
 }
 
 // roundMetric rounds a stored metric's value for emission: two decimals at a

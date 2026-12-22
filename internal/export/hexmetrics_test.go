@@ -66,7 +66,8 @@ func fireFacilities() []db.RunFacility {
 }
 
 // TestBuildHexMetrics pins the hex-metrics.json contract: one entry per metric
-// with rows carrying the registry description, values rounded, refs resolved
+// with rows carrying the registry description, values rounded (a time to the
+// whole second), refs resolved
 // to a sorted points list spanning the run's OSM and config facilities, and
 // (nil, nil) for a city with no metric rows.
 func TestBuildHexMetrics(t *testing.T) {
@@ -103,7 +104,7 @@ func TestBuildHexMetrics(t *testing.T) {
 		t.Errorf("overridden bands/threshold = %v / %v, want 440", m2.Scale.Bands, m2.ThresholdS)
 	}
 	entry.Config.Services = nil
-	if m.Values[h[0]] != 300.12 || m.Values[h[1]] != 420 {
+	if m.Values[h[0]] != 300 || m.Values[h[1]] != 420 {
 		t.Errorf("values = %v", m.Values)
 	}
 	if len(m.Points) != 2 || m.Points[0].ID != services.ConfigFacilityID("fire", -122.4, 37.7) || m.Points[1].ID != "osm:node:9" {
@@ -294,7 +295,7 @@ func TestDataFileNames_OptionalAreDistinct(t *testing.T) {
 func TestBuildHexMetrics_RoadWidths(t *testing.T) {
 	h := metricsHexIDs(t)
 	all := []db.HexMetric{
-		{HexID: h[0], Metric: metric.MeanWidth, Subject: "roads", Value: 12.345},
+		{HexID: h[0], Metric: metric.MeanWidth, Subject: "roads", Value: 12.38},
 		{HexID: h[1], Metric: metric.MeanWidth, Subject: "roads", Value: 10},
 		{HexID: h[0], Metric: metric.WidthLocalShare, Subject: "roads", Value: 0.25},
 		{HexID: h[1], Metric: metric.WidthLocalShare, Subject: "roads", Value: 0},
@@ -323,7 +324,7 @@ func TestBuildHexMetrics_RoadWidths(t *testing.T) {
 	if err != nil || hm == nil {
 		t.Fatalf("BuildHexMetrics = %+v, %v", hm, err)
 	}
-	if got := hm.Metrics[metric.MeanWidth].Values; len(got) != 2 || got[h[0]] != 12.35 || got[h[1]] != 10 {
+	if got := hm.Metrics[metric.MeanWidth].Values; len(got) != 2 || got[h[0]] != 12.4 || got[h[1]] != 10 {
 		t.Errorf("road width values = %v, want every owner's on two hexes", got)
 	}
 	if got := hm.Metrics[metric.WidthLocalShare].Values; len(got) != 2 || got[h[1]] != 0 {
@@ -371,8 +372,9 @@ func TestSummarizeMetric_AdditiveTotal(t *testing.T) {
 }
 
 // TestDensityKeepsItsDigits: population_density is stored per m² (about
-// 0.0003 to 0.02), so hex-metrics.json and the meta.json summary emit it by
-// significant figures; two decimals would flatten every value to 0 or 0.01.
+// 0.0003 to 0.02), so hex-metrics.json (three figures) and the meta.json
+// summary (four) emit it by significant figures; two decimals would flatten
+// every value to 0 or 0.01.
 func TestDensityKeepsItsDigits(t *testing.T) {
 	spec, ok := hexmetric.Lookup(metric.PopulationDensity)
 	if !ok {
@@ -383,7 +385,7 @@ func TestDensityKeepsItsDigits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, want := range map[string]float64{"a": 0.0003123, "b": 0.004912, "c": 0.01877} {
+	for id, want := range map[string]float64{"a": 0.000312, "b": 0.00491, "c": 0.0188} {
 		if got := m.Values[id]; got != want {
 			t.Errorf("value %s = %v, want %v", id, got, want)
 		}
@@ -455,4 +457,27 @@ func deref[T any](ps []*T) []any {
 		}
 	}
 	return out
+}
+
+// TestRoundHexValue: a hex's value is rounded to what the page shows of it.
+func TestRoundHexValue(t *testing.T) {
+	for _, tc := range []struct {
+		v      float64
+		format string
+		want   float64
+	}{
+		{464.2, hexmetric.FormatMinutes, 464},
+		{319.5, hexmetric.FormatMinutes, 320},
+		{870.11, hexmetric.FormatInt, 870},
+		{2.24, hexmetric.FormatInt, 2.24},
+		{1234.5, hexmetric.FormatInt, 1230},
+		{0.1363, hexmetric.FormatInt, 0.136},
+		{9.982e-10, hexmetric.FormatInt, 9.98e-10},
+		{0.001719, hexmetric.FormatDensity, 0.00172},
+		{0, hexmetric.FormatInt, 0},
+	} {
+		if got := roundHexValue(tc.v, tc.format); got != tc.want {
+			t.Errorf("roundHexValue(%v, %q) = %v; want %v", tc.v, tc.format, got, tc.want)
+		}
+	}
 }
