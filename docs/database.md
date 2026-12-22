@@ -166,7 +166,8 @@ database rebuilt. How to make a schema change is in
 since the last release is a draft that may still change, so a database that
 applied a different draft of a file is refused too, and rebuilt like one from
 another generation. Rows recorded before the hash column existed carry no
-hash and are trusted.
+hash and are trusted. The runner adds that column itself, not through a
+numbered migration: it needs the column before the first migration it records.
 
 ## Runs and snapshots
 

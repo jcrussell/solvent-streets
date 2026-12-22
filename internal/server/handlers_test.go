@@ -328,6 +328,9 @@ func TestHandleGame_MultiCity_UnbuildableCityRefused(t *testing.T) {
 	if strings.Contains(w.Body.String(), `"data_prefix":"cities/`+slugA+`/"`) {
 		t.Errorf("GET /play?city=%s served city A's page", slugB)
 	}
+	if body := w.Body.String(); !strings.Contains(body, "could not be built") || !strings.Contains(body, "pvmt all ingest") {
+		t.Errorf("GET /play?city=%s body = %q, want the build-failed hint", slugB, body)
+	}
 }
 
 // TestParseIndexTemplate_StaticExport ensures the static-export render

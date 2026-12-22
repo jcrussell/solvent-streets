@@ -12,6 +12,7 @@ package prompt
 import (
 	"context"
 	"errors"
+	"fmt"
 )
 
 // ErrNotTTY is returned by Live methods when stdin is not a terminal.
@@ -26,8 +27,10 @@ var ErrNotTTY = errors.New("no TTY available for prompting")
 // aborts the form, not a SIGINT, so the root context never cancels; this
 // error stands in for that interrupt. It is never a declined answer:
 // callers return it (the runner exits 1, as for any interrupt) and never
-// retry-loop on it, or Ctrl+C would trap the user in the prompt.
-var ErrInterrupted = errors.New("interrupted")
+// retry-loop on it, or Ctrl+C would trap the user in the prompt. It wraps
+// context.Canceled, as tui.ErrInterrupted does, so a per-city loop
+// (cmdutil.ForEachCity) stops on it.
+var ErrInterrupted = fmt.Errorf("interrupted: %w", context.Canceled)
 
 // Prompter is the surface every command depends on for interactive
 // input. Each method takes context.Context first so prompts inherit

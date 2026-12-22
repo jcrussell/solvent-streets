@@ -113,3 +113,11 @@ type hangReader struct{}
 
 func (hangReader) Read(_ []byte) (int, error) { select {} }
 func (hangReader) Close() error               { return nil }
+
+// A Ctrl-C at a prompt is a cancellation, so cmdutil.ForEachCity stops on it
+// as it does on the TUI's interrupt, instead of prompting for the next city.
+func TestErrInterrupted_IsCancellation(t *testing.T) {
+	if !errors.Is(prompt.ErrInterrupted, context.Canceled) {
+		t.Error("prompt.ErrInterrupted does not match context.Canceled")
+	}
+}

@@ -112,7 +112,11 @@ func (s *Server) handleGame(w http.ResponseWriter, r *http.Request) {
 			// serve for it, now or on a retry.
 			code = http.StatusNotFound
 		}
-		s.httpErr(w, err, code)
+		name := "the default city"
+		if entry := s.cityBySlug(r.URL.Query().Get("city")); entry != nil {
+			name = entry.City.Name
+		}
+		s.httpErrMsg(w, err, code, fmt.Sprintf(playBuildFailedMessage, name))
 		return
 	}
 
@@ -280,14 +284,26 @@ func (s *Server) unitSystem(cfg *config.Config) string {
 // pruned, which a retry cannot fix, so it is 410 Gone with a fixed message
 // saying to restart. Every cache here evicts errors, so the 410 is never
 // memoized and a restarted server serves the current snapshot.
+//
+//nolint:unparam // every current caller is 500, but the helper is the seam for any 4xx/5xx surface.
 func (s *Server) httpErr(w http.ResponseWriter, err error, code int) {
-	msg := http.StatusText(code)
+	s.httpErrMsg(w, err, code, http.StatusText(code))
+}
+
+// httpErrMsg is httpErr with msg as the body in place of the status text.
+// msg is fixed text: the cause goes to the server log only.
+func (s *Server) httpErrMsg(w http.ResponseWriter, err error, code int, msg string) {
 	if errors.Is(err, db.ErrSnapshotGone) {
 		code, msg = http.StatusGone, snapshotGoneMessage
 	}
 	fmt.Fprintf(s.ios.ErrOut, "server: %d %s: %v\n", code, http.StatusText(code), err)
 	http.Error(w, msg, code)
 }
+
+// playBuildFailedMessage is the /play body when the requested city's page
+// cannot be built; %s is the city's configured name.
+const playBuildFailedMessage = "the /play page for %s could not be built (the cause is in the 'pvmt serve' log); " +
+	"a city is served once 'pvmt all ingest', 'pvmt all compute' and 'pvmt snapshots create <name>' have run for it"
 
 // snapshotGoneMessage is the 410 body for a read of a deleted snapshot.
 const snapshotGoneMessage = "the snapshot this page was serving has been deleted or pruned; " +

@@ -129,6 +129,12 @@ func (s *IOStreams) SetStdinTTY(v bool) {
 	s.stdinIsTTY = v
 }
 
+// SetStderrTTY overrides the stderr TTY flag (useful in tests that exercise
+// the TUI gate, CanRunTUI).
+func (s *IOStreams) SetStderrTTY(v bool) {
+	s.stderrIsTTY = v
+}
+
 // IsColorEnabled reports whether output to Out may carry color.
 func (s *IOStreams) IsColorEnabled() bool { return s.isColorEnabled }
 

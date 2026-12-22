@@ -14,7 +14,9 @@ byob) are pinned as `go tool` lines in [`tools/go.mod`](tools/go.mod), and
 `go tool -modfile=tools/go.mod <name>` fetches them, so none needs a separate
 install. You also need `make`, and Node for the JavaScript lint and tests and
 for the map and chart libraries `make build` embeds (`npm ci`; without it the
-site loads them from their CDN). Nothing needs CGO: `pvmt` builds with
+site loads them from their CDN). Rerun `npm ci` after `package-lock.json`
+changes: `make build` and `make test` refuse a `node_modules` whose libraries
+differ from the lockfile. Nothing needs CGO: `pvmt` builds with
 `CGO_ENABLED=0`, and must keep doing so. SQL goes through `modernc.org/sqlite`
 and geometry through `peterstace/simplefeatures`; don't add CGO-backed
 replacements.
@@ -165,7 +167,10 @@ writes nothing.
 ## Schema changes
 
 Released migrations are immutable ([why](docs/database.md#migrations)). Every
-schema change is a new numbered migration in `internal/db/migrations/`.
+schema change is a new numbered migration in `internal/db/migrations/`. The one
+exception is `schema_version`, the runner's own bookkeeping table: the runner
+creates it, and adds its `sha256` column to a table from an older pvmt, before
+any migration runs, since a migration could not record its own hash otherwise.
 `migrateFS` (`internal/db/migrations.go`) applies the ones a database has not
 recorded in `schema_version`, in numeric order, each in its own transaction. A
 migration must carry an existing database forward: add tables, columns and
