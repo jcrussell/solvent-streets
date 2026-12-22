@@ -9,13 +9,13 @@ release and the showcase site go out. How the code is put together is in
 
 You need Go at the release in the `go` line of [`go.mod`](go.mod). That line
 names the exact release CI uses, and with the default `GOTOOLCHAIN=auto` the
-go command downloads it for you. You also need golangci-lint at the version in
-[`.golangci-version`](.golangci-version) (see its [install
-guide](https://golangci-lint.run/welcome/install/#local-installation)),
-`make`, and Node for the JavaScript lint and tests and for the map and chart
-libraries `make build` embeds (`npm ci`; without it the site loads them from
-their CDN). Nothing needs CGO: `pvmt` builds with `CGO_ENABLED=0`, and must
-keep doing so. SQL goes through `modernc.org/sqlite` and geometry through
+go command downloads it for you. The dev tools (golangci-lint, govulncheck,
+byob) are pinned as `go tool` lines in [`tools/go.mod`](tools/go.mod), and
+`make lint` and `make vuln` fetch them, so none needs a separate install. You
+also need `make`, and Node for the JavaScript lint and tests and for the map
+and chart libraries `make build` embeds (`npm ci`; without it the site loads
+them from their CDN). Nothing needs CGO: `pvmt` builds with `CGO_ENABLED=0`,
+and must keep doing so. SQL goes through `modernc.org/sqlite` and geometry through
 `peterstace/simplefeatures`; don't add CGO-backed replacements.
 
 ## Build, test, lint

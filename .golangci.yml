@@ -1,6 +1,6 @@
 # Schema version (golangci-lint v2 introduced its v2 config schema).
-# The tool version is pinned in .golangci-version, which
-# .github/workflows/ci.yaml reads.
+# The tool version is pinned by its go tool line in tools/go.mod;
+# make lint, which CI runs, uses it.
 version: "2"
 
 run:

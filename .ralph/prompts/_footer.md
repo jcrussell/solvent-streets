@@ -24,7 +24,7 @@ work goes wrong.
  8. **Run the project gates.** `make build`, `make test`,
     `make lint`. Every gate green before commit. (`make build`
     re-runs the embedded WASM forecaster; `make test` runs
-    `-race`; `make lint` uses the pinned `.golangci-version`.)
+    `-race`; `make lint` uses the golangci-lint pinned in `tools/go.mod`.)
  9. **Commit.** One commit per bead. Message names the scope and
     the bead id.
 10. **Close.** `bd close <id>` after the commit is in.

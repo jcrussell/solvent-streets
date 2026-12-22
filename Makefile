@@ -40,11 +40,14 @@ test: wasm
 test-hooks:
 	sh scripts/check-commit-msg_test.sh
 
-# Pinned, not @latest; CI runs this same target. Scans the
-# stdlib of the toolchain go.mod's `go` line selects.
-GOVULNCHECK_VERSION := v1.9.0
+# Dev tools are pinned as go tool lines in tools/go.mod, kept apart from
+# the app's go.mod so their dependencies never reach it.
+TOOL := go tool -modfile=tools/go.mod
+
+# CI runs this same target. Scans the stdlib of the toolchain go.mod's
+# `go` line selects.
 vuln:
-	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+	$(TOOL) govulncheck ./...
 
 # Real-network e2e, built only with the e2e tag so `make test` stays
 # hermetic. Hits Overpass and friends; 429/504 from upstream is flakiness,
@@ -53,10 +56,9 @@ vuln:
 e2e:
 	go test -tags e2e -race -timeout=25m -run TestE2ENetwork ./integration/...
 
-# The version CI runs is in .golangci-version.
 lint:
-	golangci-lint config verify
-	golangci-lint run
+	$(TOOL) golangci-lint config verify
+	$(TOOL) golangci-lint run
 
 # npm ci when node_modules is missing or older than the lockfile. npm writes
 # node_modules/.package-lock.json on every install, so a lockfile pulled in
