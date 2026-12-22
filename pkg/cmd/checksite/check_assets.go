@@ -1,6 +1,7 @@
 package checksite
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"io"
@@ -77,9 +78,15 @@ const maxHygieneRead = 4 << 20 // 4 MiB
 
 // checkHygiene walks every file under the site and fails when a text file
 // contains a host path, an author email, or a secret token.
-func (r *runner) checkHygiene(s *site) {
+//
+// The walk reads up to 4 MiB per file, so it stops at the first entry after
+// ctx is canceled, recording nothing: the check loop reports the interrupt.
+func (r *runner) checkHygiene(ctx context.Context, s *site) {
 	var hits []string
 	err := filepath.WalkDir(s.dir, func(path string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			return walkErr
 		}
@@ -95,6 +102,9 @@ func (r *runner) checkHygiene(s *site) {
 		}
 		return nil
 	})
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		r.failf(chkHygiene, "walk failed: %v", err)
 		return

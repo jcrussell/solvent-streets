@@ -1,6 +1,7 @@
 package checksite
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,10 +18,13 @@ const (
 // checkConstraints enforces the publish size limits and the .nojekyll guard:
 // no single file over 100 MB, a present zero-byte .nojekyll, and a reported
 // total tree size (warned over 1 GB).
-func (r *runner) checkConstraints(s *site) {
+func (r *runner) checkConstraints(ctx context.Context, s *site) {
 	var total int64
 	var oversized []string
 	err := filepath.WalkDir(s.dir, func(path string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			return walkErr
 		}
@@ -41,6 +45,9 @@ func (r *runner) checkConstraints(s *site) {
 		}
 		return nil
 	})
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		r.failf(chkConstraints, "size walk failed: %v", err)
 		return

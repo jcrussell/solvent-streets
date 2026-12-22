@@ -2,6 +2,7 @@ package checksite
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -100,13 +101,16 @@ type assetSizes struct {
 // descending by total. Per-city data files are measured per city and checked
 // against sizeBudgets on their worst city; shared root assets are reported as
 // tree totals.
-func (r *runner) checkSizes(s *site) {
+func (r *runner) checkSizes(ctx context.Context, s *site) {
 	data, cities := perCityDataSizes(s)
 	if cities == 0 {
 		r.warnf(chkSizes, "no per-city data directories found — reporting shared-asset totals only, budgets not evaluated")
 	}
 
-	shared, err := sharedAssetSizes(s.dir)
+	shared, err := sharedAssetSizes(ctx, s.dir)
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		r.failf(chkSizes, "size walk failed: %v", err)
 		return
@@ -184,9 +188,12 @@ func perCityDataSizes(s *site) (map[string]*citySizes, int) {
 // sharedAssetSizes walks the tree and buckets everything the per-city pass did
 // not account for by extension. Files named like a per-city data file are
 // skipped so the two passes cannot double-count.
-func sharedAssetSizes(dir string) (map[string]*assetSizes, error) {
+func sharedAssetSizes(ctx context.Context, dir string) (map[string]*assetSizes, error) {
 	out := make(map[string]*assetSizes)
 	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			return walkErr
 		}

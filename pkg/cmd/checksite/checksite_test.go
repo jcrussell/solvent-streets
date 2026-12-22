@@ -1184,3 +1184,29 @@ func TestCheckSite_NoExportsFound(t *testing.T) {
 		t.Errorf("empty dir: (%v)\n%s", err, out)
 	}
 }
+
+// A walk that is canceled part-way stops at the next entry and records no
+// verdict: neither a PASS for a tree it never finished reading nor a FAIL
+// for the cancellation. The check loop reports the interrupt.
+func TestWalkChecks_StopOnCancelWithoutAVerdict(t *testing.T) {
+	dir := buildValidSite(t)
+	st, err := discoverSite(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, check := range map[string]func(*runner, context.Context, *site){
+		"hygiene":     (*runner).checkHygiene,
+		"constraints": (*runner).checkConstraints,
+		"sizes":       (*runner).checkSizes,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ios, _, _, _ := iostreams.Test()
+			r := newRunner(ios, false)
+			ctx := &cancelAfterNProbes{Context: t.Context(), after: 2}
+			check(r, ctx, st)
+			if r.pass+r.warn+r.fail != 0 {
+				t.Errorf("canceled walk recorded %d pass, %d warn, %d fail; want nothing", r.pass, r.warn, r.fail)
+			}
+		})
+	}
+}
