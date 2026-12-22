@@ -8,15 +8,16 @@ import (
 )
 
 // TestEmbeddedAssets_CarryTheRealWasm is the one test that requires
-// `make wasm`. Unit tests run on export.NewAssets fakes, so without this a
-// build that silently lost the forecast WASM (a dropped Makefile step, a
-// renamed output path) would keep every unit test green and ship a binary
-// whose export and serve refuse to run. It asserts the WebAssembly magic and
-// version, not just a non-empty file, so a placeholder cannot pass.
+// `go generate ./internal/export`. Unit tests run on export.NewAssets fakes,
+// so without this a build that silently lost the forecast WASM (a dropped
+// generate step, a renamed output path) would keep every unit test green and
+// ship a binary whose export and serve refuse to run. It asserts the
+// WebAssembly magic and version, not just a non-empty file, so a placeholder
+// cannot pass.
 func TestEmbeddedAssets_CarryTheRealWasm(t *testing.T) {
 	assets, err := export.EmbeddedAssets()
 	if err != nil {
-		t.Fatalf("EmbeddedAssets: %v\nrun `make wasm` (or `make test`) before testing", err)
+		t.Fatalf("EmbeddedAssets: %v\nrun `go generate ./internal/export` (or `make test`) before testing", err)
 	}
 	wasmMagic := []byte{0x00, 'a', 's', 'm', 0x01, 0x00, 0x00, 0x00}
 	if got := assets.Bytes("pvmt.wasm"); !bytes.HasPrefix(got, wasmMagic) {

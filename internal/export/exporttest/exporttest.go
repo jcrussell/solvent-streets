@@ -18,8 +18,8 @@ import (
 
 // AssetFiles returns small stand-ins for the site-root browser files, for
 // export.NewAssets. Unit tests use these instead of the real embedded WASM,
-// which only exists after `make wasm`; the real assets are exercised in
-// integration/. Each call returns fresh slices.
+// which only exists after `go generate ./internal/export`; the real assets
+// are exercised in integration/. Each call returns fresh slices.
 func AssetFiles() map[string][]byte {
 	return map[string][]byte{
 		"pvmt.wasm":    []byte("\x00asm\x01\x00\x00\x00 fake forecast wasm"),

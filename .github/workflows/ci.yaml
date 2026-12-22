@@ -121,7 +121,7 @@ jobs:
       # js/wasm. Without it the build succeeds anyway (internal/export embeds
       # the wasm/ directory), but export and serve would refuse to run.
       - name: Build forecast WASM
-        run: make wasm
+        run: go generate ./internal/export
 
       - name: Build
         run: go build -v ./...
@@ -153,7 +153,7 @@ jobs:
       # Only integration/ needs the real WASM (TestEmbeddedAssets_CarryTheRealWasm
       # and the export pipeline); every unit test runs on fake assets.
       - name: Build forecast WASM (integration tests)
-        run: make wasm
+        run: go generate ./internal/export
 
       - name: Test with coverage
         run: go test -v -race -coverprofile=coverage.out ./...

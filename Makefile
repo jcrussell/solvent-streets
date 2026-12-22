@@ -8,21 +8,14 @@ LDFLAGS := -X github.com/jcrussell/solvent-streets/internal/build.Version=$(VERS
 	-X github.com/jcrussell/solvent-streets/internal/build.Commit=$(COMMIT) \
 	-X github.com/jcrussell/solvent-streets/internal/build.Date=$(DATE)
 
-.PHONY: build test test-js e2e clean wasm lint lint-js gendocs release-dry-run release-check site site-unchecked site-clean site-report deploy \
+.PHONY: build test test-js e2e clean lint lint-js gendocs release-dry-run release-check site site-unchecked site-clean site-report deploy \
 	fmt vet tidy cover install pre-commit vuln test-hooks
 
-# wasm_exec.js is copied with install -m, not cp: a module-cache toolchain's
-# GOROOT is read-only (0444), and cp would carry that mode over and fail the
-# next build's copy.
-wasm:
-	@mkdir -p internal/export/wasm
-	GOOS=js GOARCH=wasm go build -o internal/export/wasm/pvmt.wasm ./cmd/wasm/pvmt
-	install -m 0644 "$$(go env GOROOT)/lib/wasm/wasm_exec.js" internal/export/wasm/wasm_exec.js
-
-# go generate vendors the pages' map and chart libraries from node_modules
+# go generate builds the forecast WASM (internal/export/internal/wasmgen) and
+# vendors the pages' map and chart libraries from node_modules
 # (internal/export/internal/libsgen); without node_modules the site loads
 # them from their CDN.
-build: wasm
+build:
 	go generate ./internal/export
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/pvmt
 
@@ -31,9 +24,10 @@ install: build
 	install -m 0755 $(BINARY) $(PREFIX)/bin/$(BINARY)
 	@echo "installed $(BINARY) to $(PREFIX)/bin/$(BINARY)"
 
-# wasm: integration/ checks the real embedded forecast WASM; unit tests run on
-# fakes and pass without it.
-test: wasm
+# integration/ checks the real embedded forecast WASM, which go generate
+# builds; unit tests run on fakes and pass without it.
+test:
+	go generate ./internal/export
 	go test -race ./...
 
 # Table test for the commit-msg hook's conventional-commit check.
@@ -94,7 +88,8 @@ vet:
 tidy:
 	go mod tidy
 
-cover: wasm
+cover:
+	go generate ./internal/export
 	go test -race -coverprofile=coverage.out ./...
 	go tool cover -func=coverage.out
 
@@ -130,12 +125,14 @@ SITE_PVMT := cd examples/all && go run -ldflags "$(LDFLAGS)" $(CURDIR)/cmd/pvmt
 # purpose: the site exports the newest snapshot, which `snapshots create`
 # accepted as coherent, and every row --stale adds is about a later compute
 # the site does not read.
-site: wasm
+site:
+	go generate ./internal/export
 	$(SITE_PVMT) status --all --incomplete --exit-status
 	$(SITE_PVMT) export -o "$(CURDIR)/$(SITE_DIR)" --clean
 
 # make site without the data-completeness check.
-site-unchecked: wasm
+site-unchecked:
+	go generate ./internal/export
 	$(SITE_PVMT) export -o "$(CURDIR)/$(SITE_DIR)" --clean
 
 site-clean:

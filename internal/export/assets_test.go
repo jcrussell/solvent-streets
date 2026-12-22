@@ -16,7 +16,7 @@ import (
 )
 
 // testAssets is the fake asset set every export unit test writes, so none of
-// them depends on `make wasm` having run.
+// them depends on `go generate ./internal/export` having run.
 func testAssets(t *testing.T) *Assets {
 	t.Helper()
 	a, err := NewAssets(exporttest.AssetFiles())
@@ -99,7 +99,7 @@ func TestLoadEmbeddedAssets(t *testing.T) {
 		fsys fstest.MapFS
 		ok   bool
 	}{
-		{"make wasm ran", fstest.MapFS{"wasm/README.md": readme, "wasm/pvmt.wasm": wasm, "wasm/wasm_exec.js": execJS}, true},
+		{"go generate ran", fstest.MapFS{"wasm/README.md": readme, "wasm/pvmt.wasm": wasm, "wasm/wasm_exec.js": execJS}, true},
 		{"go install: README only", fstest.MapFS{"wasm/README.md": readme}, false},
 		{"wasm_exec.js missing", fstest.MapFS{"wasm/README.md": readme, "wasm/pvmt.wasm": wasm}, false},
 		{"pvmt.wasm empty", fstest.MapFS{"wasm/pvmt.wasm": &fstest.MapFile{}, "wasm/wasm_exec.js": execJS}, false},

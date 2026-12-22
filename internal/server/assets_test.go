@@ -12,7 +12,8 @@ import (
 )
 
 // testAssets is the fake asset set server tests serve, so none of them needs
-// `make wasm` (the real embedded assets are exercised in integration/).
+// `go generate ./internal/export` (the real embedded assets are exercised in
+// integration/).
 func testAssets(t *testing.T) *export.Assets {
 	t.Helper()
 	return newAssets(t, exporttest.AssetFiles())

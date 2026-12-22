@@ -28,11 +28,12 @@ use `go run ./cmd/pvmt <args>`.
 
 Always build with `make build`, not `go build ./cmd/pvmt`. The forecast WASM
 (`internal/export/wasm/pvmt.wasm`) is `go:embed`ed into the binary, and `make
-build` regenerates it first. A bare `go build` embeds whatever stale WASM is
-on disk, or on a fresh clone none at all. That binary's `export` and `serve`
-then refuse to run, and `check-site` fails its asset check
-(`export.ErrNoWasm`). Unit tests use fake assets (`exporttest.AssetFiles`), so
-only `integration/` needs the real WASM, and `make test` builds it.
+build` regenerates it first (`go generate ./internal/export`). A bare `go
+build` embeds whatever stale WASM is on disk, or on a fresh clone none at
+all. That binary's `export` and `serve` then refuse to run, and
+`check-site` fails its asset check (`export.ErrNoWasm`). Unit tests use fake
+assets (`exporttest.AssetFiles`), so only `integration/` needs the real WASM,
+and `make test` builds it.
 
 `make pre-commit` runs fmt, vet, lint and the JavaScript lint. Run it by hand:
 git takes its hooks from `.beads/hooks`, so a `.git/hooks/pre-commit` would

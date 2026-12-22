@@ -5,8 +5,8 @@ project_name: pvmt
 before:
   hooks:
     - go mod tidy
-    - make wasm
-    # Embed the pages' map and chart libraries, so released sites need no CDN.
+    # go generate builds the forecast WASM and embeds the pages' map and
+    # chart libraries, so released sites need no CDN.
     - npm ci
     - go generate ./internal/export
     - go run ./cmd/gendocs

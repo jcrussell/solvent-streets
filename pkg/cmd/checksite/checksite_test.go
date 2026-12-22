@@ -579,7 +579,7 @@ func assertFails(t *testing.T, dir string, check checkName, subjects ...string) 
 // --- fixtures ---
 
 // testAssets is the fake asset set fixture sites carry and the checker
-// compares against, so no check-site test needs `make wasm`.
+// compares against, so no check-site test needs the generated WASM.
 func testAssets(t *testing.T) *export.Assets {
 	t.Helper()
 	a, err := export.NewAssets(exporttest.AssetFiles())

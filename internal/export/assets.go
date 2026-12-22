@@ -121,7 +121,9 @@ func (a *Assets) WriteTo(dir string, write func(path string, data []byte) error)
 	return nil
 }
 
-// wasmFS holds the forecast WASM pair when `make wasm` has run. It embeds the
+//go:generate go run ./internal/wasmgen
+
+// wasmFS holds the forecast WASM pair when `go generate` built it. It embeds the
 // directory, not the two files, so a build without them still compiles:
 // wasm/README.md is tracked, while pvmt.wasm and wasm_exec.js are generated
 // and gitignored, so `go install …@version` (which builds from the module zip
