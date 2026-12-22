@@ -181,9 +181,9 @@ The conversions used are 1 lane-mile = 5,886 m² and 1 SY = 0.836 m².
 | Reconstruction | $150 | removal + full depth ≈ $120–200 | — | full reconstruction $196–287 |
 
 The tiers match **bare construction** bids, and sit about 2–3× below **loaded**
-municipal program costs. Los Angeles's four-tier schedule in
-[`examples/los-angeles-ca`](../examples/los-angeles-ca/pvmt.toml) is in the
-loaded range.
+municipal program costs. Every shipped example runs on them, so Compare sets
+cities against each other at one price: a city's own tiers or
+`cost_multiplier` need a cited source, and none has one yet.
 
 **Don't load the tiers to "fix" this.** This section compares *per-treatment
 unit costs*. §6 compares *whole-program annual dollars*, which is what the

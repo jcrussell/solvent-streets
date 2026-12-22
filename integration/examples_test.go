@@ -96,6 +96,7 @@ func TestShippedExamplesAgreeOnCitedFigures(t *testing.T) {
 			t.Fatalf("config.Load(%s): %v", path, err)
 		}
 		for _, city := range cfg.Cities {
+			checkDefaultCosts(t, example, cfg, &city)
 			if city.Forecast == nil {
 				continue
 			}
@@ -135,5 +136,17 @@ func TestShippedExamplesAgreeOnCitedFigures(t *testing.T) {
 	}
 	if repeated == 0 {
 		t.Error("no cited figure is stated by two examples: the check compared nothing")
+	}
+}
+
+// checkDefaultCosts: Compare ranks the shipped cities against each other, so
+// all of them are priced at the default tiers. A regional price needs a cited
+// cost_multiplier, and this check changed to allow it.
+func checkDefaultCosts(t *testing.T, example string, cfg *config.Config, city *config.CityConfig) {
+	t.Helper()
+	fc := cfg.ResolvedForecast(city)
+	if len(fc.CostTiers) > 0 || fc.CostMultiplier != config.DefaultCostMultiplier {
+		t.Errorf("examples/%s prices %s at its own cost tiers or multiplier (%v, ×%g), so it cannot be compared with the rest",
+			example, city.Name, fc.CostTiers, fc.CostMultiplier)
 	}
 }

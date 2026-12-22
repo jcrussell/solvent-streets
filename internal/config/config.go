@@ -303,8 +303,7 @@ type ForecastConfig struct {
 	// are already per-city, while the overhead stack is policy-driven and
 	// roughly structural everywhere. A city that commits its own already-loaded
 	// [[forecast.cost_tiers]] schedule keeps the multiplier at 1.0 so the load
-	// is not applied twice, as examples/los-angeles-ca and
-	// examples/greater-boston-ma do by leaving it at the default.
+	// is not applied twice.
 	//
 	// 0 = unset, resolved to DefaultCostMultiplier. Set 1.0 for bare
 	// construction pricing. Validate rejects non-positive and absurd values.
