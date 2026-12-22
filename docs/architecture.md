@@ -165,8 +165,11 @@ MassGIS-import way (a right-of-way width) is ignored
 
 Buffered geometries go into an R-tree. The city is tiled with flat-top hexes
 of the configured edge and clipped to the city boundary. For each hex, the
-features it touches are unioned and clipped to it, which gives its paved area
-and the paved share of the hex.
+parking lots or sidewalks it touches are unioned and clipped to it, which
+gives its paved area and the paved share of the hex. Roads are first cut to
+the ones compute measures (`resource.MeasuredFeatures`), then split by class
+and owner (`geo.ComputeHexPartition`), so that each square meter counts once
+([the rule](methodology.md#road-classes-and-owners)).
 
 Geometry is pure Go, `peterstace/simplefeatures`. Several of its constructors
 have non-obvious signatures (`NewLineString` returns one value,

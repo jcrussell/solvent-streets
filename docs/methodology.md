@@ -18,8 +18,8 @@ city is *solvent* when its budget covers the need.
   API, under the [ODbL](https://www.openstreetmap.org/copyright). Coverage
   inherits OSM's gaps, most notably uneven sidewalk tagging and inconsistent
   classification of alleys and unpaved service roads.
-- **Agency road centerlines.** Optional ArcGIS layers, used in place of OSM
-  roads, never merged with them ([One road source per
+- **Agency road centerlines.** Optional ArcGIS layers, read only for a city
+  that has no OSM roads, never merged with them ([One road source per
   city](configuration.md#one-road-source-per-city)).
 - **Road widths.** Measured from aerial imagery where the city has been
   measured, otherwise filled from measured streets or inferred from OSM tags
@@ -409,6 +409,22 @@ does not know the state, so it leaves out streets some cities maintain:
 33,392 ways in 134 corpus cities, 1.4% as much pavement as the corpus's city
 streets, and over 5% in 59 cities. In Livermore it is South Livermore Avenue
 and part of Portola Avenue, 1.4% of the city's road area.
+
+### What counts as a road
+
+Only a surface vehicles drive along is measured. Some OSM `highway` values are
+stored with a city's roads and left out of every road figure:
+
+- things beside or on a road: `platform`, `elevator`, `bus_stop`, `crossing`,
+  `traffic_island`, `traffic_calming`, `mini_roundabout`, `turning_loop`,
+  `street_lamp`, `emergency_access_point`;
+- places: `services`, `rest_area`, `trailhead`, `hitchhiking`;
+- ways that are not there: `planned`, `demolished`, `destroyed`, `removed`,
+  `razed`, `abandoned`, `disused`, `closed`, `no`;
+- tracks that are not public roadway: `raceway`, `bus_guideway`, `escape`,
+  `emergency_bay`, `via_ferrata`, `ladder`.
+
+Any other value is measured, because an agency feed may use names of its own.
 
 ### Road classes and owners
 
