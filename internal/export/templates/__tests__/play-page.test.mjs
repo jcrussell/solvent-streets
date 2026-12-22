@@ -42,7 +42,7 @@ test('Play dates its data as the dashboard does, from the city\'s meta.json', as
   assert.equal(lines.length, 2, 'the date goes on the start screen and under the city');
   for (const el of lines) {
     assert.equal(el.hidden, false);
-    assert.equal(el.textContent, 'Last computed 2026-11-20');
+    assert.equal(el.textContent, 'Snapshot of 2026-11-20');
   }
 });
 

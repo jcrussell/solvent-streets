@@ -2399,7 +2399,7 @@
             const subtitleEl = document.querySelector('#panel .subtitle');
             if (subtitleEl) {
                 subtitleEl.textContent = 'Pavement & Parking Analysis' +
-                    (meta && meta.snapshot_date ? ' | Last computed ' + meta.snapshot_date : '');
+                    (meta && meta.snapshot_date ? ' | Snapshot of ' + meta.snapshot_date : '');
             }
             // pvmt serve shows a city with no snapshot, or
             // ?snapshot=latest, from its latest compute: say so.

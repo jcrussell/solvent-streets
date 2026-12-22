@@ -141,7 +141,7 @@
 
         // ---- The data's date ---------------------------------------------------
         // showDataDate dates the board's data under the city's name, as the
-        // dashboard's panel does: "Last computed" and the city's
+        // dashboard's panel does: "Snapshot of" and the city's
         // snapshot_date, from its meta.json. The page is not rendered per
         // city on a static host, so the date comes with the city's files; a
         // city without one leaves the line hidden.
@@ -149,7 +149,7 @@
         function showDataDate(meta) {
             const date = meta && meta.snapshot_date;
             for (const el of queryAll('.data-date')) {
-                el.textContent = date ? 'Last computed ' + date : '';
+                el.textContent = date ? 'Snapshot of ' + date : '';
                 el.hidden = !date;
             }
         }

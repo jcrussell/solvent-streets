@@ -66,7 +66,9 @@ func NewCmdCities(f *cmdutil.Factory, runF func(context.Context, *Options) error
 		Short: "List cities in the database",
 		Long: `List every city stored in the shared pvmt database, with
 its ingested feature count per resource (everything the bounding-box fetch
-returned, before the boundary clip). With no cities stored it exits 3 and
+returned, before the boundary clip). The paved area and the compute time are
+those of the city's newest snapshot; 'pvmt status' reports the latest compute.
+With no cities stored it exits 3 and
 names 'pvmt all ingest'; with --json it writes [] and exits 0.`,
 		Example: `  # Table of cities with per-resource feature counts
   pvmt cities
@@ -116,7 +118,7 @@ func runCities(ctx context.Context, opts *Options) error {
 
 	sys := opts.UnitSystem()
 	tp := iostreams.NewTablePrinter(ios)
-	tp.AddHeader("Slug", "Name", "Roads", "Parking", "Sidewalks", units.AreaLargeLabel(sys), "Last Ingest", "Last Compute")
+	tp.AddHeader("Slug", "Name", "Roads", "Parking", "Sidewalks", units.AreaLargeLabel(sys), "Last Ingest", "Snapshot Computed")
 	for _, r := range rows {
 		tp.AddRow(
 			r.Slug,
