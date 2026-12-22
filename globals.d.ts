@@ -104,6 +104,39 @@ interface PvmtSelectorsAPI {
 }
 declare const PvmtSelectors: PvmtSelectorsAPI;
 
+// window.PvmtTable, assigned by table.js (loaded before app.js): a sortable,
+// paged table whose rows open for detail.
+interface PvmtTableColumn<T> {
+  key: string;
+  label: string; // HTML
+  title?: string; // attribute-escaped
+  cls?: string;
+  value?: (row: T) => string | number | null; // what it sorts by; none: not sortable
+  html: (row: T) => string;
+  ascending?: boolean; // the first click sorts smallest first
+}
+interface PvmtTableSort { key: string; dir: 1 | -1 }
+interface PvmtTableOptions<T> {
+  columns: PvmtTableColumn<T>[];
+  key: (row: T) => string;
+  noun: [string, string]; // one, many
+  sort: PvmtTableSort;
+  pager: HTMLElement;
+  empty?: string; // HTML shown in place of no rows
+  onSort?: (sort: PvmtTableSort) => void;
+  detail?: (row: T, into: HTMLElement) => void; // fills an opened row
+}
+interface PvmtTableHandle<T> {
+  draw(): void;
+  setRows(rows: T[], stay?: boolean): void;
+  set(columns: PvmtTableColumn<T>[], sort: PvmtTableSort): void;
+}
+interface PvmtTableAPI {
+  create<T>(table: HTMLTableElement, opts: PvmtTableOptions<T>): PvmtTableHandle<T>;
+  compare(a: string | number | null, b: string | number | null, dir: 1 | -1): number;
+}
+declare const PvmtTable: PvmtTableAPI;
+
 // window.PvmtCommon, assigned by common.js (loaded before the page script):
 // the number and money formatters, typed DOM accessors, error banner, JSON
 // fetch, WASM plumbing and the hexgrid's whole-hex rebuild both pages share.
@@ -186,6 +219,7 @@ interface PvmtConfig {
 interface Window {
   PVMT_CONFIG: PvmtConfig;
   PvmtSelectors: PvmtSelectorsAPI;
+  PvmtTable: PvmtTableAPI;
   PvmtCommon: PvmtCommonAPI;
   // Test seam for the play page's navigation (see game.js navigateTo).
   __pvmtNavigate?: (u: URL) => void;

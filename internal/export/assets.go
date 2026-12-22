@@ -20,7 +20,7 @@ import (
 // in the order they are written and served. The pages reference them by
 // these names, so this list is the one definition `pvmt export` writes,
 // `pvmt serve` routes and `pvmt check-site` verifies.
-var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "selectors.js", "common.js"}
+var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "selectors.js", "table.js", "common.js"}
 
 // Assets is the set of site-root browser files: the forecast WASM, the Go
 // runtime shim that loads it, and the pages' JavaScript. Production code gets
@@ -144,7 +144,7 @@ var vendorFS embed.FS
 // extracted out of index.html.tmpl / game.html.tmpl so they can be linted
 // (ESLint + tsc --checkJs) as real files; common.js (formatting, the error
 // banner, fetching, the WASM loader) and selectors.js (the selector logic) are
-// what both pages load first. They are tracked, so unlike the WASM they are always
+// what both pages load first, and table.js is the index page's table. They are tracked, so unlike the WASM they are always
 // embedded. The templates reference all of them as external <script src>.
 //
 //go:embed templates/app.js
@@ -155,6 +155,9 @@ var gameJS []byte
 
 //go:embed templates/selectors.js
 var selectorsJS []byte
+
+//go:embed templates/table.js
+var tableJS []byte
 
 //go:embed templates/common.js
 var commonJS []byte
@@ -189,6 +192,7 @@ func loadEmbeddedAssets(wasm, vendor fs.FS) (*Assets, error) {
 		"app.js":       appJS,
 		"game.js":      gameJS,
 		"selectors.js": selectorsJS,
+		"table.js":     tableJS,
 		"common.js":    commonJS,
 	}
 	for _, name := range vendoredFileNames() {

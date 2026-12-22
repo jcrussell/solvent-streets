@@ -1,5 +1,5 @@
 // Test harness for the pages' scripts (internal/export/templates: app.js,
-// game.js and the common.js and selectors.js they load).
+// game.js and the common.js, selectors.js and table.js they load).
 //
 // app.js is a plain top-level browser script (NOT an IIFE and NOT a module):
 // it is embedded verbatim into the Go binary via go:embed and shipped as-is,
@@ -21,6 +21,7 @@ import { JSDOM } from 'jsdom';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_JS = join(HERE, '..', 'app.js');
 const SELECTORS_JS = join(HERE, '..', 'selectors.js');
+const TABLE_JS = join(HERE, '..', 'table.js');
 const COMMON_JS = join(HERE, '..', 'common.js');
 const GAME_JS = join(HERE, '..', 'game.js');
 
@@ -310,9 +311,9 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
   // wasmReady, ...) would be created there and discarded, leaving them
   // invisible to `get` below. Appending a <script> puts those bindings in the
   // window's global lexical environment, where they belong.
-  // common.js and selectors.js first, exactly as the page's <script src>
+  // The shared scripts first, exactly as the page's <script src>
   // order has it.
-  for (const path of [COMMON_JS, SELECTORS_JS, page.startsWith('play') ? GAME_JS : APP_JS]) {
+  for (const path of page.startsWith('play') ? [COMMON_JS, SELECTORS_JS, GAME_JS] : [COMMON_JS, SELECTORS_JS, TABLE_JS, APP_JS]) {
     const el = win.document.createElement('script');
     el.textContent = readFileSync(path, 'utf8');
     win.document.body.appendChild(el);

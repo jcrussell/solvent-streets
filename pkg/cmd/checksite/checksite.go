@@ -89,8 +89,8 @@ config.
 
   - STRUCTURE: the site root has its shared assets (index.html, play.html,
     404.html, .nojekyll, pvmt.wasm, wasm_exec.js, app.js, game.js,
-    selectors.js, common.js); a multi-city tree has cities.json and the
-    compare.json rollup; and every city has its data files
+    selectors.js, table.js, common.js); a multi-city tree has cities.json
+    and the compare.json rollup; and every city has its data files
     (boundary.geojson, hexgrid.geojson, meta.json, forecast_seed.json,
     forecast.json, hex-cost-summary.json, scenarios.json; hex-metrics.json
     is optional).

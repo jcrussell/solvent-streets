@@ -387,6 +387,11 @@
         var compareCharts = [];
         /** @type {Chart[]} */
         var aggregateCharts = [];
+        // Aggregate's contribution table and the sort it keeps as it redraws.
+        /** @type {PvmtTableHandle<Record<string, any>> | null} */
+        var contribTable = null;
+        /** @type {PvmtTableSort} */
+        var contribSort = { key: 'need', dir: -1 };
         // Materials tab chart handles + stale-load guard. Declared here (like the
         // compare/aggregate arrays above) so a boot-time deep link ?tab=materials
         // — which calls loadMaterials() from the applyInitialState IIFE below,
@@ -4119,6 +4124,28 @@
             charts.length = 0;
         }
 
+        // yearlyLines draws dollars by forecast year on the canvas canvasId,
+        // each line in its theme token's color. A lone line is filled to the
+        // axis, since there is nothing behind it to hide.
+        /**
+         * @param {string} canvasId @param {string[]} yearLabels @param {string} axis
+         * @param {{label: string, data: number[], token: string}[]} lines
+         * @returns {Chart}
+         */
+        function yearlyLines(canvasId, yearLabels, axis, lines) {
+            const lone = lines.length === 1;
+            return new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById(canvasId).getContext('2d')), {
+                type: 'line',
+                data: { labels: yearLabels, datasets: lines.map(l => ({ label: l.label, data: l.data, borderColor: themed(l.token), backgroundColor: themed(l.token, lone ? '22' : undefined), fill: lone, tension: 0.3, borderWidth: 2.5 })) },
+                options: {
+                    responsive: true,
+                    scales: { y: { ...moneyAxis(axis), beginAtZero: true } },
+                    plugins: { verticalCrosshair: false, legend: { display: false }, tooltip: { callbacks: { label: (c) => (lone ? '' : c.dataset.label + ': ') + fmtMoney(Number(c.raw)) } } },
+                    interaction: { mode: 'index', intersect: false }
+                }
+            });
+        }
+
         // lineOptions is a scenario line chart's options: the lines compared
         // year by year in one tooltip, y as given, legend below.
         /**
@@ -7796,10 +7823,9 @@
                 noteEl.hidden = true;
             }
 
-            // Dynamic, horizon-derived chart + column titles (never hardcode the number).
+            // Dynamic, horizon-derived chart titles (never hardcode the number).
             elementById('agg-cost-title').textContent = 'Region ' + horizon + 'Annual Need';
             elementById('agg-backlog-title').textContent = 'Region ' + horizon + 'Deferred Backlog';
-            elementById('agg-contrib-backlog-th').textContent = hasFc ? horizonYears + '-Yr Backlog' : 'Backlog';
 
             // Element-wise summed trajectories to the horizon. A city whose
             // forecast stops short carries its last year forward, the value
@@ -7819,27 +7845,9 @@
             }
             destroyCharts(aggregateCharts);
 
-            aggregateCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('aggregate-cost-chart').getContext('2d')), {
-                type: 'line',
-                data: { labels: yearLabels, datasets: [{ label: 'Region Annual Need', data: costSeries, borderColor: themed('--series'), backgroundColor: themed('--series', '22'), fill: true, tension: 0.3, borderWidth: 2.5 }] },
-                options: {
-                    responsive: true,
-                    scales: { y: { ...moneyAxis('Annual Need ($)'), beginAtZero: true } },
-                    plugins: { verticalCrosshair: false, legend: { display: false }, tooltip: { callbacks: { label: function(c) { return fmtMoney(Number(c.raw)); } } } },
-                    interaction: { mode: 'index', intersect: false }
-                }
-            }));
-
-            aggregateCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('aggregate-backlog-chart').getContext('2d')), {
-                type: 'line',
-                data: { labels: yearLabels, datasets: [{ label: 'Region Deferred Backlog', data: backlogSeries, borderColor: themed('--series'), backgroundColor: themed('--series', '22'), fill: true, tension: 0.3, borderWidth: 2.5 }] },
-                options: {
-                    responsive: true,
-                    scales: { y: { ...moneyAxis('Deferred Backlog ($)'), beginAtZero: true } },
-                    plugins: { verticalCrosshair: false, legend: { display: false }, tooltip: { callbacks: { label: function(c) { return fmtMoney(Number(c.raw)); } } } },
-                    interaction: { mode: 'index', intersect: false }
-                }
-            }));
+            aggregateCharts.push(
+                yearlyLines('aggregate-cost-chart', yearLabels, 'Annual Need ($)', [{ label: 'Region Annual Need', data: costSeries, token: '--series' }]),
+                yearlyLines('aggregate-backlog-chart', yearLabels, 'Deferred Backlog ($)', [{ label: 'Region Deferred Backlog', data: backlogSeries, token: '--series' }]));
 
             aggregateCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('aggregate-mix-chart').getContext('2d')), {
                 type: 'bar',
@@ -7855,22 +7863,34 @@
                 }
             }));
 
-            // Per-city contribution table (inverse lens to Compare's ranking),
-            // sorted by Year-1 need.
-            const sorted = allMetrics.slice().sort((a, b) => { return (b.year1Need || 0) - (a.year1Need || 0); });
-            queryEl('#aggregate-contrib-table tbody').innerHTML = sorted.map((m) => {
-                const y1 = m.hasForecasts ? m.year1Need : 0;
-                const bk = m.horizonBacklog;
-                const y1Share = regionYear1 > 0 ? pct1(y1 / regionYear1) : '—';
-                const bkShare = regionBacklog > 0 ? pct1(bk / regionBacklog) : '—';
-                const name = m.hasForecasts ? esc(m.name) + shortSeriesNote(m) : esc(m.name) + ' <span class="lb-note" title="No forecast data">(no forecast)</span>';
-                return '<tr><td>' + name + '</td>' +
-                    '<td class="number">' + fmtNum(m.totalAreaLarge) + ' ' + unit + '</td>' +
-                    '<td class="number">' + (m.hasForecasts ? fmtMoney(y1) : '—') + '</td>' +
-                    '<td class="number">' + (m.hasForecasts ? y1Share : '—') + '</td>' +
-                    '<td class="number">' + (m.hasForecasts ? fmtMoney(bk) : '—') + '</td>' +
-                    '<td class="number">' + (m.hasForecasts ? bkShare : '—') + '</td></tr>';
-            }).join('');
+            // Per-city contribution table: what each city adds to the totals.
+            /** @param {string} key @param {string} label @param {(m: CityMetrics) => number} of @param {(v: number) => string} fmt @returns {PvmtTableColumn<CityMetrics>} */
+            const forecastCol = (key, label, of, fmt) => ({
+                key: key, label: label, cls: 'number',
+                value: (m) => m.hasForecasts ? of(m) : null,
+                html: (m) => m.hasForecasts ? fmt(of(m)) : '—',
+            });
+            /** @param {number} total */
+            const shareOf = (total) => (/** @type {number} */ v) => total > 0 ? pct1(v / total) : '—';
+            /** @type {PvmtTableColumn<CityMetrics>[]} */
+            const columns = [
+                { key: 'name', label: 'City', ascending: true, value: m => m.name,
+                  html: m => esc(m.name) + (m.hasForecasts ? shortSeriesNote(m) : ' <span class="lb-note" title="No forecast data">(no forecast)</span>') },
+                { key: 'area', label: 'Maintained Area', cls: 'number', title: 'Roads + parking + sidewalks in the scope in view, summed as the forecast prices them',
+                  value: m => m.totalAreaLarge, html: m => fmtNum(m.totalAreaLarge) + ' ' + unit },
+                forecastCol('need', 'Year-1 Need', m => m.year1Need, fmtMoney),
+                forecastCol('need-share', 'Year-1 Share', m => m.year1Need, shareOf(regionYear1)),
+                forecastCol('backlog', hasFc ? horizonYears + '-Yr Backlog' : 'Backlog', m => m.horizonBacklog, fmtMoney),
+                forecastCol('backlog-share', 'Backlog Share', m => m.horizonBacklog, shareOf(regionBacklog)),
+            ];
+            if (!contribTable) {
+                contribTable = PvmtTable.create(/** @type {HTMLTableElement} */ (elementById('aggregate-contrib-table')), {
+                    columns: columns, key: m => m.slug, noun: ['city', 'cities'], pager: elementById('aggregate-contrib-pager'),
+                    sort: contribSort, onSort: (s) => { contribSort = s; },
+                });
+            }
+            contribTable.set(columns, contribSort);
+            contribTable.setRows(allMetrics);
 
             const excluded = allMetrics.length - fc.length;
             elementById('aggregate-footnote').textContent =

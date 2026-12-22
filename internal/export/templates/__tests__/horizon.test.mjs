@@ -91,9 +91,9 @@ test('Compare and Aggregate label the config horizon when one city stops short',
   assert.notEqual(HORIZON, 12, 'fixture: the short city must stop short of the horizon');
   const cities = [city('Full'), city('Short', 12)];
   const { win, doc } = await tabs(cities);
-  for (const id of ['compare-cost-title', 'compare-need-title', 'agg-backlog-title', 'agg-contrib-backlog-th']) {
-    assert.match(doc.getElementById(id).textContent, namesNumber(HORIZON), id + ' does not name the horizon');
-    assert.doesNotMatch(doc.getElementById(id).textContent, namesNumber(12), id + ' names the short city\'s last year');
+  for (const sel of ['#compare-cost-title', '#compare-need-title', '#agg-backlog-title', '#aggregate-contrib-table button[data-sort="backlog"]']) {
+    assert.match(doc.querySelector(sel).textContent, namesNumber(HORIZON), sel + ' does not name the horizon');
+    assert.doesNotMatch(doc.querySelector(sel).textContent, namesNumber(12), sel + ' names the short city\'s last year');
   }
   const board = backlogBoard(win, cities, cities[0]);
   assert.ok(board, 'no ranking shows the horizon backlog per area');

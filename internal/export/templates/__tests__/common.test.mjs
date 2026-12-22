@@ -10,10 +10,10 @@ import { fullData, forecastJSON, seedJSON, hexgridJSON } from './fixtures.mjs';
 const PAGES = ['index', 'play'];
 
 test('both pages load common.js before the selector and page scripts', () => {
-  for (const [page, script] of [['index', 'app.js'], ['play', 'game.js']]) {
+  for (const [page, scripts] of [['index', ['table.js', 'app.js']], ['play', ['game.js']]]) {
     const { $$ } = load({ page });
     const srcs = $$('body script[src]').map((s) => s.getAttribute('src'));
-    assert.deepEqual(srcs, ['common.js', 'selectors.js', script], page);
+    assert.deepEqual(srcs, ['common.js', 'selectors.js', ...scripts], page);
   }
 });
 

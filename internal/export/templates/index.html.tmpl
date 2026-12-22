@@ -583,6 +583,26 @@
         .cohort-table .total-row { font-weight: 600; border-top: 2px solid var(--border-strong); }
         .cohort-table .total-row td { border-bottom: none; }
         .cohort-table td.number { text-align: right; }
+        /* A table.js table: its headers are sort buttons. */
+        .data-table { margin-bottom: 8px; }
+        .data-table th { cursor: default; white-space: nowrap; }
+        .data-table th button {
+            background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+        }
+        .data-table th button:hover, .data-table th[aria-sort] { color: var(--text); }
+        .data-table th button:focus-visible, .table-pager button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .data-table .table-empty { text-align: center; padding: 40px 12px; color: var(--text-muted); }
+        .table-pager {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+            margin-bottom: 20px; font-size: 13px; color: var(--text-muted);
+        }
+        .table-pages { display: flex; align-items: center; gap: 10px; }
+        .table-pages[hidden] { display: none; }
+        .table-pager button {
+            background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
+            border-radius: 6px; padding: 4px 12px; font-size: 13px; cursor: pointer;
+        }
+        .table-pager button:disabled { opacity: 0.45; cursor: default; }
         .cohort-table th.number { text-align: right; }
         .pci-badge {
             display: inline-block;
@@ -1433,17 +1453,8 @@
                 </div>
                 <div class="cohort-section">
                     <h3>Per-City Contribution</h3>
-                    <table class="cohort-table" id="aggregate-contrib-table">
-                        <thead><tr>
-                            <th>City</th>
-                            <th class="number" title="Roads + parking + sidewalks in the scope in view, summed as the forecast prices them">Maintained Area</th>
-                            <th class="number">Year-1 Need</th>
-                            <th class="number">Year-1 Share</th>
-                            <th class="number" id="agg-contrib-backlog-th">Backlog</th>
-                            <th class="number">Backlog Share</th>
-                        </tr></thead>
-                        <tbody></tbody>
-                    </table>
+                    <table class="cohort-table data-table" id="aggregate-contrib-table"></table>
+                    <div id="aggregate-contrib-pager"></div>
                 </div>
                 <p class="agg-footnote" id="aggregate-footnote"></p>
             </div>
@@ -1454,6 +1465,7 @@
     <script>window.PVMT_CONFIG = {{ .IndexConfigJSON }};</script>
     <script src="{{.AssetURL "common.js"}}"></script>
     <script src="{{.AssetURL "selectors.js"}}"></script>
+    <script src="{{.AssetURL "table.js"}}"></script>
     <script src="{{.AssetURL "app.js"}}"></script>
     {{template "site_footer" .}}
     {{template "theme_toggle" .}}

@@ -58,6 +58,7 @@ func TestAssets_ServedAtSiteRoot(t *testing.T) {
 		"app.js":               "application/javascript",
 		"game.js":              "application/javascript",
 		"selectors.js":         "application/javascript",
+		"table.js":             "application/javascript",
 		"common.js":            "application/javascript",
 		"maplibre-gl.css":      "text/css; charset=utf-8",
 		"maplibre-gl.js":       "application/javascript",
