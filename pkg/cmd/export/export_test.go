@@ -66,6 +66,33 @@ func TestOptions_Validate_SensitiveLocation(t *testing.T) {
 	}
 }
 
+// TestOptions_Validate_UnreadableParentIsNotUsage: a filesystem failure while
+// checking --output (here, no search permission on a parent) is the
+// environment failing, so it must not be a *FlagError (exit 2, "fix your
+// flags"); it exits 1. A refusal of the same path would be a FlagError.
+func TestOptions_Validate_UnreadableParentIsNotUsage(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	locked := filepath.Join(t.TempDir(), "locked")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+
+	opts := &Options{OutputDir: filepath.Join(locked, "sub", "site")}
+	err := opts.Validate()
+	if err == nil {
+		t.Fatal("Validate() = nil, want the permission error")
+	}
+	if _, ok := errors.AsType[*cmdutil.FlagError](err); ok {
+		t.Errorf("Validate() = %v, a *FlagError; want a plain error (exit 1)", err)
+	}
+	if !errors.Is(err, os.ErrPermission) {
+		t.Errorf("Validate() = %v, want it to wrap os.ErrPermission", err)
+	}
+}
+
 // TestOptions_Validate_ExistingWithoutClean covers the safety check that
 // stops Export from blowing away a populated directory the user didn't
 // authorize. The same condition is re-checked just before os.RemoveAll

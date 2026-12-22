@@ -1,6 +1,7 @@
 package fsutil
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -165,5 +166,25 @@ func TestResolveOutputDir_ComparesByIdentity(t *testing.T) {
 	}
 	if _, err := ResolveOutputDir(wd + string(os.PathSeparator) + "."); err == nil {
 		t.Error("ResolveOutputDir accepted the working directory spelled with a trailing /.")
+	}
+}
+
+// Every refusal matches ErrRefused, so a caller can tell "name another
+// directory" (exit 2) from the filesystem failing (exit 1).
+func TestOutputDirRefusals_MatchErrRefused(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]error{
+		"empty":   func() error { _, err := ResolveOutputDir(""); return err }(),
+		"root":    func() error { _, err := ResolveOutputDir("/"); return err }(),
+		"not dir": WritableDir(file),
+		"cwd":     func() error { wd, _ := os.Getwd(); _, err := ResolveOutputDir(wd); return err }(),
+	}
+	for name, err := range cases {
+		if !errors.Is(err, ErrRefused) {
+			t.Errorf("%s: err = %v, want it to match ErrRefused", name, err)
+		}
 	}
 }

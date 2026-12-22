@@ -48,16 +48,39 @@ func SafePath(base, input string) (string, error) {
 	return resolved, nil
 }
 
+// ErrRefused marks an output directory ResolveOutputDir or WritableDir
+// refuses: a location no export may use, or a target the user fixes by
+// naming another one. Any other error from them is the environment failing
+// (a stat or symlink resolution that errored), which naming another
+// directory would not fix.
+var ErrRefused = errors.New("output directory refused")
+
+// refusal is an error that matches ErrRefused, reads as its own message, and
+// unwraps to the cause, if any.
+type refusal struct {
+	msg   string
+	cause error
+}
+
+func (e *refusal) Error() string        { return e.msg }
+func (e *refusal) Unwrap() error        { return e.cause }
+func (e *refusal) Is(target error) bool { return target == ErrRefused }
+
+func refusef(format string, args ...any) error {
+	return &refusal{msg: fmt.Sprintf(format, args...)}
+}
+
 // ResolveOutputDir abs-resolves the user-supplied outputDir, follows
 // symlinks on its existing prefix, and rejects locations no export should
 // write into or clean, as a defense beside the export manifest: the filesystem root,
 // the user's home directory, the working directory, and any directory that
 // is or contains the working directory, the home directory or one of
 // protected (the directory of the config file, say). It allows an absolute
-// target outside the working directory, which SafePath does not.
+// target outside the working directory, which SafePath does not. Refusals
+// match ErrRefused; a failure to resolve the path does not.
 func ResolveOutputDir(outputDir string, protected ...string) (string, error) {
 	if outputDir == "" {
-		return "", errors.New("output directory is required")
+		return "", refusef("output directory is required")
 	}
 	abs, err := filepath.Abs(outputDir)
 	if err != nil {
@@ -68,7 +91,7 @@ func ResolveOutputDir(outputDir string, protected ...string) (string, error) {
 		return "", fmt.Errorf("resolving %q: %w", outputDir, err)
 	}
 	if resolved == string(os.PathSeparator) || sameDir(resolved, string(os.PathSeparator)) {
-		return "", fmt.Errorf("refusing to use filesystem root %q as output directory", resolved)
+		return "", refusef("refusing to use filesystem root %q as output directory", resolved)
 	}
 	type guard struct{ what, dir string }
 	var guards []guard
@@ -105,9 +128,9 @@ func checkGuard(resolved, what, dir string) error {
 		return nil
 	}
 	if resolved == dir || sameDir(resolved, dir) {
-		return fmt.Errorf("refusing to use %s %q as output directory", what, resolved)
+		return refusef("refusing to use %s %q as output directory", what, resolved)
 	}
-	return fmt.Errorf("refusing to use %q as output directory: it contains the %s %q", resolved, what, dir)
+	return refusef("refusing to use %q as output directory: it contains the %s %q", resolved, what, dir)
 }
 
 // contains reports whether path is dir or one of its descendants. Both are
@@ -158,18 +181,20 @@ func IsEmptyDir(path string) bool {
 
 // WritableDir verifies path (or its nearest existing ancestor) is a
 // writable directory by creating and removing a hidden temp directory
-// inside it. Does not create the target path itself.
+// inside it. Does not create the target path itself. A target that is not a
+// directory or cannot be written matches ErrRefused; a stat that fails for
+// another reason does not.
 func WritableDir(path string) error {
 	target := path
 	for {
 		info, err := os.Stat(target)
 		if err == nil {
 			if !info.IsDir() {
-				return fmt.Errorf("%q is not a directory", target)
+				return refusef("%q is not a directory", target)
 			}
 			tmp, err := os.MkdirTemp(target, ".pvmt-write-probe-*")
 			if err != nil {
-				return fmt.Errorf("directory %q is not writable: %w", target, err)
+				return &refusal{msg: fmt.Sprintf("directory %q is not writable: %v", target, err), cause: err}
 			}
 			return os.Remove(tmp)
 		}
@@ -178,7 +203,7 @@ func WritableDir(path string) error {
 		}
 		parent := filepath.Dir(target)
 		if parent == target {
-			return fmt.Errorf("no existing ancestor for %q", path)
+			return refusef("no existing ancestor for %q", path)
 		}
 		target = parent
 	}

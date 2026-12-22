@@ -2,6 +2,7 @@ package export
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -97,12 +98,13 @@ containing one of them.`,
 
 // Validate runs at the Options boundary:
 // resolve the user-supplied path, reject sensitive locations, probe
-// writability — all before the multi-minute export work begins. Errors
-// are returned as FlagError so the runner maps them to exit code 2.
+// writability — all before the multi-minute export work begins. A refusal
+// is a FlagError (exit 2: the user names another --output); a filesystem
+// failure while checking is returned as is (exit 1).
 func (opts *Options) Validate() error {
 	resolved, err := fsutil.ResolveOutputDir(opts.OutputDir, opts.protectedDirs()...)
 	if err != nil {
-		return cmdutil.FlagErrorf("%s", err)
+		return outputDirErr(err)
 	}
 	opts.OutputDir = resolved
 
@@ -114,9 +116,18 @@ func (opts *Options) Validate() error {
 			"pass --clean to replace a site pvmt export wrote there, or name another --output")
 	}
 	if err := fsutil.WritableDir(opts.OutputDir); err != nil {
-		return cmdutil.FlagErrorf("%s", err)
+		return outputDirErr(err)
 	}
 	return nil
+}
+
+// outputDirErr is err as a usage error when it is a refusal of the output
+// directory, and unchanged when the filesystem failed.
+func outputDirErr(err error) error {
+	if errors.Is(err, fsutil.ErrRefused) {
+		return cmdutil.FlagErrorf("%w", err)
+	}
+	return fmt.Errorf("checking --output: %w", err)
 }
 
 // protectedDirs are the directories, beyond the root, home and working
