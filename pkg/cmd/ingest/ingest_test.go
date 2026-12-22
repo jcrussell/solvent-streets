@@ -60,7 +60,6 @@ func TestNewCmdIngest_Flags(t *testing.T) {
 		{nil, func(o *Options) bool {
 			return o.Source == "all" && !o.Force && o.ResourceType.Type() == resource.TypeRoads
 		}},
-		{[]string{"--rebuild-boundary"}, func(o *Options) bool { return o.RebuildBoundary }},
 		{[]string{"--rebuild-boundary", "--dry-run"}, func(o *Options) bool { return o.RebuildBoundary && o.DryRun }},
 		{[]string{"--rebuild-boundary", "--force"}, func(o *Options) bool { return o.RebuildBoundary && o.Force }},
 	} {

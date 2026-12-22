@@ -174,21 +174,23 @@ func TestOptions_ValidateRejectsBadTolerance(t *testing.T) {
 	}
 }
 
-func TestNewCmdValidate_RunFOverride(t *testing.T) {
+// TestNewCmdValidate_Defaults pins what a bare invocation hands runF:
+// pvmt's chosen tolerance and plain-text output.
+func TestNewCmdValidate_Defaults(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	var got *Options
 	cmd := NewCmdValidate(&cmdutil.Factory{IOStreams: ios}, func(_ context.Context, o *Options) error {
 		got = o
 		return nil
 	})
-	if err := cmdtest.Run(cmd, "--tolerance", "0.5", "--json"); err != nil {
+	if err := cmdtest.Run(cmd); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 	if got == nil {
 		t.Fatal("runF was not called")
 	}
-	if got.Tolerance != 0.5 || got.JSON == nil {
-		t.Errorf("flags not parsed into Options: %+v", got)
+	if got.Tolerance != DefaultTolerance || got.JSON != nil {
+		t.Errorf("defaults = tolerance %g, json %v; want %g, nil", got.Tolerance, got.JSON, DefaultTolerance)
 	}
 }
 
