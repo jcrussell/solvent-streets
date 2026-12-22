@@ -537,6 +537,36 @@ overpass = true
 	}
 }
 
+// TestFindAndLoad_StatErrorIsNotAbsent: a directory the search cannot look
+// into is an error, not "no pvmt.toml here". Walking past it would load an
+// ancestor's config (or none) while the closer one is merely unreadable.
+func TestFindAndLoad_StatErrorIsNotAbsent(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "pvmt.toml"), []byte(`[[cities]]
+name = "Ancestor"
+overpass = true
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	locked := filepath.Join(root, "locked")
+	start := filepath.Join(locked, "inner")
+	if err := os.MkdirAll(start, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+
+	cfg, err := FindAndLoad(start)
+	if !errors.Is(err, os.ErrPermission) {
+		t.Errorf("FindAndLoad() = (%v, %v), want a permission error, not the ancestor's config", cfg, err)
+	}
+}
+
 // TestFindAndLoad_FirstMatchWins covers the precedence rule: when both
 // the start dir and an ancestor have pvmt.toml, the closer one wins.
 // Without this guard, a future refactor could invert the walk order.

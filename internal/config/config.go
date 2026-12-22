@@ -830,11 +830,19 @@ func checkCacheTTL(md toml.MetaData, ttl time.Duration) error {
 }
 
 // FindAndLoad searches for pvmt.toml starting from dir, walking up to root.
+// Only a missing file moves the search up a directory: a pvmt.toml that is
+// there but cannot be stat'ed (a permission or I/O error) is returned as an
+// error, never treated as absent, which would silently run on defaults or
+// on a config further up.
 func FindAndLoad(dir string) (*Config, error) {
 	for {
 		path := filepath.Join(dir, "pvmt.toml")
-		if _, err := os.Stat(path); err == nil {
+		_, err := os.Stat(path)
+		if err == nil {
 			return Load(path)
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("looking for config: %w", err)
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
