@@ -218,8 +218,23 @@ tabulated.
 The forecast prices an assumed spread around the configured average (see the
 [methodology](methodology.md#condition-spread)). It moves Berkeley's
 break-even from about $4.7 to $5.67 per m² a year. A single-peaked spread
-cannot reproduce Berkeley's barbell, though, so the correction is partial, and
-only measured per-segment condition would close the gap.
+cannot reproduce a barbell, though, so the correction is partial.
+
+Oakland publishes the condition of each street segment, so there the spread
+can be checked (`TestConditionSpread_AgainstOaklandSurvey`). Its 2024 survey
+averages PCI 61.7 by area, with 15% of the area below 25 and 29% at 85 or
+more. The table prices that network three ways at the default costs:
+
+| Starting condition | Hold-steady, $/m²·yr | Against the survey |
+|---|---|---|
+| each segment as surveyed | $4.87 | |
+| assumed spread around the survey's average | $4.43 | −9% |
+| every street at the average | $3.60 | −26% |
+
+So the spread recovers about two thirds of what the average alone misses, and
+what is left is smaller than the uncertainty in the unit costs (§3). This is
+one city, whose survey areas come from its own section widths rather than
+this project's.
 
 ## 5. Treatment cycle
 

@@ -11,9 +11,9 @@ import "math"
 // shaped — some segments excellent, some failed — and validation.md §4 measures
 // the single-average assumption under-stating modeled cost by ~32–37%.
 //
-// We have no measured per-segment condition yet (that arrives with the Phase-2
-// per-segment ingest). So applyConditionSpread models the
-// distribution parametrically: a Beta on [0,100] re-centered on each cohort's
+// Few cities publish per-segment condition, so applyConditionSpread models the
+// distribution parametrically (within 10% of a surveyed one in Oakland:
+// TestConditionSpread_AgainstOaklandSurvey): a Beta on [0,100] re-centered on each cohort's
 // InitialPCI, discretized into equal-probability sub-cohorts. This is a deliberate
 // *conservative partial* correction — a unimodal Beta cannot reproduce a true
 // bimodal barbell, and §4's figure is itself a lower bound.
