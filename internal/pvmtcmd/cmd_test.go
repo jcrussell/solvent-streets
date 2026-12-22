@@ -52,6 +52,8 @@ func TestExitCode(t *testing.T) {
 			errors.New("accepts 1 arg(s), received 0"), 2},
 		{"requires at least args",
 			errors.New("requires at least 1 arg(s), only received 0"), 2},
+		{"invalid argument",
+			errors.New(`invalid argument "bogus" for "pvmt completion"`), 2},
 		{"no results", cmdutil.ErrNoResults, 3},
 		{"needs first", cmdutil.NeedsFirst(errors.New("no boundary stored"), "pvmt all ingest"), 3},
 		{"needs first in every city", errors.Join(

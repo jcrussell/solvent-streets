@@ -108,6 +108,8 @@ func exitCode(err error, errOut io.Writer) int {
 //   - "required flag(s) ... not set" from MarkFlagRequired.
 //   - "accepts ... arg(s) ..." from ExactArgs/RangeArgs/MaximumNArgs.
 //   - "requires at least ... arg(s)" from MinimumNArgs.
+//   - "invalid argument ..." from OnlyValidArgs, and from pflag when a
+//     value fails to parse outside SetFlagErrorFunc's reach.
 //
 // Without the arg-count / required-flag prefixes, e.g. `snapshots prune`
 // (missing --keep) and `snapshots delete` (missing id) exited 1 while a bad
@@ -126,7 +128,8 @@ func classifyUsageError(err error) error {
 		strings.HasPrefix(msg, "at least one of the flags in the group ") ||
 		strings.HasPrefix(msg, "required flag(s) ") ||
 		strings.HasPrefix(msg, "accepts ") ||
-		strings.HasPrefix(msg, "requires at least ") {
+		strings.HasPrefix(msg, "requires at least ") ||
+		strings.HasPrefix(msg, "invalid argument ") {
 		return &cmdutil.FlagError{Err: err}
 	}
 	return err
