@@ -65,3 +65,57 @@ func TestShippedExamplesLoad(t *testing.T) {
 		}
 	}
 }
+
+// TestShippedExamplesAgreeOnCitedFigures: a city defined in several examples
+// may be drawn on a different grid in each, but its cited condition and budget
+// are facts, so two configs that both state one must state the same. Two
+// copies that differ mean one was updated and the other forgotten, and the
+// combined site publishes whichever it includes first.
+func TestShippedExamplesAgreeOnCitedFigures(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join(goldentest.RepoRoot(t), "examples", "*", "pvmt.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type cite struct {
+		value   float64
+		example string
+	}
+	seen := make(map[string]cite)
+	repeated := 0
+	for _, path := range paths {
+		example := filepath.Base(filepath.Dir(path))
+		if example == "all" {
+			continue // declares no city: it includes the others
+		}
+		cfg, err := config.Load(path)
+		if err != nil {
+			t.Fatalf("config.Load(%s): %v", path, err)
+		}
+		for _, city := range cfg.Cities {
+			if city.Forecast == nil {
+				continue
+			}
+			for field, value := range map[string]float64{
+				"initial_pci":    city.Forecast.InitialPCI,
+				"current_budget": city.Forecast.CurrentBudget,
+			} {
+				if value == 0 {
+					continue
+				}
+				key := city.Name + " " + field
+				first, ok := seen[key]
+				if !ok {
+					seen[key] = cite{value, example}
+					continue
+				}
+				repeated++
+				if first.value != value {
+					t.Errorf("%s: %v in examples/%s, %v in examples/%s", key, first.value, first.example, value, example)
+				}
+			}
+		}
+	}
+	if repeated == 0 {
+		t.Error("no cited figure is stated by two examples: the check compared nothing")
+	}
+}
