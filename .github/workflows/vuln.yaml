@@ -28,4 +28,4 @@ jobs:
             tools/go.sum
 
       - name: Run govulncheck
-        run: make vuln
+        run: go tool -modfile=tools/go.mod govulncheck ./...

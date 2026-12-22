@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Table test for check-commit-msg.sh. Run via `make test-hooks`.
+# Table test for check-commit-msg.sh. make ci and CI run it.
 set -eu
 
 here=$(dirname "$0")

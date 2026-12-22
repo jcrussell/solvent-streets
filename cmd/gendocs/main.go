@@ -16,19 +16,30 @@ import (
 	"github.com/jcrussell/solvent-streets/pkg/cmd/root"
 )
 
+// The output directories, relative to the repository root. Each holds
+// generated files only and is gitignored (TestOutputDirsAreIgnored).
+const (
+	manRel  = "manpages"
+	mdRel   = "docs/reference"
+	compRel = "completions"
+)
+
+var outputDirs = []string{manRel, mdRel, compRel}
+
 func main() {
-	if err := run(); err != nil {
+	if err := run("."); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+// run writes the man pages, Markdown reference and completions under base.
+func run(base string) error {
 	cmd := root.NewCmdRoot(factory.New())
 	cmd.DisableAutoGenTag = true
 
 	// Generate man pages
-	manDir := "manpages"
+	manDir := filepath.Join(base, manRel)
 	if err := freshDir(manDir); err != nil {
 		return err
 	}
@@ -50,7 +61,7 @@ func run() error {
 	}
 
 	// Generate Markdown reference docs
-	mdDir := "docs/reference"
+	mdDir := filepath.Join(base, mdRel)
 	if err := freshDir(mdDir); err != nil {
 		return err
 	}
@@ -59,7 +70,7 @@ func run() error {
 	}
 
 	// Generate shell completions
-	compDir := "completions"
+	compDir := filepath.Join(base, compRel)
 	if err := freshDir(compDir); err != nil {
 		return err
 	}

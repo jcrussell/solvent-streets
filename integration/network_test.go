@@ -31,7 +31,8 @@ import (
 // short-circuits ingest with fixtures.
 //
 // Built only with the e2e tag, so `make test` and CI stay hermetic. Run
-// with `make e2e`. Failure on a 429/504 from Overpass is upstream
+// with `go test -tags e2e -race -timeout=25m -run TestE2ENetwork
+// ./integration/...`. Failure on a 429/504 from Overpass is upstream
 // flakiness, not a regression — re-run before investigating code.
 //
 // Isolation: XDG_* env vars point at t.TempDir() so the test never
@@ -50,9 +51,9 @@ func TestE2ENetwork_Livermore(t *testing.T) {
 
 	state := setupE2E(t)
 	// A cold-cache Livermore ingest is minutes of Overpass time on a slow
-	// day; the budget leaves room for that, and stays inside `make e2e`'s
-	// -timeout so an exhausted budget reports which stage it ran out in
-	// rather than dying in a test-binary timeout.
+	// day; the budget leaves room for that, and stays inside the documented
+	// e2e command's -timeout so an exhausted budget reports which stage it ran
+	// out in rather than dying in a test-binary timeout.
 	ctx, cancel := context.WithTimeout(context.Background(), e2eBudget)
 	defer cancel()
 
@@ -115,8 +116,8 @@ func setupE2E(t *testing.T) *e2eState {
 	}
 }
 
-// e2eBudget is the whole pipeline's time limit. `make e2e` passes a longer
-// go test -timeout.
+// e2eBudget is the whole pipeline's time limit. The documented e2e command
+// passes a longer go test -timeout.
 const e2eBudget = 20 * time.Minute
 
 // runStages executes the four pipeline stages in order. Stops at the

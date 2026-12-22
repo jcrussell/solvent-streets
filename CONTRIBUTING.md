@@ -11,12 +11,13 @@ You need Go at the release in the `go` line of [`go.mod`](go.mod). That line
 names the exact release CI uses, and with the default `GOTOOLCHAIN=auto` the
 go command downloads it for you. The dev tools (golangci-lint, govulncheck,
 byob) are pinned as `go tool` lines in [`tools/go.mod`](tools/go.mod), and
-`make lint` and `make vuln` fetch them, so none needs a separate install. You
-also need `make`, and Node for the JavaScript lint and tests and for the map
-and chart libraries `make build` embeds (`npm ci`; without it the site loads
-them from their CDN). Nothing needs CGO: `pvmt` builds with `CGO_ENABLED=0`,
-and must keep doing so. SQL goes through `modernc.org/sqlite` and geometry through
-`peterstace/simplefeatures`; don't add CGO-backed replacements.
+`go tool -modfile=tools/go.mod <name>` fetches them, so none needs a separate
+install. You also need `make`, and Node for the JavaScript lint and tests and
+for the map and chart libraries `make build` embeds (`npm ci`; without it the
+site loads them from their CDN). Nothing needs CGO: `pvmt` builds with
+`CGO_ENABLED=0`, and must keep doing so. SQL goes through `modernc.org/sqlite`
+and geometry through `peterstace/simplefeatures`; don't add CGO-backed
+replacements.
 
 ## Build, test, lint
 
@@ -35,13 +36,15 @@ all. That binary's `export` and `serve` then refuse to run, and
 assets (`exporttest.AssetFiles`), so only `integration/` needs the real WASM,
 and `make test` builds it.
 
-`make pre-commit` runs fmt, vet, lint and the JavaScript lint. Run it by hand:
-git takes its hooks from `.beads/hooks`, so a `.git/hooks/pre-commit` would
-never run.
+`make ci` runs everything CI checks in Go: lint, vet of the tagged suites,
+`go mod tidy -diff`, the tests, govulncheck and the commit-msg hook's table
+test. Run it by hand before a PR: git takes its hooks from `.beads/hooks`, so
+a `.git/hooks/pre-commit` would never run. The JavaScript lint is `npm run
+lint` and `npm run typecheck`, after `npm ci`.
 
-Don't commit generated output. The WASM and the CLI reference (`make gendocs`:
-`docs/reference/`, `manpages/`, `completions/`) are gitignored, and the release
-build regenerates them.
+Don't commit generated output. The WASM and the CLI reference (`go run
+./cmd/gendocs`: `docs/reference/`, `manpages/`, `completions/`) are
+gitignored, and the release build regenerates them.
 
 ## Testing
 
@@ -53,8 +56,8 @@ behind a build tag, so the default suite never needs a flag to stay green.
 |---|---|---|
 | unit | `go test -race ./...` | domain logic, parsing, SQL, migrations and persistence, HTTP clients |
 | `integration` | `go test -tags integration -p 1 ./...` with `PVMT_CORPUS_DB` | the validation figures, checked against a real ingested and computed database |
-| `e2e` | `make e2e` | the live upstreams, by hand, to catch an upstream that changed |
-| `release` | `make release-check` | what only a release must hold (every shipped migration pinned) |
+| `e2e` | `go test -tags e2e -race -timeout=25m -run TestE2ENetwork ./integration/...` | the live upstreams, by hand, to catch an upstream that changed |
+| `release` | `go test -tags release -run '^TestReleasedMigrations_' ./internal/db` | what only a release must hold (every shipped migration pinned) |
 
 **Databases.** SQLite runs in-process (`modernc.org/sqlite`), so the default
 suite tests queries, migrations and persistence against a real database in a
@@ -87,7 +90,8 @@ inlining large JSON, XML or SQL in a `_test.go` file. A `testdata/` directory
 that holds OpenStreetMap responses carries a `README.md` with the attribution
 `Data © OpenStreetMap contributors, licensed under ODbL 1.0.`
 
-**JavaScript.** The jsdom specs (`make test-js`) test UI state, events and
+**JavaScript.** The jsdom specs (`go test -run TestJS ./internal/export`
+after `npm ci`; without node_modules they skip) test UI state, events and
 rendering through accessible queries (role, label). They mock the network at
 the HTTP boundary with the same JSON the Go side writes, and never
 re-implement Go logic in JavaScript.
@@ -174,8 +178,8 @@ a shipped migration instead is a squash, a breaking change: it needs a
 `schemaGeneration` bump and a `!` commit, and every user's database is
 rebuilt. `TestReleasedMigrations_Unchanged` pins each shipped migration's hash
 to the generation; add a migration's hash there in the release that ships it.
-`make release-check`, which the release workflow runs, fails while any
-migration is unpinned.
+The release-tagged `TestReleasedMigrations_EveryFilePinned`, which the release
+workflow runs, fails while any migration is unpinned.
 Until then a new migration is a draft to edit in place: the runner records
 each file's sha256 in `schema_version`, so a database that applied an earlier
 draft is refused rather than run on the wrong schema.
@@ -264,7 +268,7 @@ The pages and what each owns:
 | [docs/validation.md](docs/validation.md) | the evidence that the models match real cities |
 | [docs/widths.md](docs/widths.md) | how street widths are measured from imagery, and what that has been checked against |
 | [examples/](examples/README.md) | which example to start from; each config's header comment describes that config |
-| `--help` (`make gendocs`) | each command's flags and usage |
+| `--help` (`go run ./cmd/gendocs`) | each command's flags and usage |
 
 Style:
 
@@ -320,13 +324,12 @@ subshell inside `examples/all`, and the `make` targets run from the root):
 PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration -p 1 \
   ./pkg/cmd/validate ./internal/forecast -run TestIntegration_ -update -v   # the validation figures
 make site          # render ./site/ from each city's newest snapshot
-make site-report   # pvmt check-site: per-city size budgets and the asset audit
-make deploy        # force-push ./site/ to gh-pages
+make deploy        # check-site, then force-push ./site/ to gh-pages
 ```
 
-`make deploy` runs `make site-report` first, so a site that fails the
-check-site audit is not pushed, and refuses a working tree with uncommitted
-changes.
+`make deploy` runs `pvmt check-site site` first, so a site that fails the
+audit (per-city size budgets and the asset checks) is not pushed, and refuses
+a working tree with uncommitted changes.
 
 Ingest does not fetch measured street widths. Import them after the ingest
 and before the compute ([widths](docs/widths.md#running-it)).
@@ -348,6 +351,6 @@ data: before exporting, `make site` runs `pvmt status --all --incomplete
 --exit-status` over `examples/all`, which lists each layer that was never
 ingested or whose newest attempt failed, with the command that retries it. Run
 those, or publish anyway with `make site-unchecked`. Run `make
-site` and `make site-report` before tagging a release that changes export
+site` and `pvmt check-site site` before tagging a release that changes export
 output, so a city over its size budget is caught first. GitHub Pages serves
 the new commit on its next sync.

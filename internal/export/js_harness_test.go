@@ -46,10 +46,10 @@ func TestJS(t *testing.T) {
 	}
 	root := goldentest.RepoRoot(t)
 	if _, err := exec.LookPath("node"); err != nil {
-		t.Skip("node not on PATH; run `make test-js`")
+		t.Skip("node not on PATH; install node and run `npm ci`")
 	}
 	if _, err := os.Stat(filepath.Join(root, "node_modules", "jsdom")); err != nil {
-		t.Skip("node_modules/jsdom missing; run `npm ci` or `make test-js`")
+		t.Skip("node_modules/jsdom missing; run `npm ci`")
 	}
 
 	dir := t.TempDir()

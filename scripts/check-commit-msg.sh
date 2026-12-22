@@ -5,7 +5,7 @@
 # changelog (.goreleaser.yaml) groups and filters release notes by these
 # prefixes, so a subject like "ingest: fix paging" silently lands in the
 # catch-all "Other" group. Wired as .beads/hooks/commit-msg; covered by
-# scripts/check-commit-msg_test.sh (make test-hooks).
+# scripts/check-commit-msg_test.sh (make ci runs it).
 #
 # Accepts:  <type>[(<scope>)][!]: <summary>
 #   type  = feat fix perf refactor docs test chore ci build style revert

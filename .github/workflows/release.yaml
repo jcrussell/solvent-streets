@@ -41,7 +41,7 @@ jobs:
       # Checks CI skips because they hold only at release time: every
       # migration this release ships has its hash pinned.
       - name: Release checks
-        run: make release-check
+        run: go test -tags release -count=1 -run '^TestReleasedMigrations_' ./internal/db
 
       - name: Build snapshot binary
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7

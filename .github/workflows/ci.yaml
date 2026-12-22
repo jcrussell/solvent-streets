@@ -69,7 +69,7 @@ jobs:
         run: npm ci
 
       - name: Executing JS tests (jsdom)
-        run: make test-js
+        run: go test -count=1 -run 'TestJS|TestLibs' ./internal/export/
 
   validate:
     name: Forecast calibration
@@ -104,7 +104,7 @@ jobs:
       # gofmt and goimports run in the lint job, as golangci-lint formatters
       # (.golangci.yml).
       - name: commit-msg hook table test
-        run: make test-hooks
+        run: sh scripts/check-commit-msg_test.sh
 
   build:
     name: Build
@@ -126,18 +126,6 @@ jobs:
       - name: Build
         run: go build -v ./...
 
-      # GoReleaser runs gendocs as a before-hook, so a broken gendocs would
-      # otherwise first fail at tag time. Its output (man pages, completions)
-      # is gitignored; the check is that it runs, and that it writes only
-      # ignored files.
-      - name: Generate CLI docs (gendocs)
-        run: |
-          make gendocs
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::gendocs wrote files git does not ignore:"
-            git status --porcelain
-            exit 1
-          fi
 
   test:
     name: Test
@@ -185,7 +173,7 @@ jobs:
       # standard library the release job compiles with; a stdlib finding
       # is fixed by bumping that line.
       - name: Run govulncheck
-        run: make vuln
+        run: go tool -modfile=tools/go.mod govulncheck ./...
 
   mod-tidy-check:
     name: Mod Tidy Check
@@ -201,10 +189,11 @@ jobs:
             tools/go.sum
 
       - name: Check go mod tidy
-        run: |
-          go mod tidy
-          (cd tools && go mod tidy)
-          git diff --exit-code go.mod go.sum tools/go.mod tools/go.sum
+        run: go mod tidy -diff
+
+      - name: Check go mod tidy (tools)
+        working-directory: tools
+        run: go mod tidy -diff
 
   vet:
     name: Vet

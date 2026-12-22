@@ -29,7 +29,8 @@ export function fixtureDir() {
   if (!dir) {
     throw new Error(
       'PVMT_FIXTURE_DIR is unset. These tests render index.html from the Go ' +
-      'template; run them via `make test-js`, not `node --test` directly.');
+      'template; run them via `go test -run TestJS ./internal/export/`, ' +
+      'not `node --test` directly.');
   }
   return dir;
 }

@@ -11,7 +11,7 @@ import (
 // TestReleasedMigrations_EveryFilePinned fails a release that would ship a
 // migration releasedMigrations does not pin, which
 // TestReleasedMigrations_Unchanged alone lets through. It builds only with
-// the release tag (make release-check, which the release workflow runs):
+// the release tag, which the release workflow runs:
 // between releases a new migration may still change, and is pinned in the
 // release that ships it.
 func TestReleasedMigrations_EveryFilePinned(t *testing.T) {

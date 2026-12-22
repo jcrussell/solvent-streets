@@ -3,7 +3,7 @@
 // call is slow, flaky, rude to a free public service, and in a sandbox with
 // no route out it hangs until the go test timeout.
 // The one live-network test is integration/network_test.go, built only with
-// the e2e tag (make e2e).
+// the e2e tag.
 //
 // Call Main from TestMain in every package whose code talks to an upstream:
 //

@@ -34,7 +34,7 @@ site/
 # Build artifacts
 dist/
 
-# Generated docs (created by `make gendocs`)
+# Generated docs (created by `go run ./cmd/gendocs`)
 /manpages/
 /completions/
 /docs/reference/
