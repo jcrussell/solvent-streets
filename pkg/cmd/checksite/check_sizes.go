@@ -27,38 +27,33 @@ import (
 // they are reported as tree totals and carry no per-city budget.
 //
 // Every budget is a ceiling that catches a runaway, not a tracker of current
-// size. The budgets are seeded against a real full export: 277 cities,
-// 309 MB total, audit clean. Worst city per file in that export:
+// size. The budgets are seeded against a real full export: 407 cities, 462 MiB
+// total. Worst city per file in that export:
 //
-//	hexgrid.geojson       6.2 MiB  (portland-or)   mean 845.0 KiB   total 228.6 MiB
-//	boundary.geojson      1.2 MiB  (jacksonville)  mean  41.4 KiB   total  11.2 MiB
-//	forecast.json        75.0 KiB  (pacifica-ca)   mean  63.1 KiB   total  17.1 MiB
-//	scenarios.json       47.5 KiB  (oakland-ca)    mean  40.8 KiB   total  11.0 MiB
-//	forecast_seed.json    1.8 KiB / meta.json 559 B / hex-cost-summary.json 474 B
+//	hexgrid.geojson       6.8 MiB  (jacksonville-fl)  total 311.8 MiB
+//	hex-metrics.json      1.1 MiB  (portland-or)      total  63.7 MiB
+//	boundary.geojson      1.3 MiB  (jacksonville-fl)  total  15.8 MiB
+//	forecast.json          60 KiB  (boston-ma)        total  24.4 MiB
+//	scenarios.json         90 KiB  (houston-tx)       total  31.9 MiB
 //
-// The hexgrid budget is set from that measurement rather than from a target,
-// and is not sized just to silence a warning:
-//
-//   - hexgrid.geojson 8 MiB. A ceiling chosen for a hoped-for endpoint rather
-//     than a measured one would fire on every export. 8 MiB sits ~29% above
-//     the real worst city, which still catches a doubling. This file is 74% of
-//     the published tree and is the only place a further large win is left;
-//     that lever (lattice reconstruction, ~145 MB) is not taken because it
-//     cannot fail loudly.
+// The hexgrid budget is set from that measurement rather than from a target:
+// a ceiling chosen for a hoped-for endpoint would fire on every export. What
+// is left of the file is clipped hexes' geometry and per-hex properties; a
+// whole hex ships no geometry.
 //
 // The others sit far under: boundary clears by ~40% because the export
-// simplifies the display copy, forecast.json is at about a seventh of its ceiling, and
+// simplifies the display copy, forecast.json is at about an eighth of its ceiling, and
 // forecast_seed / meta / hex-cost-summary are nominal ceilings orders of
 // magnitude above today's bytes.
 var sizeBudgets = map[string]int64{
-	export.BoundaryFileName:       2 << 20,   // 2 MiB  (worst 1.2 MiB)
+	export.BoundaryFileName:       2 << 20,   // 2 MiB  (worst 1.3 MiB)
 	export.ForecastFileName:       512 << 10, // 512 KiB
 	export.ForecastSeedFileName:   64 << 10,  // 64 KiB  (nominal)
 	export.HexCostSummaryFileName: 64 << 10,  // 64 KiB  (nominal)
-	export.HexGridFileName:        8 << 20,   // 8 MiB  (worst 6.2 MiB; 74% of the tree)
+	export.HexGridFileName:        8 << 20,   // 8 MiB  (worst 6.8 MiB; two thirds of the tree)
 	export.MetaFileName:           64 << 10,  // 64 KiB  (nominal)
 	export.ScenariosFileName:      256 << 10, // 256 KiB (nominal)
-	export.HexMetricsFileName:     2 << 20,   // 2 MiB  (optional; ~30 B per painted hex per metric)
+	export.HexMetricsFileName:     2 << 20,   // 2 MiB  (worst 1.1 MiB; optional)
 }
 
 // dataFileNameSet is export.AllDataFileNames as a set, so the shared-asset walk

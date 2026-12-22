@@ -157,7 +157,7 @@ func hexArea(v float64) float64 {
 }
 
 // hexShare rounds a hex's 0..1 paved share for hexgrid.geojson to three
-// decimals, a tenth of a percent: the page shows whole percents and colours
+// decimals, a tenth of a percent: the page shows whole percents and colors
 // on bands far wider than that.
 func hexShare(v float64) float64 { return geo.RoundTo(v, 3) }
 
