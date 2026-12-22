@@ -1,20 +1,32 @@
 {{/*
-tag_filters renders one <select class="tag-filter"> per tag dimension (see
-GroupCitiesByDimension): the city selector can be narrowed by each dimension
-independently, and the selections AND together. The option values are the
-FULL tag strings a city's tags contain ("Bay Area", "state:CA"); labels drop
-the dimension prefix. A dimension with fewer than two values cannot narrow
-anything and renders hidden. Both pages include this partial; selectors.js
-owns the behavior, each page's stylesheet owns the look.
-*/}}
-{{/*
 city_select renders the city selector both pages show (TemplateData.CitySelect):
 one <optgroup> per default-dimension tag, untagged cities as bare options, and
 the option the page opens on marked selected. selectors.js rebuildCitySelect
-rebuilds the same markup when a tag filter changes. autocomplete="off" keeps a
+rebuilds the same markup when the tag filters change. autocomplete="off" keeps a
 browser from restoring an earlier choice on reload: the URL owns the selection.
 Each page's stylesheet owns the look.
 */}}
 {{define "city_select"}}<select id="city-select" aria-label="City" autocomplete="off">{{range .CitySelect}}{{if .Grouped}}<optgroup label="{{.Label}}">{{template "city_options" .Options}}</optgroup>{{else}}{{template "city_options" .Options}}{{end}}{{end}}</select>{{end}}
 {{define "city_options"}}{{range .}}<option value="{{.Slug}}" data-bbox="{{.BBox}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}
-{{define "tag_filters"}}<div class="tag-filters" id="tag-filters">{{range .TagDimensions}}{{$vals := .Values}}<select class="tag-filter" data-dim="{{.Name}}" aria-label="Filter cities by {{.Label}}" title="Show only cities in this {{.Label}}" autocomplete="off"{{if lt (len $vals) 2}} hidden{{end}}><option value="">Any {{.Label}}</option>{{range $vals}}<option value="{{.Tag}}">{{.Label}}</option>{{end}}</select>{{end}}</div>{{end}}
+{{/*
+filter_chip is the button beside the city selector that says tag filters are
+on and clears them ("98 of 407 ×"); selectors.js syncFilterChip fills it. Both
+pages include it with its styles.
+*/}}
+{{define "filter_chip"}}{{if .HasTagFilters}}<button type="button" class="filter-chip" id="filter-chip" hidden><span class="filter-chip-count"></span> <span aria-hidden="true">&times;</span></button>{{end}}{{end}}
+{{define "filter_chip_styles"}}
+        .filter-chip {
+            flex: none; height: 26px; padding: 0 10px; white-space: nowrap; cursor: pointer;
+            background: none; color: var(--header-fg); font-size: 12px; font-weight: 600;
+            border: 1px solid var(--header-muted); border-radius: 999px;
+        }
+        .filter-chip[hidden] { display: none; }
+        .filter-chip:hover { border-color: var(--header-fg); }
+        .filter-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+{{end}}
+{{/*
+filter_control edits the site's tag filters: the ones in force as pills, each
+removable, and a list to add another from. app.js renderFilterControls fills
+every one on the page, so they always agree.
+*/}}
+{{define "filter_control"}}<div class="filter-control"><select class="filter-add" aria-label="Add a filter" autocomplete="off"><option value="">+ Add filter</option></select><div class="filter-pills" role="group" aria-label="Filters in force"></div></div>{{end}}

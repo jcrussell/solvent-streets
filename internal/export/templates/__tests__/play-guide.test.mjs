@@ -16,16 +16,13 @@ test('play: the Map link carries the active city and tag filters', async () => {
   assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca&tag=state%3ACA']);
 });
 
-test('play: the Map link follows a filter change that keeps the city', async () => {
-  const { win, $, $$, flush } = load({ page: 'play', data: {},
-    url: 'https://example.test/play.html?city=beta-ca' });
-  await flush();
-  assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca']);
-  const f = $('select.tag-filter[data-dim="group"]');
-  f.value = 'Top 50';
-  f.dispatchEvent(new win.Event('change'));
+test('play: the Map link carries the filters until they are cleared', async () => {
+  const { $, $$, flush } = load({ page: 'play', data: {},
+    url: 'https://example.test/play.html?city=beta-ca&tag=group:Top%2050' });
   await flush();
   assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca&tag=group%3ATop+50']);
+  $('#filter-chip').click();
+  assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca']);
 });
 
 test('play (live server): the Map link names the served city', () => {

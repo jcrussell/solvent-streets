@@ -41,6 +41,7 @@ interface PvmtCity {
   bbox?: [number, number, number, number]; // [west, south, east, north]
   center?: [number, number]; // [lon, lat]
   tags?: string[];
+  population?: number; // census residents; absent when none is stored
 }
 
 // One tag dimension (default "group" first), each value carrying the full tag
@@ -73,21 +74,33 @@ interface PvmtHexMetric {
   points?: Array<{ id: string; name: string; position: [number, number]; source: string }>; // position is [lon, lat]
 }
 
+// The tag filters in force: for each tag dimension, the config tags a city
+// may carry to pass (any one of them; every dimension listed must pass).
+type PvmtFilters = Record<string, string[]>;
+
 // window.PvmtSelectors, assigned by selectors.js (loaded before the page
 // script); the shared tag-filter + city-select logic both pages call.
 interface PvmtSelectorsAPI {
   normalizeTag(tag: string): string;
-  parseTags(params: URLSearchParams, dims: PvmtTagDimension[] | undefined): Record<string, string>;
-  urlTags(selected: Record<string, string>, dims: PvmtTagDimension[] | undefined): string[];
-  matches(cityTags: string[] | undefined, selected: Record<string, string>): boolean;
-  filtersShowing(city: { tags?: string[] } | null | undefined, selected: Record<string, string>): Record<string, string>;
-  filterCities<T extends { tags?: string[] }>(cities: T[], selected: Record<string, string>): T[];
-  readFilters(root?: ParentNode): Record<string, string>;
-  writeFilters(selected: Record<string, string>, root?: ParentNode): void;
-  sameFilters(a: Record<string, string>, b: Record<string, string>): boolean;
-  rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, selected: Record<string, string>, prefer?: string): string;
+  dimOf(tag: string): string;
+  offered(dim: PvmtTagDimension): boolean;
+  parseTags(params: URLSearchParams, dims: PvmtTagDimension[] | undefined): PvmtFilters;
+  hasTag(filters: PvmtFilters, tag: string): boolean;
+  withTag(filters: PvmtFilters, tag: string): PvmtFilters;
+  withoutTag(filters: PvmtFilters, tag: string): PvmtFilters;
+  listTags(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string[];
+  urlTags(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string[];
+  tagLabel(tag: string, dims: PvmtTagDimension[] | undefined): string;
+  describe(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string;
+  matches(cityTags: string[] | undefined, filters: PvmtFilters): boolean;
+  filterCities<T extends { tags?: string[] }>(cities: T[], filters: PvmtFilters): T[];
+  tagCounts(cities: { tags?: string[] }[], filters: PvmtFilters, dim: PvmtTagDimension): Map<string, number>;
+  sameFilters(a: PvmtFilters, b: PvmtFilters): boolean;
+  rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, filters: PvmtFilters, inView?: string): string;
+  openOn(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, params: URLSearchParams, fallback?: string): { slug: string; filters: PvmtFilters };
+  syncFilterChip(doc: Document, cities: { tags?: string[] }[], filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): void;
   byName(a: PvmtCity, b: PvmtCity): number;
-  linkQuery(city: string | null, selected: Record<string, string>, dims: PvmtTagDimension[] | undefined): string;
+  linkQuery(city: string | null, filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string;
 }
 declare const PvmtSelectors: PvmtSelectorsAPI;
 

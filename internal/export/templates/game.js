@@ -23,9 +23,9 @@
         // About link, which opens the dashboard's About tab on the same
         // selection.
         let mapHref = MAP_HREF;
-        /** @param {string} slug @param {Record<string, string>} selected */
-        function syncMapLinks(slug, selected) {
-            const query = PvmtSelectors.linkQuery(slug, selected, PVMT_CONFIG.tag_dimensions);
+        /** @param {string} slug @param {PvmtFilters} filters */
+        function syncMapLinks(slug, filters) {
+            const query = PvmtSelectors.linkQuery(slug, filters, PVMT_CONFIG.tag_dimensions);
             mapHref = MAP_HREF + query;
             for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', mapHref);
             const about = new URLSearchParams(query);
@@ -41,15 +41,14 @@
         const { elementById, inputById, selectById, queryAll } = PvmtCommon;
         const { roadsForecast, citedBudget, hexgridReadable, hexScope } = PvmtCommon;
 
-        // City dropdown (multi-city only). Apply the ?tag= filters first (the
-        // shared PvmtSelectors logic from selectors.js rebuilds the selector to
-        // the matching cities; a deep-linked ?city= outside the filters wins and
-        // the filters are dropped), then resolve the active city from ?city=
-        // (validated against the selector's own options), then reload to
-        // <current-path>?city=<slug> on change — a full reload is the clean reset
-        // for the stateful board (MapLibre source + WASM game state + timers), and
-        // using location.href keeps us on play.html (static) or /play (server).
-        // A filter change that keeps the current city only rewrites the URL.
+        // City dropdown (multi-city only). PvmtSelectors.openOn settles the
+        // ?tag= filters and the city as it does on the dashboard; this page
+        // has no control to change the filters, only the chip that clears
+        // them. Changing the city reloads to <current-path>?city=<slug> — a
+        // full reload is the clean reset for the stateful board (MapLibre
+        // source + WASM game state + timers), and using location.href keeps
+        // us on play.html (static) or /play (server). Clearing the filters
+        // keeps the city, so it only rewrites the URL.
         // navigateTo is the one place the play page leaves for another URL; a
         // function declaration so the jsdom specs can observe it (jsdom cannot
         // navigate).
@@ -65,76 +64,45 @@
             if (sel) {
                 const cities = PVMT_CONFIG.cities || [];
                 const dims = PVMT_CONFIG.tag_dimensions;
-                const params = new URLSearchParams(location.search);
-                const want = params.get('city');
-                const filters = PvmtSelectors.filtersShowing(want ? cities.find(c => c.slug === want) : null, PvmtSelectors.parseTags(params, dims));
-                PvmtSelectors.writeFilters(filters);
                 // On the live server the page was rendered FOR one city: its
-                // data prefix, HUD title and seed are baked in. Keep that city
-                // selected through the rebuild; if the filters (or an unknown
-                // ?city=) leave the dropdown on a different city, the only
-                // consistent state is a re-render, so navigate to it.
+                // data prefix, HUD title and seed are baked in.
                 const served = PvmtCommon.slugOfPrefix(DATA_PREFIX);
-                // Keep a KNOWN ?city= selected through the rebuild; an unknown one
-                // defers to the served city (or the first option on a static host).
-                const prefer = (want && cities.some(c => c.slug === want)) ? want : (served || sel.value);
-                if (cities.length > 0) PvmtSelectors.rebuildCitySelect(sel, cities, dims, filters, prefer);
-                // With no city matching, the board behind the overlay is a city
-                // the filters exclude, so Start stays disabled until one matches.
-                const syncNoMatch = () => {
-                    const empty = cities.length > 0 && !sel.value;
-                    const btn = /** @type {HTMLButtonElement | null} */ (document.getElementById('start-btn'));
-                    if (btn) btn.disabled = empty;
-                    const note = document.getElementById('start-no-match');
-                    if (note) note.hidden = !empty;
-                };
-                syncNoMatch();
-                /** @param {string} slug @param {Record<string, string>} selected */
-                const urlFor = (slug, selected) => {
+                let { slug, filters } = PvmtSelectors.openOn(sel, cities, dims, new URLSearchParams(location.search), served || sel.value);
+                /** @param {string} city */
+                const urlFor = (city) => {
                     const u = new URL(location.href);
                     u.searchParams.delete('tag');
-                    PvmtSelectors.urlTags(selected, dims).forEach(t => u.searchParams.append('tag', t));
-                    if (slug) u.searchParams.set('city', slug);
-                    else u.searchParams.delete('city');
+                    PvmtSelectors.urlTags(filters, dims).forEach(t => u.searchParams.append('tag', t));
+                    u.searchParams.set('city', city);
                     return u;
                 };
-                const valid = new Set(Array.from(sel.options).map(o => o.value));
+                // When the URL asks for another city than the one served, the
+                // only consistent state is a re-render, so navigate to it. A
+                // static page loads the city's data itself.
                 if (served) {
-                    if (sel.value && sel.value !== served) navigateTo(urlFor(sel.value, filters));
-                } else if (want && valid.has(want)) {
-                    DATA_PREFIX = PvmtCommon.cityPrefix(want);
-                    sel.value = want;
-                } else if (!DATA_PREFIX && sel.value) {
-                    // Static multi-city with no valid ?city=: default to the first
-                    // option (a multi-city export has no root data/ dir).
-                    DATA_PREFIX = PvmtCommon.cityPrefix(sel.value);
+                    if (slug && slug !== served) navigateTo(urlFor(slug));
+                } else if (slug) {
+                    DATA_PREFIX = PvmtCommon.cityPrefix(slug);
                 }
                 // The heading names the city the board shows; on a static host
                 // that can be a ?city= other than the one the page was built
                 // to open on.
                 const heading = document.getElementById('hud-city');
                 const shown = sel.selectedOptions[0];
-                if (heading && shown && shown.value) heading.textContent = shown.textContent;
-                syncMapLinks(sel.value, filters);
-                sel.addEventListener('change', () => {
-                    if (!sel.value) return;
-                    navigateTo(urlFor(sel.value, PvmtSelectors.readFilters()));
-                });
-                queryAll('select.tag-filter').forEach(f => {
-                    f.addEventListener('change', () => {
-                        const selected = PvmtSelectors.readFilters();
-                        const before = sel.value;
-                        const picked = cities.length > 0
-                            ? PvmtSelectors.rebuildCitySelect(sel, cities, dims, selected, before)
-                            : before;
-                        syncNoMatch();
-                        syncMapLinks(picked, selected);
-                        if (picked && picked !== before) navigateTo(urlFor(picked, selected));
-                        // An empty match names no city, so a reload lands on the
-                        // same empty state rather than a ?city= that would win
-                        // and drop the filters (the dashboard's rule too).
-                        else history.replaceState(null, '', urlFor(picked, selected));
-                    });
+                if (heading && shown) heading.textContent = shown.textContent;
+                const syncFilters = () => {
+                    PvmtSelectors.syncFilterChip(document, cities, filters, dims);
+                    syncMapLinks(slug, filters);
+                };
+                syncFilters();
+                sel.addEventListener('change', () => { navigateTo(urlFor(sel.value)); });
+                const chip = document.getElementById('filter-chip');
+                if (chip) chip.addEventListener('click', () => {
+                    filters = {};
+                    slug = PvmtSelectors.rebuildCitySelect(sel, cities, dims, filters, slug);
+                    syncFilters();
+                    history.replaceState(null, '', urlFor(slug));
+                    sel.focus();
                 });
             }
         }

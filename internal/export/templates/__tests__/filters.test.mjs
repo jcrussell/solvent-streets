@@ -1,0 +1,96 @@
+// The site's tag filters are edited in the gear menu and on the tabs they
+// scope, all through one control (filter_control): the filters in force as
+// pills and a list to add another. A chip by the city selector says they are
+// on. The fixture's three cities carry a "group" dimension (Metro, Top 50), a
+// "state" one (CA, OR) and the data-quality ones.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { load, cityOptions } from './harness.mjs';
+import { fullData } from './fixtures.mjs';
+
+const tags = (h) => new URLSearchParams(h.win.location.search).getAll('tag');
+const pills = (h, root) => h.$$(root + ' .filter-pills .pill').map((p) => p.dataset.tag);
+
+async function add(h, root, tag) {
+  const sel = h.$(root + ' .filter-add');
+  sel.value = tag;
+  sel.dispatchEvent(new h.win.Event('change'));
+  await h.flush(12);
+}
+
+test('the filters are in the gear menu, not the top bar', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  assert.ok(h.$('#gear-menu .filter-control'));
+  assert.equal(h.$('.tab-bar .filter-control'), null);
+  assert.equal(h.$('#filter-chip').hidden, true, 'the chip shows with no filter set');
+  assert.equal(h.$('#filter-chip').nextElementSibling, h.$('#city-select'));
+});
+
+test('a filter narrows the city selector and Aggregate, and every control shows it', async () => {
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=aggregate' });
+  await h.flush(12);
+  assert.match(h.$('#aggregate-scope').textContent, /all 3 cities/i);
+
+  await add(h, '#gear-menu', 'Metro');
+  assert.deepEqual(cityOptions(h.$('#city-select')), ['alpha-ca', 'beta-ca']);
+  assert.equal(h.$$('#aggregate-contrib-table tbody tr').length, 2);
+  assert.match(h.$('#aggregate-scope').textContent, /the 2 cities/i);
+  assert.deepEqual(tags(h), ['group:Metro']);
+  assert.match(h.$('#filter-chip').textContent, /2 of 3/);
+  for (const root of ['#gear-menu', '#aggregate-tab']) assert.deepEqual(pills(h, root), ['Metro'], root);
+});
+
+test('the list counts the cities each value would show, and offers none that shows nothing', async () => {
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Top%2050' });
+  await h.flush();
+  const option = (tag) => h.$$('#gear-menu .filter-add option').find((o) => o.value === tag);
+  assert.equal(option('Top 50'), undefined, 'a filter in force is still offered');
+  assert.match(option('Metro').textContent, /\(2\)/, 'another value of the same dimension adds its cities');
+  assert.match(option('state:CA').textContent, /\(1\)/);
+  assert.equal(option('state:CA').disabled, false);
+  assert.match(option('state:OR').textContent, /\(0\)/);
+  assert.equal(option('state:OR').disabled, true);
+});
+
+test('a pill removes its own filter, and Clear and the chip remove them all', async () => {
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Metro&tag=state:CA' });
+  await h.flush();
+  // The gear menu stays open while its own controls redraw.
+  h.$('#gear-btn').click();
+  h.$('#gear-menu .pill[data-tag="Metro"]').click();
+  await h.flush();
+  assert.equal(h.$('#gear-menu').hidden, false, 'removing a filter closed the menu');
+  assert.deepEqual(tags(h), ['state:CA']);
+  assert.equal(h.doc.activeElement, h.$('#gear-menu .filter-add'), 'focus was lost with the pill');
+
+  h.$('#gear-menu .filter-clear').click();
+  await h.flush();
+  assert.equal(h.$('#gear-menu').hidden, false, 'Clear closed the menu');
+  assert.deepEqual(tags(h), []);
+
+  await add(h, '#gear-menu', 'state:OR');
+  h.$('#filter-chip').click();
+  await h.flush();
+  assert.deepEqual(tags(h), []);
+  assert.equal(h.$('#filter-chip').hidden, true);
+});
+
+// Weaker data is told apart by its words; the dashed style only repeats it.
+test('a data-quality pill explains itself', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const draw = (tag) => {
+    const d = h.doc.createElement('div');
+    d.innerHTML = h.win.pillHTML(tag);
+    return d.firstElementChild;
+  };
+  const assumed = draw('condition:Assumed PCI');
+  assert.equal(assumed.tagName, 'BUTTON');
+  assert.equal(assumed.textContent, 'Assumed PCI');
+  assert.ok(assumed.classList.contains('pill-weak'));
+  assert.match(assumed.title, /default PCI/);
+  assert.ok(!draw('condition:Cited PCI').classList.contains('pill-weak'));
+  // A dimension this site has one value of, or none, filters nothing.
+  assert.equal(draw('widths:Estimated widths').tagName, 'SPAN');
+});

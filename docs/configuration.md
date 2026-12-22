@@ -145,9 +145,10 @@ to the `group` dimension. A dimension name is a lowercase identifier, and the
 value is everything after the first colon.
 
 - `group` builds the selector's sections.
-- Every dimension with at least two values gets a filter. Filters combine
-  with AND, apply on every tab and are recorded in the URL as
-  `?tag=dimension:value`.
+- Every dimension with at least two values can be filtered by, from the gear
+  menu or a city's pills. A city passes with any of the values picked in a
+  dimension, and must pass every dimension. The filters apply on every tab and
+  are recorded in the URL as `?tag=dimension:value`, repeated.
 - A city whose name ends in a comma and a US state, DC or territory postal
   code gets a `state:XX` tag at export. Any other code (`"Toronto, ON"`)
   derives none.

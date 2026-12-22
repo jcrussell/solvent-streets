@@ -57,42 +57,36 @@ for (const tab of ['map', 'city-select', 'stats', 'a"]b']) {
   });
 }
 
-const filter = ($, dim) => $('select.tag-filter[data-dim="' + dim + '"]');
+// addFilter picks tag in the gear menu's filter list.
+async function addFilter(h, tag) {
+  const add = h.$('#gear-menu .filter-add');
+  add.value = tag;
+  add.dispatchEvent(new h.win.Event('change'));
+  await h.flush();
+}
 
 test('tag filters round-trip through the URL on every tab', async () => {
-  const { win, $, flush } = load({ data: fullData });
+  const h = load({ data: fullData });
+  const { win, flush } = h;
   await flush();
 
-  // The filters live in the top bar and apply everywhere, so they
-  // serialize on the Map tab too. Both dimensions are present: "group" from
-  // the explicit tags, "state" derived from the ", XX" name suffix.
+  // The filters apply everywhere, so they serialize on the Map tab too.
   win.selectTab('map-tab');
-  await flush();
-  assert.equal($('#tag-scope'), null, 'tag filtering lives in the per-dimension filters, not a #tag-scope selector');
-  assert.equal(filter($, 'group').hidden, false);
-  assert.equal(filter($, 'state').hidden, false);
-
-  filter($, 'group').value = 'Metro';
-  win.onTagFilterChange();
-  await flush();
+  await addFilter(h, 'Metro');
   assert.deepEqual(params(win).getAll('tag'), ['group:Metro'], 'the filter did not reach the URL in dim:value form');
-
-  filter($, 'state').value = 'state:CA';
-  win.onTagFilterChange();
-  await flush();
+  await addFilter(h, 'state:CA');
   assert.deepEqual(params(win).getAll('tag'), ['group:Metro', 'state:CA']);
-  assert.deepEqual(plain(win.selectedTags), { group: 'Metro', state: 'state:CA' });
+  assert.deepEqual(plain(win.selectedTags), { group: ['Metro'], state: ['state:CA'] });
 });
 
-test('a ?tag= in the default dimension narrows the selector', async () => {
+test('repeated ?tag= values in one dimension show the cities with any of them', async () => {
   const { win, $, flush } = load({
     data: fullData,
-    url: 'https://example.test/index.html?tag=group:Metro',
+    url: 'https://example.test/index.html?tag=state:CA&tag=state:OR&tag=group:Metro',
   });
   await flush();
 
-  assert.deepEqual(plain(win.selectedTags), { group: 'Metro' });
-  assert.equal(filter($, 'group').value, 'Metro');
+  assert.deepEqual(plain(win.selectedTags), { group: ['Metro'], state: ['state:CA', 'state:OR'] });
   assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca'], 'Gamma (no Metro tag) must be filtered out');
   assert.ok($('#city-select option[value="alpha-ca"]').dataset.bbox, 'rebuilt options must keep data-bbox for selectCity');
 });
@@ -113,39 +107,30 @@ test('without ?city=, the data in view follows the selector default, not CITIES[
   assert.equal(win.DATA_PREFIX, 'cities/gamma-or/', 'the data prefix must follow the shown city');
 });
 
-test('filtering out the city in view switches to the first visible city', async () => {
-  const { win, $, flush } = load({ data: fullData });
+test('filtering never changes the city in view', async () => {
+  const h = load({ data: fullData });
+  const { win, $, flush } = h;
   await flush();
-
   win.selectCity('gamma-or');
   await flush();
+
+  await addFilter(h, 'state:CA');
+  assert.equal($('#city-select').value, 'gamma-or');
   assert.equal(params(win).get('city'), 'gamma-or');
+  assert.equal(win.DATA_PREFIX, 'cities/gamma-or/');
+  assert.deepEqual(cityOptions($('#city-select')), ['gamma-or', 'alpha-ca', 'beta-ca'], 'the city in view is listed first');
 
-  filter($, 'state').value = 'state:CA';
-  win.onTagFilterChange();
+  // Leaving it drops its extra entry; going back lists it again.
+  win.selectCity('beta-ca');
   await flush();
-  assert.equal($('#city-select').value, 'alpha-ca');
-  assert.equal(params(win).get('city'), 'alpha-ca', 'the URL must follow the switched city');
-  assert.equal(win.DATA_PREFIX, 'cities/alpha-ca/', 'the data prefix must follow the switched city');
+  assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca']);
+  win.history.back();
+  await flush();
+  assert.equal($('#city-select').value, 'gamma-or');
+  assert.equal(win.DATA_PREFIX, 'cities/gamma-or/');
 });
 
-test('an empty match keeps the current city and renders a disabled placeholder', async () => {
-  const { win, $, flush } = load({ data: fullData });
-  await flush();
-  win.selectCity('gamma-or');
-  await flush();
-
-  filter($, 'group').value = 'Top 50';
-  filter($, 'state').value = 'state:OR';
-  win.onTagFilterChange();
-  await flush();
-  const opts = Array.from($('#city-select').options);
-  assert.equal(opts.length, 1);
-  assert.equal(opts[0].disabled, true);
-  assert.equal(win.DATA_PREFIX, 'cities/gamma-or/', 'no match must not switch the data in view');
-});
-
-test('a deep-linked city outside the filters wins and the filters are dropped', async () => {
+test('a deep-linked city outside the filters is shown, and the filters stay', async () => {
   const { win, $, flush } = load({
     data: fullData,
     url: 'https://example.test/index.html?city=gamma-or&tag=state:CA',
@@ -154,30 +139,28 @@ test('a deep-linked city outside the filters wins and the filters are dropped', 
 
   assert.equal($('#city-select').value, 'gamma-or');
   assert.equal(win.DATA_PREFIX, 'cities/gamma-or/');
-  assert.equal(filter($, 'state').value, '', 'the conflicting filter must be reset');
-  assert.deepEqual(params(win).getAll('tag'), [], 'replaceState must record the dropped filter');
+  assert.deepEqual(params(win).getAll('tag'), ['state:CA']);
 });
 
-test('scopeCityData ANDs the selected dimensions', async () => {
+test('scopeCityData keeps the cities the filters let through', async () => {
   const { win, flush } = load({ data: fullData });
   await flush();
 
   const rows = [{ slug: 'alpha-ca' }, { slug: 'beta-ca' }, { slug: 'gamma-or' }];
-  win.applyTagFilters({ group: 'Metro', state: 'state:CA' });
+  win.applyFilters({ group: ['Metro'], state: ['state:CA'] });
   assert.deepEqual(plain(win.scopeCityData(rows)).map((r) => r.slug), ['alpha-ca', 'beta-ca']);
-  win.applyTagFilters({ group: 'Top 50', state: 'state:CA' });
+  win.applyFilters({ group: ['Top 50'], state: ['state:CA'] });
   assert.deepEqual(plain(win.scopeCityData(rows)).map((r) => r.slug), ['beta-ca']);
-  win.applyTagFilters({});
+  win.applyFilters({});
   assert.equal(win.scopeCityData(rows).length, 3);
 });
 
 test('the Play link carries the city and the filters', async () => {
-  const { win, $, flush } = load({ data: fullData });
+  const h = load({ data: fullData });
+  const { $, flush } = h;
   await flush();
 
-  filter($, 'group').value = 'Metro';
-  win.onTagFilterChange();
-  await flush();
+  await addFilter(h, 'Metro');
   const href = $('a.nav-link').getAttribute('href');
   const q = new URLSearchParams(href.slice(href.indexOf('?') + 1));
   assert.equal(q.get('city'), $('#city-select').value);
@@ -185,22 +168,20 @@ test('the Play link carries the city and the filters', async () => {
 });
 
 test('back/forward restores the filter set', async () => {
-  const { win, $, flush } = load({ data: fullData });
+  const h = load({ data: fullData });
+  const { win, $, flush } = h;
   await flush();
 
-  filter($, 'group').value = 'Metro';
-  win.onTagFilterChange();
-  await flush();
-  filter($, 'group').value = '';
-  win.onTagFilterChange();
+  await addFilter(h, 'Metro');
+  $('#filter-chip').click();
   await flush();
   assert.deepEqual(params(win).getAll('tag'), []);
 
   win.history.back();
   await flush();
   assert.deepEqual(params(win).getAll('tag'), ['group:Metro']);
-  assert.deepEqual(plain(win.selectedTags), { group: 'Metro' }, 'going back did not restore the filter');
-  assert.equal(filter($, 'group').value, 'Metro', 'the select did not follow the restored filter');
+  assert.deepEqual(plain(win.selectedTags), { group: ['Metro'] }, 'going back did not restore the filter');
+  assert.equal($('#filter-chip').hidden, false, 'the chip did not follow the restored filter');
   assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca'], 'the selector was not rebuilt for the restored filter');
 });
 
@@ -297,42 +278,6 @@ test('the tab title follows the selected city', async () => {
   assert.notEqual(gamma, shown);
   assert.equal(win.document.title, site + gamma, 'only the city changes in the title');
   assert.equal($('#panel h2').textContent, gamma);
-});
-
-// One shared empty state. The city-scoped tabs give way
-// to "No cities match ... Clear filters", the URL names no city (so a reload
-// keeps the filters, as /play does), and Clear filters restores the view.
-test('no matching city shows the no-match panel; clearing restores the city', async () => {
-  const { win, $, flush } = load({ data: fullData });
-  await flush();
-  win.selectCity('gamma-or');
-  await flush();
-
-  filter($, 'group').value = 'Top 50';
-  filter($, 'state').value = 'state:OR';
-  win.onTagFilterChange();
-  await flush();
-  assert.ok(win.document.body.classList.contains('no-city-match'));
-  assert.equal($('#no-match').hidden, false, 'the Map tab must show the no-match panel');
-  // The panel names both filters by the labels their options show.
-  const named = ['group', 'state'].map((dim) => filter($, dim).selectedOptions[0].textContent);
-  const text = $('#no-match-text').textContent;
-  assert.ok(named.every((label) => label.length > 0 && text.includes(label)), 'the panel names the filters: ' + text);
-  assert.ok(text.indexOf(named[0]) < text.lastIndexOf(named[1]), text);
-  assert.equal(params(win).get('city'), null, 'an empty match must not name a city in the URL');
-  assert.deepEqual(params(win).getAll('tag').sort(), ['group:Top 50', 'state:OR'].sort());
-
-  win.selectTab('about-tab');
-  assert.equal($('#no-match').hidden, true, 'About is not city-scoped and stays readable');
-  win.selectTab('compare-tab');
-  await flush();
-  assert.equal($('#no-match').hidden, false, 'Compare gets the same empty state');
-
-  $('#no-match-clear').click();
-  await flush();
-  assert.ok(!win.document.body.classList.contains('no-city-match'));
-  assert.equal($('#no-match').hidden, true);
-  assert.notEqual($('#city-select').value, '', 'clearing the filters selects a city again');
 });
 
 test('a history entry whose tab is no valid selector is ignored', async () => {

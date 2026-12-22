@@ -224,49 +224,20 @@ func TestCitySelectorOptgroups(t *testing.T) {
 		t.Errorf("expected San Jose option to render twice (Bay Area + Top 50), got %d", n)
 	}
 
-	// The top bar holds one filter per dimension beside the city selector,
-	// outside the gear menu (one home for them): the group
-	// filter lists each value once (not once per city), the state filter lists
-	// its values by bare label. The legacy #tag-scope is gone.
-	if strings.Contains(out, `id="tag-scope"`) {
-		t.Error("legacy #tag-scope selector must not render")
+	// The filters are edited in the gear menu and on the tabs they scope; the
+	// top bar has only the chip that says they are on.
+	bar, gear := strings.Index(out, `id="filter-chip"`), strings.Index(out, `id="gear-menu"`)
+	if bar < 0 || gear < 0 || bar > gear {
+		t.Error("the filter chip is not in the top bar, ahead of the gear menu")
 	}
-	bar := strings.Index(out, `id="topbar-filters"`)
-	if bar < 0 {
-		t.Fatal("missing the top-bar tag filters")
+	if !strings.Contains(out[gear:], `class="filter-control"`) {
+		t.Error("the gear menu has no filter control")
 	}
-	if gear := strings.Index(out, `id="gear-menu"`); gear < 0 || bar > gear {
-		t.Error("the tag filters are not in the top bar, ahead of the gear menu")
-	}
-	if strings.Contains(out, `id="gear-cities-row"`) {
-		t.Error("the gear menu still carries a Cities row")
-	}
-	if n := strings.Count(out, `class="filter-status"`); n != 2 {
-		t.Errorf("expected a filter status line on Compare and Aggregate, got %d", n)
-	}
-	if !strings.Contains(out, `class="tag-filter" data-dim="group"`) || !strings.Contains(out, `class="tag-filter" data-dim="state"`) {
-		t.Error("missing a tag-filter select for the group or state dimension")
-	}
-	// The group filter's accessible name names its dimension, and its first
-	// option, the default, is the empty value that filters nothing.
-	group := tagFilterTag(t, out, "group")
-	if !regexp.MustCompile(`aria-label="[^"]*Group[^"]*"`).MatchString(group) {
-		t.Errorf("group filter %s has no aria-label naming its dimension", group)
-	}
-	if !regexp.MustCompile(regexp.QuoteMeta(group) + `<option value="">[^<]*Group[^<]*</option>`).MatchString(out) {
-		t.Error("group filter does not open with an empty-value default option naming its dimension")
-	}
-	if n := strings.Count(out, `<option value="Bay Area">Bay Area</option>`); n != 1 {
-		t.Errorf("expected one Bay Area filter option, got %d", n)
-	}
-	if n := strings.Count(out, `<option value="state:CA">CA</option>`); n != 1 {
-		t.Errorf("expected one state:CA filter option labeled CA, got %d", n)
-	}
-	if tagFilterHidden(group) {
-		t.Error("the two-value group filter must not be hidden")
+	if strings.Count(out, `class="filter-control"`) != strings.Count(out, `class="filter-add" aria-label=`) {
+		t.Error("a filter control's list has no accessible name")
 	}
 
-	// The play page carries the same filters next to its own city selector.
+	// The play page has the chip, beside its own city selector, and no control.
 	game, err := ParseGameTemplate()
 	if err != nil {
 		t.Fatalf("parse game: %v", err)
@@ -275,15 +246,14 @@ func TestCitySelectorOptgroups(t *testing.T) {
 	if err := game.Execute(&buf, TemplateData{Cities: cities, TagDimensions: GroupCitiesByDimension(cities)}); err != nil {
 		t.Fatalf("execute game: %v", err)
 	}
-	if !strings.Contains(buf.String(), `class="tag-filter" data-dim="state"`) {
-		t.Error("play page missing the tag filters")
+	if !strings.Contains(buf.String(), `id="filter-chip"`) || strings.Contains(buf.String(), `class="filter-control"`) {
+		t.Error("the play page should have the filter chip and no filter control")
 	}
 }
 
 // TestCitySelector_NoFilterRowWithoutChoice: a dimension with a single value
 // cannot narrow anything, so when no dimension offers two or more values the
-// Cities row is omitted entirely (HasTagFilters), and a single-value dimension
-// alongside a real one renders hidden.
+// page has no filter controls at all (HasTagFilters).
 func TestCitySelector_NoFilterRowWithoutChoice(t *testing.T) {
 	tmpl := parseDashboardTemplates(t)
 
@@ -299,7 +269,7 @@ func TestCitySelector_NoFilterRowWithoutChoice(t *testing.T) {
 	if err := tmpl.Execute(&buf, td); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	for _, id := range []string{`id="topbar-filters"`, `id="filter-btn"`, `class="filter-status"`, `class="tag-filter"`} {
+	for _, id := range []string{`id="filter-chip"`, `class="filter-control"`, `id="gear-filter-row"`} {
 		if strings.Contains(buf.String(), id) {
 			t.Errorf("%s rendered although no filter offers a choice", id)
 		}
@@ -317,33 +287,9 @@ func TestCitySelector_NoFilterRowWithoutChoice(t *testing.T) {
 	if err := tmpl.Execute(&buf, td); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
-	out := buf.String()
-	if !strings.Contains(out, `id="topbar-filters"`) {
-		t.Error("tag filters missing although the group dimension offers a choice")
+	if !strings.Contains(buf.String(), `class="filter-control"`) {
+		t.Error("filter controls missing although the group dimension offers a choice")
 	}
-	if !tagFilterHidden(tagFilterTag(t, out, "state")) {
-		t.Error("single-value state filter must render hidden")
-	}
-	if tagFilterHidden(tagFilterTag(t, out, "group")) {
-		t.Error("the two-value group filter must not be hidden")
-	}
-}
-
-// tagFilterTag returns the opening <select> tag of the first tag filter for
-// dimension dim in the rendered page.
-func tagFilterTag(t *testing.T, out, dim string) string {
-	t.Helper()
-	tag := regexp.MustCompile(`<select class="tag-filter" data-dim="` + regexp.QuoteMeta(dim) + `"[^>]*>`).FindString(out)
-	if tag == "" {
-		t.Fatalf("no tag-filter select for the %s dimension", dim)
-	}
-	return tag
-}
-
-// tagFilterHidden reports whether a tag filter's opening tag carries the
-// hidden attribute.
-func tagFilterHidden(tag string) bool {
-	return regexp.MustCompile(`\shidden(\s|>|=)`).MatchString(tag)
 }
 
 // TestLayerTogglesInGearMenu asserts the #toggles container lives inside the

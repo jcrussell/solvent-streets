@@ -31,12 +31,28 @@
         // a single-city page, which has no selector to filter.
         const TAG_DIMS = PVMT_CONFIG.tag_dimensions;
 
+        // PILL_NOTES says what each data-quality tag means (config's
+        // ConditionTagValue, BudgetTagValue and WidthsTagValue values), and
+        // marks the ones that make the city's figures less certain. Pills are
+        // the one way the site says so.
+        /** @type {Record<string, {weak: boolean, note: string}>} */
+        const PILL_NOTES = {
+            'condition:Cited PCI': { weak: false, note: 'The starting condition comes from a cited pavement survey' },
+            'condition:Assumed PCI': { weak: true, note: 'No pavement survey is cited, so the forecast starts at the default PCI' },
+            'budget:City budget': { weak: false, note: 'The budget is a cited yearly figure from the city' },
+            'budget:Partial budget': { weak: true, note: 'The cited budget is one project or one part of the pavement program, so the city may spend more' },
+            'budget:Reported spending': { weak: true, note: 'No budget was found, so this is the average the city reported spending on its streets, and it can be well off' },
+            'budget:No budget': { weak: true, note: 'No street budget is on file, so the city has no score' },
+            'widths:Measured widths': { weak: false, note: 'Street widths were measured from aerial imagery' },
+            'widths:Estimated widths': { weak: true, note: 'No street here has been measured, so the road area is an estimate from other cities\u2019 averages and map tags' },
+        };
+
         // The Play link in the tab bar carries the current city and tag
         // filters so the game opens on the same selection. Captured before any
         // query string is appended so re-syncs don't stack parameters.
         const playLink = queryEl('a.nav-link');
         const playLinkBase = playLink ? playLink.getAttribute('href') : '';
-        /** @param {{city: string | null, tags: Record<string, string>}} s */
+        /** @param {{city: string | null, tags: PvmtFilters}} s */
         function syncPlayLink(s) {
             if (!playLink) return;
             playLink.setAttribute('href', playLinkBase + PvmtSelectors.linkQuery(s.city, s.tags, TAG_DIMS));
@@ -45,17 +61,17 @@
         // URL state router: city, tab, tags, scope, snapshot. DOM is the source
         // of truth; the router serializes DOM → URL and applies URL → DOM via
         // the same selectX helpers the event handlers use. The snapshot slot
-        // is reserved for the snapshot-picker. `tags` is
-        // a {dimension: configTag} map in state and repeated ?tag=dim:value
-        // params in the URL (PvmtSelectors.parseTags/urlTags); it serializes on
-        // every tab because the filters narrow the city selector everywhere.
+        // is reserved for the snapshot-picker. `tags` is the tag filters in
+        // state and repeated ?tag=dim:value params in the URL
+        // (PvmtSelectors.parseTags/urlTags); it serializes on every tab
+        // because the filters narrow the city selector everywhere.
         // tabIdFromParam turns a ?tab= value into the tab's element id.
         /** @param {string | null} v @returns {string | null} */
         function tabIdFromParam(v) {
             return v ? v + '-tab' : null;
         }
         /**
-         * @typedef {{city: string | null, tab: string | null, tags: Record<string, string>,
+         * @typedef {{city: string | null, tab: string | null, tags: PvmtFilters,
          *   scope: string | null | undefined, snapshot: string | null, metric: string | null,
          *   view: string | null, budget: string | null, strategy: string | null,
          *   pci: string | null, cost: string | null, tiers: string | null,
@@ -104,16 +120,10 @@
                 const onCompare = tab === 'compare-tab';
                 // The Data tab's sub-tab, likewise: Pavement is the default.
                 const onData = tab === 'data-tab';
-                // With no city matching the filters the select holds a disabled
-                // placeholder (value '') and no city is in view (the no-match
-                // panel replaces the city tabs), so the URL names none. A
-                // reload of ?tag=<unsatisfiable> then lands on the same empty
-                // state, as /play does, instead of a ?city= that wins and
-                // silently drops the filters.
                 return {
                     city:     sel ? (sel.value || null) : null,
                     tab:      tab || null,
-                    tags:     PvmtSelectors.readFilters(),
+                    tags:     selectedTags,
                     // City-only is the default and is left out of the URL,
                     // like the metric and budget defaults: only ?scope=all
                     // is ever written.
@@ -147,8 +157,8 @@
             },
             // replace records the current DOM state without a history entry —
             // used at boot so the address bar reflects what was actually
-            // applied (e.g. a ?tag= dropped because the deep-linked city was
-            // outside it), not the raw link that was followed.
+            // applied (e.g. an unknown ?tag= dropped), not the raw link that
+            // was followed.
             replace() {
                 this.cancelSoon();
                 const s = this.current();
@@ -407,48 +417,12 @@
         // without pavement rows too) so a stored metric can paint them.
         /** @type {Record<string, any>} */
         var hexGeomById = {};
-        // Active tag filters: {dimension: configTag}, empty means all cities.
-        // They narrow the city selector on every tab and scope Compare /
-        // Aggregate. Declared here (alongside the other tab guards) so a deep
-        // link does not re-run the initializer and reset it.
-        /** @type {Record<string, string>} */
+        // The tag filters in force; {} means all cities. They narrow the city
+        // selector on every tab and scope Compare / Aggregate. Declared here
+        // (alongside the other tab guards) so a deep link does not re-run the
+        // initializer and reset it.
+        /** @type {PvmtFilters} */
         var selectedTags = {};
-
-        // rebuildCitySelector regenerates #city-select for the active filters
-        // and returns the slug now selected ('' when nothing matches). `prefer`
-        // names the slug to keep selected when it survives the filter.
-        /** @param {string} prefer */
-        function rebuildCitySelector(prefer) {
-            const sel = selectById('city-select');
-            if (!sel || CITIES.length === 0) return '';
-            const picked = PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, selectedTags, prefer);
-            syncNoMatchState();
-            syncFilterStatus();
-            return picked;
-        }
-
-        // syncNoMatchState shows the one shared empty state when the tag
-        // filters match no city: the city-scoped tabs (Map, Financials,
-        // Materials, Compare, Aggregate) are replaced by "No cities match
-        // <filters> — Clear filters" instead of a stale city or empty charts.
-        // Run after every selector rebuild and tab
-        // change.
-        function syncNoMatchState() {
-            const sel = selectById('city-select');
-            const empty = !!sel && CITIES.length > 0 && !sel.value;
-            document.body.classList.toggle('no-city-match', empty);
-            const panel = document.getElementById('no-match');
-            if (!panel) return;
-            const active = queryEl('.tab-content.active');
-            panel.hidden = !(empty && active && active.hasAttribute('data-city-scoped'));
-            if (!empty) return;
-            const labels = queryAll('select.tag-filter')
-                .map(el => /** @type {HTMLSelectElement} */ (el))
-                .filter(f => f.value && f.selectedOptions[0])
-                .map(f => f.selectedOptions[0].textContent.trim());
-            elementById('no-match-text').textContent =
-                'No cities match ' + (labels.length ? labels.join(' + ') : 'these filters') + '.';
-        }
 
         // A deep-linked ?snapshot=, read before the boot's Router.replace drops
         // it: the picker holds no snapshot names until loadSnapshots fills it.
@@ -460,30 +434,17 @@
         (function applyInitialState() {
             const init = Router.read();
             const sel = selectById('city-select');
-            // Tag filters FIRST, before anything reads the selector: the
-            // selector is rebuilt for the filters, and the tab block below calls
-            // loadCompareData()/loadAggregateData(), which read selectedTags via
-            // scopeCityData. A deep-linked ?city= always wins — filters that
-            // would hide it are dropped rather than the link landing on another
-            // city. Unknown ?tag= values are ignored rather than filtering
-            // everything away, and writeFilters resets any value a browser
-            // restored into the selects across reload/bfcache (Firefox) so the
-            // controls never disagree with the data.
+            // The filters and the city FIRST, before anything reads the
+            // selector: the tab block below calls loadCompareData()/
+            // loadAggregateData(), which read selectedTags via scopeCityData.
+            // The data prefix follows the selector's city, not CITIES[0]: with
+            // no ?city= the selector opens on its first option, which follows
+            // the tag groups.
             if (sel && CITIES.length > 0) {
-                selectedTags = PvmtSelectors.filtersShowing(init.city ? cityBySlug(init.city) : null, init.tags);
-                PvmtSelectors.writeFilters(selectedTags);
-                rebuildCitySelector(init.city || sel.value);
-            }
-            if (init.city && CITIES.some(c => c.slug === init.city)) {
-                DATA_PREFIX = cityPrefix(init.city);
-                if (sel) sel.value = init.city;
-            } else {
-                // No ?city= deep link: the browser default-selects the first DOM <option>,
-                // which follows the tag groups (tag groups first) and can differ from
-                // CITIES[0] (flat alphabetical) that seeded DATA_PREFIX above. Align the
-                // data prefix with the shown selection so we never load one city's data
-                // while the dropdown names another (and replaceState records the truth).
-                if (sel && sel.value) DATA_PREFIX = cityPrefix(sel.value);
+                const open = PvmtSelectors.openOn(sel, CITIES, TAG_DIMS, new URLSearchParams(location.search), sel.value);
+                selectedTags = open.filters;
+                DATA_PREFIX = cityPrefix(open.slug);
+                syncFilters();
             }
             // Only a tab counts: a ?tab= naming any other element is ignored.
             const initTabBtn = tabButton(init.tab);
@@ -572,14 +533,11 @@
             // selectedTags via scopeCityData. Clearing compareLoaded here (not
             // after) is what lets that one-shot loader re-render; otherwise the
             // leaderboard keeps the previous filter's rows while the URL claims
-            // otherwise. The selector is rebuilt for the restored filters with
-            // the history entry's city kept selected.
+            // otherwise.
             const targetTags = s.tags || {};
             const tagChanged = !PvmtSelectors.sameFilters(selectedTags, targetTags);
             if (tagChanged) {
-                selectedTags = targetTags;
-                PvmtSelectors.writeFilters(selectedTags);
-                rebuildCitySelector(s.city || (sel ? sel.value : ''));
+                setFilters(targetTags, sel ? sel.value : '');
                 compareLoaded = false;
             }
             if (cityChanged) selectCity(s.city, { push: false });
@@ -736,7 +694,6 @@
             const content = document.getElementById(tabId);
             if (!btn || !content) return;
             showTab(btn, content);
-            syncNoMatchState();
             if (opts && opts.focus) btn.focus();
             if (tabId === 'map-tab' && window._map) window._map.resize();
             if (tabId === 'data-tab') showDataView();
@@ -3647,6 +3604,11 @@
         function selectCity(slug, opts) {
             const sel = selectById('city-select');
             if (!sel) return;
+            // A city the filters leave out has no option yet, and the one
+            // that was in view keeps its own only while it is.
+            if (sel.querySelector('optgroup[data-in-view]') || !Array.from(sel.options).some(o => o.value === slug)) {
+                PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, selectedTags, slug);
+            }
             if (sel.value !== slug) sel.value = slug;
             const opt = sel.selectedOptions[0];
             if (!opt) return;
@@ -3679,10 +3641,6 @@
         if (citySelect) {
             citySelect.addEventListener('change', () => selectCity(citySelect.value));
         }
-
-        queryAll('select.tag-filter').forEach(el => {
-            el.addEventListener('change', () => onTagFilterChange());
-        });
 
         // Snapshot picker (live server only). loadSnapshots fetches the list
         // for the current city and populates options; selectSnapshot is the
@@ -5395,8 +5353,10 @@
             });
             document.addEventListener('click', (e) => {
                 if (!isOpen()) return;
-                const t = e.target;
-                if (t instanceof Node && (panel.contains(t) || btn.contains(t))) return;
+                // The path as clicked: a control in the panel may have
+                // redrawn itself, and what was clicked with it.
+                const path = e.composedPath();
+                if (path.includes(panel) || path.includes(btn)) return;
                 setOpen(false);
             });
             document.addEventListener('keydown', (e) => {
@@ -6552,14 +6512,12 @@
             return (c && c.tags) || [];
         }
 
-        // scopeCityData filters fetched per-city data to the selected tag
-        // filters (AND across dimensions). An empty selection means "all
-        // cities". Filtering happens here at the render step — NOT inside
+        // scopeCityData filters fetched per-city data to the tag filters.
+        // Filtering happens here at the render step — NOT inside
         // loadAllCityData, whose single cached promise must always hold every
-        // city so switching tags never serves a stale subset.
+        // city so changing the filters never serves a stale subset.
         /** @param {PvmtCityData[]} cityData */
         function scopeCityData(cityData) {
-            if (Object.keys(selectedTags).length === 0) return cityData;
             return cityData.filter((city) => {
                 return PvmtSelectors.matches(cityTagsForSlug(city.slug), selectedTags);
             });
@@ -6594,91 +6552,69 @@
             else if (id === 'aggregate-tab') loadAggregateData();
         }
 
-        // applyTagFilters applies a {dimension: configTag} selection: the city
-        // selector is rebuilt to the matching cities and, when the city in view
-        // is filtered out, the first visible city is loaded in its place (an
-        // empty match shows the no-match panel; the last city's data stays
-        // loaded behind it, so clearing the filters returns to it). Then the
-        // Compare/Aggregate scope follows.
-        /** @param {Record<string, string>} selected */
-        function applyTagFilters(selected) {
-            selectedTags = selected;
+        // pillHTML is a tag as a pill: the one way the site shows a tag. It is
+        // a button that adds the tag to the filters, or drops it when it is
+        // among them (the click handler below), and plain text where it can
+        // filter nothing. opts.remove draws it with an ×, for a list of the
+        // filters in force; opts.plain draws text whatever the tag.
+        /** @param {string} tag @param {{remove?: boolean, plain?: boolean}} [opts] */
+        function pillHTML(tag, opts) {
+            const { remove = false, plain = false } = opts || {};
+            const label = PvmtSelectors.tagLabel(tag, TAG_DIMS);
+            const known = PILL_NOTES[tag];
+            const on = PvmtSelectors.hasTag(selectedTags, tag);
+            const cls = 'pill' + (known && known.weak ? ' pill-weak' : '');
+            const dim = (TAG_DIMS || []).find(d => d.name === PvmtSelectors.dimOf(tag));
+            if (plain || !dim || !PvmtSelectors.offered(dim)) {
+                return '<span class="' + cls + '"' + (known ? ' title="' + esc(known.note) + '."' : '') + '>' + esc(label) + '</span>';
+            }
+            const does = on ? 'Remove this filter' : 'Show only these cities';
+            return '<button type="button" class="' + cls + (on && !remove ? ' on' : '') + '" data-tag="' + esc(tag) + '"' +
+                (remove ? ' aria-label="Remove filter: ' + esc(label) + '"' : ' aria-pressed="' + on + '"') +
+                ' title="' + esc((known ? known.note + '. ' : '') + does) + '.">' +
+                esc(label) + (remove ? ' <span aria-hidden="true">×</span>' : '') + '</button>';
+        }
+        document.addEventListener('click', (e) => {
+            const pill = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('button.pill[data-tag]') : null);
+            if (!pill) return;
+            const tag = pill.dataset.tag || '';
+            const change = PvmtSelectors.hasTag(selectedTags, tag) ? PvmtSelectors.withoutTag : PvmtSelectors.withTag;
+            // The pill is redrawn, so focus moves to the control it was in.
+            const control = /** @type {HTMLElement | null} */ (pill.closest('.filter-control'));
+            applyFilters(change(selectedTags, tag));
+            if (control) queryEl('.filter-add', control).focus();
+        });
+
+        // setFilters puts filters in force and shows them, keeping city, the
+        // one in view, selected. It re-renders no tab.
+        /** @param {PvmtFilters} filters @param {string} city */
+        function setFilters(filters, city) {
+            selectedTags = filters;
             const sel = selectById('city-select');
-            const current = sel ? sel.value : '';
-            const picked = rebuildCitySelector(current);
-            if (picked && picked !== current) selectCity(picked, { push: false });
-            rerenderTagScopedTabs();
+            if (sel && CITIES.length > 0) PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, filters, city);
+            syncFilters();
         }
 
-        // onTagFilterChange handles any .tag-filter select: apply the filters
-        // read from the DOM, then record them in the URL so a filtered view is
-        // shareable and survives back/forward like every other selector.
-        function onTagFilterChange() {
-            applyTagFilters(PvmtSelectors.readFilters());
+        // applyFilters is a reader's change of the filters: every tab they
+        // scope follows, and the URL records them.
+        /** @param {PvmtFilters} filters */
+        function applyFilters(filters) {
+            const sel = selectById('city-select');
+            setFilters(filters, sel ? sel.value : '');
+            rerenderTagScopedTabs();
             Router.push();
         }
-        // clearTagFilters drops every tag filter: the no-match panel's
-        // "Clear filters" and the Compare / Aggregate status lines' Clear.
-        function clearTagFilters() {
-            PvmtSelectors.writeFilters({});
-            onTagFilterChange();
-        }
-        {
-            const clear = document.getElementById('no-match-clear');
-            if (clear) clear.addEventListener('click', clearTagFilters);
-            queryAll('.filter-status .filter-clear').forEach(b => b.addEventListener('click', clearTagFilters));
-        }
 
-        // syncFilterStatus shows the active tag filters where they act: an
-        // accent on each set select, their count on the Filter button, and
-        // on Compare and Aggregate "Showing N of M cities · <values>" with a
-        // Clear. Run after every selector rebuild (rebuildCitySelector).
-        function syncFilterStatus() {
-            const active = queryAll('select.tag-filter').filter(el => {
-                const on = /** @type {HTMLSelectElement} */ (el).value !== '';
-                el.classList.toggle('active', on);
-                return on;
-            });
-            const n = active.length;
-            const badge = document.getElementById('filter-count');
-            if (badge) {
-                badge.hidden = n === 0;
-                badge.textContent = String(n);
-            }
-            const btn = document.getElementById('filter-btn');
-            if (btn) btn.setAttribute('aria-label', n > 0 ? 'Filter cities, ' + n + ' active' : 'Filter cities');
-            const labels = active.map(el => {
-                const opt = /** @type {HTMLSelectElement} */ (el).selectedOptions[0];
-                return { dim: el.dataset.dim || '', label: opt ? opt.textContent || '' : '' };
-            });
+        // syncFilters shows the filters in force: the chip by the city
+        // selector, each filter control, and the leads that count cities.
+        function syncFilters() {
+            PvmtSelectors.syncFilterChip(document, CITIES, selectedTags, TAG_DIMS);
+            queryAll('.filter-control').forEach(renderFilterControl);
             const shown = PvmtSelectors.filterCities(CITIES, selectedTags).length;
-            queryAll('.filter-status').forEach(el => {
-                el.hidden = n === 0;
-                const text = el.querySelector('.filter-status-text');
-                if (text) text.textContent = n > 0 ? 'Filtered from ' + CITIES.length + ' cities' : '';
-            });
-            syncGroupScope(shown, labels);
-        }
-
-        // syncGroupScope opens Compare and Aggregate with the cities they
-        // cover, as Financials opens with the city it covers: "How the 12
-        // cities in College Towns compare", or all of them with no filter. A
-        // population band is not a place, so a size filter reads "with 500k+
-        // residents" rather than "in 500k+".
-        /**
-         * @param {number} shown
-         * @param {{dim: string, label: string}[]} filters the set filters, in bar order
-         */
-        function syncGroupScope(shown, filters) {
-            // The population-band tag dimension (config.SizeTagDimension).
-            const SIZE_DIM = 'size';
             const one = shown === 1;
-            const places = filters.filter(f => f.dim !== SIZE_DIM).map(f => f.label);
-            const sizes = filters.filter(f => f.dim === SIZE_DIM).map(f => f.label);
-            let cities = filters.length > 0
-                ? 'the ' + shown + (one ? ' city' : ' cities') + (places.length > 0 ? ' in ' + places.join(', ') : '')
+            const cities = Object.keys(selectedTags).length > 0
+                ? 'the ' + shown + (one ? ' city that matches' : ' cities that match') + ' your filters'
                 : (one ? 'the one city' : 'all ' + shown + ' cities');
-            if (sizes.length > 0) cities += ' with ' + sizes.map(l => l.replace(/^Under\b/, 'under')).join(', ') + ' residents';
             const cmp = document.getElementById('compare-scope');
             if (cmp) cmp.textContent = 'How ' + cities + (one ? ' compares.' : ' compare.');
             const agg = document.getElementById('aggregate-scope');
@@ -6686,15 +6622,40 @@
                 ' as one fiscal entity: what does it cost to keep ' + (one ? 'it' : 'them') + ' solvent?';
         }
 
-        // The Filter button (narrow screens) opens the filters as a
-        // popover: a disclosure like the gear menu, closed by an outside
-        // click or Escape.
-        (function initTagFilterBar() {
-            const bar = document.getElementById('topbar-filters');
-            const btn = document.getElementById('filter-btn');
-            if (!bar || !btn) return;
-            disclosure(btn, bar, () => bar.classList.contains('open'), (open) => { bar.classList.toggle('open', open); });
-        })();
+        // renderFilterControl fills one filter control (the filter_control
+        // partial): the filters in force as pills with a way to clear them,
+        // and a list to add one from, each with the cities it would show. A
+        // value that would show none cannot be picked.
+        /** @param {HTMLElement} control */
+        function renderFilterControl(control) {
+            const tags = PvmtSelectors.listTags(selectedTags, TAG_DIMS);
+            queryEl('.filter-pills', control).innerHTML = tags.length === 0 ? '' :
+                tags.map(t => pillHTML(t, { remove: true })).join('') + '<button type="button" class="filter-clear">Clear</button>';
+            const add = /** @type {HTMLSelectElement} */ (queryEl('.filter-add', control));
+            add.innerHTML = '<option value="">+ Add filter</option>' + (TAG_DIMS || []).filter(PvmtSelectors.offered).map((d) => {
+                const counts = PvmtSelectors.tagCounts(CITIES, selectedTags, d);
+                return '<optgroup label="' + esc(d.label) + '">' + d.values.filter(v => !tags.includes(v.tag)).map((v) => {
+                    const n = counts.get(v.tag) || 0;
+                    return '<option value="' + esc(v.tag) + '"' + (n === 0 ? ' disabled' : '') + '>' + esc(v.label) + ' (' + n + ')</option>';
+                }).join('') + '</optgroup>';
+            }).join('');
+        }
+        queryAll('.filter-control').forEach((control) => {
+            const add = /** @type {HTMLSelectElement} */ (queryEl('.filter-add', control));
+            add.addEventListener('change', () => { if (add.value) applyFilters(PvmtSelectors.withTag(selectedTags, add.value)); });
+            queryEl('.filter-pills', control).addEventListener('click', (e) => {
+                if (!(e.target instanceof Element) || !e.target.closest('.filter-clear')) return;
+                applyFilters({});
+                add.focus();
+            });
+        });
+        {
+            const chip = document.getElementById('filter-chip');
+            if (chip) chip.addEventListener('click', () => {
+                applyFilters({});
+                elementById('city-select').focus();
+            });
+        }
 
         // --- Units toggle (gear menu) --------------------------------------
         // Display units are a client-side preference; the data is raw metric, so

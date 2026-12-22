@@ -1,6 +1,6 @@
 // Shared selector logic for the index (app.js) and play (game.js) pages: the
-// dimension:value tag vocabulary, ?tag= parsing, AND-matching across
-// dimensions, and the client-side rebuild of #city-select when a filter
+// dimension:value tag vocabulary, ?tag= parsing, matching a city against the
+// tag filters, and the client-side rebuild of #city-select when a filter
 // changes. One implementation, loaded by both pages as a plain classic script
 // BEFORE the page script, exposing a single window.PvmtSelectors namespace (no
 // module wrapper — like app.js/game.js it is go:embed'd verbatim and loaded by
@@ -9,8 +9,11 @@
 //
 // Tag forms. A city's tags are in CONFIG form — "Bay Area" for the default
 // "group" dimension, "state:CA" for any other. The URL carries only the
-// NORMALIZED form, always "dim:value" (?tag=group:Bay%20Area). The
-// selected-filter map passed between these functions is {dim: configTag}.
+// NORMALIZED form, always "dim:value" (?tag=group:Bay%20Area).
+//
+// The filters passed between these functions are {dim: configTag[]}. A city
+// passes when it carries one of the tags listed in every dimension: "Bay Area
+// or Los Angeles" and "Cited PCI".
 window.PvmtSelectors = (function () {
     'use strict';
 
@@ -38,169 +41,182 @@ window.PvmtSelectors = (function () {
     }
 
     /**
-     * parseTags reads every ?tag= param into a {dim: configTag} map, keeping
-     * only "dim:value" values that exist in dims — an unknown or unprefixed
-     * value is ignored rather than filtering every city away, and so is a
-     * dimension with a single value (it renders no filter control). Each
-     * ignored value is logged as a console warning, once per page, so a
-     * mistyped link is not dropped silently. Later params win within a
-     * dimension.
+     * offered reports whether a dimension can filter anything. One with a
+     * single value cannot, so it gets no filter control or clickable pill.
+     * @param {PvmtTagDimension} dim
+     */
+    function offered(dim) {
+        return dim.values.length >= 2;
+    }
+
+    /**
+     * dimOf is the name of the dimension tag belongs to.
+     * @param {string} tag
+     */
+    function dimOf(tag) {
+        return tag.indexOf(':') === -1 ? DEFAULT_DIM : tag.slice(0, tag.indexOf(':'));
+    }
+
+    /**
+     * parseTags reads every ?tag= param into filters, keeping only
+     * "dim:value" values that exist in dims — an unknown or unprefixed value
+     * is ignored rather than filtering every city away, and so is a dimension
+     * with a single value (offered). Each ignored value is logged as a
+     * console warning, once per page, so a mistyped link is not dropped
+     * silently.
      * @param {URLSearchParams} params
      * @param {PvmtTagDimension[] | undefined} dims
-     * @returns {Record<string, string>}
+     * @returns {PvmtFilters}
      */
     function parseTags(params, dims) {
-        /** @type {Record<string, string>} */
-        const out = {};
+        /** @type {PvmtFilters} */
+        let out = {};
         params.getAll('tag').forEach((want) => {
             if (want.indexOf(':') === -1) {
                 warnOnce('Ignoring ?tag=' + want + ': expected dimension:value, e.g. ?tag=' + normalizeTag(want));
                 return;
             }
-            let known = false;
-            (dims || []).forEach((d) => {
-                d.values.forEach((v) => {
-                    if (normalizeTag(v.tag) !== want) return;
-                    known = true;
-                    // A dimension with one value renders no (visible) filter,
-                    // so a tag in it could never be cleared: ignore it rather
-                    // than apply a filter the user cannot see.
-                    if (d.values.length < 2) {
-                        warnOnce('Ignoring ?tag=' + want + ': every city shares it, so it filters nothing');
-                        return;
-                    }
-                    out[d.name] = v.tag;
-                });
-            });
-            if (!known) warnOnce('Ignoring ?tag=' + want + ': no city carries that tag');
+            const dim = (dims || []).find((d) => { return d.name === dimOf(want); });
+            const value = dim && dim.values.find((v) => { return normalizeTag(v.tag) === want; });
+            if (!dim || !value) {
+                warnOnce('Ignoring ?tag=' + want + ': no city carries that tag');
+            } else if (!offered(dim)) {
+                warnOnce('Ignoring ?tag=' + want + ': it is the only value, so it filters nothing');
+            } else {
+                out = withTag(out, value.tag);
+            }
         });
         return out;
     }
 
     /**
-     * urlTags serializes a selected-filter map as normalized tags in dimension
-     * order, ready for repeated ?tag= params.
-     * @param {Record<string, string>} selected
+     * hasTag reports whether filters list tag.
+     * @param {PvmtFilters} filters @param {string} tag
+     */
+    function hasTag(filters, tag) {
+        return (filters[dimOf(tag)] || []).indexOf(tag) !== -1;
+    }
+
+    /**
+     * withTag is filters with tag added (a copy; filters unchanged).
+     * @param {PvmtFilters} filters @param {string} tag
+     * @returns {PvmtFilters}
+     */
+    function withTag(filters, tag) {
+        if (hasTag(filters, tag)) return filters;
+        const dim = dimOf(tag);
+        return { ...filters, [dim]: (filters[dim] || []).concat(tag) };
+    }
+
+    /**
+     * withoutTag is filters with tag removed (a copy; filters unchanged).
+     * @param {PvmtFilters} filters @param {string} tag
+     * @returns {PvmtFilters}
+     */
+    function withoutTag(filters, tag) {
+        const dim = dimOf(tag);
+        const rest = (filters[dim] || []).filter((t) => { return t !== tag; });
+        const out = { ...filters };
+        if (rest.length > 0) out[dim] = rest;
+        else delete out[dim];
+        return out;
+    }
+
+    /**
+     * listTags is every tag in filters: dimensions in dims order, each one's
+     * tags in the order they were picked.
+     * @param {PvmtFilters} filters
      * @param {PvmtTagDimension[] | undefined} dims
      * @returns {string[]}
      */
-    function urlTags(selected, dims) {
-        /** @type {string[]} */
-        const out = [];
-        (dims || []).forEach((d) => {
-            if (selected[d.name]) out.push(normalizeTag(selected[d.name]));
-        });
-        return out;
+    function listTags(filters, dims) {
+        return (dims || []).flatMap((d) => { return filters[d.name] || []; });
     }
 
     /**
-     * filtersShowing is selected, or no filters when they would hide city (a
-     * deep-linked ?city=, or null for none): a link to a city always lands on
-     * it.
-     * @param {{tags?: string[]} | null | undefined} city
-     * @param {Record<string, string>} selected
-     * @returns {Record<string, string>}
+     * urlTags is listTags in normalized form, ready for repeated ?tag= params.
+     * @param {PvmtFilters} filters
+     * @param {PvmtTagDimension[] | undefined} dims
+     * @returns {string[]}
      */
-    function filtersShowing(city, selected) {
-        return city && !matches(city.tags, selected) ? {} : selected;
+    function urlTags(filters, dims) {
+        return listTags(filters, dims).map(normalizeTag);
     }
 
     /**
-     * matches reports whether a city carrying cityTags passes every selected
-     * filter (AND across dimensions). An empty selection matches everything.
+     * tagLabel is the text a tag is shown as: its value in dims' words, else
+     * the part after the dimension.
+     * @param {string} tag
+     * @param {PvmtTagDimension[] | undefined} dims
+     */
+    function tagLabel(tag, dims) {
+        for (const d of dims || []) {
+            const v = d.values.find((x) => { return x.tag === tag; });
+            if (v) return v.label;
+        }
+        return tag.slice(tag.indexOf(':') + 1);
+    }
+
+    /**
+     * describe says what filters let through: "Bay Area or Los Angeles, Cited
+     * PCI". '' with no filter.
+     * @param {PvmtFilters} filters
+     * @param {PvmtTagDimension[] | undefined} dims
+     */
+    function describe(filters, dims) {
+        return (dims || []).filter((d) => { return (filters[d.name] || []).length > 0; })
+            .map((d) => { return filters[d.name].map((t) => { return tagLabel(t, dims); }).join(' or '); })
+            .join(', ');
+    }
+
+    /**
+     * matches reports whether a city carrying cityTags passes filters. No
+     * filters match everything.
      * @param {string[] | undefined} cityTags
-     * @param {Record<string, string>} selected
+     * @param {PvmtFilters} filters
      */
-    function matches(cityTags, selected) {
-        const tags = (cityTags || []).map(normalizeTag);
-        return Object.keys(selected).every((dim) => {
-            return tags.indexOf(normalizeTag(selected[dim])) !== -1;
+    function matches(cityTags, filters) {
+        const tags = cityTags || [];
+        return Object.keys(filters).every((dim) => {
+            return filters[dim].length === 0 || filters[dim].some((t) => { return tags.indexOf(t) !== -1; });
         });
     }
 
     /**
      * @template {{ tags?: string[] }} T
      * @param {T[]} cities
-     * @param {Record<string, string>} selected
+     * @param {PvmtFilters} filters
      * @returns {T[]}
      */
-    function filterCities(cities, selected) {
-        return cities.filter((c) => { return matches(c.tags, selected); });
+    function filterCities(cities, filters) {
+        return cities.filter((c) => { return matches(c.tags, filters); });
     }
 
     /**
-     * readFilters collects the non-empty values of every .tag-filter select
-     * under root into a {dim: configTag} map.
-     * @param {ParentNode} [root]
-     * @returns {Record<string, string>}
+     * tagCounts is how many cities each tag of dim would show given the other
+     * dimensions' filters: what picking it leaves, or adds to the ones picked
+     * in dim already.
+     * @param {{ tags?: string[] }[]} cities
+     * @param {PvmtFilters} filters
+     * @param {PvmtTagDimension} dim
+     * @returns {Map<string, number>}
      */
-    function readFilters(root) {
-        /** @type {Record<string, string>} */
-        const out = {};
-        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
-            const sel = /** @type {HTMLSelectElement} */ (el);
-            if (sel.value) out[sel.dataset.dim || ''] = sel.value;
-        });
-        return out;
+    function tagCounts(cities, filters, dim) {
+        const left = filterCities(cities, { ...filters, [dim.name]: [] });
+        return new Map(dim.values.map((v) => {
+            return [v.tag, left.filter((c) => { return (c.tags || []).indexOf(v.tag) !== -1; }).length];
+        }));
     }
 
     /**
-     * writeFilters sets each .tag-filter select to selected[dim], or to "All"
-     * when the dimension is unselected or the value is not one of its options.
-     * @param {Record<string, string>} selected
-     * @param {ParentNode} [root]
-     */
-    function writeFilters(selected, root) {
-        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
-            const sel = /** @type {HTMLSelectElement} */ (el);
-            const want = selected[sel.dataset.dim || ''] || '';
-            const known = Array.from(sel.options).some((o) => { return o.value === want; });
-            sel.value = known ? want : '';
-        });
-    }
-
-    /**
-     * narrowFilters limits each .tag-filter select under root to the values
-     * still reachable given the OTHER filters' selections: an option no
-     * remaining city carries is disabled and hidden, so picking a state after
-     * a group offers only that group's states (and the reverse). The
-     * selected value itself is never disabled, so a URL that combined two
-     * filters no city satisfies still shows what it asked for.
-     * @param {PvmtCity[]} cities
-     * @param {Record<string, string>} selected
-     * @param {ParentNode} [root]
-     */
-    function narrowFilters(cities, selected, root) {
-        Array.from((root || document).querySelectorAll('select.tag-filter')).forEach((el) => {
-            const sel = /** @type {HTMLSelectElement} */ (el);
-            const dim = sel.dataset.dim || '';
-            /** @type {Record<string, string>} */
-            const others = {};
-            Object.keys(selected).forEach((k) => { if (k !== dim && selected[k]) others[k] = selected[k]; });
-            /** @type {Set<string>} */
-            const reachable = new Set();
-            filterCities(cities, others).forEach((c) => {
-                (c.tags || []).forEach((t) => { reachable.add(normalizeTag(t)); });
-            });
-            Array.from(sel.options).forEach((o) => {
-                if (!o.value) return; // "Any ..." always stays
-                const off = !reachable.has(normalizeTag(o.value)) && o.value !== sel.value;
-                o.disabled = off;
-                o.hidden = off;
-            });
-        });
-    }
-
-    /**
-     * sameFilters compares two selected-filter maps by normalized value.
-     * @param {Record<string, string>} a
-     * @param {Record<string, string>} b
+     * sameFilters compares two filters, whatever order their tags are in.
+     * @param {PvmtFilters} a
+     * @param {PvmtFilters} b
      */
     function sameFilters(a, b) {
-        const ka = Object.keys(a).filter((k) => { return a[k]; });
-        const kb = Object.keys(b).filter((k) => { return b[k]; });
-        if (ka.length !== kb.length) return false;
-        return ka.every((k) => { return b[k] && normalizeTag(a[k]) === normalizeTag(b[k]); });
+        /** @param {PvmtFilters} f */
+        const key = (f) => { return Object.keys(f).flatMap((d) => { return f[d]; }).sort().join('\n'); };
+        return key(a) === key(b);
     }
 
     /**
@@ -231,41 +247,30 @@ window.PvmtSelectors = (function () {
 
     /**
      * rebuildCitySelect regenerates #city-select from the flat cities array
-     * restricted to `selected`, in the markup the city_select partial
+     * restricted to filters, in the markup the city_select partial
      * (selectors.html.tmpl) renders server-side: one <optgroup> per
      * default-dimension value in dims[0] order (a multi-tag city appears under
      * each), then untagged cities as bare <option>s, cities sorted
      * case-insensitively by name within each. An option is value, data-bbox
      * (which the index page's selectCity reads from the DOM) and the name, and
-     * the one the selector lands on carries `selected`. The previous selection
-     * (or `prefer`) is kept when it survives the filter, otherwise the first
-     * visible city is selected; with no match the select holds one disabled
-     * "No cities match" option. The tag filters in the same document are
-     * narrowed to the values still reachable (narrowFilters), so both pages
-     * get it from the one rebuild. Returns the selected slug, or '' when
-     * nothing matches.
+     * the one the selector lands on carries `selected`.
+     *
+     * inView is the city to keep selected. When filters leave it out it is
+     * listed first, under "In view", since filtering narrows the choice of
+     * cities without changing the one on screen. Without one the first city
+     * listed is selected, or the first of all when no city passes. Returns
+     * the selected slug.
      * @param {HTMLSelectElement} sel
      * @param {PvmtCity[]} cities
      * @param {PvmtTagDimension[] | undefined} dims
-     * @param {Record<string, string>} selected
-     * @param {string} [prefer]
+     * @param {PvmtFilters} filters
+     * @param {string} [inView]
      * @returns {string}
      */
-    function rebuildCitySelect(sel, cities, dims, selected, prefer) {
-        const prev = prefer || sel.value;
-        const visible = filterCities(cities, selected);
+    function rebuildCitySelect(sel, cities, dims, filters, inView) {
+        const visible = filterCities(cities, filters);
         const doc = sel.ownerDocument;
-        narrowFilters(cities, selected, doc);
         sel.textContent = '';
-        if (visible.length === 0) {
-            const o = doc.createElement('option');
-            o.value = '';
-            o.disabled = true;
-            o.selected = true;
-            o.textContent = 'No cities match';
-            sel.appendChild(o);
-            return '';
-        }
         /** @param {PvmtCity} c */
         function makeOption(c) {
             const o = doc.createElement('option');
@@ -273,6 +278,14 @@ window.PvmtSelectors = (function () {
             o.textContent = c.name;
             if (c.bbox) o.dataset.bbox = c.bbox.join(',');
             return o;
+        }
+        const kept = cities.find((c) => { return c.slug === inView; }) || (visible.length === 0 ? cities.slice().sort(byName)[0] : undefined);
+        if (kept && visible.indexOf(kept) === -1) {
+            const og = doc.createElement('optgroup');
+            og.label = 'In view';
+            og.dataset.inView = '';
+            og.appendChild(makeOption(kept));
+            sel.appendChild(og);
         }
         const groupDim = dims && dims.length > 0 && dims[0].name === DEFAULT_DIM ? dims[0] : null;
         const grouped = new Set();
@@ -291,12 +304,57 @@ window.PvmtSelectors = (function () {
         visible.filter((c) => { return !grouped.has(c.slug); }).sort(byName).forEach((c) => {
             sel.appendChild(makeOption(c));
         });
-        const keep = visible.some((c) => { return c.slug === prev; }) ? prev : sel.options[0].value;
-        sel.value = keep;
+        if (sel.options.length === 0) return '';
+        const picked = kept ? kept.slug : sel.options[0].value;
+        sel.value = picked;
         // Mark the landed-on option (the first, for a city listed under
         // several groups) as the partial marks the one the page opens on.
         sel.options[sel.selectedIndex].defaultSelected = true;
-        return keep;
+        return picked;
+    }
+
+    /**
+     * openOn settles what a page opens on from its URL: the ?tag= filters, and
+     * the city. That is ?city= when it names one, even outside the filters;
+     * else fallback, the city the page was served for, unless they leave it out
+     * and let others through; else the first city that passes. It rebuilds sel to match.
+     * @param {HTMLSelectElement} sel
+     * @param {PvmtCity[]} cities
+     * @param {PvmtTagDimension[] | undefined} dims
+     * @param {URLSearchParams} params
+     * @param {string} [fallback]
+     * @returns {{slug: string, filters: PvmtFilters}}
+     */
+    function openOn(sel, cities, dims, params, fallback) {
+        const filters = parseTags(params, dims);
+        /** @param {string | null | undefined} slug */
+        const find = (slug) => { return cities.find((c) => { return c.slug === slug; }); };
+        const visible = filterCities(cities, filters);
+        const city = find(params.get('city')) || find(visible.length === 0 || visible.some((c) => { return c.slug === fallback; }) ? fallback : '');
+        return { filters: filters, slug: rebuildCitySelect(sel, cities, dims, filters, city && city.slug) };
+    }
+
+    /**
+     * syncFilterChip shows the filters in force beside the city selector on
+     * #filter-chip, a button that clears them: "98 of 407 ×". Hidden when
+     * there are none.
+     * @param {Document} doc
+     * @param {{ tags?: string[] }[]} cities
+     * @param {PvmtFilters} filters
+     * @param {PvmtTagDimension[] | undefined} dims
+     */
+    function syncFilterChip(doc, cities, filters, dims) {
+        const chip = doc.getElementById('filter-chip');
+        if (!chip) return;
+        const what = describe(filters, dims);
+        chip.hidden = what === '';
+        if (chip.hidden) return;
+        const count = filterCities(cities, filters).length + ' of ' + cities.length;
+        const text = chip.querySelector('.filter-chip-count');
+        if (text) text.textContent = count;
+        const says = 'Showing ' + count + ' cities: ' + what + '. Clear the filters';
+        chip.title = says;
+        chip.setAttribute('aria-label', says);
     }
 
     /**
@@ -304,29 +362,37 @@ window.PvmtSelectors = (function () {
      * opens on the same selection: "?city=<slug>&tag=dim:value…", or '' when
      * there is neither a city nor a filter.
      * @param {string | null} city
-     * @param {Record<string, string>} selected
+     * @param {PvmtFilters} filters
      * @param {PvmtTagDimension[] | undefined} dims
      * @returns {string}
      */
-    function linkQuery(city, selected, dims) {
+    function linkQuery(city, filters, dims) {
         const p = new URLSearchParams();
         if (city) p.set('city', city);
-        urlTags(selected || {}, dims).forEach((t) => { p.append('tag', t); });
+        urlTags(filters || {}, dims).forEach((t) => { p.append('tag', t); });
         const qs = p.toString();
         return qs ? '?' + qs : '';
     }
 
     return {
         normalizeTag: normalizeTag,
+        dimOf: dimOf,
+        offered: offered,
         parseTags: parseTags,
+        hasTag: hasTag,
+        withTag: withTag,
+        withoutTag: withoutTag,
+        listTags: listTags,
         urlTags: urlTags,
+        tagLabel: tagLabel,
+        describe: describe,
         matches: matches,
-        filtersShowing: filtersShowing,
         filterCities: filterCities,
-        readFilters: readFilters,
-        writeFilters: writeFilters,
+        tagCounts: tagCounts,
         sameFilters: sameFilters,
         rebuildCitySelect: rebuildCitySelect,
+        openOn: openOn,
+        syncFilterChip: syncFilterChip,
         byName: byName,
         linkQuery: linkQuery,
     };

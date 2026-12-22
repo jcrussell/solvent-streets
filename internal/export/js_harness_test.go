@@ -417,9 +417,9 @@ func writeJSFixtureSite(t *testing.T, dir string, seed template.JS) {
 		return (&config.CityConfig{Name: name, Tags: explicit}).EffectiveTags()
 	}
 	cities := []CityInfo{
-		{Slug: "alpha-ca", Name: "Alpha, CA", BBox: [4]float64{-122.3, 37.7, -122.2, 37.8}, Center: [2]float64{-122.25, 37.75}, Tags: tagsFor("Alpha, CA", "Metro")},
-		{Slug: "beta-ca", Name: "Beta, CA", BBox: [4]float64{-121.8, 37.6, -121.7, 37.7}, Center: [2]float64{-121.75, 37.65}, Tags: tagsFor("Beta, CA", "Metro", "Top 50")},
-		{Slug: "gamma-or", Name: "Gamma, OR", BBox: [4]float64{-122.8, 45.4, -122.5, 45.6}, Center: [2]float64{-122.65, 45.5}, Tags: tagsFor("Gamma, OR")},
+		{Slug: "alpha-ca", Name: "Alpha, CA", BBox: [4]float64{-122.3, 37.7, -122.2, 37.8}, Center: [2]float64{-122.25, 37.75}, Tags: tagsFor("Alpha, CA", "Metro", "condition:Cited PCI", "budget:City budget"), Population: 80_000},
+		{Slug: "beta-ca", Name: "Beta, CA", BBox: [4]float64{-121.8, 37.6, -121.7, 37.7}, Center: [2]float64{-121.75, 37.65}, Tags: tagsFor("Beta, CA", "Metro", "Top 50", "condition:Assumed PCI", "budget:Partial budget"), Population: 20_000},
+		{Slug: "gamma-or", Name: "Gamma, OR", BBox: [4]float64{-122.8, 45.4, -122.5, 45.6}, Center: [2]float64{-122.65, 45.5}, Tags: tagsFor("Gamma, OR", "condition:Assumed PCI", "budget:No budget")},
 	}
 
 	about, err := AboutHTML()

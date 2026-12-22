@@ -4,7 +4,7 @@
 // the About tab.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, served } from './harness.mjs';
+import { load, served, cityOptions } from './harness.mjs';
 
 /** stored is a beforeParse that stores theme as the dashboard's toggle does. @param {string} theme */
 const stored = (theme) => (win) => win.localStorage.setItem('pvmtTheme', theme);
@@ -70,42 +70,20 @@ test('Play links to the dashboard\'s About tab on the same selection', async () 
   assert.equal(served('play-live.html').querySelector('a.about-link').getAttribute('href'), '/?tab=about');
 });
 
-// phoneRules is the play page's style rules inside its phone-width media
-// queries, keyed by selector: jsdom lays nothing out, so a spec reads the
-// layout from the rules the browser would apply at 390 px.
-function phoneRules(win) {
-  const out = new Map();
-  for (const sheet of win.document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (!rule.media || !rule.media.mediaText.includes('max-width: 640px')) continue;
-      for (const r of rule.cssRules) {
-        for (const sel of r.selectorText.split(',').map((x) => x.trim())) out.set(sel, r.style);
-      }
-    }
-  }
-  return out;
-}
+test('Play honors ?tag= and clears it from the chip, keeping the city', async () => {
+  const went = [];
+  const { win, $, flush } = load({ page: 'play', navigate: (u) => went.push(String(u)),
+    url: 'https://example.test/play.html?city=beta-ca&tag=state:CA' });
+  await flush();
+  assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca']);
+  assert.equal($('#filter-chip').hidden, false);
+  assert.match($('#filter-chip').textContent, /2 of 3/);
 
-// On a phone the tag filters ran off the right edge of the one-row top bar
-// ('Any Grou' cut, 'Any State' off screen; worse with examples/all's
-// filters). A page with filters gives them a second row of the bar, each an
-// equal, shrinkable share of it, and the bar grows to hold the row.
-test('on a phone, Play\'s tag filters get a row of the top bar and share its width', () => {
-  const doc = served('play.html');
-  assert.ok(doc.querySelector('#topbar .tag-filters'), 'the fixture has no tag filters');
-  assert.ok(doc.body.classList.contains('has-filters'), 'the page does not mark that it has filters');
-  const { win } = load({ page: 'play' });
-  const rules = phoneRules(win);
-  const bar = rules.get('body.has-filters');
-  assert.ok(bar, 'no phone rule for a page with filters');
-  assert.ok(parseFloat(bar.getPropertyValue('--bar-h')) >= 72, 'the bar does not grow to two rows: ' + bar.getPropertyValue('--bar-h'));
-  assert.match(bar.getPropertyValue('--top-h'), /--bar-h/, 'what sits below the bar does not move with it');
-  assert.equal(rules.get('body.has-filters #topbar').getPropertyValue('flex-wrap'), 'wrap');
-  assert.match(rules.get('#topbar .tag-filters').getPropertyValue('flex'), /^1 1 100%/, 'the filters do not take a row of their own');
-  const filter = rules.get('#topbar select.tag-filter');
-  assert.match(filter.getPropertyValue('flex'), /^1 1 0/, 'the filters do not share the row');
-  assert.match(filter.getPropertyValue('min-width'), /^0(px)?$/, 'a filter cannot shrink below its text');
-  assert.equal(filter.getPropertyValue('max-width'), '', 'a filter is still capped to a fixed share of the screen');
+  $('#filter-chip').click();
+  assert.equal($('#filter-chip').hidden, true);
+  assert.equal($('#city-select').value, 'beta-ca');
+  assert.equal(win.location.search, '?city=beta-ca');
+  assert.deepEqual(went, [], 'the board reloaded for the same city');
 });
 
 test('Play carries the dashboard\'s work-in-progress notice', () => {

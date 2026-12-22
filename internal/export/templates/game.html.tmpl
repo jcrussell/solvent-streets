@@ -78,28 +78,16 @@
 
         /* City selector — lives in the top bar, in the dashboard's header
            select colors */
-        #city-select, #topbar .tag-filter {
+        #city-select {
             background: var(--header-bg); color: var(--header-fg); border: 1px solid var(--header-muted);
             border-radius: 6px; padding: 4px 8px; font-size: 13px; cursor: pointer;
         }
-        /* Tag filters (shared partial, selectors.js) narrow the city selector. */
-        #topbar .tag-filters { display: flex; gap: 8px; flex-wrap: wrap; }
-        .tag-filter[hidden] { display: none; }
-        /* Phone width: drop the brand and the "City" label. With tag
-           filters the bar takes a second row for them, each filter an equal
-           share of the width, so none runs off the screen however many
-           there are; everything below the bar keys off --top-h, so the
-           board, HUD and panels move down with it. */
+{{template "filter_chip_styles" .}}        /* Phone width: drop the brand and the "City" label. */
         @media (max-width: 640px) {
             #topbar { gap: 6px; padding: 0 8px; }
             #topbar .brand, #topbar .city-label { display: none; }
-            #topbar select { font-size: 12px; min-width: 0; }
-            #topbar #city-select { flex: 0 1 auto; max-width: 55vw; }
+            #topbar #city-select { font-size: 12px; flex: 0 1 auto; min-width: 0; max-width: 55vw; }
             #topbar a.navlink { white-space: nowrap; padding: 5px 4px; }
-            body.has-filters { --bar-h: 80px; --top-h: calc(var(--banner-h) + var(--bar-h)); }
-            body.has-filters #topbar { flex-wrap: wrap; align-content: center; row-gap: 6px; }
-            #topbar .tag-filters { flex: 1 1 100%; flex-wrap: nowrap; gap: 6px; min-width: 0; }
-            #topbar select.tag-filter { flex: 1 1 0; min-width: 0; padding: 4px; text-overflow: ellipsis; }
         }
 
         /* Bottom dock: controls bottom left, legend bottom right. Where the
@@ -251,7 +239,7 @@
     </style>
     {{template "theme_vars" .}}
 </head>
-<body{{if and .Cities .HasTagFilters}} class="has-filters"{{end}}>
+<body>
     {{template "wip_banner" .}}
     {{template "error_banner" .}}
 
@@ -261,9 +249,9 @@
         <a class="navlink about-link" href="{{if .IsLiveServer}}/{{else}}index.html{{end}}?tab=about">About</a>
         <span class="spacer"></span>
         {{if .Cities}}
+        {{template "filter_chip" .}}
         <label for="city-select" class="city-label">City</label>
         {{template "city_select" .}}
-        {{if .HasTagFilters}}{{template "tag_filters" .}}{{end}}
         {{end}}
     </div>
 
@@ -337,7 +325,6 @@
         <input type="range" id="start-budget-slider" min="0" max="100" value="50" step="1" style="width:100%">
         <div id="start-budget-note" class="sub" hidden></div>
         <div id="start-projection">&mdash;</div>
-        <div id="start-no-match" hidden role="status">No cities match these filters. Clear them to pick a city to play.</div>
         <button class="btn" id="start-btn" type="button">Start</button>
     </div>
 

@@ -6,9 +6,7 @@
 // selectors.test.mjs and router.test.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, params, cityOptions } from './harness.mjs';
-
-const filter = ($, dim) => $('select.tag-filter[data-dim="' + dim + '"]');
+import { load, cityOptions } from './harness.mjs';
 
 test('play: ?tag= narrows the city selector and the deep-linked city is kept', async () => {
   const { get, $, flush } = load({
@@ -22,14 +20,13 @@ test('play: ?tag= narrows the city selector and the deep-linked city is kept', a
   assert.equal($('#city-select').value, 'beta-ca');
   // game.js declares DATA_PREFIX with `let`, so read it in script scope.
   assert.equal(get('DATA_PREFIX'), 'cities/beta-ca/');
-  assert.equal(filter($, 'state').value, 'state:CA');
   // The heading names the city the board shows, not the one the static page
   // was built to open on.
   assert.equal($('#hud-city').textContent, $('#city-select').selectedOptions[0].textContent);
   assert.match($('#hud-city').textContent, /Beta/);
 });
 
-test('play: a deep-linked city outside the filters wins', async () => {
+test('play: a deep-linked city outside the filters is played, and the filters stay', async () => {
   const { get, $, flush } = load({
     page: 'play',
     data: {},
@@ -39,26 +36,8 @@ test('play: a deep-linked city outside the filters wins', async () => {
 
   assert.equal($('#city-select').value, 'gamma-or');
   assert.equal(get('DATA_PREFIX'), 'cities/gamma-or/');
-  assert.equal(filter($, 'state').value, '', 'the conflicting filter is dropped');
-  assert.equal(cityOptions($('#city-select')).length, 3);
-});
-
-test('play: a filter change that keeps the current city only rewrites the URL', async () => {
-  const { win, $, flush } = load({
-    page: 'play',
-    data: {},
-    url: 'https://example.test/play.html?city=beta-ca',
-  });
-  await flush();
-
-  filter($, 'group').value = 'Top 50';
-  filter($, 'group').dispatchEvent(new win.Event('change'));
-  await flush();
-
-  assert.equal($('#city-select').value, 'beta-ca', 'Beta carries Top 50 and must stay selected');
-  assert.deepEqual(cityOptions($('#city-select')), ['beta-ca']);
-  assert.deepEqual(params(win).getAll('tag'), ['group:Top 50']);
-  assert.equal(params(win).get('city'), 'beta-ca');
+  assert.deepEqual(cityOptions($('#city-select')), ['gamma-or', 'alpha-ca', 'beta-ca']);
+  assert.equal($('#filter-chip').hidden, false);
 });
 
 test('play (live server): the served city stays in charge when filters keep it', async () => {
@@ -89,16 +68,11 @@ test('play (live server): an unknown ?city= with no filters keeps the served cit
   assert.deepEqual(gone, []);
 });
 
-// An unsatisfiable ?tag= set leaves no city to play, so
-// Start is disabled and says why, rather than starting the excluded city.
-test('play: no matching city disables Start', async () => {
-  const { $, flush } = load({
-    page: 'play',
-    data: {},
-    url: 'https://example.test/play.html?tag=group:Top%2050&tag=state:OR',
-  });
-  await flush();
-  assert.equal($('#city-select').value, '', 'no city matches');
-  assert.equal($('#start-btn').disabled, true, 'Start must be disabled with no matching city');
-  assert.equal($('#start-no-match').hidden, false, 'the overlay must say why');
+// Filters no city passes still leave the served one to play.
+test('play (live server): filters no city passes keep the served city', async () => {
+  const gone = [];
+  const { $ } = load({ page: 'play-live', data: {}, navigate: (u) => gone.push(String(u)),
+    url: 'https://example.test/play?tag=group:Top%2050&tag=state:OR' });
+  assert.equal($('#city-select').value, 'gamma-or');
+  assert.deepEqual(gone, []);
 });
