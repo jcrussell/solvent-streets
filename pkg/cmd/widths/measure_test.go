@@ -83,7 +83,7 @@ func measureFixture(t *testing.T) (*cmdutil.Factory, *bytes.Buffer, string) {
 	return &cmdutil.Factory{
 		IOStreams: ios,
 		Config:    cmdtest.Const(cfg),
-		RootDB:    cmdtest.Const(root),
+		RootDB:    cmdtest.ConstCtx(root),
 	}, stdout, t.TempDir()
 }
 

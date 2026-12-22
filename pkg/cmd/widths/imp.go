@@ -181,7 +181,7 @@ func storeWidths(ctx context.Context, opts *ImportOptions, city *config.CityConf
 	if !ok {
 		return fmt.Errorf("no %s attribute of %s", featattr.Width, resource.TypeRoads)
 	}
-	store, err := opts.CityDB()
+	store, err := opts.CityDB(ctx)
 	if err != nil {
 		return err
 	}

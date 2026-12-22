@@ -211,7 +211,7 @@ type inputs struct {
 // together with the partly filled inputs (store, hash, spec), so the caller
 // can drop the service's part from the latest compute.
 func loadInputs(ctx context.Context, errOut io.Writer, opts *Options) (*inputs, error) {
-	cfg, city, store, err := opts.Load()
+	cfg, city, store, err := opts.Load(ctx)
 	if err != nil {
 		return nil, err
 	}

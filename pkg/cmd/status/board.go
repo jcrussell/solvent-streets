@@ -302,7 +302,7 @@ func boardCities(ctx context.Context, f *cmdutil.Factory) ([]boardCity, error) {
 	if err != nil {
 		return nil, err
 	}
-	root, err := f.RootDB()
+	root, err := f.RootDB(ctx)
 	if err != nil {
 		return nil, err
 	}

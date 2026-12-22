@@ -18,7 +18,7 @@ type DeleteOptions struct {
 	IO       *iostreams.IOStreams
 	Prompter prompt.Prompter
 	City     func() (*config.CityConfig, error)
-	CityDB   func() (db.Store, error)
+	CityDB   func(context.Context) (db.Store, error)
 
 	Attribute string
 	Resource  string
@@ -43,7 +43,7 @@ func NewCmdDelete(f *cmdutil.Factory, runF func(context.Context, *DeleteOptions)
 		IO:       f.IOStreams,
 		Prompter: f.Prompter,
 		City:     func() (*config.CityConfig, error) { return oneCity(f) },
-		CityDB:   func() (db.Store, error) { return f.CityDB() },
+		CityDB:   func(ctx context.Context) (db.Store, error) { return f.CityDB(ctx) },
 	}
 	cmd := &cobra.Command{
 		Use:   "delete <attribute>",
@@ -90,7 +90,7 @@ func runDelete(ctx context.Context, opts *DeleteOptions) error {
 	if err != nil {
 		return err
 	}
-	store, err := opts.CityDB()
+	store, err := opts.CityDB(ctx)
 	if err != nil {
 		return err
 	}

@@ -85,7 +85,7 @@ func runForecastJSONStderr(t *testing.T, cfg *config.Config, city *config.CityCo
 	f := cmdtest.Factory(ios, store, city, cfg)
 	f.CityFlagSet = func() bool { return true }
 	// forecast only reads, through the store that writes nothing.
-	f.CityDB = func() (db.Store, error) { return nil, errors.New("forecast opened the writing store") }
+	f.CityDB = func(context.Context) (db.Store, error) { return nil, errors.New("forecast opened the writing store") }
 	cmd := NewCmdForecast(f, nil)
 	if err := cmdtest.Run(cmd, append([]string{"--json", "city,scope,resource_type,year,pci,area,annual_need,cost_tier"}, extra...)...); err != nil {
 		t.Fatalf("forecast: %v\nstderr:\n%s", err, stderr.String())

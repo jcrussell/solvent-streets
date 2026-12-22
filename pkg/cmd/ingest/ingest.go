@@ -25,7 +25,7 @@ type Options struct {
 	HttpClient func() (*http.Client, error)
 	// OverpassURL is the factory's cmdutil.Factory.OverpassURL; nil uses
 	// ingest.DefaultOverpassURL.
-	OverpassURL  func() (string, error)
+	OverpassURL  func(context.Context) (string, error)
 	ResourceType resource.Source
 	Source       cmdutil.Source
 	Force        bool
@@ -44,11 +44,11 @@ type Options struct {
 // resolveOverpassURL resolves o.OverpassURL into o.overpassURL. It runs
 // before the first fetch, so a non-default endpoint that fails the SSRF guard
 // stops the run before any Overpass request is sent.
-func (o *Options) resolveOverpassURL() error {
+func (o *Options) resolveOverpassURL(ctx context.Context) error {
 	if o.OverpassURL == nil {
 		return nil
 	}
-	u, err := o.OverpassURL()
+	u, err := o.OverpassURL(ctx)
 	if err != nil {
 		return err
 	}
@@ -244,7 +244,7 @@ func runIngest(ctx context.Context, opts *Options) error {
 		return err
 	}
 
-	store, err := opts.CityDB()
+	store, err := opts.CityDB(ctx)
 	if err != nil {
 		return err
 	}
@@ -270,7 +270,7 @@ func runIngest(ctx context.Context, opts *Options) error {
 		ctx = cache.WithBypass(ctx)
 	}
 	ctx = withRetryNotices(ctx, opts.IO)
-	if err := opts.resolveOverpassURL(); err != nil {
+	if err := opts.resolveOverpassURL(ctx); err != nil {
 		return err
 	}
 

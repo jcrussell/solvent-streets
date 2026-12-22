@@ -18,7 +18,7 @@ import (
 type Options struct {
 	IO            *iostreams.IOStreams
 	Prompter      prompt.Prompter
-	RootDB        func() (db.RootStorer, error)
+	RootDB        func(context.Context) (db.RootStorer, error)
 	ResolveCities func() ([]config.CityConfig, error)
 	Config        func() (*config.Config, error)
 	DryRun        bool
@@ -39,7 +39,7 @@ func NewCmdGC(f *cmdutil.Factory, runF func(context.Context, *Options) error) *c
 	opts := &Options{
 		IO:            f.IOStreams,
 		Prompter:      f.Prompter,
-		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:        func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		ResolveCities: f.Cities,
 		Config:        func() (*config.Config, error) { return f.Config() },
 	}
@@ -268,7 +268,7 @@ func runGC(ctx context.Context, opts *Options) error {
 	if err != nil {
 		return err
 	}
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

@@ -17,7 +17,7 @@ import (
 
 type ShowOptions struct {
 	IO            *iostreams.IOStreams
-	RootDB        func() (db.RootStorer, error)
+	RootDB        func(context.Context) (db.RootStorer, error)
 	ResolveCities func() ([]config.CityConfig, error)
 	CityFlagSet   func() bool
 	Exporter      cmdutil.Exporter
@@ -57,7 +57,7 @@ var showFields = cmdutil.Fields[showRow]{
 func NewCmdShow(f *cmdutil.Factory, runF func(context.Context, *ShowOptions) error) *cobra.Command {
 	opts := &ShowOptions{
 		IO:            f.IOStreams,
-		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:        func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		ResolveCities: f.Cities,
 		CityFlagSet:   cityFlagSet(f),
 	}
@@ -93,7 +93,7 @@ its hex edge, and the run filling each part ("roads#12" is run 12). Use
 }
 
 func runShow(ctx context.Context, opts *ShowOptions) error {
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

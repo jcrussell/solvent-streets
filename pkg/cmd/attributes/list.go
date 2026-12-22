@@ -98,7 +98,7 @@ func runList(ctx context.Context, opts *ListOptions) error {
 	if err != nil {
 		return err
 	}
-	store, err := opts.CityDB()
+	store, err := opts.CityDB(ctx)
 	if err != nil {
 		return err
 	}

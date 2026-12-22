@@ -13,7 +13,7 @@ import (
 // Site is the part of a Factory that `pvmt export` and `pvmt serve` publish
 // from. Their Options embed it, and Factory.Site fills it.
 type Site struct {
-	RootDB func() (*db.RootStore, error)
+	RootDB func(context.Context) (*db.RootStore, error)
 	Config func() (*config.Config, error)
 	Cities func() ([]config.CityConfig, error)
 	// UnitSystem is the display unit system the site opens in: --units, else
@@ -34,7 +34,7 @@ func (s Site) Load(ctx context.Context, snapshot string) (*config.Config, []expo
 	if err != nil {
 		return nil, nil, err
 	}
-	rootDB, err := s.RootDB()
+	rootDB, err := s.RootDB(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

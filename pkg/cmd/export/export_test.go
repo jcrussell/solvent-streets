@@ -365,7 +365,7 @@ func TestRunExport_NoBoundaryLeavesPreviousSite(t *testing.T) {
 			ios, _, _, _ := iostreams.Test()
 			opts := &Options{
 				IO:         ios,
-				RootDB:     cmdtest.Const(root),
+				RootDB:     cmdtest.ConstCtx(root),
 				Config:     cmdtest.Const(cfg),
 				Cities:     cmdtest.Const(cfg.Cities),
 				UnitSystem: cmdtest.Units(units.Metric),

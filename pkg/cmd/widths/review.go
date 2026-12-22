@@ -26,7 +26,7 @@ import (
 
 type ReviewOptions struct {
 	IO     *iostreams.IOStreams
-	RootDB func() (*db.RootStore, error)
+	RootDB func(context.Context) (*db.RootStore, error)
 	// HttpClient is the uncached client the true-color imagery is fetched
 	// with.
 	HttpClient func() (*http.Client, error)
@@ -254,7 +254,7 @@ func (o *ReviewOptions) draw(ctx context.Context, layout streetwidth.Layout, slu
 	if err != nil {
 		return nil, err
 	}
-	root, err := o.RootDB()
+	root, err := o.RootDB(ctx)
 	if err != nil {
 		return nil, err
 	}

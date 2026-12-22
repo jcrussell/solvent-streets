@@ -17,7 +17,7 @@ func TestSnapshotNameCompletion_NoDatabaseCreatesNone(t *testing.T) {
 	opened := false
 	f := &Factory{
 		Paths:  func() (*paths.Paths, error) { return &paths.Paths{Data: dir}, nil },
-		RootDB: func() (*db.RootStore, error) { opened = true; return nil, errors.New("opened") },
+		RootDB: func(context.Context) (*db.RootStore, error) { opened = true; return nil, errors.New("opened") },
 	}
 	got, dir2 := SnapshotNameCompletion(f, 1)(&cobra.Command{}, nil, "")
 	if len(got) != 0 || dir2 != cobra.ShellCompDirectiveNoFileComp || opened {
@@ -34,7 +34,7 @@ func TestSnapshotNameCompletion_ListsNames(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	f := &Factory{
 		Paths:  func() (*paths.Paths, error) { return &paths.Paths{Data: dir}, nil },
-		RootDB: func() (*db.RootStore, error) { return store, nil },
+		RootDB: func(context.Context) (*db.RootStore, error) { return store, nil },
 	}
 	cmd := &cobra.Command{}
 	cmd.SetContext(t.Context())

@@ -28,7 +28,7 @@ import (
 
 type DiffOptions struct {
 	IO            *iostreams.IOStreams
-	RootDB        func() (db.RootStorer, error)
+	RootDB        func(context.Context) (db.RootStorer, error)
 	Config        func() (*config.Config, error)
 	ResolveCities func() ([]config.CityConfig, error)
 	CityFlagSet   func() bool
@@ -114,7 +114,7 @@ func (r diffRow) compared() bool { return r.Status == statusChanged || r.Status 
 func NewCmdDiff(f *cmdutil.Factory, runF func(context.Context, *DiffOptions) error) *cobra.Command {
 	opts := &DiffOptions{
 		IO:            f.IOStreams,
-		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:        func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		Config:        func() (*config.Config, error) { return f.Config() },
 		ResolveCities: f.Cities,
 		CityFlagSet:   cityFlagSet(f),
@@ -165,7 +165,7 @@ func runDiff(ctx context.Context, opts *DiffOptions) error {
 	if err != nil {
 		return err
 	}
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

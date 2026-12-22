@@ -111,7 +111,7 @@ func ingestFactory(ios *iostreams.IOStreams, store db.Store) *cmdutil.Factory {
 	cfg := cmdtest.NewTestConfig(city)
 	return &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(city),
 		Config:      cmdtest.Const(cfg),
 		// Offline: every request answers an empty Overpass result, so the
@@ -415,7 +415,7 @@ func computeFactory(ios *iostreams.IOStreams, store db.Store) *cmdutil.Factory {
 	cfg := cmdtest.NewTestConfig(city)
 	return &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(city),
 		Config:      cmdtest.Const(cfg),
 		HttpClient:  func() (*http.Client, error) { return &http.Client{}, nil },
@@ -740,7 +740,7 @@ func TestAllCompute_LogsNameTheCity(t *testing.T) {
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 		CityFlagSet: func() bool { return false },
-		CityDB:      func() (db.Store, error) { return nil, errors.New("database down") },
+		CityDB:      func(context.Context) (db.Store, error) { return nil, errors.New("database down") },
 	}
 	var buf bytes.Buffer
 	ctx := logs.WithLogger(context.Background(), slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))

@@ -66,16 +66,16 @@ func TestWithCity_MemoizesStore(t *testing.T) {
 	cfg := &config.Config{ConfigID: "cfg1"}
 	city := config.CityConfig{Name: "Oakland"}
 	f := &Factory{
-		RootDB: func() (*db.RootStore, error) { return root, nil },
+		RootDB: func(context.Context) (*db.RootStore, error) { return root, nil },
 		Config: func() (*config.Config, error) { return cfg, nil },
 	}
 
-	cf := withCity(context.Background(), f, &city)
-	s1, err := cf.CityDB()
+	cf := withCity(f, &city)
+	s1, err := cf.CityDB(t.Context())
 	if err != nil {
 		t.Fatalf("CityDB (first): %v", err)
 	}
-	s2, err := cf.CityDB()
+	s2, err := cf.CityDB(t.Context())
 	if err != nil {
 		t.Fatalf("CityDB (second): %v", err)
 	}

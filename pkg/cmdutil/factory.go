@@ -37,8 +37,12 @@ type Factory struct {
 	// ingest.DefaultOverpassURL. Lazy and resolved once; a non-default
 	// endpoint has passed the SSRF guard by the time it is returned. Nil
 	// (a test factory) means the default.
-	OverpassURL func() (string, error)
-	RootDB      func() (*db.RootStore, error)
+	// It takes the caller's ctx: the SSRF guard resolves the host.
+	OverpassURL func(context.Context) (string, error)
+	// RootDB, CityDB and ReadCityDB take the caller's ctx because opening a
+	// store can block (a migration, a lock wait), and Ctrl-C must interrupt
+	// it. The first call's ctx opens; later calls reuse the result.
+	RootDB func(context.Context) (*db.RootStore, error)
 	// CloseRootDB releases the RootDB handle at process shutdown, but only
 	// if RootDB was actually opened during the run — commands that never
 	// touch the database (--version, --help) pay nothing and never create
@@ -47,10 +51,10 @@ type Factory struct {
 	CloseRootDB func() error
 	Config      func() (*config.Config, error)
 	CurrentCity func() (*config.CityConfig, error)
-	CityDB      func() (db.Store, error)
+	CityDB      func(context.Context) (db.Store, error)
 	// ReadCityDB is CityDB for a command that only reads: it looks the city
 	// up instead of storing it (ReadCityStore), so it writes nothing.
-	ReadCityDB  func() (db.Store, error)
+	ReadCityDB  func(context.Context) (db.Store, error)
 	CityFlagSet func() bool
 	UnitSystem  func() units.System
 	Paths       func() (*paths.Paths, error)
@@ -68,7 +72,7 @@ type Factory struct {
 	// The root command's PersistentPreRunE clones it with per-run
 	// attributes and attaches the result to cmd.Context() via
 	// internal/logs.WithLogger; command bodies pull it back out via
-	// logs.From(ctx) or use slog.InfoContext/slog.Default.
+	// logs.From(ctx).
 	Logger *slog.Logger
 
 	// LogLevel is the handler's level knob. PersistentPreRunE sets it
@@ -76,36 +80,12 @@ type Factory struct {
 	// (snapshotted into Options) see the updated level.
 	LogLevel *slog.LevelVar
 
-	// requestCtx is the per-invocation context installed by the root
-	// command's PersistentPreRunE (SetRequestContext). Lazily-built
-	// closures such as CityDB — constructed in factory.New() with no
-	// request ctx — read it via RequestContext() so EnsureCity honors
-	// cancellation instead of falling back to context.Background().
-	// It is an interface value, so copying the Factory by value is safe
-	// (no copylocks).
-	requestCtx context.Context
-
 	// cityStores memoizes city-scoped stores so repeated CityDB() calls
 	// (and value-copies made by withCity) don't re-run EnsureCity on
 	// every access. It lives behind a pointer so a copied Factory shares
 	// the same cache; it is keyed by (slug, configID) so a copy scoped to
 	// city A never hands back city B's store.
 	cityStores *storeCache
-}
-
-// SetRequestContext installs the per-invocation context (called from the
-// root command's PersistentPreRunE). Later closures read it via
-// RequestContext.
-func (f *Factory) SetRequestContext(ctx context.Context) { f.requestCtx = ctx }
-
-// RequestContext returns the per-invocation context set by
-// SetRequestContext, or context.Background() when none was installed (e.g.
-// commands exempt from PersistentPreRunE, or a test factory built directly).
-func (f *Factory) RequestContext() context.Context {
-	if f.requestCtx != nil {
-		return f.requestCtx
-	}
-	return context.Background()
 }
 
 // storeCache memoizes db.Store values by an opaque key. It is shared across
@@ -259,7 +239,7 @@ func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, c
 	// from an older pvmt) is not about any one city: reported per city it
 	// printed once for every city, with its hint lost below them all.
 	if f.RootDB != nil {
-		if _, err := f.RootDB(); err != nil {
+		if _, err := f.RootDB(ctx); err != nil {
 			return err
 		}
 	}
@@ -272,7 +252,7 @@ func ForEachCity(ctx context.Context, f *Factory, fn func(ctx context.Context, c
 		}
 		fmt.Fprintf(f.IOStreams.ErrOut, "\n=== %s ===\n", city.Name)
 		cityCtx := cityContext(ctx, &city)
-		err := guarded(cityCtx, withCity(cityCtx, f, &city), &city)
+		err := guarded(cityCtx, withCity(f, &city), &city)
 		out.Add(city.Name, err)
 		// A city that was canceled stops the run even when ctx is still live:
 		// a ctrl+c inside a TUI step never reaches ctx (raw mode swallows the
@@ -294,7 +274,7 @@ type EachCityFunc func(ctx context.Context, fn func(ctx context.Context, city *c
 func ForEachReadCity(f *Factory) EachCityFunc {
 	return func(ctx context.Context, fn func(context.Context, *config.CityConfig, db.Store) error) error {
 		return ForEachCity(ctx, f, func(ctx context.Context, cf *Factory, city *config.CityConfig) error {
-			store, err := cf.ReadCityDB()
+			store, err := cf.ReadCityDB(ctx)
 			if err != nil {
 				return err
 			}
@@ -501,7 +481,7 @@ func ReadCityStore(ctx context.Context, root db.RootStorer, loadConfig func() (*
 	return store, nil
 }
 
-func withCity(ctx context.Context, f *Factory, city *config.CityConfig) *Factory {
+func withCity(f *Factory, city *config.CityConfig) *Factory {
 	cp := *f
 	c := *city
 	cp.CurrentCity = func() (*config.CityConfig, error) { return &c, nil }
@@ -518,8 +498,8 @@ func withCity(ctx context.Context, f *Factory, city *config.CityConfig) *Factory
 	cache := f.cityStores
 	cp.cityStores = cache
 
-	cp.CityDB = func() (db.Store, error) {
-		root, err := f.RootDB()
+	cp.CityDB = func(ctx context.Context) (db.Store, error) {
+		root, err := f.RootDB(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -529,8 +509,8 @@ func withCity(ctx context.Context, f *Factory, city *config.CityConfig) *Factory
 			return PinnedCityStore(ctx, root, f.Config, &c)
 		})
 	}
-	cp.ReadCityDB = func() (db.Store, error) {
-		root, err := f.RootDB()
+	cp.ReadCityDB = func(ctx context.Context) (db.Store, error) {
+		root, err := f.RootDB(ctx)
 		if err != nil {
 			return nil, err
 		}

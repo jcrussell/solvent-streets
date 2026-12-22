@@ -24,7 +24,7 @@ import (
 type MeasureOptions struct {
 	IO     *iostreams.IOStreams
 	Cities func() ([]config.CityConfig, error)
-	RootDB func() (*db.RootStore, error)
+	RootDB func(context.Context) (*db.RootStore, error)
 	// HttpClient is the uncached client the imagery service is asked with.
 	HttpClient func() (*http.Client, error)
 	// Revision names this binary in a run's rows; nil for the build's own.
@@ -159,7 +159,7 @@ func runMeasure(ctx context.Context, opts *MeasureOptions) error {
 	if err != nil {
 		return err
 	}
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

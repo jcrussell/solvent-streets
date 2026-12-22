@@ -86,14 +86,14 @@ func ResolveBoundaryForCity(ctx context.Context, f *cmdutil.Factory, rebuild boo
 	if err != nil {
 		return nil, err
 	}
-	if err := opts.resolveOverpassURL(); err != nil {
+	if err := opts.resolveOverpassURL(ctx); err != nil {
 		return nil, err
 	}
 	client, err := f.HttpClient()
 	if err != nil {
 		return nil, fmt.Errorf("http client: %w", err)
 	}
-	store, err := f.CityDB()
+	store, err := f.CityDB(ctx)
 	if err != nil {
 		return nil, err
 	}

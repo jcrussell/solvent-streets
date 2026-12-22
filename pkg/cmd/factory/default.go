@@ -337,13 +337,13 @@ var validatePublicHTTPURL = httpio.ValidatePublicHTTPURL
 // first Overpass fetch, and the run says on stderr which instance it uses
 // (`overpass endpoint: <host>`), once. The default endpoint is fixed, so it
 // skips both, and a run that configures nothing prints no endpoint line.
-func overpassURLFactory(f *cmdutil.Factory) func() (string, error) {
-	return sync.OnceValues(func() (string, error) {
+func overpassURLFactory(f *cmdutil.Factory) func(context.Context) (string, error) {
+	return cmdutil.OnceCtx(func(ctx context.Context) (string, error) {
 		u, err := resolveOverpassURL(f)
 		if err != nil || u == ingest.DefaultOverpassURL {
 			return u, err
 		}
-		if err := validatePublicHTTPURL(f.RequestContext(), u); err != nil {
+		if err := validatePublicHTTPURL(ctx, u); err != nil {
 			return "", hint.Withf(fmt.Errorf("overpass endpoint %s: %w", u, err),
 				"point [overpass] url or %s at a public Overpass instance, or unset both to use %s",
 				config.EnvOverpassURL, ingest.DefaultOverpassHost)
@@ -440,9 +440,9 @@ func lazyConfig(load func() (*config.Config, error)) func() (*config.Config, err
 
 // rootDBFactory opens the root database once. Its errors lead with
 // "database: ", so callers return them as they are.
-func rootDBFactory(f *cmdutil.Factory, path string) func() (*db.RootStore, error) {
-	return sync.OnceValues(func() (*db.RootStore, error) {
-		store, err := openRootDB(f, path)
+func rootDBFactory(f *cmdutil.Factory, path string) func(context.Context) (*db.RootStore, error) {
+	return cmdutil.OnceCtx(func(ctx context.Context) (*db.RootStore, error) {
+		store, err := openRootDB(ctx, f, path)
 		if err != nil {
 			return nil, fmt.Errorf("database: %w", err)
 		}
@@ -450,7 +450,7 @@ func rootDBFactory(f *cmdutil.Factory, path string) func() (*db.RootStore, error
 	})
 }
 
-func openRootDB(f *cmdutil.Factory, path string) (*db.RootStore, error) {
+func openRootDB(ctx context.Context, f *cmdutil.Factory, path string) (*db.RootStore, error) {
 	resolved := path
 	if resolved == "" {
 		p, err := f.Paths()
@@ -465,41 +465,32 @@ func openRootDB(f *cmdutil.Factory, path string) (*db.RootStore, error) {
 		}
 		resolved = filepath.Join(p.Data, db.FileName)
 	}
-	store, err := db.Open(f.RequestContext(), resolved)
+	store, err := db.Open(ctx, resolved)
 	if err != nil && errors.Is(err, fs.ErrPermission) {
 		return nil, hint.Withf(err, "check filesystem permissions on %s", resolved)
 	}
 	return store, err
 }
 
-// rootDBWithClose wraps a lazy RootDB accessor with an "opened" tracker and a
-// matching close func. The close func releases the underlying handle only if
-// the accessor was ever called successfully, so commands that never open the
-// DB (--version, --help) don't create/close it just to shut down. The tracker
-// is an atomic.Bool so concurrent RootDB() callers under -race stay safe.
-func rootDBWithClose(open func() (*db.RootStore, error)) (func() (*db.RootStore, error), func() error) {
-	var opened atomic.Bool
-	get := func() (*db.RootStore, error) {
-		store, err := open()
+// rootDBWithClose wraps a lazy RootDB accessor with a matching close func.
+// The close func releases the handle only if the accessor ever returned one,
+// so commands that never open the DB (--version, --help) don't create and
+// close it just to shut down. The handle is kept in an atomic.Pointer so
+// concurrent RootDB callers under -race stay safe.
+func rootDBWithClose(open func(context.Context) (*db.RootStore, error)) (func(context.Context) (*db.RootStore, error), func() error) {
+	var opened atomic.Pointer[db.RootStore]
+	get := func(ctx context.Context) (*db.RootStore, error) {
+		store, err := open(ctx)
 		if err == nil && store != nil {
-			opened.Store(true)
+			opened.Store(store)
 		}
 		return store, err
 	}
 	closeFn := func() error {
-		if !opened.Load() {
-			return nil
+		if store := opened.Load(); store != nil {
+			return store.Close()
 		}
-		// open is sync.OnceValues-backed, so this returns the already-opened
-		// handle without re-running Open.
-		// open is sync.OnceValues-backed and opened==true means the first call
-		// succeeded, so this returns that handle; the error is ignored on the
-		// close path (nothing to close if it were somehow non-nil).
-		store, _ := open()
-		if store == nil {
-			return nil
-		}
-		return store.Close()
+		return nil
 	}
 	return get, closeFn
 }
@@ -556,19 +547,16 @@ func New() *cmdutil.Factory {
 // buildCityDB returns a closure that resolves the current city and returns
 // its store as open gives it: cmdutil.PinnedCityStore for CityDB,
 // cmdutil.ReadCityStore for ReadCityDB.
-func buildCityDB(f *cmdutil.Factory, open func(context.Context, db.RootStorer, func() (*config.Config, error), *config.CityConfig) (db.Store, error)) func() (db.Store, error) {
-	return func() (db.Store, error) {
+func buildCityDB(f *cmdutil.Factory, open func(context.Context, db.RootStorer, func() (*config.Config, error), *config.CityConfig) (db.Store, error)) func(context.Context) (db.Store, error) {
+	return func(ctx context.Context) (db.Store, error) {
 		city, err := f.CurrentCity()
 		if err != nil {
 			return nil, err
 		}
-		root, err := f.RootDB()
+		root, err := f.RootDB(ctx)
 		if err != nil {
 			return nil, err
 		}
-		// Honor the per-invocation context installed by the root command's
-		// PersistentPreRunE. Falls back to Background when no
-		// request ctx was set (e.g. a command exempt from PersistentPreRunE).
-		return open(f.RequestContext(), root, f.Config, city)
+		return open(ctx, root, f.Config, city)
 	}
 }

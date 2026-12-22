@@ -1,6 +1,8 @@
 package cmdutil
 
 import (
+	"context"
+
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 )
@@ -12,7 +14,7 @@ import (
 type CityScope struct {
 	Config      func() (*config.Config, error)
 	CurrentCity func() (*config.CityConfig, error)
-	CityDB      func() (db.Store, error)
+	CityDB      func(context.Context) (db.Store, error)
 }
 
 // CityScope returns f's config, current city and city store accessors.
@@ -28,7 +30,7 @@ func (f *Factory) ReadCityScope() CityScope {
 
 // Load resolves the config, the city and the city's store, in that order,
 // and stops at the first error.
-func (s CityScope) Load() (*config.Config, *config.CityConfig, db.Store, error) {
+func (s CityScope) Load(ctx context.Context) (*config.Config, *config.CityConfig, db.Store, error) {
 	cfg, err := s.Config()
 	if err != nil {
 		return nil, nil, nil, err
@@ -37,7 +39,7 @@ func (s CityScope) Load() (*config.Config, *config.CityConfig, db.Store, error) 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	store, err := s.CityDB()
+	store, err := s.CityDB(ctx)
 	if err != nil {
 		return nil, nil, nil, err
 	}

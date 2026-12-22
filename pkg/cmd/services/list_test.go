@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,7 +27,9 @@ func runServicesList(t *testing.T, args ...string) (string, error) {
 	cfg.Cities = []config.CityConfig{city}
 	ios, _, stdout, _ := iostreams.Test()
 	f := cmdtest.Factory(ios, fixtureStore(nil), &city, cfg)
-	f.CityDB = func() (db.Store, error) { return nil, errors.New("services list opened the writing store") }
+	f.CityDB = func(context.Context) (db.Store, error) {
+		return nil, errors.New("services list opened the writing store")
+	}
 	err := cmdtest.Run(NewCmdServices(f), args...)
 	return stdout.String(), err
 }

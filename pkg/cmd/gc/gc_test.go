@@ -98,7 +98,7 @@ func TestRunGC_ArcGISOnlyKeepsOverpassByDefault(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 		Yes:           true,
 	}
@@ -148,7 +148,7 @@ func TestRunGC_RetainedCountFailureIsNotFatal(t *testing.T) {
 	ios, _, _, errOut := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 		Yes:           true,
 	}
@@ -192,7 +192,7 @@ func TestRunGC_SweepDisabledSourcesDropsOverpass(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := &Options{
 		IO:                   ios,
-		RootDB:               cmdtest.Const[db.RootStorer](root),
+		RootDB:               cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities:        cmdtest.Const(cities),
 		Yes:                  true,
 		SweepDisabledSources: true,
@@ -235,7 +235,7 @@ func TestRunGC_ReportsRetainedOverpassRows(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 		DryRun:        true,
 	}
@@ -286,7 +286,7 @@ func TestRunGC_DryRunScansButDoesNotSweep(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 		DryRun:        true,
 	}
@@ -340,7 +340,7 @@ func TestRunGC_YesSweeps(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &Options{
 		IO:            ios,
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 		Yes:           true,
 	}
@@ -375,7 +375,7 @@ func TestRunGC_NoTTYWithoutYesIsFlagError(t *testing.T) {
 	ios, _, _, _ := iostreams.Test() // stdin TTY defaults to false
 	opts := &Options{
 		IO:            ios,
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 	}
 	err := runGC(context.Background(), opts)
@@ -410,7 +410,7 @@ func TestRunGC_NothingToCollect(t *testing.T) {
 	opts := &Options{
 		IO:            ios,
 		Prompter:      &prompt.Stub{}, // zero confirms queued: a prompt would panic
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 	}
 	if err := runGC(context.Background(), opts); err != nil {
@@ -447,7 +447,7 @@ func TestRunGC_PromptCancelDoesNotSweep(t *testing.T) {
 	opts := &Options{
 		IO:            ios,
 		Prompter:      &prompt.Stub{Confirms: []bool{false}},
-		RootDB:        cmdtest.Const[db.RootStorer](root),
+		RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 		ResolveCities: cmdtest.Const(cities),
 	}
 	err := runGC(context.Background(), opts)
@@ -490,7 +490,7 @@ func TestRunGC_JSON(t *testing.T) {
 		rec := &rowRecorder{fields: gcFields.Names()}
 		opts := &Options{
 			IO:            ios,
-			RootDB:        cmdtest.Const[db.RootStorer](root),
+			RootDB:        cmdtest.ConstCtx[db.RootStorer](root),
 			ResolveCities: cmdtest.Const(cities),
 			DryRun:        dryRun,
 			Yes:           true,
@@ -540,7 +540,7 @@ func TestRunGC_JSONSweepFailsPartway(t *testing.T) {
 	}
 	ios, _, _, _ := iostreams.Test()
 	rec := &rowRecorder{fields: gcFields.Names()}
-	opts := &Options{IO: ios, RootDB: cmdtest.Const[db.RootStorer](root), ResolveCities: cmdtest.Const(cities), Yes: true, Exporter: rec}
+	opts := &Options{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](root), ResolveCities: cmdtest.Const(cities), Yes: true, Exporter: rec}
 	if err := runGC(context.Background(), opts); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want the sweep failure", err)
 	}

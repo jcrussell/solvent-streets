@@ -146,7 +146,7 @@ func TestRunComputeForCity_CanceledBeforeStart(t *testing.T) {
 	opened := false
 	cf := &cmdutil.Factory{
 		IOStreams: ios,
-		CityDB:    func() (db.Store, error) { opened = true; return nil, errors.New("must not be opened") },
+		CityDB:    func(context.Context) (db.Store, error) { opened = true; return nil, errors.New("must not be opened") },
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

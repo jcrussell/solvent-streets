@@ -46,7 +46,7 @@ func TestRunCities_ListsCitiesWithStats(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	opts := &Options{
 		IO:         ios,
-		RootDB:     cmdtest.Const[db.RootStorer](root),
+		RootDB:     cmdtest.ConstCtx[db.RootStorer](root),
 		UnitSystem: cmdtest.Units(units.Imperial),
 	}
 
@@ -86,7 +86,7 @@ func TestRunCities_PrefersCombinedArea(t *testing.T) {
 	var captured []cityRow
 	opts := &Options{
 		IO:         ios,
-		RootDB:     cmdtest.Const[db.RootStorer](root),
+		RootDB:     cmdtest.ConstCtx[db.RootStorer](root),
 		UnitSystem: cmdtest.Units(units.Metric),
 	}
 	// Exercise buildCityRow directly to assert the numeric value.
@@ -128,7 +128,7 @@ func TestRunCities_EmptyDatabase(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
 	opts := &Options{
 		IO:         ios,
-		RootDB:     cmdtest.Const[db.RootStorer](root),
+		RootDB:     cmdtest.ConstCtx[db.RootStorer](root),
 		UnitSystem: cmdtest.Units(units.Imperial),
 	}
 

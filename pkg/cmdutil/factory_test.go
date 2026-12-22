@@ -427,12 +427,12 @@ func TestForEachCity_StopsEarly(t *testing.T) {
 		// per city.
 		f, errOut := newCitiesFactory([]config.CityConfig{cityA, cityB, cityC}, false, nil)
 		openErr := hint.With(fmt.Errorf("open: %w", db.ErrIncompatibleDatabase), "move the old database aside")
-		f.RootDB = func() (*db.RootStore, error) { return nil, openErr }
+		f.RootDB = func(context.Context) (*db.RootStore, error) { return nil, openErr }
 
 		var calls []string
 		err := cmdutil.ForEachCity(context.Background(), f, func(ctx context.Context, cf *cmdutil.Factory, city *config.CityConfig) error {
 			calls = append(calls, city.Name)
-			_, err := cf.CityDB()
+			_, err := cf.CityDB(ctx)
 			return err
 		})
 		if !errors.Is(err, db.ErrIncompatibleDatabase) {

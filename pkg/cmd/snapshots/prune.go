@@ -17,7 +17,7 @@ import (
 type PruneOptions struct {
 	IO          *iostreams.IOStreams
 	Prompter    prompt.Prompter
-	RootDB      func() (db.RootStorer, error)
+	RootDB      func(context.Context) (db.RootStorer, error)
 	CityFlagSet func() bool
 	Keep        int
 	Yes         bool
@@ -29,7 +29,7 @@ func NewCmdPrune(f *cmdutil.Factory, runF func(context.Context, *PruneOptions) e
 	opts := &PruneOptions{
 		IO:          f.IOStreams,
 		Prompter:    f.Prompter,
-		RootDB:      func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:      func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		CityFlagSet: cityFlagSet(f),
 	}
 
@@ -81,7 +81,7 @@ configured city.
 }
 
 func runPrune(ctx context.Context, opts *PruneOptions) error {
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

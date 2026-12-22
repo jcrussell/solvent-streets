@@ -301,7 +301,7 @@ func TestRunCompute_PrebuiltGridMatchesInline(t *testing.T) {
 		opts := &Options{
 			IO:           ios,
 			UnitSystem:   cmdtest.Units(units.Metric),
-			CityDB:       cmdtest.Const[db.Store](store),
+			CityDB:       cmdtest.ConstCtx[db.Store](store),
 			CurrentCity:  cmdtest.Const(testCity),
 			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Pavement{},
@@ -377,7 +377,7 @@ func TestRunCompute_PavedShareIsAProportion(t *testing.T) {
 	opts := &Options{
 		IO:           ios,
 		UnitSystem:   cmdtest.Units(units.Metric),
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(testCity),
 		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
@@ -529,7 +529,7 @@ func TestRunCompute_DualSourceCityMeasuresOneNetwork(t *testing.T) {
 		opts := &Options{
 			IO:           ios,
 			UnitSystem:   cmdtest.Units(units.Metric),
-			CityDB:       cmdtest.Const[db.Store](store),
+			CityDB:       cmdtest.ConstCtx[db.Store](store),
 			CurrentCity:  cmdtest.Const(city),
 			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Pavement{},
@@ -607,7 +607,7 @@ func TestRunCompute_CanceledDoesNotSave(t *testing.T) {
 	opts := &Options{
 		IO:           ios,
 		UnitSystem:   cmdtest.Units(units.Metric),
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(testCity),
 		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
@@ -655,7 +655,7 @@ func TestRunCompute_CanceledDiscardsRun(t *testing.T) {
 	opts := &Options{
 		IO:           ios,
 		UnitSystem:   cmdtest.Units(units.Metric),
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(testCity),
 		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
@@ -691,7 +691,7 @@ func TestRunCompute_DBError(t *testing.T) {
 		UnitSystem:  cmdtest.Units(units.Imperial),
 		Config:      cmdtest.Const(testCfg),
 		CurrentCity: cmdtest.Const(testCity),
-		CityDB: func() (db.Store, error) {
+		CityDB: func(context.Context) (db.Store, error) {
 			return nil, errDBDown
 		},
 	}
@@ -832,7 +832,7 @@ func TestRunCompute_UndergroundGarageHoldsSpacesButNoPavedArea(t *testing.T) {
 		opts := &Options{
 			IO:           ios,
 			UnitSystem:   cmdtest.Units(units.Metric),
-			CityDB:       cmdtest.Const[db.Store](store),
+			CityDB:       cmdtest.ConstCtx[db.Store](store),
 			CurrentCity:  cmdtest.Const(testCity),
 			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Parking{},
@@ -910,7 +910,7 @@ func TestRunCompute_FeatureCountsLeaveOutNonCarriageways(t *testing.T) {
 	opts := &Options{
 		IO:           ios,
 		UnitSystem:   cmdtest.Units(units.Metric),
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(testCity),
 		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
@@ -953,7 +953,7 @@ func TestRunCompute_NothingToMeasureIsNoFeatures(t *testing.T) {
 	opts := &Options{
 		IO:           ios,
 		UnitSystem:   cmdtest.Units(units.Metric),
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(testCity),
 		Config:       cmdtest.Const(testCfg),
 		ResourceType: &resource.Pavement{},
@@ -1000,7 +1000,7 @@ func TestRunCompute_LotSpacesAgreeAcrossScopes(t *testing.T) {
 		opts := &Options{
 			IO:           ios,
 			UnitSystem:   cmdtest.Units(units.Metric),
-			CityDB:       cmdtest.Const[db.Store](store),
+			CityDB:       cmdtest.ConstCtx[db.Store](store),
 			CurrentCity:  cmdtest.Const(testCity),
 			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Parking{},
@@ -1187,7 +1187,7 @@ func TestRunCompute_RoadScopesReadOnePartition(t *testing.T) {
 		opts := &Options{
 			IO:           ios,
 			UnitSystem:   cmdtest.Units(units.Metric),
-			CityDB:       cmdtest.Const[db.Store](store),
+			CityDB:       cmdtest.ConstCtx[db.Store](store),
 			CurrentCity:  cmdtest.Const(testCity),
 			Config:       cmdtest.Const(testCfg),
 			ResourceType: &resource.Pavement{},

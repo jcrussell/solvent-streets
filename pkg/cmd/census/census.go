@@ -181,7 +181,7 @@ func runCompute(ctx context.Context, opts *Options) error {
 	if opts.Exporter != nil {
 		out = io.Discard
 	}
-	cfg, city, store, err := opts.Load()
+	cfg, city, store, err := opts.Load(ctx)
 	if err != nil {
 		return err
 	}

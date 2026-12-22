@@ -29,7 +29,7 @@ var rtRoads = resource.TypeRoads
 // storeFactory is a Factory over ios whose CityDB and ReadCityDB are store,
 // in sys units.
 func storeFactory(ios *iostreams.IOStreams, store db.Store, sys units.System) *cmdutil.Factory {
-	return &cmdutil.Factory{IOStreams: ios, UnitSystem: cmdtest.Units(sys), CityDB: cmdtest.Const(store), ReadCityDB: cmdtest.Const(store)}
+	return &cmdutil.Factory{IOStreams: ios, UnitSystem: cmdtest.Units(sys), CityDB: cmdtest.ConstCtx(store), ReadCityDB: cmdtest.ConstCtx(store)}
 }
 
 func eachResourceTotals() []db.CityMetric {
@@ -472,7 +472,7 @@ func TestRunStatus_ConfigErrorsAreNotDatabaseErrors(t *testing.T) {
 	dbOpened := false
 	opts := &Options{
 		IO:     ios,
-		CityDB: func() (db.Store, error) { dbOpened = true; return &dbtest.MockStore{}, nil },
+		CityDB: func(context.Context) (db.Store, error) { dbOpened = true; return &dbtest.MockStore{}, nil },
 		Config: func() (*config.Config, error) { return &config.Config{}, nil },
 		CurrentCity: func() (*config.CityConfig, error) {
 			return nil, cmdutil.FlagErrorf(`--city "nowhere" matches no [[cities]] entry by name or slug`)
@@ -688,7 +688,7 @@ func TestStatus_EveryConfiguredCity(t *testing.T) {
 		ios, _, stdout, stderr := iostreams.Test()
 		f := &cmdutil.Factory{
 			IOStreams:   ios,
-			RootDB:      cmdtest.Const(root),
+			RootDB:      cmdtest.ConstCtx(root),
 			UnitSystem:  cmdtest.Units(units.Metric),
 			Config:      cmdtest.Const(cfg),
 			CurrentCity: cmdtest.Const(&cfg.Cities[0]),

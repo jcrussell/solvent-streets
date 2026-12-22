@@ -270,7 +270,7 @@ type computer struct {
 }
 
 func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.PhaseNotifier, opts *Options) error {
-	cfg, city, store, err := opts.Load()
+	cfg, city, store, err := opts.Load(ctx)
 	if err != nil {
 		return err
 	}

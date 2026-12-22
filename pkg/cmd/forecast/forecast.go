@@ -261,7 +261,7 @@ func checkSnapshotExists(ctx context.Context, f *cmdutil.Factory, name string) e
 	if name == "" || f.RootDB == nil {
 		return nil
 	}
-	root, err := f.RootDB()
+	root, err := f.RootDB(ctx)
 	if err != nil {
 		return err
 	}
@@ -275,7 +275,7 @@ func checkSnapshotExists(ctx context.Context, f *cmdutil.Factory, name string) e
 func runForecast(ctx context.Context, opts *Options) error {
 	ios := opts.IO
 
-	cfg, city, store, err := opts.Load()
+	cfg, city, store, err := opts.Load(ctx)
 	if err != nil {
 		return err
 	}

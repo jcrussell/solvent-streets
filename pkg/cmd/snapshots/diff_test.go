@@ -139,7 +139,7 @@ func (fx *diffFixture) run(t *testing.T, args ...string) (stdout, stderr string,
 	t.Helper()
 	ios, _, out, errOut := iostreams.Test()
 	cmd := NewCmdDiff(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *DiffOptions) error {
-		opts.RootDB = cmdtest.Const[db.RootStorer](fx.root)
+		opts.RootDB = cmdtest.ConstCtx[db.RootStorer](fx.root)
 		opts.Config = cmdtest.Const(fx.cfg)
 		opts.UnitSystem = cmdtest.Units(units.Metric)
 		return runDiff(ctx, opts)

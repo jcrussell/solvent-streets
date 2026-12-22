@@ -1,6 +1,7 @@
 package cmdutil
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -17,7 +18,7 @@ func TestSiteLoad_UnknownSnapshotIsAUsageError(t *testing.T) {
 	cfg := &config.Config{ConfigID: "test", Cities: []config.CityConfig{{Name: "Alpha, CA"}}}
 	site := Site{
 		Config: func() (*config.Config, error) { return cfg, nil },
-		RootDB: func() (*db.RootStore, error) { return root, nil },
+		RootDB: func(context.Context) (*db.RootStore, error) { return root, nil },
 		Cities: func() ([]config.CityConfig, error) {
 			t.Fatal("cities read before the snapshot was checked")
 			return nil, nil

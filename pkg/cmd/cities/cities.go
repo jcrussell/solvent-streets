@@ -19,7 +19,7 @@ import (
 
 type Options struct {
 	IO         *iostreams.IOStreams
-	RootDB     func() (db.RootStorer, error)
+	RootDB     func(context.Context) (db.RootStorer, error)
 	UnitSystem func() units.System
 	Exporter   cmdutil.Exporter
 }
@@ -54,8 +54,8 @@ var citiesFields = cmdutil.Fields[cityRow]{
 func NewCmdCities(f *cmdutil.Factory, runF func(context.Context, *Options) error) *cobra.Command {
 	opts := &Options{
 		IO: f.IOStreams,
-		RootDB: func() (db.RootStorer, error) {
-			return f.RootDB()
+		RootDB: func(ctx context.Context) (db.RootStorer, error) {
+			return f.RootDB(ctx)
 		},
 		UnitSystem: f.UnitSystem,
 	}
@@ -89,7 +89,7 @@ names 'pvmt all ingest'; with --json it writes [] and exits 0.`,
 func runCities(ctx context.Context, opts *Options) error {
 	ios := opts.IO
 
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

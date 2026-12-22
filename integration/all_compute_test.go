@@ -142,13 +142,13 @@ func allComputeFactory(ios *iostreams.IOStreams, store db.Store) *cmdutil.Factor
 func allFixtureFactory(ios *iostreams.IOStreams, root *db.RootStore, store db.Store, cfg *config.Config) *cmdutil.Factory {
 	city := cfg.Cities[0]
 	return &cmdutil.Factory{
-		RootDB:      cmdtest.Const(root),
+		RootDB:      cmdtest.ConstCtx(root),
 		IOStreams:   ios,
 		UnitSystem:  cmdtest.Units(units.Metric),
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(&city),
-		CityDB:      cmdtest.Const[db.Store](store),
-		ReadCityDB:  cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
+		ReadCityDB:  cmdtest.ConstCtx[db.Store](store),
 		CityFlagSet: func() bool { return true },
 	}
 }

@@ -165,7 +165,7 @@ func TestRunForecast_StaleSnapshotsSayWhy(t *testing.T) {
 		IO:          ios,
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(city),
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 	err := runForecast(context.Background(), opts)
@@ -203,7 +203,7 @@ func TestRunForecast_LatestComputeIsNotStale(t *testing.T) {
 		IO:          ios,
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(city),
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 	_ = runForecast(context.Background(), opts)
@@ -240,7 +240,7 @@ func TestRunForecast_Snapshot(t *testing.T) {
 			IO:          ios,
 			Config:      cmdtest.Const(cfg),
 			CurrentCity: cmdtest.Const(city),
-			CityDB:      cmdtest.Const[db.Store](store),
+			CityDB:      cmdtest.ConstCtx[db.Store](store),
 			UnitSystem:  cmdtest.Units(units.Metric),
 			Snapshot:    name,
 		})
@@ -267,11 +267,11 @@ func TestForecast_UnknownSnapshotRefusedOnce(t *testing.T) {
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Alpha, CA"}, {Name: "Beta, CA"}}}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		RootDB:      cmdtest.Const(root),
+		RootDB:      cmdtest.ConstCtx(root),
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 		CityFlagSet: func() bool { return false },
-		CityDB:      func() (db.Store, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
+		CityDB:      func(context.Context) (db.Store, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
 		UnitSystem:  cmdtest.Units(units.Metric),
 	}
 	cmd := NewCmdForecast(f, nil)

@@ -112,7 +112,7 @@ func tagRoot(deleted *[]string) *dbtest.MockRootStore {
 // epoch; --city keeps the snapshots covering that city.
 func TestRunList(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &ListOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(nil)), ResolveCities: cmdtest.Const(twoCityConfig())}
+	opts := &ListOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(nil)), ResolveCities: cmdtest.Const(twoCityConfig())}
 	if err := runList(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestRunList(t *testing.T) {
 // one on stderr and writes nothing to stdout.
 func TestRunList_EmptyDatabase(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
-	opts := &ListOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](&dbtest.MockRootStore{})}
+	opts := &ListOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](&dbtest.MockRootStore{})}
 	if err := runList(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestRunList_EmptyDatabase(t *testing.T) {
 func TestList_JSON(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	cmd := NewCmdList(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *ListOptions) error {
-		opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(nil))
+		opts.RootDB = cmdtest.ConstCtx[db.RootStorer](tagRoot(nil))
 		return runList(ctx, opts)
 	})
 	if err := cmdtest.Run(cmd, "--json", "name,created_at,city_count,compute_epoch"); err != nil {
@@ -171,7 +171,7 @@ func TestList_JSON(t *testing.T) {
 // narrows to one; an unknown name is an error naming `list`.
 func TestRunShow(t *testing.T) {
 	ios, _, stdout, stderr := iostreams.Test()
-	opts := &ShowOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(nil)), Name: "v2"}
+	opts := &ShowOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(nil)), Name: "v2"}
 	if err := runShow(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestRunShow(t *testing.T) {
 func TestShow_JSON(t *testing.T) {
 	ios, _, stdout, _ := iostreams.Test()
 	cmd := NewCmdShow(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *ShowOptions) error {
-		opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(nil))
+		opts.RootDB = cmdtest.ConstCtx[db.RootStorer](tagRoot(nil))
 		return runShow(ctx, opts)
 	})
 	if err := cmdtest.Run(cmd, "v1", "--json", "snapshot,city,config_hash,hex_edge_m,parts"); err != nil {
@@ -232,7 +232,7 @@ func TestShow_JSON(t *testing.T) {
 func TestRunDelete_DeletesByName(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &DeleteOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v1", Yes: true}
+	opts := &DeleteOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Name: "v1", Yes: true}
 	if err := runDelete(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestRunDelete_DryRunDeletesNothing(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
-	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2", DryRun: true}
+	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Name: "v2", DryRun: true}
 	if err := runDelete(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestRunDelete_PromptsOnTTY(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
 	stub := &askStub{Confirms: []bool{true}}
-	opts := &DeleteOptions{IO: ios, Prompter: stub, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
+	opts := &DeleteOptions{IO: ios, Prompter: stub, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
 	if err := runDelete(context.Background(), opts); err != nil {
 		t.Fatalf("runDelete: %v", err)
 	}
@@ -282,7 +282,7 @@ func TestRunDelete_CancelOnPromptNo(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
-	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{Confirms: []bool{false}}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
+	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{Confirms: []bool{false}}, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
 	if err := runDelete(context.Background(), opts); !errors.Is(err, cmdutil.ErrCancel) {
 		t.Errorf("want ErrCancel, got: %v", err)
 	}
@@ -297,7 +297,7 @@ func TestRunDelete_CancelOnPromptNo(t *testing.T) {
 func TestRunDelete_NoTTYWithoutYesIsFlagError(t *testing.T) {
 	var deleted []string
 	ios, _, _, _ := iostreams.Test()
-	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
+	opts := &DeleteOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Name: "v2"}
 	err := runDelete(context.Background(), opts)
 	_, ok := errors.AsType[*cmdutil.FlagError](err)
 	if !ok || len(deleted) != 0 {
@@ -309,7 +309,7 @@ func TestRunDelete_NoTTYWithoutYesIsFlagError(t *testing.T) {
 // `snapshots list`.
 func TestRunDelete_NotFoundReturnsHint(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	opts := &DeleteOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(nil)), Name: "v9", Yes: true}
+	opts := &DeleteOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(nil)), Name: "v9", Yes: true}
 	err := runDelete(context.Background(), opts)
 	if !isUnknownSnapshot(err, "v9") {
 		t.Errorf("err = %v, want the unknown-snapshot usage error", err)
@@ -354,7 +354,7 @@ func TestDelete_RejectsCityAndBadNames(t *testing.T) {
 func TestRunPrune_KeepsNMostRecent(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &PruneOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1, Yes: true}
+	opts := &PruneOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Keep: 1, Yes: true}
 	if err := runPrune(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +370,7 @@ func TestRunPrune_DryRunDeletesNothing(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
-	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1, DryRun: true}
+	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Keep: 1, DryRun: true}
 	if err := runPrune(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func TestRunPrune_DryRunDeletesNothing(t *testing.T) {
 func TestRunPrune_NothingToDo(t *testing.T) {
 	var deleted []string
 	ios, _, stdout, _ := iostreams.Test()
-	opts := &PruneOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 2, Yes: true}
+	opts := &PruneOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Keep: 2, Yes: true}
 	if err := runPrune(context.Background(), opts); err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +404,7 @@ func TestRunPrune_CancelOnPromptNo(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	ios.SetStdinTTY(true)
 	stub := &askStub{Confirms: []bool{false}}
-	opts := &PruneOptions{IO: ios, Prompter: stub, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1}
+	opts := &PruneOptions{IO: ios, Prompter: stub, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Keep: 1}
 	if err := runPrune(context.Background(), opts); !errors.Is(err, cmdutil.ErrCancel) {
 		t.Errorf("want ErrCancel, got %v", err)
 	}
@@ -417,7 +417,7 @@ func TestRunPrune_CancelOnPromptNo(t *testing.T) {
 func TestRunPrune_NoTTYWithoutYesIsFlagError(t *testing.T) {
 	var deleted []string
 	ios, _, _, _ := iostreams.Test()
-	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.Const[db.RootStorer](tagRoot(&deleted)), Keep: 1}
+	opts := &PruneOptions{IO: ios, Prompter: &prompt.Stub{}, RootDB: cmdtest.ConstCtx[db.RootStorer](tagRoot(&deleted)), Keep: 1}
 	err := runPrune(context.Background(), opts)
 	_, ok := errors.AsType[*cmdutil.FlagError](err)
 	if !ok || len(deleted) != 0 {
@@ -466,13 +466,13 @@ func TestDeleteAndPrune_JSON(t *testing.T) {
 	}
 	del := func(f *cmdutil.Factory, deleted *[]string) *cobra.Command {
 		return NewCmdDelete(f, func(ctx context.Context, opts *DeleteOptions) error {
-			opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(deleted))
+			opts.RootDB = cmdtest.ConstCtx[db.RootStorer](tagRoot(deleted))
 			return runDelete(ctx, opts)
 		})
 	}
 	prune := func(f *cmdutil.Factory, deleted *[]string) *cobra.Command {
 		return NewCmdPrune(f, func(ctx context.Context, opts *PruneOptions) error {
-			opts.RootDB = cmdtest.Const[db.RootStorer](tagRoot(deleted))
+			opts.RootDB = cmdtest.ConstCtx[db.RootStorer](tagRoot(deleted))
 			return runPrune(ctx, opts)
 		})
 	}
@@ -517,7 +517,7 @@ func TestPrune_JSONFailsPartway(t *testing.T) {
 	}
 	ios, _, stdout, _ := iostreams.Test()
 	cmd := NewCmdPrune(&cmdutil.Factory{IOStreams: ios}, func(ctx context.Context, opts *PruneOptions) error {
-		opts.RootDB = cmdtest.Const[db.RootStorer](root)
+		opts.RootDB = cmdtest.ConstCtx[db.RootStorer](root)
 		return runPrune(ctx, opts)
 	})
 	if err := cmdtest.Run(cmd, "--keep=1", "--yes", "--json", "name,deleted"); !errors.Is(err, boom) {
@@ -539,7 +539,7 @@ func TestRunDelete_LostRaceIsNotAUsageError(t *testing.T) {
 	root := tagRoot(nil)
 	root.DeleteSnapshotFunc = func(context.Context, string) (bool, error) { return false, nil }
 	ios, _, _, _ := iostreams.Test()
-	err := runDelete(context.Background(), &DeleteOptions{IO: ios, RootDB: cmdtest.Const[db.RootStorer](root), Name: "v1", Yes: true})
+	err := runDelete(context.Background(), &DeleteOptions{IO: ios, RootDB: cmdtest.ConstCtx[db.RootStorer](root), Name: "v1", Yes: true})
 	_, ok := errors.AsType[*cmdutil.FlagError](err)
 	if err == nil || ok || !strings.Contains(err.Error(), `"v1"`) {
 		t.Errorf("err = %v, want a not-found failure that is not a usage error", err)

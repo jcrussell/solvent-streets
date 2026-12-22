@@ -178,7 +178,7 @@ func computeCity(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fact
 	if err != nil {
 		return err
 	}
-	store, err := cf.CityDB()
+	store, err := cf.CityDB(ctx)
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func computeSteps(ctx context.Context, ios *iostreams.IOStreams, cf *cmdutil.Fac
 // pinBoundary pins the city's current boundary digest on draft (see
 // db.Draft.PinInput).
 func pinBoundary(ctx context.Context, cf *cmdutil.Factory, draft *db.Draft) error {
-	store, err := cf.CityDB()
+	store, err := cf.CityDB(ctx)
 	if err != nil {
 		return err
 	}

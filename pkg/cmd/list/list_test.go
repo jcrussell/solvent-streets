@@ -61,7 +61,7 @@ func newTestCity(t *testing.T, sys units.System) testCity {
 	f := cmdtest.Factory(ios, store, city, cmdtest.NewTestConfig(city))
 	f.UnitSystem = cmdtest.Units(sys)
 	// list only reads, through the store that writes nothing.
-	f.CityDB = func() (db.Store, error) { return nil, errors.New("list opened the writing store") }
+	f.CityDB = func(context.Context) (db.Store, error) { return nil, errors.New("list opened the writing store") }
 	return testCity{f: f, store: store, stdout: stdout, stderr: stderr}
 }
 
@@ -226,7 +226,7 @@ func TestList_NothingStored(t *testing.T) {
 
 func TestList_Parking(t *testing.T) {
 	c := newTestCity(t, units.Metric)
-	store, err := c.f.ReadCityDB()
+	store, err := c.f.ReadCityDB(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestList_Parking(t *testing.T) {
 
 func TestList_TwoRoadNetworksWarns(t *testing.T) {
 	c := newTestCity(t, units.Metric)
-	store, err := c.f.ReadCityDB()
+	store, err := c.f.ReadCityDB(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

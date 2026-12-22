@@ -15,7 +15,7 @@ import (
 
 type ListOptions struct {
 	IO            *iostreams.IOStreams
-	RootDB        func() (db.RootStorer, error)
+	RootDB        func(context.Context) (db.RootStorer, error)
 	ResolveCities func() ([]config.CityConfig, error)
 	Config        func() (*config.Config, error)
 	CityFlagSet   func() bool
@@ -46,7 +46,7 @@ var snapshotFields = cmdutil.Fields[snapshotRow]{
 func NewCmdList(f *cmdutil.Factory, runF func(context.Context, *ListOptions) error) *cobra.Command {
 	opts := &ListOptions{
 		IO:            f.IOStreams,
-		RootDB:        func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:        func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		ResolveCities: f.Cities,
 		Config:        func() (*config.Config, error) { return f.Config() },
 		CityFlagSet:   cityFlagSet(f),
@@ -113,7 +113,7 @@ func runList(ctx context.Context, opts *ListOptions) error {
 // collectSnapshotRows returns every snapshot newest first or, with --city,
 // those covering the selected city.
 func collectSnapshotRows(ctx context.Context, opts *ListOptions) ([]snapshotRow, error) {
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return nil, err
 	}

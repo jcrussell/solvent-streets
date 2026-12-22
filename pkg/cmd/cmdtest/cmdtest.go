@@ -39,11 +39,17 @@ func NewTestConfig(city *config.CityConfig) *config.Config {
 	return &config.Config{Cities: []config.CityConfig{*city}}
 }
 
-// Const returns a lazy-dependency closure (the shape of Factory.CityDB,
-// Factory.Config and friends) that always returns v. Name the type when v's
+// Const returns a lazy-dependency closure (the shape of Factory.Config,
+// Factory.CurrentCity and friends) that always returns v. Name the type when v's
 // static type is not the field's, e.g. Const[db.Store](mockStore).
 func Const[T any](v T) func() (T, error) {
 	return func() (T, error) { return v, nil }
+}
+
+// ConstCtx is Const for a closure that takes the caller's ctx (the shape of
+// Factory.CityDB, ReadCityDB, RootDB and OverpassURL).
+func ConstCtx[T any](v T) func(context.Context) (T, error) {
+	return func(context.Context) (T, error) { return v, nil }
 }
 
 // Units returns a Factory.UnitSystem that always returns s.
@@ -57,8 +63,8 @@ func Units(s units.System) func() units.System {
 func Factory(ios *iostreams.IOStreams, store db.Store, city *config.CityConfig, cfg *config.Config) *cmdutil.Factory {
 	return &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      Const(store),
-		ReadCityDB:  Const(store),
+		CityDB:      ConstCtx(store),
+		ReadCityDB:  ConstCtx(store),
 		CurrentCity: Const(city),
 		Config:      Const(cfg),
 		UnitSystem:  Units(units.Metric),
@@ -175,7 +181,7 @@ func NewRoadsCity(t *testing.T) *RoadsCity {
 		Prompter:    &prompt.Stub{},
 		Config:      Const(cfg),
 		CurrentCity: Const(city),
-		CityDB:      Const[db.Store](store),
-		ReadCityDB:  Const[db.Store](store),
+		CityDB:      ConstCtx[db.Store](store),
+		ReadCityDB:  ConstCtx[db.Store](store),
 	}}
 }

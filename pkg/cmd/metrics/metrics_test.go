@@ -42,7 +42,7 @@ func newTestCity(t *testing.T, sys units.System, computed bool) testCity {
 	ios, _, stdout, stderr := iostreams.Test()
 	f := cmdtest.Factory(ios, store.WithLatestCompute(cfg.CityHash(city)), city, cfg)
 	f.UnitSystem = cmdtest.Units(sys)
-	f.CityDB = func() (db.Store, error) { return nil, errors.New("metrics opened the writing store") }
+	f.CityDB = func(context.Context) (db.Store, error) { return nil, errors.New("metrics opened the writing store") }
 	return testCity{f: f, stdout: stdout, stderr: stderr}
 }
 

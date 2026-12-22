@@ -22,7 +22,7 @@ import (
 type ImportOptions struct {
 	IO     *iostreams.IOStreams
 	City   func() (*config.CityConfig, error)
-	CityDB func() (db.Store, error)
+	CityDB func(context.Context) (db.Store, error)
 
 	Attribute string
 	Path      string
@@ -65,7 +65,7 @@ func NewCmdImport(f *cmdutil.Factory, runF func(context.Context, *ImportOptions)
 	opts := &ImportOptions{
 		IO:     f.IOStreams,
 		City:   func() (*config.CityConfig, error) { return oneCity(f) },
-		CityDB: func() (db.Store, error) { return f.CityDB() },
+		CityDB: func(ctx context.Context) (db.Store, error) { return f.CityDB(ctx) },
 	}
 	cmd := &cobra.Command{
 		Use:   "import <attribute> <file.csv>",
@@ -157,7 +157,7 @@ func runImport(ctx context.Context, opts *ImportOptions) error {
 	if err != nil {
 		return err
 	}
-	store, err := opts.CityDB()
+	store, err := opts.CityDB(ctx)
 	if err != nil {
 		return err
 	}

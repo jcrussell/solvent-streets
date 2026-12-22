@@ -49,7 +49,7 @@ func RunCombined(ctx context.Context, f *cmdutil.Factory, prebuilt *geo.CityGeom
 	if err != nil {
 		return err
 	}
-	store, err := f.CityDB()
+	store, err := f.CityDB(ctx)
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func BuildCityGrid(ctx context.Context, f *cmdutil.Factory) (*geo.CityGeometry, 
 	if err != nil {
 		return nil, err
 	}
-	store, err := f.CityDB()
+	store, err := f.CityDB(ctx)
 	if err != nil {
 		return nil, err
 	}

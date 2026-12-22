@@ -93,12 +93,12 @@ func TestRunIngest_UsesConfiguredOverpass(t *testing.T) {
 	store := &dbtest.MockStore{
 		GetBoundaryFunc: func(_ context.Context) (string, error) { return noSourceBoundary, nil },
 	}
-	run := func(rec *overpassRecorder, overpassURL func() (string, error)) error {
+	run := func(rec *overpassRecorder, overpassURL func(context.Context) (string, error)) error {
 		ios, _, _, _ := iostreams.Test()
 		client := rec.client()
 		return runIngest(ctx, &Options{
 			IO:           ios,
-			CityDB:       cmdtest.Const[db.Store](store),
+			CityDB:       cmdtest.ConstCtx[db.Store](store),
 			CurrentCity:  cmdtest.Const(city),
 			HttpClient:   cmdtest.Const(client),
 			OverpassURL:  overpassURL,
@@ -109,7 +109,7 @@ func TestRunIngest_UsesConfiguredOverpass(t *testing.T) {
 
 	t.Run("configured", func(t *testing.T) {
 		var rec overpassRecorder
-		err := run(&rec, cmdtest.Const(customOverpass))
+		err := run(&rec, cmdtest.ConstCtx(customOverpass))
 		if err != nil && !errors.Is(err, cmdutil.ErrNoResults) {
 			t.Fatalf("runIngest: %v", err)
 		}
@@ -118,7 +118,7 @@ func TestRunIngest_UsesConfiguredOverpass(t *testing.T) {
 	t.Run("refused", func(t *testing.T) {
 		var rec overpassRecorder
 		guardErr := errors.New("resolves to a private address")
-		err := run(&rec, func() (string, error) { return "", guardErr })
+		err := run(&rec, func(context.Context) (string, error) { return "", guardErr })
 		if !errors.Is(err, guardErr) {
 			t.Fatalf("runIngest = %v; want the guard's error", err)
 		}

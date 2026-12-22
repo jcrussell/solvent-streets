@@ -17,7 +17,7 @@ import (
 type DeleteOptions struct {
 	IO          *iostreams.IOStreams
 	Prompter    prompt.Prompter
-	RootDB      func() (db.RootStorer, error)
+	RootDB      func(context.Context) (db.RootStorer, error)
 	CityFlagSet func() bool
 	Name        string
 	Yes         bool
@@ -52,7 +52,7 @@ func NewCmdDelete(f *cmdutil.Factory, runF func(context.Context, *DeleteOptions)
 	opts := &DeleteOptions{
 		IO:          f.IOStreams,
 		Prompter:    f.Prompter,
-		RootDB:      func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:      func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		CityFlagSet: cityFlagSet(f),
 	}
 
@@ -105,7 +105,7 @@ snapshot, so deleting that one rolls every city back to the one before.
 }
 
 func runDelete(ctx context.Context, opts *DeleteOptions) error {
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

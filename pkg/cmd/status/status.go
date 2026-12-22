@@ -279,7 +279,7 @@ func runStatus(ctx context.Context, opts *Options) error {
 	if err := resolveCityFirst(opts); err != nil {
 		return err
 	}
-	store, err := opts.CityDB()
+	store, err := opts.CityDB(ctx)
 	if err != nil {
 		return err
 	}

@@ -125,7 +125,7 @@ func TestRunResourceForCity_MatchesCommandDefaults(t *testing.T) {
 	}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(city),
 		Config:      func() (*config.Config, error) { return cmdtest.NewTestConfig(city), nil },
 		// force=false: the stored boundary is used, so nothing is fetched.
@@ -211,7 +211,7 @@ func TestRunResourceWithBoundary_RoadsStepReusesBoundaryRoads(t *testing.T) {
 	store := boundaryStore(&saved, &upserts)
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(city),
 		HttpClient:  func() (*http.Client, error) { return up.client(), nil },
 	}
@@ -248,7 +248,7 @@ func TestRunIngest_ParkingOnFreshBoundarySavesRoads(t *testing.T) {
 	store := boundaryStore(&saved, &upserts)
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return up.client(), nil },
 		ResourceType: &resource.Parking{},
@@ -301,7 +301,7 @@ func TestRunResourceForCity_UsesTheFactoryItIsGiven(t *testing.T) {
 	}
 	parent := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](parentStore),
+		CityDB:      cmdtest.ConstCtx[db.Store](parentStore),
 		CurrentCity: cmdtest.Const(parentCity),
 		Config:      func() (*config.Config, error) { return cmdtest.NewTestConfig(parentCity), nil },
 		HttpClient:  func() (*http.Client, error) { return &http.Client{}, nil },
@@ -320,7 +320,7 @@ func TestRunResourceForCity_UsesTheFactoryItIsGiven(t *testing.T) {
 	}
 	scoped := *parent
 	scoped.CurrentCity = cmdtest.Const(scopedCity)
-	scoped.CityDB = cmdtest.Const[db.Store](scopedStore)
+	scoped.CityDB = cmdtest.ConstCtx[db.Store](scopedStore)
 
 	if err := RunResourceForCity(context.Background(), &scoped, &resource.Pavement{}); !errors.Is(err, cmdutil.ErrNoResults) {
 		t.Fatalf("RunResourceForCity = %v, want ErrNoResults", err)
@@ -394,7 +394,7 @@ func TestNewCmdIngest_InvalidSource(t *testing.T) {
 		HttpClient: func() (*http.Client, error) {
 			return &http.Client{}, nil
 		},
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(testCity),
 		Config:      cmdtest.Const(testCfg),
 	}
@@ -1028,7 +1028,7 @@ func untouchableFactory(t *testing.T, ios *iostreams.IOStreams) *cmdutil.Factory
 			t.Error("HttpClient called; the source must be rejected before any network")
 			return nil, errors.New("unreachable")
 		},
-		CityDB: func() (db.Store, error) {
+		CityDB: func(context.Context) (db.Store, error) {
 			t.Error("CityDB called; the source must be rejected before the database is opened")
 			return nil, errors.New("unreachable")
 		},
@@ -1200,7 +1200,7 @@ func TestRunIngest_SourceArcGISKeepsOverpassRows(t *testing.T) {
 	ios, _, _, errBuf := iostreams.Test()
 	opts := &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return srv.Client(), nil },
 		ResourceType: &resource.Pavement{},
@@ -1261,7 +1261,7 @@ func TestRunIngest_PartialSourceFailureSavesAndFails(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(ctx, &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   cmdtest.Const(client),
 		ResourceType: &resource.Pavement{},
@@ -1307,7 +1307,7 @@ func TestRunIngest_SaveFailureRecordsFailedAttempts(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(ctx, &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return srv.Client(), nil },
 		ResourceType: &resource.Pavement{},
@@ -1359,7 +1359,7 @@ func TestRunIngest_PartialFailureWithEmptySurvivor(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(ctx, &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   cmdtest.Const(client),
 		ResourceType: &resource.Pavement{},
@@ -1539,8 +1539,11 @@ func TestRunIngest_CensusOptOut(t *testing.T) {
 		city.Census = &off
 		ios, _, _, errOut := iostreams.Test()
 		err := runIngest(context.Background(), &Options{
-			IO:           ios,
-			CityDB:       func() (db.Store, error) { t.Fatal("store opened"); return nil, errors.New("unreachable") },
+			IO: ios,
+			CityDB: func(context.Context) (db.Store, error) {
+				t.Fatal("store opened")
+				return nil, errors.New("unreachable")
+			},
 			CurrentCity:  cmdtest.Const(city),
 			HttpClient:   func() (*http.Client, error) { t.Fatal("http client built"); return nil, errors.New("unreachable") },
 			ResourceType: &resource.CensusBlocks{},
@@ -1569,7 +1572,7 @@ func TestRunIngest_DisabledSourceFailsBeforeBoundary(t *testing.T) {
 	}
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return &http.Client{}, nil },
 		ResourceType: &resource.Pavement{},
@@ -1605,7 +1608,7 @@ func TestRunResourceForCity_FacilitiesFetchPaddedWithRoutingRoads(t *testing.T) 
 		{"type":"way","id":10,"nodes":[1,2],"tags":{"highway":"residential"}}]}`
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(city),
 		HttpClient: func() (*http.Client, error) {
 			return &http.Client{Transport: offlinetest.RoundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -1665,7 +1668,7 @@ func TestRunIngest_RoutingRoadsFetchTheRing(t *testing.T) {
 			ios, _, _, _ := iostreams.Test()
 			err := runIngest(context.Background(), &Options{
 				IO:           ios,
-				CityDB:       cmdtest.Const[db.Store](store),
+				CityDB:       cmdtest.ConstCtx[db.Store](store),
 				CurrentCity:  cmdtest.Const(city),
 				HttpClient:   cmdtest.Const(client),
 				ResourceType: &resource.RoutingRoads{},
@@ -1782,7 +1785,7 @@ func TestRunIngest_CompanionDoesNotRebuildBoundaryAgain(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	err := runIngest(context.Background(), &Options{
 		IO:              ios,
-		CityDB:          cmdtest.Const[db.Store](store),
+		CityDB:          cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:     cmdtest.Const(city),
 		HttpClient:      func() (*http.Client, error) { return nominatimAndEmptyOverpass(noSourceBoundary, &nominatim), nil },
 		ResourceType:    &resource.Facility{Service: "fire", Selectors: []string{`["amenity"="fire_station"]`}},
@@ -2134,7 +2137,7 @@ func TestRunIngest_ParkingFailsOnBoundaryRoadsSaveFailure(t *testing.T) {
 	}
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   func() (*http.Client, error) { return up.client(), nil },
 		ResourceType: &resource.Parking{},
@@ -2419,7 +2422,7 @@ func TestRunIngest_FacilityRunsCompanionDespiteBoundaryRoadsSaveFailure(t *testi
 	}
 	err := runIngest(context.Background(), &Options{
 		IO:           ios,
-		CityDB:       cmdtest.Const[db.Store](store),
+		CityDB:       cmdtest.ConstCtx[db.Store](store),
 		CurrentCity:  cmdtest.Const(city),
 		HttpClient:   cmdtest.Const(client),
 		ResourceType: &resource.Facility{Service: "fire", Selectors: []string{`["amenity"="fire_station"]`}},
@@ -2447,7 +2450,7 @@ func TestIngest_DisabledSourceIsAUsageErrorUpFront(t *testing.T) {
 		Config:      cmdtest.Const(cfg),
 		CurrentCity: cmdtest.Const(&cfg.Cities[0]),
 		CityFlagSet: func() bool { return false },
-		CityDB:      func() (db.Store, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
+		CityDB:      func(context.Context) (db.Store, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
 		HttpClient:  func() (*http.Client, error) { t.Fatal("a city ran"); return nil, errors.New("unreachable") },
 	}
 	cmd := NewCmdIngest(f, &resource.Pavement{}, nil)
@@ -2468,7 +2471,7 @@ func TestRunResourceForCity_DryRunContext(t *testing.T) {
 	store := &dbtest.MockStore{GetBoundaryFunc: func(context.Context) (string, error) { return "", nil }}
 	f := &cmdutil.Factory{
 		IOStreams:   ios,
-		CityDB:      cmdtest.Const[db.Store](store),
+		CityDB:      cmdtest.ConstCtx[db.Store](store),
 		CurrentCity: cmdtest.Const(city),
 		HttpClient: func() (*http.Client, error) {
 			t.Error("a dry run built an HTTP client")

@@ -19,7 +19,7 @@ import (
 
 type CreateOptions struct {
 	IO          *iostreams.IOStreams
-	RootDB      func() (db.RootStorer, error)
+	RootDB      func(context.Context) (db.RootStorer, error)
 	Config      func() (*config.Config, error)
 	CityFlagSet func() bool
 	Exporter    cmdutil.Exporter
@@ -69,7 +69,7 @@ func nonNil(s []string) []string {
 func NewCmdCreate(f *cmdutil.Factory, runF func(context.Context, *CreateOptions) error) *cobra.Command {
 	opts := &CreateOptions{
 		IO:          f.IOStreams,
-		RootDB:      func() (db.RootStorer, error) { return f.RootDB() },
+		RootDB:      func(ctx context.Context) (db.RootStorer, error) { return f.RootDB(ctx) },
 		Config:      func() (*config.Config, error) { return f.Config() },
 		CityFlagSet: cityFlagSet(f),
 	}
@@ -137,7 +137,7 @@ func runCreate(ctx context.Context, opts *CreateOptions) error {
 	if len(cfg.Cities) == 0 {
 		return errors.New("no cities configured")
 	}
-	root, err := opts.RootDB()
+	root, err := opts.RootDB(ctx)
 	if err != nil {
 		return err
 	}

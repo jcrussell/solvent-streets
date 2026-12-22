@@ -57,7 +57,7 @@ func createOpts(ios *iostreams.IOStreams, stores map[string]db.Store) *CreateOpt
 	}
 	return &CreateOptions{
 		IO:     ios,
-		RootDB: cmdtest.Const[db.RootStorer](root),
+		RootDB: cmdtest.ConstCtx[db.RootStorer](root),
 		Config: cmdtest.Const(cfg),
 		Name:   "v1",
 	}
@@ -138,7 +138,7 @@ func TestRunCreate_Created(t *testing.T) {
 func TestRunCreate_ExistingNameIsRefused(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
 	opts := createOpts(ios, map[string]db.Store{"alpha": coherentCity("r1"), "beta": coherentCity("r1")})
-	root, _ := opts.RootDB()
+	root, _ := opts.RootDB(t.Context())
 	root.(*dbtest.MockRootStore).CreateSnapshotFunc = func(context.Context, string, int, []db.SnapshotRequest) (*db.Snapshot, error) {
 		return nil, fmt.Errorf("snapshot v1: %w", db.ErrSnapshotExists)
 	}
@@ -260,7 +260,7 @@ func TestRunCreate_RealStore(t *testing.T) {
 		ios, _, stdout, stderr := iostreams.Test()
 		err := runCreate(ctx, &CreateOptions{
 			IO:     ios,
-			RootDB: cmdtest.Const[db.RootStorer](root),
+			RootDB: cmdtest.ConstCtx[db.RootStorer](root),
 			Config: cmdtest.Const(cfg),
 			Name:   name,
 		})

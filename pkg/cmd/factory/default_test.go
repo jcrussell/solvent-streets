@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -232,7 +231,7 @@ func TestOverpassURLFactory_GuardsAndAnnouncesNonDefault(t *testing.T) {
 		calls := stubGuard(t, nil)
 		f, stderr := newFactory("")
 		get := overpassURLFactory(f)
-		got, err := get()
+		got, err := get(t.Context())
 		if err != nil || got != ingest.DefaultOverpassURL {
 			t.Fatalf("got (%q, %v); want the default", got, err)
 		}
@@ -245,7 +244,7 @@ func TestOverpassURLFactory_GuardsAndAnnouncesNonDefault(t *testing.T) {
 		f, stderr := newFactory(custom)
 		get := overpassURLFactory(f)
 		for range 2 {
-			got, err := get()
+			got, err := get(t.Context())
 			if err != nil || got != custom {
 				t.Fatalf("got (%q, %v); want %q", got, err, custom)
 			}
@@ -261,7 +260,7 @@ func TestOverpassURLFactory_GuardsAndAnnouncesNonDefault(t *testing.T) {
 		guardErr := errors.New("resolves to a private address")
 		stubGuard(t, guardErr)
 		f, stderr := newFactory(custom)
-		_, err := overpassURLFactory(f)()
+		_, err := overpassURLFactory(f)(t.Context())
 		if !errors.Is(err, guardErr) {
 			t.Fatalf("err = %v; want the guard's", err)
 		}
@@ -448,9 +447,9 @@ func TestHttpClient_RedirectToPrivateBlockedEndToEnd(t *testing.T) {
 func TestRootDBWithClose_ClosesOnlyIfOpened(t *testing.T) {
 	t.Run("never opened is a no-op", func(t *testing.T) {
 		var opens int
-		base := sync.OnceValues(func() (*db.RootStore, error) {
+		base := cmdutil.OnceCtx(func(ctx context.Context) (*db.RootStore, error) {
 			opens++
-			return db.Open(context.Background(), filepath.Join(t.TempDir(), "pvmt.db"))
+			return db.Open(ctx, filepath.Join(t.TempDir(), "pvmt.db"))
 		})
 		_, closeFn := rootDBWithClose(base)
 
@@ -464,13 +463,13 @@ func TestRootDBWithClose_ClosesOnlyIfOpened(t *testing.T) {
 
 	t.Run("closes after open", func(t *testing.T) {
 		var opens int
-		base := sync.OnceValues(func() (*db.RootStore, error) {
+		base := cmdutil.OnceCtx(func(ctx context.Context) (*db.RootStore, error) {
 			opens++
-			return db.Open(context.Background(), filepath.Join(t.TempDir(), "pvmt.db"))
+			return db.Open(ctx, filepath.Join(t.TempDir(), "pvmt.db"))
 		})
 		get, closeFn := rootDBWithClose(base)
 
-		store, err := get()
+		store, err := get(t.Context())
 		if err != nil {
 			t.Fatalf("open: %v", err)
 		}
@@ -713,7 +712,7 @@ func TestOverpassHeaderTimeout_NotRetried(t *testing.T) {
 }
 
 // TestRootDBFactory_CanceledRequestStopsTheWait: RootDB opens the database
-// under the request context, so a Ctrl-C while another process holds the new
+// under the caller's context, so a Ctrl-C while another process holds the new
 // file's write lock stops the wait instead of running out its budget.
 func TestRootDBFactory_CanceledRequestStopsTheWait(t *testing.T) {
 	if testing.Short() {
@@ -740,9 +739,8 @@ func TestRootDBFactory_CanceledRequestStopsTheWait(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(200*time.Millisecond, cancel)
 	f := &cmdutil.Factory{}
-	f.SetRequestContext(ctx)
 	start := time.Now()
-	store, err := rootDBFactory(f, path)()
+	store, err := rootDBFactory(f, path)(ctx)
 	if err == nil {
 		_ = store.Close()
 		t.Fatal("RootDB opened a database another process holds the write lock on")
