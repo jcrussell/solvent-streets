@@ -27,6 +27,24 @@ const throwingMap = (win) => {
 const noMaplibre = (win) => { delete win.maplibregl; };
 const noWasm = (win) => { delete win.WebAssembly; };
 
+// An error before the style is in, from no source or tile, is a map that will
+// never draw. The same error later (a bad paint value, say, while the hexes
+// load) comes from a map on screen, which the note must not cover.
+test('a map error is fatal only until the style is in', async () => {
+  const error = { error: new Error('layers.hex-fill.paint: bad value') };
+  const early = load({ data: fullData });
+  early.fireMap('error', { ...error, sourceId: 'basemap' });
+  assert.equal(early.$('#map .map-unavailable'), null, 'one source failing hid the map');
+  early.fireMap('error', error);
+  assert.ok(early.$('#map .map-unavailable'), 'no message for a map that never starts');
+
+  const late = load({ data: fullData });
+  late.fireMap('style.load');
+  await late.flush();
+  late.fireMap('error', error);
+  assert.equal(late.$('#map .map-unavailable'), null, 'the note covered a map that draws');
+});
+
 for (const [name, before] of [['WebGL is off', noWebGL], ['the map constructor throws', throwingMap], ['MapLibre is missing', noMaplibre]]) {
   test(`when ${name}, the map pane says so and the other tabs still work`, async () => {
     const h = load({ data: fullData, before });

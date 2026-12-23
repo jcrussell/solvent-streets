@@ -356,8 +356,9 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
     // keyedChart is the latest chart drawn on the canvas keyed data-chart=key
     // (the Financials charts: pci, backlog, spending, tier).
     keyedChart: (key) => win.__charts.filter((c) => c.ctx && c.ctx.canvas && c.ctx.canvas.closest(`[data-chart="${key}"]`)).at(-1),
-    // fireMap runs the handlers the page registered on the map for event.
-    fireMap: (event) => { for (const fn of win.__mapHandlers.get(event) || []) fn({}); },
+    // fireMap runs the handlers the page registered on the map for event,
+    // each given detail.
+    fireMap: (event, detail = {}) => { for (const fn of win.__mapHandlers.get(event) || []) fn(detail); },
     // flush lets pending microtasks (loadJSON chains) settle.
     flush: async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); },
   };

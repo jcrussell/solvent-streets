@@ -591,8 +591,12 @@ window.PvmtCommon = (function () {
             mapUnavailable(container, message);
             return null;
         }
+        // Latched, not asked of the map each time: isStyleLoaded() is false
+        // again whenever a source is loading, on a map that draws.
+        let styleIn = false;
+        map.once('style.load', () => { styleIn = true; });
         map.on('error', (/** @type {any} */ e) => {
-            if (map.isStyleLoaded() || (e && (e.sourceId || e.tile))) return;
+            if (styleIn || (e && (e.sourceId || e.tile))) return;
             console.warn('map failed:', e && e.error);
             mapUnavailable(container, message);
         });
