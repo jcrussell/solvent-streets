@@ -298,7 +298,8 @@ test('golden: fire paint bands and legend labels', async () => {
 function goldenBandLabels(bands, fmt) {
   const out = ['≤ ' + fmt(bands[0])];
   for (let i = 1; i < bands.length; i++) out.push(fmt(bands[i - 1]) + '–' + fmt(bands[i]));
-  out.push('> ' + fmt(bands[bands.length - 1]));
+  // The unit is named once, on the last label: "11:20" alone reads as a time.
+  out.push('> ' + fmt(bands[bands.length - 1]) + ' min');
   return out;
 }
 

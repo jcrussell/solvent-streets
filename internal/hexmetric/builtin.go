@@ -9,7 +9,8 @@ import "github.com/jcrussell/solvent-streets/internal/metric"
 // resources (see Derivation), so a new pavement resource gets every one of
 // these colorings without code.
 //
-// Band edges are absolute and city-independent (the Spec is static per key).
+// Band edges are city-independent (the Spec is static per key); the page
+// scales those of per-hex totals to the city's hexes (Spec.PerHexEdgeM).
 // They were picked from a real city's distribution (Livermore) at the
 // default 100 m hex edge: roughly the 10th–99th percentiles. The cost edges
 // sit a little above that city's roads-only spread, to leave room for

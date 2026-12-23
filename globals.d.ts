@@ -67,6 +67,7 @@ interface PvmtHexMetric {
   scale: { kind: string; transform: string; bands: number[] | null };
   group?: string;
   order?: number;
+  per_hex_edge_m?: number; // set for a total inside the hex: the hex edge its bands are picked for
   derive?: { op: string; prop: PvmtDeriveProp; max?: number };
   threshold_s?: number;
   values?: Record<string, number>;

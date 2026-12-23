@@ -68,7 +68,10 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
       addLayer(spec) { layers.set(spec.id, spec); }
       getLayer(id) { return layers.get(id); }
       removeLayer(id) { layers.delete(id); }
-      setPaintProperty() {}
+      setPaintProperty(id, name, value) {
+        const layer = layers.get(id);
+        if (layer) layer.paint = { ...layer.paint, [name]: value };
+      }
       setLayoutProperty() {}
       setFilter() {}
       fitBounds(bounds, opts) { win.__fitBounds.push(bounds); win.__fitOptions.push(opts); }

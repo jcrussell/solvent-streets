@@ -98,6 +98,9 @@ type MetricJSON struct {
 	// (hexmetric.Spec).
 	Group string `json:"group"`
 	Order int    `json:"order"`
+	// PerHexEdgeM is, for a total inside the hex, the hex edge Scale's bands
+	// are picked for (hexmetric.Spec); omitted otherwise.
+	PerHexEdgeM float64 `json:"per_hex_edge_m,omitempty"`
 	// ThresholdS is the total seconds (turnout + travel threshold) within
 	// which a hex counts as covered; omitted for metrics without one.
 	ThresholdS float64 `json:"threshold_s,omitempty"`
@@ -296,7 +299,7 @@ func buildMetricJSON(ctx context.Context, entry CityEntry, spec hexmetric.Spec, 
 	if err != nil {
 		return MetricJSON{}, err
 	}
-	m := MetricJSON{Label: spec.Label, Unit: spec.Unit, Format: spec.Format, Source: spec.Source, Scale: spec.Scale, Group: spec.Group, Order: spec.Order, ThresholdS: threshold, Values: make(map[string]float64, len(rows))}
+	m := MetricJSON{Label: spec.Label, Unit: spec.Unit, Format: spec.Format, Source: spec.Source, Scale: spec.Scale, Group: spec.Group, Order: spec.Order, PerHexEdgeM: spec.PerHexEdgeM, ThresholdS: threshold, Values: make(map[string]float64, len(rows))}
 	refIDs := map[string]bool{}
 	for _, r := range rows {
 		m.Values[r.HexID] = roundHexValue(r.Value, spec.Format)

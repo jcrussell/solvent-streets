@@ -86,9 +86,9 @@ test('legend labels follow the metric format', async () => {
   assert.notEqual(labels[0].replace(/\d+/, ''), labels.at(-1).replace(/\d+/, ''), 'the open ends read the same way');
 });
 
-// Area band edges are metric; converted to sq ft they are never round, and
-// at full precision ("5,382 sq ft–10,764 sq ft") the legend outgrew the map.
-// Compact edges, with the unit named once on the last label.
+// Area band edges are metric, so in sq ft they are rounded again. Compact
+// edges, with the unit named once on the last label, keep the legend narrower
+// than the map.
 test('area legend edges are compact and name the unit once', async () => {
   const { win, $$ } = await loadGrid();
   win.selectHexMetric('maintained_area');
@@ -96,13 +96,52 @@ test('area legend edges are compact and name the unit once', async () => {
   const unit = win.areaUnit();
   const sqft = unit !== 'm²' && unit !== 'sq m';
   assert.deepEqual(labels, sqft
-    ? ['≤ 5.4K', '5.4K–11K', '11K–22K', '22K–43K', '43K–86K', '> 86K ' + unit]
-    : ['≤ 500', '500–1K', '1K–2K', '2K–4K', '4K–8K', '> 8K ' + unit]);
+    ? ['≤ 5K', '5–10K', '10–20K', '20–40K', '40–80K', '> 80K ' + unit]
+    : ['≤ 500', '500–1K', '1–2K', '2–4K', '4–8K', '> 8K ' + unit]);
 
   // Dollar edges are compacted like the other legend edges.
   win.selectHexMetric('year1_need');
   assert.deepEqual($$('#legend .legend-labels span').map((s) => s.textContent),
-    ['≤ $1K', '$1K–$2.5K', '$2.5K–$5K', '$5K–$10K', '$10K–$20K', '> $20K']);
+    ['≤ $1K', '$1–2.5K', '$2.5–5K', '$5–10K', '$10–20K', '> $20K']);
+});
+
+// edges is the values the map changes color at.
+const edges = (win) => plain(win.hexFillColor())[2].slice(3).filter((_, i) => i % 2 === 0);
+const onLattice = (edge) => ({ ...grid, lattice: { hex_edge_m: edge, utm_zone: '10N', coordinate_decimals: 5 } });
+
+// A 200 m hex has four times the area of the 100 m one the edges are picked
+// for, so it holds four times the people at one density.
+test('the bands of a per-hex total follow the size of the city\'s hexes', async () => {
+  const total = { ...population, per_hex_edge_m: 100 };
+  const at = async (edge, metric) => {
+    const h = await loadGrid({ 'hexgrid.geojson': onLattice(edge), 'hex-metrics.json': hexMetricsFile({ population: metric }) });
+    h.win.selectHexMetric('population');
+    return { edges: edges(h.win), def: h.$('#legend-def').textContent };
+  };
+  assert.deepEqual((await at(100, total)).edges, [10, 100]);
+  assert.deepEqual((await at(200, total)).edges, [40, 400]);
+  assert.deepEqual((await at(60, total)).edges, [4, 40], 'edges are whole, round counts');
+  assert.deepEqual((await at(200, population)).edges, [10, 100], 'a rate or share does not grow with the hex');
+  const [small, large] = [(await at(100, total)).def, (await at(200, total)).def];
+  assert.notEqual(small, large, 'the legend does not say how big a hexagon is');
+  assert.equal((await at(200, population)).def, population.source);
+});
+
+test('the map paints at the round edges the legend names, in either unit system', async () => {
+  const { win, $$ } = await loadGrid({ 'hexgrid.geojson': onLattice(150) });
+  win.selectHexMetric('maintained_area');
+  const labels = () => $$('#legend .legend-labels span').map((s) => s.textContent);
+  for (const units of ['metric', 'imperial']) {
+    win.selectUnits(units);
+    // The layer itself, not only what a fresh one would be given.
+    const painted = plain(win._map.__layers.get('hex-fill').paint['fill-color'])[2].slice(3).filter((_, i) => i % 2 === 0);
+    assert.deepEqual(painted, edges(win), units);
+    painted.forEach((v, i) => {
+      const shown = win.toAreaBase(v);
+      assert.ok(Math.abs(shown - Number(shown.toPrecision(2))) < 1e-6 * shown, `${units}: ${shown} is not round`);
+      assert.ok(labels()[i].endsWith(win.PvmtCommon.compact(shown)), `${units}: ${labels()[i]} does not name ${shown}`);
+    });
+  }
 });
 
 test('density follows the unit system: per m² stored, per sq km or sq mi shown', async () => {

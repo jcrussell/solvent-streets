@@ -443,6 +443,8 @@
         var hexMetric = DEFAULT_METRIC;
         /** @type {Record<string, PvmtHexMetric>} */
         var hexMetrics = {};
+        // The hex edge of the city in view, in meters; 0 without a hex grid.
+        var cityHexEdgeM = 0;
         // hexGeomById holds every grid hex's geometry (hexgrid emits hexes
         // without pavement rows too) so a stored metric can paint them.
         /** @type {Record<string, any>} */
@@ -2377,6 +2379,7 @@
             costSummaryByScope = { city: {}, all: {} };
             activeTypes = new Set(Object.keys(layerColors));
             hexMetrics = {};
+            cityHexEdgeM = 0;
             hexGeomById = {};
         }
 
@@ -2611,6 +2614,7 @@
             // A hex the boundary clip left whole ships without geometry; rebuild
             // it from its id and the file's lattice before anything reads it.
             if (hexData) PvmtCommon.fillHexGeometry(hexData);
+            cityHexEdgeM = (hexData && hexData.lattice && hexData.lattice.hex_edge_m) || 0;
             if (hexData && hexData.features) expandHexGrid(hexData);
 
             repairScope();
@@ -3070,10 +3074,37 @@
             const num = data[m.derive.prop] || 0;
             return m.derive.max ? Math.min(num, m.derive.max) : num;
         }
+        // roundEdge is v, a legend edge as displayed, at the nearest round
+        // number; a count's is whole.
+        /** @param {number} v @param {boolean} whole */
+        function roundEdge(v, whole) {
+            const pow = Math.pow(10, Math.floor(Math.log10(v)));
+            const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]
+                .reduce((a, b) => Math.abs(Math.log(v / (b * pow))) < Math.abs(Math.log(v / (a * pow))) ? b : a);
+            return whole ? Math.max(1, Math.round(step * pow)) : step * pow;
+        }
+        // metricBands is where the metric's colors change: the registry's
+        // edges, with a per-hex total's scaled to this city's hexes, and any
+        // the scaling or the viewer's units left uneven rounded as displayed.
+        // The map paints at the edges the legend names.
+        /** @param {PvmtHexMetric} metric @returns {number[]} */
+        function metricBands(metric) {
+            const bands = (metric.scale && metric.scale.bands) || [];
+            const scale = metric.per_hex_edge_m && cityHexEdgeM > 0 ? Math.pow(cityHexEdgeM / metric.per_hex_edge_m, 2) : 1;
+            if (metric.format === 'meters') {
+                return UNIT_SYSTEM === 'metric' ? bands : bands.map(v => Math.round(toLengthShort(v)) / toLengthShort(1));
+            }
+            const shown = metric.format === 'area' ? toAreaBase(1) : metric.format === 'density' ? densityInUnit(1) : 1;
+            if (scale === 1 && (shown === 1 || UNIT_SYSTEM === 'metric')) return bands;
+            const rounded = bands.map(v => roundEdge(v * scale * shown, metric.format === 'int') / shown);
+            // Small counts can round together; two colors then need the edges
+            // as they fall.
+            return rounded.every((v, i) => i === 0 || v > rounded[i - 1]) ? rounded : bands.map(v => v * scale);
+        }
         function hexFillColor() {
             const metric = shownMetric();
             if (!metric) return cssVar('--metric-none');
-            const bands = (metric.scale && metric.scale.bands) || [];
+            const bands = metricBands(metric);
             const colors = metricBandColors(metric.scale);
             /** @type {any[] | string} */
             let expr;
@@ -3150,10 +3181,20 @@
             // A dollar edge is compacted like the count and area edges, so a
             // row of ranges stays narrow ("$2.5K–$5K").
             if (format === 'usd') return '$' + compact(v);
+            // "11:20" alone reads as a time of day.
+            if (format === 'minutes') return fmtMetric(v, format) + (withUnit ? ' min' : '');
             // A count reads in whole units: an apportioned 6.3 housing
             // units is "6", not "6.3"; large counts still compact ("1.2K").
             if (format === 'int') return Math.abs(v) < 1000 ? fmtNum(v) : compact(v);
             return fmtMetric(v, format);
+        }
+
+        // rangeText joins two legend edges, naming a sign or a thousands suffix
+        // they share once ("$250–500K"): six ranges then fit a phone.
+        /** @param {string} lo @param {string} hi */
+        function rangeText(lo, hi) {
+            if (/[KMB]$/.test(lo) && lo.slice(-1) === hi.slice(-1)) lo = lo.slice(0, -1);
+            return lo + '–' + (lo[0] === '$' ? hi.replace('$', '') : hi);
         }
 
         // metricTooltipLine is the tooltip's extra line for the active metric.
@@ -3242,6 +3283,11 @@
             const def = document.getElementById('legend-def');
             if (def) {
                 def.textContent = (metric && metric.source) || '';
+                // A total means nothing without the size of what it is in.
+                if (metric && metric.per_hex_edge_m && cityHexEdgeM > 0) {
+                    const area = toAreaLarge(1.5 * Math.sqrt(3) * cityHexEdgeM * cityHexEdgeM);
+                    def.textContent += ' Per hexagon of ' + (area < 10 ? fmtNum1(area) : fmtNum(area)) + ' ' + areaLargeUnit() + '.';
+                }
                 // A city with no street measured has every width from other
                 // cities' averages and map tags: say which case applies.
                 const w = lastCityMeta && lastCityMeta.widths;
@@ -3258,7 +3304,7 @@
                 labels.innerHTML = '';
                 return;
             }
-            const bands = (metric.scale && metric.scale.bands) || [];
+            const bands = metricBands(metric);
             const colors = metricBandColors(metric.scale);
             /** @param {number} v @param {boolean} withUnit */
             const f = (v, withUnit) => fmtLegend(v, metric.format, withUnit);
@@ -3274,7 +3320,7 @@
                 if (bands.length === 0) return 'all';
                 if (i === 0) return '≤ ' + f(bands[0], false);
                 if (i === bands.length) return '> ' + f(bands[bands.length - 1], true);
-                return f(bands[i - 1], false) + '–' + f(bands[i], false);
+                return rangeText(f(bands[i - 1], false), f(bands[i], false));
             });
             labels.classList.add('discrete');
             labels.style.gridTemplateColumns = 'repeat(' + n + ', 1fr)';
@@ -6838,8 +6884,10 @@
             // Stats panel is always visible — re-render it in place (no map
             // rebuild), an open detail panel included.
             refreshCityStats();
-            // The Color-by legend's edges are formatted in the display units.
+            // The Color-by legend's edges are round in the display units, and
+            // the map paints at them.
             renderLegend();
+            if (map.getLayer('hex-fill')) map.setPaintProperty('hex-fill', 'fill-color', hexFillColor());
             // Financials is loaded once per city and is NOT re-triggered by
             // selectTab, so re-render it now regardless of the active tab. Render
             // from the cached data rather than calling loadFinancials(): a display

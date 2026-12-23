@@ -171,3 +171,21 @@ func TestScaleJSON_BandsOnly(t *testing.T) {
 		t.Errorf("scale JSON = %s, want %s", got, want)
 	}
 }
+
+// A total inside a hex grows with the hex, so the page must know the size its
+// bands are for; a share, rate or time does not.
+func TestRegister_MarksPerHexTotals(t *testing.T) {
+	want := map[string]float64{
+		metric.MaintainedArea: BandHexEdgeM, metric.ParkingSpaces: BandHexEdgeM, metric.Year1Need: BandHexEdgeM,
+		metric.MaintainedShare: 0,
+	}
+	for key, edge := range want {
+		s, ok := Lookup(key)
+		if !ok {
+			t.Fatalf("%s is not registered", key)
+		}
+		if s.PerHexEdgeM != edge {
+			t.Errorf("%s: PerHexEdgeM = %g, want %g", key, s.PerHexEdgeM, edge)
+		}
+	}
+}

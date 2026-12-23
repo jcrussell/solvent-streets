@@ -574,9 +574,13 @@ computed in the browser over the resources toggled on. The width colorings
 are of the city's own roads whatever is toggled. Stored metrics, such as
 fire response and population, can paint hexes that hold no pavement.
 
-Band edges are fixed values, the same in every city, so colors compare across
-cities. Fire response time is the exception: its bands start at the covered
-threshold, which a `[[services]]` override moves.
+Colors compare across cities. The band edges of a share, rate or width are the
+same in every city. Those of a total inside a hexagon (people, homes, parking
+spaces, maintained area, year-1 need) scale with the area of the city's
+hexagons, which run from about 60 m to 400 m on a side, and are then rounded.
+In imperial units the area, density and width edges are rounded too. Fire
+response time is the exception: its bands start at the covered threshold,
+which a `[[services]]` override moves.
 
 ## Population and per-resident figures
 

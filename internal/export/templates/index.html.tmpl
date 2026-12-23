@@ -960,8 +960,13 @@
                 top: 110px;
                 left: auto;
                 right: 8px;
+                max-width: calc(100% - 16px);
+                box-sizing: border-box;
                 padding: 6px 10px;
             }
+            /* The longest labels ("> 800K sq ft") otherwise widen it to the
+               screen's edge. */
+            #legend .legend-labels.discrete { font-size: 10px; }
 
             /* Financials / Compare layouts: collapse multi-column grids to
                single column by dropping minmax floors below the viewport. */

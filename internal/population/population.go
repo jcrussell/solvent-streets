@@ -26,9 +26,10 @@ import (
 const census = "2020 Census, spread from each census block onto the hexes it overlaps by area."
 
 func init() {
-	// Band edges are absolute (the Spec is static per key). Counts depend on
-	// hex size, so their edges assume the default 100 m hex edge (~26,000 m²);
-	// density does not. Skewed values get roughly log-spaced edges by hand —
+	// Band edges are static per key. Counts depend on hex size, so theirs are
+	// for the default 100 m hex edge (~26,000 m²) and the dashboard scales
+	// them to the city's (hexmetric.Spec.PerHexEdgeM); density does not.
+	// Skewed values get roughly log-spaced edges by hand —
 	// Transform is advisory and the dashboard paints the literal edges.
 	hexmetric.Register(hexmetric.Spec{
 		Key: metric.Population, Group: hexmetric.GroupPeople, Order: 1, Label: "Population", Source: "People counted in the " + census,

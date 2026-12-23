@@ -37,10 +37,10 @@ test('the Color-by legend follows a units switch', async () => {
   const { win, $$ } = await openCity({ data: { ...data, 'hexgrid.geojson': grid } });
   win.selectHexMetric('maintained_area');
   const labels = () => $$('#legend .legend-labels span').map((s) => s.textContent);
-  assert.equal(labels().at(-1), '> 86K sq ft');
+  assert.equal(labels().at(-1), '> 80K sq ft');
 
   win.selectUnits('metric');
-  assert.deepEqual(labels(), ['≤ 500', '500–1K', '1K–2K', '2K–4K', '4K–8K', '> 8K ' + win.areaUnit()],
+  assert.deepEqual(labels(), ['≤ 500', '500–1K', '1–2K', '2–4K', '4–8K', '> 8K ' + win.areaUnit()],
     'the legend kept the old units');
 });
 

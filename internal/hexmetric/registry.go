@@ -126,6 +126,12 @@ type Spec struct {
 	// within it; the dashboard lists metrics by group, then Order.
 	Group string `json:"group"`
 	Order int    `json:"order"`
+	// PerHexEdgeM is set by Register on a metric whose value is a total
+	// inside the hex, so grows with it (perHexTotal): the hex edge its Bands
+	// are picked for, BandHexEdgeM. The dashboard scales them to the city's
+	// own hexes and rounds them, so a color means about the same density in
+	// every city. 0 for a share, rate or time.
+	PerHexEdgeM float64 `json:"per_hex_edge_m,omitempty"`
 	// Additive marks a count whose per-hex values sum to a meaningful city
 	// total (population, housing units): the exporter then gives its summary
 	// a total, which the stats card leads with; for a time, rate or density a
@@ -150,6 +156,17 @@ func (s Spec) StoredSubjects() []string {
 		return []string{""}
 	}
 	return s.Subjects
+}
+
+// BandHexEdgeM is the hex edge, in meters, the registered band edges of
+// per-hex totals are picked for: the default grid's.
+const BandHexEdgeM = 100
+
+// perHexTotal reports whether s's value is a total inside the hex rather than
+// a share, rate or time: what an exporter may sum over a city, and every
+// derived sum but the share of the hex covered.
+func (s Spec) perHexTotal() bool {
+	return s.Additive || (s.Derive != nil && s.Derive.Op == OpSum && s.Derive.Prop != PropShare)
 }
 
 // Derived reports whether s is computed by the dashboard rather than stored.
@@ -241,6 +258,10 @@ func TryRegister(s Spec) error {
 	}
 	def, _ := metric.Lookup(s.Key)
 	s.Unit = def.Unit
+	s.PerHexEdgeM = 0
+	if s.perHexTotal() {
+		s.PerHexEdgeM = BandHexEdgeM
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if _, dup := registry[s.Key]; dup {
