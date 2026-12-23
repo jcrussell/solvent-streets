@@ -108,7 +108,7 @@ test('a tag shows the median of the cities that have the figure, and how many do
   assert.equal(score(0), '50');
   assert.equal(score(1), '80');
   assert.ok(figure(h, 'score', 2).querySelector('.no-figure[title]'), 'a missing score is not a dash with a reason');
-  assert.match(score(3), /^65\D+2$/, 'the median of 50 and 80, over two cities');
+  assert.match(score(3), /^65\s*2 of 3 cities$/, 'the median of 50 and 80, over two cities');
   assert.equal(figure(h, 'width', 3).querySelector('small'), null, 'a figure every city has counts them');
 });
 

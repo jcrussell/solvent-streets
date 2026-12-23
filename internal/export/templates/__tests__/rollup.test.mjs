@@ -76,7 +76,7 @@ test('Compare leaves a city missing a layer out of its medians from compare.json
 
   assert.equal(perCityFiles(fromRollup.fetches()).length, 0, 'the rollup was not read');
   // Alpha against all three cities: two of them have the figure.
-  assert.match(figure(fromFiles, 'sidewalks', 1).textContent, /median of 2$/, 'the per-city files count Beta on a layer it lacks');
+  assert.match(figure(fromFiles, 'sidewalks', 1).textContent, /2 of 3 cities$/, 'the per-city files count Beta on a layer it lacks');
   const board = (h) => h.doc.getElementById('compare-table').innerHTML;
   assert.equal(board(fromRollup), board(fromFiles));
 });

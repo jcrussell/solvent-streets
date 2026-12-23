@@ -95,3 +95,11 @@ test('a single-polygon boundary is framed whole', async () => {
   await page.flush(12);
   assert.deepEqual(plain(page.win.__fitBounds.at(-1)), [[-121.85, 37.63], [-121.7, 37.73]]);
 });
+
+test('the first city is framed at once, the next is flown to', async () => {
+  const { page } = await fitAfterLoad(() => {});
+  assert.equal(page.win.__fitOptions[0].animate, false);
+  page.win.selectCity('beta-ca');
+  await page.flush(12);
+  assert.notEqual(page.win.__fitOptions.at(-1).animate, false);
+});

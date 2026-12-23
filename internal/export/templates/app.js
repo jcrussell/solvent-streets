@@ -704,6 +704,8 @@
             const from = focused && focused.closest('.tab-content');
             if (from && from !== content) btn.focus({ preventScroll: true });
             queryAll('.tab-content').forEach(c => c.classList.toggle('active', c === content));
+            // The layers are the map's alone.
+            elementById('gear-toggles-row').hidden = content.id !== 'map-tab';
             syncTabAria();
             revealTabButton(btn);
         }
@@ -984,6 +986,9 @@
             }
             return Math.abs(twice / 2) * Math.cos(ring[0][1] * Math.PI / 180);
         }
+
+        // mapFramed is whether the map has shown a city yet.
+        let mapFramed = false;
 
         // framingBounds is the [[west, south], [east, north]] box the map
         // fits a city's boundary to: the boundary's parts, largest first, up
@@ -2531,7 +2536,10 @@
                         });
                     }
                     const frame = framingBounds(data);
-                    if (frame) map.fitBounds(frame, { padding: mapFitPadding() });
+                    // The first city is framed at once: flying in from the
+                    // middle of all of them takes seconds.
+                    if (frame) map.fitBounds(frame, { padding: mapFitPadding(), animate: mapFramed });
+                    mapFramed = true;
                 }
             }
 
@@ -7092,7 +7100,7 @@
                   note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
                 { key: 'hold', label: 'Hold steady', group: 'money', needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
                   note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
-                { key: 'gap', label: 'Funding gap', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: v => (v >= 0 ? '+' : '') + v.toFixed(0) + '%', why: noBudget,
+                { key: 'gap', label: 'Funding gap', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: v => { const n = Math.round(v); return (n > 0 ? '+' : '') + (n || 0) + '%'; }, why: noBudget,
                   note: 'How much the budget would have to change to hold the streets steady. Negative means it already more than does.' },
                 // Not within the forecast is an answer, later than any year.
                 { key: 'tipping', label: 'Tipping point', group: 'money', needs: ['roads'],
@@ -7416,6 +7424,7 @@
             const bar = document.getElementById('pick-bar');
             if (bar) {
                 bar.hidden = comparePicks.length === 0;
+                elementById('pick-full').textContent = full ? COMPARE_FULL_NOTE : '';
                 queryEl('.pick-list', bar).innerHTML = comparePicks.map(pickPill).join('');
             }
             const tags = document.getElementById('compare-tags');
@@ -7521,7 +7530,7 @@
                 };
             });
             const chosen = comparePicks.length > 0;
-            elementById('compare-scope').textContent = chosen ? 'Side by side: ' + cols.map(c => c.label).join(' · ')
+            elementById('compare-scope').textContent = chosen ? (cols.length > 3 ? cols.length + ' columns' : cols.map(c => c.label).join(' · ')) + ', side by side'
                 : 'How does ' + currentCityName() + ' compare with cities like it?';
             elementById('compare-reset').hidden = !chosen;
             renderCompareAdd(ids);
@@ -7554,8 +7563,11 @@
         /** @param {CompareColumn[]} cols @param {number} horizon */
         function compareTableHTML(cols, horizon) {
             const all = figures(horizon);
-            const head = cols.map(c => '<th scope="col"><div class="compare-head"><span class="cat-dot" style="background:var(' + c.token + ')"></span>' +
-                (c.isCity ? '<button type="button" class="city-link" data-open-city="' + esc(c.id) + '">' + esc(c.label) + '</button>' : '<span>' + esc(c.label) + '</span>') +
+            // The dot is part of the name, so it stays beside one that wraps.
+            /** @param {CompareColumn} c */
+            const named = c => '<span class="cat-dot" style="background:var(' + c.token + ')"></span>' + esc(c.label);
+            const head = cols.map(c => '<th scope="col"><div class="compare-head">' +
+                (c.isCity ? '<button type="button" class="city-link" data-open-city="' + esc(c.id) + '">' + named(c) + '</button>' : '<span>' + named(c) + '</span>') +
                 (cols.length > 1 ? '<button type="button" class="compare-drop" data-unpick="' + esc(c.id) + '" aria-label="Remove ' + esc(c.label) + '">×</button>' : '') + '</div>' +
                 (c.isCity ? '<div class="city-pills">' + cityPills(c.id, DATA_DIMS) + '</div>'
                     : '<small>typical of ' + fmtNum(c.members.length) + (c.members.length === 1 ? ' city' : ' cities') + '</small>') + '</th>').join('');
@@ -7566,11 +7578,13 @@
                 const mid = median(vals);
                 if (mid === null) return '<span class="no-figure" title="None of these cities has this figure">—</span>';
                 const about = f.typical ? f.typical(c.members) : '';
-                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>median of ' + fmtNum(vals.length) + '</small>' : '') +
+                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>' + fmtNum(vals.length) + ' of ' + fmtNum(c.members.length) + ' cities</small>' : '') +
                     (about ? '<small>' + about + '</small>' : '');
             };
-            return '<thead><tr><td></td>' + head + '</tr></thead>' + FIGURE_GROUPS.map(g =>
-                '<tbody><tr class="compare-group"><th scope="rowgroup" colspan="' + (cols.length + 1) + '">' + g.label + '</th></tr>' +
+            return '<thead><tr><td></td>' + head + '</tr></thead>' + FIGURE_GROUPS.map((g, i) =>
+                // The names again, for a reader who has scrolled past them.
+                '<tbody><tr class="compare-group"><th scope="rowgroup">' + g.label + '</th>' +
+                cols.map(c => '<td class="number" aria-hidden="true">' + (i > 0 ? named(c) : '') + '</td>').join('') + '</tr>' +
                 all.filter(f => f.group === g.key).map(f => '<tr data-figure="' + f.key + '"><th scope="row"' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + esc(f.label) + '</th>' +
                     cols.map(c => '<td class="number">' + cell(f, c) + '</td>').join('') + '</tr>').join('') + '</tbody>').join('');
         }
@@ -7762,7 +7776,7 @@
             const noteEl = elementById('aggregate-divergence-note');
             if (Object.keys(sigs).length > 1) {
                 noteEl.hidden = false;
-                noteEl.textContent = 'Heads up: cities in this region use different forecast settings ' +
+                noteEl.textContent = 'Heads up: these cities use different forecast settings ' +
                     '(initial PCI, decay, growth, treatment cycle, cost multiplier or cost tiers). ' +
                     'Summed dollars may mix cost bases.';
             } else {

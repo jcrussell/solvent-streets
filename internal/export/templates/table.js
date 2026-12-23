@@ -53,7 +53,8 @@ window.PvmtTable = (function () {
             if (!btn) return;
             page += Number(btn.dataset.step);
             draw();
-            table.scrollIntoView({ block: 'nearest' });
+            // The new page is read from its top, which may be off screen.
+            if (table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: 'start' });
         });
 
         /** @param {PvmtTableColumn<T>} c */
@@ -107,7 +108,9 @@ window.PvmtTable = (function () {
             tr.className = 'table-detail';
             const td = tr.insertCell();
             td.colSpan = columns.length;
-            if (opts.detail) opts.detail(row, td);
+            const box = doc.createElement('div');
+            td.append(box);
+            if (opts.detail) opts.detail(row, box);
             return tr;
         }
 
