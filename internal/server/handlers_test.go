@@ -613,7 +613,7 @@ func TestServeJSONCached_SingleFlight(t *testing.T) {
 	start := make(chan struct{})
 	release := make(chan struct{})
 
-	build := func() (any, error) { //nolint:unparam // signature must match serveJSONCached parameter
+	build := func() (any, error) {
 		calls.Add(1)
 		// Block until the test releases us; with sync.OnceValues only
 		// one build runs at a time, so all 32 goroutines pile up on
@@ -956,7 +956,7 @@ func TestServeJSONCached_PanicEvicts(t *testing.T) {
 	srv := New(nil, "127.0.0.1", 0, ios, testAssets(t))
 
 	var calls atomic.Int32
-	build := func() (any, error) { //nolint:unparam // signature must match serveJSONCached parameter
+	build := func() (any, error) {
 		n := calls.Add(1)
 		if n == 1 {
 			panic("kaboom")
