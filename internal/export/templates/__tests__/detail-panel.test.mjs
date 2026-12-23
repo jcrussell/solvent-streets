@@ -89,14 +89,14 @@ const metricKey = (h, label) => {
   return key;
 };
 
-// The per-resident card's rows are the page's PER_RESIDENT list; the
-// maintained area is the entry that divides `area`.
-const perResidentArea = (h) => {
-  const label = h.get('PER_RESIDENT').find((f) => f.prop === 'area').label;
-  const row = h.$$('#stats .ratio-card .stat-row')
-    .find((r) => r.querySelector('.stat-label').textContent === label);
-  return row && row.querySelector('.stat-value').textContent;
+// A ratio card divides the page's RATIO_FIGURES, in order, by the residents or
+// the homes; the maintained area is the figure that divides `area`.
+const ratioArea = (h, over) => {
+  const i = h.get('RATIO_FIGURES').findIndex((f) => f.prop === 'area');
+  const values = h.$$('#stats .ratio-card[data-over="' + over + '"] .stat-value');
+  return values[i] && values[i].textContent;
 };
+const perResidentArea = (h) => ratioArea(h, 'population');
 
 // regionSummary reads the Selected Region card's rows by key: hexes, land
 // area, maintained area, the share of land maintained, and the year-1 need
@@ -243,6 +243,27 @@ test('the region panel stays open and closable after a resource toggle and follo
   h.$('#close-region').click();
   assert.equal(h.$('#stats .region-detail'), null, 'the close button stopped working after the toggle');
   assert.equal(perResidentArea(h), '122 sq ft');
+});
+
+// The pavement of a hex nobody lives in counts too, as it does for the city.
+test('a region that covers the city has the city\'s per-resident and per-home figures', async () => {
+  const people = { ...population, values: { 'hex:0:0': 50 } };
+  const h = await openCity({ data: {
+    'meta.json': metaJSON,
+    'hexgrid.geojson': grid,
+    'hex-cost-summary.json': costSummary,
+    'hex-metrics.json': hexMetricsFile({ population: people, housing_units: { ...people, label: 'Housing units', values: { 'hex:0:0': 20 } } }),
+  } });
+  const areas = () => ['population', 'housing_units'].map((over) => ratioArea(h, over));
+  const city = areas();
+  assert.ok(city.every(Boolean) && city[0] !== city[1], 'fixture: ' + city);
+  h.win._map.unproject = ([x]) => (x === 0 ? { lng: -1, lat: -1 } : { lng: 2, lat: 2 });
+  h.$('#region-select-btn').click();
+  for (const [ev, x] of [['mousedown', 0], ['mouseup', 10]]) {
+    for (const fn of h.win.__mapHandlers.get(ev)) fn({ originalEvent: { clientX: x, clientY: x } });
+  }
+  assert.ok(h.$('#stats .region-detail'), 'the drag did not open the region panel');
+  assert.deepEqual(areas(), city);
 });
 
 test('the region hex count does not depend on Color by', async () => {

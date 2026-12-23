@@ -31,16 +31,16 @@ function loadGrid(extra = {}) {
   return openCity({ data });
 }
 
-// ratioRows reads the per-resident card as {pavement figure: value text}. A
-// row shows only its label, so each is matched to the entry of the page's
-// PER_RESIDENT list that carries that label, and keyed by the figure (prop)
-// that entry divides by the population.
-function ratioRows(h) {
-  const figures = h.get('PER_RESIDENT');
-  return Object.fromEntries(h.$$('#stats .ratio-card .stat-row').map((r) => {
+// ratioRows reads the per-resident card, or the per-home one, as {pavement
+// figure: value text}. A row shows only its label, so each is matched to the
+// entry of the page's RATIO_FIGURES its label starts with, and keyed by the
+// figure (prop) that entry divides.
+function ratioRows(h, over = 'population') {
+  const figures = h.get('RATIO_FIGURES');
+  return Object.fromEntries(h.$$('#stats .ratio-card[data-over="' + over + '"] .stat-row').map((r) => {
     const label = r.querySelector('.stat-label').textContent;
-    const figure = figures.find((f) => f.label === label);
-    assert.ok(figure, `the per-resident row "${label}" is not on the PER_RESIDENT list`);
+    const figure = figures.find((f) => label.startsWith(f.label));
+    assert.ok(figure, `the ratio row "${label}" is not on the RATIO_FIGURES list`);
     return [figure.prop, r.querySelector('.stat-value').textContent];
   }));
 }
@@ -224,6 +224,21 @@ test('the per-resident card is a city-wide sum over sum and follows the toggles'
   cb.dispatchEvent(new h.win.Event('change'));
   // Roads only: 1500 m² and $15,000 over the same 132 residents.
   assert.deepEqual(rows(), { area: '122 sq ft', year1_need: '$114' });
+});
+
+test('the per-home card divides the same totals by the homes', async () => {
+  const housing = { ...population, label: 'Housing units', values: { 'hex:0:0': 20, 'hex:0:2': 30 } };
+  const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population, housing_units: housing }) });
+  // 4500 m² paved / 50 homes (90 m², shown in sq ft); $21,000 / 50 homes.
+  assert.deepEqual(ratioRows(h, 'housing_units'), { area: '969 sq ft', year1_need: '$420' });
+  assert.deepEqual(ratioRows(h), { area: '367 sq ft', year1_need: '$159' }, 'homes changed the per-resident card');
+  const labels = h.$$('#stats .ratio-card .stat-label').map((l) => l.textContent);
+  assert.equal(new Set(labels).size, labels.length, 'two rows read alike: ' + labels.join(', '));
+});
+
+test('a city with residents but no home counts has no per-home card', async () => {
+  const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
+  assert.equal(h.$('#stats .ratio-card[data-over="housing_units"]'), null);
 });
 
 // Untoggling the resource the Color-by metric needs falls back to the default

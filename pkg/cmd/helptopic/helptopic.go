@@ -43,7 +43,7 @@ var sectionAliases = map[string]map[string]string{
 	},
 	"methodology": {
 		"fire-response": "service-coverage-fire-response",
-		"population":    "population-and-per-resident-figures",
+		"population":    "population-per-resident-and-per-home-figures",
 		"solvency":      "solvency-metrics-streetsroads-only",
 	},
 	"validation": {

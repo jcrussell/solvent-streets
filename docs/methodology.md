@@ -27,7 +27,8 @@ city is *solvent* when its budget covers the need.
 - **City boundaries.** OpenStreetMap administrative boundaries, with OSM
   water subtracted so that cities with lakes or coastline compare fairly.
 - **Population.** 2020 Census blocks from the Census Bureau's TIGERweb
-  ([Population and per-resident figures](#population-and-per-resident-figures)).
+  ([Population, per-resident and per-home
+  figures](#population-per-resident-and-per-home-figures)).
 - **Initial PCI.** A stand-in value from config or the interactive slider: a
   city's published network average where one is cited, otherwise 70
   ([where 70 comes from](validation.md#starting-condition)).
@@ -582,7 +583,7 @@ In imperial units the area, density and width edges are rounded too. Fire
 response time is the exception: its bands start at the covered threshold,
 which a `[[services]]` override moves.
 
-## Population and per-resident figures
+## Population, per-resident and per-home figures
 
 Population, housing units and density come from 2020 Census blocks. Each
 block's people and homes are spread onto the hexes it overlaps in proportion
@@ -591,9 +592,10 @@ Blocks are small, so this moves people only within a block and never changes
 the city total. Density divides a hex's population by its own area after
 clipping, so edge hexes are not understated.
 
-**Per-resident figures** divide the whole city's maintained area, or its
-year-1 need, by the residents of the same hexes, over the resources toggled
-on.
+**Per-resident and per-home figures** divide the whole city's maintained
+area, or its year-1 need, by the residents or the homes of the same hexes,
+over the resources toggled on. Homes are the Census count of housing units,
+so an empty home counts as one.
 
 - They are not offered per hex. A hex holds a few dozen residents, so
   shopping, industrial and park hexes would read blank or enormous.

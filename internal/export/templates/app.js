@@ -2236,7 +2236,7 @@
                     // against the share within.
                 }, (s.unreachable_count > 0 ? statRow('Unreachable hexes', fmtNum(s.unreachable_count)) : ''), pointsRows(s));
             });
-            statsHTML += ratioTotalsCard();
+            statsHTML += ratioCardsHTML(null, blendedTotal, '');
             return statsHTML;
         }
 
@@ -2325,7 +2325,7 @@
 
         // blendedTotal sums a derivation property over the city's toggled
         // resources in the current scope: the city-wide numerator of a
-        // per-resident ratio. year1_need totals each resource's year-1 cost
+        // per-resident or per-home ratio. year1_need totals each resource's year-1 cost
         // (the per-hex estimate splits exactly that by area share).
         /** @param {PvmtDeriveProp} prop */
         function blendedTotal(prop) {
@@ -2342,28 +2342,36 @@
             return total;
         }
 
-        // PER_RESIDENT are the per-resident figures the city and region cards
-        // show: a derived pavement total over the toggled resources divided
-        // by the residents in the same hexes. Whole-area totals, never a
+        // RATIO_CARDS are the cards that divide a pavement total by the people
+        // or the homes in the same hexes, for the city and for a region, and
+        // RATIO_FIGURES the totals each divides. Whole-area totals, never a
         // per-hex ratio, which a hex of a few residents turns into noise.
-        /** @type {{label: string, prop: PvmtDeriveProp, format: string}[]} */
-        const PER_RESIDENT = [
-            { label: 'Maintained area per resident', prop: 'area', format: 'area' },
-            { label: 'Year-1 need per resident', prop: 'year1_need', format: 'usd' },
+        /** @type {{over: string, title: string, each: string}[]} */
+        const RATIO_CARDS = [
+            { over: 'population', title: 'Per resident', each: 'resident' },
+            { over: 'housing_units', title: 'Per home', each: 'home' },
         ];
-        // ratioTotalsCard is the "Per resident" stats card: each
-        // PER_RESIDENT figure as the city's total over its population.
-        function ratioTotalsCard() {
-            const pop = hexMetrics.population;
-            let d = 0;
-            for (const v of Object.values((pop && pop.values) || {})) d += v;
-            if (d <= 0) return '';
-            let rows = '';
-            for (const r of PER_RESIDENT) {
-                if (!derivedInputPresent(r.prop)) continue;
-                rows += statRow(esc(r.label), fmtMetric(blendedTotal(r.prop) / d, r.format));
-            }
-            return rows ? '<div class="stat-card metric-card ratio-card"><h3>Per resident</h3>' + rows + '</div>' : '';
+        /** @type {{label: string, prop: PvmtDeriveProp, format: string}[]} */
+        const RATIO_FIGURES = [
+            { label: 'Maintained area', prop: 'area', format: 'area' },
+            { label: 'Year-1 need', prop: 'year1_need', format: 'usd' },
+        ];
+        // ratioCardsHTML draws RATIO_CARDS over the hexes inArea accepts
+        // (every hex when it is null). total is a figure's sum over the same
+        // hexes; suffix ends each title. A card nobody lives in is left out.
+        /** @param {((hid: string) => boolean) | null} inArea @param {(prop: PvmtDeriveProp) => number} total @param {string} suffix */
+        function ratioCardsHTML(inArea, total, suffix) {
+            return RATIO_CARDS.map(card => {
+                const metric = hexMetrics[card.over];
+                let count = 0;
+                for (const [hid, v] of Object.entries((metric && metric.values) || {})) {
+                    if (!inArea || inArea(hid)) count += v;
+                }
+                if (count <= 0) return '';
+                const rows = RATIO_FIGURES.filter(r => derivedInputPresent(r.prop))
+                    .map(r => statRow(esc(r.label + ' per ' + card.each), fmtMetric(total(r.prop) / count, r.format))).join('');
+                return rows ? '<div class="stat-card metric-card ratio-card" data-over="' + card.over + '"><h3>' + card.title + suffix + '</h3>' + rows + '</div>' : '';
+            }).join('');
         }
 
         // resetCityMap drops the previous city's map layers, sources and
@@ -3518,8 +3526,8 @@
             // region: for each stored metric, the total where the city card
             // has one, the share within its threshold, and the median and
             // range per hex, over every hex in the box the metric covers
-            // (pavement or not). Then the per-resident card, each ratio as
-            // the region's Σ numerator / Σ denominator.
+            // (pavement or not). Then the per-resident and per-home cards, each
+            // ratio as the region's Σ numerator / Σ denominator.
             /** @param {number[]} bbox @param {Record<string, any>} paved */
             function regionMetricCards(bbox, paved) {
                 const metas = (lastCityMeta && lastCityMeta.metrics) || {};
@@ -3545,22 +3553,9 @@
                         median: med, min: vals[0], max: vals[vals.length - 1],
                     }, '', '');
                 }
-                let ratios = '';
-                const pop = hexMetrics.population;
-                let d = 0;
-                const inRegion = [];
-                for (const [hid, v] of Object.entries((pop && pop.values) || {})) {
-                    if (!centroidIn({ geometry: hexGeomById[hid] }, bbox)) continue;
-                    d += v;
-                    inRegion.push(hid);
-                }
-                for (const r of d > 0 ? PER_RESIDENT : []) {
-                    if (!derivedInputPresent(r.prop)) continue;
-                    let num = 0;
-                    for (const hid of inRegion) if (paved[hid]) num += paved[hid][r.prop] || 0;
-                    ratios += statRow(esc(r.label), fmtMetric(num / d, r.format));
-                }
-                if (ratios) html += '<div class="stat-card metric-card ratio-card"><h3>Per resident (region)</h3>' + ratios + '</div>';
+                /** @param {string} hid */
+                const inRegion = hid => centroidIn({ geometry: hexGeomById[hid] }, bbox);
+                html += ratioCardsHTML(inRegion, prop => Object.values(paved).reduce((sum, d) => sum + (d[prop] || 0), 0), ' (region)');
                 return html;
             }
 
