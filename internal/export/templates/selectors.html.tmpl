@@ -10,10 +10,10 @@ Each page's stylesheet owns the look.
 {{define "city_options"}}{{range .}}<option value="{{.Slug}}" data-bbox="{{.BBox}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}
 {{/*
 filter_chip is the button beside the city selector that says tag filters are
-on and clears them ("98 of 407 ×"); selectors.js syncFilterChip fills it. Both
-pages include it with its styles.
+on and clears them ("98 of 407 ×", or "98 ×" where a page has no room);
+selectors.js syncFilterChip fills it. Both pages include it with its styles.
 */}}
-{{define "filter_chip"}}{{if .HasTagFilters}}<button type="button" class="filter-chip" id="filter-chip" hidden><span class="filter-chip-count"></span> <span aria-hidden="true">&times;</span></button>{{end}}{{end}}
+{{define "filter_chip"}}{{if .HasTagFilters}}<button type="button" class="filter-chip" id="filter-chip" hidden><span class="filter-chip-count"></span><span class="filter-chip-of"></span> <span aria-hidden="true">&times;</span></button>{{end}}{{end}}
 {{define "filter_chip_styles"}}
         .filter-chip {
             flex: none; height: 26px; padding: 0 10px; white-space: nowrap; cursor: pointer;

@@ -95,12 +95,9 @@
     --series-muted: #94a3b8;
     /* Ordered classes: least to most. */
     --ord-1: #af99fb;
-    --ord-2: #9a7cf2;
-    --ord-3: #8465d9;
-    --ord-4: #704ec0;
-    --ord-5: #5c38a8;
-    --ord-6: #491f90;
-    --ord-7: #370078;
+    --ord-2: #8465d9;
+    --ord-3: #5c38a8;
+    --ord-4: #370078;
     /* Which column on Compare: up to six cities or tags. */
     --cat-1: #3d84fa;
     --cat-2: #b07e40;
@@ -194,12 +191,9 @@
     --series: #c4b5fd;
     --series-muted: #94a3b8;
     --ord-1: #5e41a2;
-    --ord-2: #7257ba;
-    --ord-3: #876dd3;
-    --ord-4: #9d84ec;
-    --ord-5: #b29efa;
-    --ord-6: #c8bcfc;
-    --ord-7: #dfd9fd;
+    --ord-2: #876dd3;
+    --ord-3: #b29efa;
+    --ord-4: #dfd9fd;
     /* Which column on Compare: up to six cities or tags. */
     --cat-1: #8ba6fd;
     --cat-2: #826817;
@@ -237,19 +231,26 @@
 
 {{define "theme_toggle"}}
 <script>
-function toggleTheme(){
-    var cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = cur;
-    try { localStorage.setItem('pvmtTheme', cur); } catch(e) {}
-    document.dispatchEvent(new CustomEvent('pvmt:themechange', {detail:{theme:cur}}));
-    document.querySelectorAll('.theme-toggle').forEach(function(btn){
-        btn.textContent = cur === 'dark' ? '\u2600' : '\u263E';
-        btn.setAttribute('aria-checked', cur === 'dark' ? 'true' : 'false');
+function syncThemeToggle(){
+    var cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    document.querySelectorAll('#theme-toggle button').forEach(function(btn){
+        var on = btn.dataset.themeChoice === cur;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', String(on));
     });
 }
-document.querySelectorAll('.theme-toggle').forEach(function(btn){
-    btn.textContent = document.documentElement.dataset.theme === 'dark' ? '\u2600' : '\u263E';
-    btn.setAttribute('aria-checked', document.documentElement.dataset.theme === 'dark' ? 'true' : 'false');
+function setTheme(theme){
+    // Kept even when it is the theme showing, which may only be the system's
+    // for now.
+    try { localStorage.setItem('pvmtTheme', theme); } catch(e) {}
+    if (theme === document.documentElement.dataset.theme) return;
+    document.documentElement.dataset.theme = theme;
+    document.dispatchEvent(new CustomEvent('pvmt:themechange', {detail:{theme:theme}}));
+    syncThemeToggle();
+}
+document.querySelectorAll('#theme-toggle button').forEach(function(btn){
+    btn.addEventListener('click', function(){ setTheme(btn.dataset.themeChoice); });
 });
+syncThemeToggle();
 </script>
 {{end}}

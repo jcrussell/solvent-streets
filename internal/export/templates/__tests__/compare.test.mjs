@@ -167,6 +167,34 @@ test('the charts draw a line, a pair of bars and a full stack for each column', 
   for (const i of [0, 1]) assert.ok(Math.abs(mix.reduce((s, d) => s + d.data[i], 0) - 100) < 1e-6);
 });
 
+test('the road mix groups the map\'s classes into kinds, and keeps one it does not know', async () => {
+  const seed = readFixture('forecast_seed.json');
+  const road = (classification, area) => ({ ...seed.cohorts.find((c) => c.resource_type === 'roads'), classification, area });
+  seed.cohorts = [road('residential', 50), road('tertiary', 10), road('secondary', 20), road('motorway', 15), road('busway', 5)];
+  const h = await page('&vs=alpha-ca', { data: { 'cities/alpha-ca/data/forecast_seed.json': seed, ...data } });
+  const mix = h.chartsOn('#compare-mix-chart').at(-1).data.datasets;
+  assert.deepEqual(Array.from(mix, (d) => Math.round(d.data[0])), [50, 30, 15, 5]);
+  assert.equal(new Set(Array.from(mix, (d) => d.label)).size, 4);
+});
+
+// A budget above the hold-steady cost is money to spare, not a gap: a bare
+// minus sign read as a shortfall.
+test('a surplus is put in words, and a shortfall is signed', async () => {
+  const at = (gap) => {
+    const forecast = readFixture('forecast.json');
+    const fe = roadsOf(forecast);
+    Object.assign(fe, { current_budget: fe.break_even_budget / (1 + gap), funding_gap: gap });
+    return { name: 'c' + gap, meta: readFixture('meta.json'), scenarios: readFixture('scenarios.json'), seed: readFixture('forecast_seed.json'), forecast };
+  };
+  const h = load({ data: fullData });
+  await h.flush();
+  compareCities(h, [at(-0.6), at(0.83), at(0)]);
+  assert.match(figure(h, 'gap', 0).textContent, /^60%/);
+  assert.doesNotMatch(figure(h, 'gap', 0).textContent, /^60%$/, 'a surplus reads as a plain percentage');
+  assert.equal(figure(h, 'gap', 1).textContent, '+83%');
+  assert.equal(figure(h, 'gap', 2).textContent, '0%');
+});
+
 test('a city missing a layer is left out of the per-area charts by name', async () => {
   const meta = { ...readFixture('meta.json'), missing_resources: ['sidewalks'] };
   const h = await page('&vs=alpha-ca&vs=beta-ca', { data: { 'cities/alpha-ca/data/meta.json': meta, ...data } });

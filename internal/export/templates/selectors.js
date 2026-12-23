@@ -349,9 +349,12 @@ window.PvmtSelectors = (function () {
         const what = describe(filters, dims);
         chip.hidden = what === '';
         if (chip.hidden) return;
-        const count = filterCities(cities, filters).length + ' of ' + cities.length;
-        const text = chip.querySelector('.filter-chip-count');
-        if (text) text.textContent = count;
+        const shown = String(filterCities(cities, filters).length), of = ' of ' + cities.length;
+        const count = shown + of;
+        for (const [part, text] of [['.filter-chip-count', shown], ['.filter-chip-of', of]]) {
+            const el = chip.querySelector(part);
+            if (el) el.textContent = text;
+        }
         const says = 'Showing ' + count + ' cities: ' + what + '. Clear the filters';
         chip.title = says;
         chip.setAttribute('aria-label', says);

@@ -384,9 +384,17 @@
         var comparePicks = [];
         /** @type {Map<string, number>} */
         const compareSlots = new Map();
-        // Road classes, minor to major: the order Road Network Composition
-        // stacks and shades them in (--ord-1..7).
-        const ROAD_CLASS_ORDER = ['service', 'residential', 'tertiary', 'secondary', 'primary', 'trunk', 'motorway'];
+        // The kinds of road Road Network Composition stacks, minor to major,
+        // and the map's road classes in each. Seven classes were too many
+        // shades of one color to tell apart.
+        /** @type {{label: string, classes: string[], token: string}[]} */
+        const ROAD_KINDS = [
+            { label: 'Service roads', classes: ['service'], token: '--ord-1' },
+            { label: 'Residential', classes: ['residential'], token: '--ord-2' },
+            { label: 'Connecting streets', classes: ['tertiary', 'secondary'], token: '--ord-3' },
+            { label: 'Main roads and highways', classes: ['primary', 'trunk', 'motorway'], token: '--ord-4' },
+            { label: 'Other', classes: [], token: '--series-muted' },
+        ];
         /** @type {Chart[]} */
         var compareCharts = [];
         /** @type {Chart[]} */
@@ -5139,14 +5147,23 @@
             return y > 0 ? y : new Date().getFullYear();
         }
 
-        // notWithinHTML says a city's backlog does not pass a full repair cycle
-        // within the forecast ("Not within 30 yrs"). Compare counts in years
-        // from each city's own start, so it names no calendar year: compared
+        // noTippingHTML says a city's backlog does not pass a full repair cycle
+        // within the forecast ("None in 30 yrs"), which is good news, and all
+        // a fully funded city can have. It names no calendar year: compared
         // cities can be snapshotted in different years.
         /** @param {number} horizon */
-        function notWithinHTML(horizon) {
+        function noTippingHTML(horizon) {
             return '<span title="No tipping point within the ' + horizon +
-                '-year forecast">Not within ' + horizon + ' yrs</span>';
+                '-year forecast">None in ' + horizon + ' yrs</span>';
+        }
+
+        // gapText is a funding gap in percent of today's budget: "+83%" is
+        // what the budget would have to grow by, "61% to spare" what a fully
+        // funded city could do without.
+        /** @param {number} pct */
+        function gapText(pct) {
+            const n = Math.round(pct);
+            return n < 0 ? -n + '% to spare' : (n > 0 ? '+' : '') + Math.abs(n) + '%';
         }
 
         // inYearsText is a forecast year as a count of years from the city's
@@ -6744,7 +6761,7 @@
         // renderFilterControl fills one filter control (the filter_control
         // partial): the filters in force as pills with a way to clear them,
         // and a list to add one from, each with the cities it would show. A
-        // value that would show none cannot be picked.
+        // value that would show none is left out.
         /** @param {HTMLElement} control */
         function renderFilterControl(control) {
             const tags = PvmtSelectors.listTags(selectedTags, TAG_DIMS);
@@ -6753,10 +6770,9 @@
             const add = /** @type {HTMLSelectElement} */ (queryEl('.filter-add', control));
             add.innerHTML = '<option value="">+ Add filter</option>' + (TAG_DIMS || []).filter(PvmtSelectors.offered).map((d) => {
                 const counts = PvmtSelectors.tagCounts(CITIES, selectedTags, d);
-                return '<optgroup label="' + esc(d.label) + '">' + d.values.filter(v => !tags.includes(v.tag)).map((v) => {
-                    const n = counts.get(v.tag) || 0;
-                    return '<option value="' + esc(v.tag) + '"' + (n === 0 ? ' disabled' : '') + '>' + esc(v.label) + ' (' + n + ')</option>';
-                }).join('') + '</optgroup>';
+                const options = d.values.filter(v => !tags.includes(v.tag) && counts.get(v.tag)).map(v =>
+                    '<option value="' + esc(v.tag) + '">' + esc(v.label) + ' (' + counts.get(v.tag) + ')</option>').join('');
+                return options && '<optgroup label="' + esc(d.label) + '">' + options + '</optgroup>';
             }).join('');
         }
         queryAll('.filter-control').forEach((control) => {
@@ -7100,12 +7116,12 @@
                   note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
                 { key: 'hold', label: 'Hold steady', group: 'money', needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
                   note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
-                { key: 'gap', label: 'Funding gap', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: v => { const n = Math.round(v); return (n > 0 ? '+' : '') + (n || 0) + '%'; }, why: noBudget,
-                  note: 'How much the budget would have to change to hold the streets steady. Negative means it already more than does.' },
+                { key: 'gap', label: 'Funding gap', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
+                  note: 'How much the budget would have to grow to hold the streets steady, or how much of it is to spare.' },
                 // Not within the forecast is an answer, later than any year.
                 { key: 'tipping', label: 'Tipping point', group: 'money', needs: ['roads'],
                   value: m => m.currentBudget > 0 ? (m.tippingPointYear || Infinity) : null, why: noBudget,
-                  fmt: v => v === Infinity ? notWithinHTML(horizon) : inYearsText(Math.round(v)),
+                  fmt: v => v === Infinity ? noTippingHTML(horizon) : inYearsText(Math.round(v)),
                   note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
 
                 { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
@@ -7640,21 +7656,19 @@
                 },
             }));
 
-            // Road classes are a hierarchy, so they stack and shade in its
-            // order, minor to major; a class outside it comes last, muted. A
-            // tag's bar averages its cities' shares, which still sum to 100.
+            // Kinds of road are a hierarchy, so they stack and shade in its
+            // order; a class outside it is Other, muted. A tag's bar averages
+            // its cities' shares, which still sum to 100.
             const mixed = cols.map(c => ({ label: c.label, shares: c.members.map(roadShares).filter(s => s !== null) })).filter(c => c.shares.length > 0);
-            /** @param {string} cls */
-            const rank = (cls) => { const i = ROAD_CLASS_ORDER.indexOf(cls); return i < 0 ? ROAD_CLASS_ORDER.length : i; };
-            const classes = Array.from(new Set(mixed.flatMap(c => c.shares.flatMap(s => Object.keys(s))))).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+            const kinds = ROAD_KINDS.filter(k => mixed.some(c => c.shares.some(s => s[k.label] > 0)));
             compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-mix-chart').getContext('2d')), {
                 type: 'bar',
                 data: {
                     labels: mixed.map(c => c.label),
-                    datasets: classes.map(cls => ({
-                        label: cls,
-                        data: mixed.map(c => c.shares.reduce((sum, s) => sum + (s[cls] || 0), 0) / c.shares.length),
-                        backgroundColor: themed(ROAD_CLASS_ORDER.includes(cls) ? '--ord-' + (rank(cls) + 1) : '--series-muted'),
+                    datasets: kinds.map(k => ({
+                        label: k.label,
+                        data: mixed.map(c => c.shares.reduce((sum, s) => sum + (s[k.label] || 0), 0) / c.shares.length),
+                        backgroundColor: themed(k.token),
                     })),
                 },
                 options: {
@@ -7665,14 +7679,21 @@
             }));
         }
 
-        // roadShares is a city's road area by class, in percent; null without
-        // roads.
+        // roadShares is a city's road area by kind (ROAD_KINDS), in percent;
+        // null without roads.
         /** @param {CityMetrics} m @returns {Record<string, number> | null} */
         function roadShares(m) {
             /** @type {[string, number][]} */
             const areas = Object.entries(m.cohorts);
             const total = areas.reduce((s, [, v]) => s + v, 0);
-            return total > 0 && !m.unranked.includes('roads') ? Object.fromEntries(areas.map(([k, v]) => [k, v / total * 100])) : null;
+            if (!(total > 0) || m.unranked.includes('roads')) return null;
+            /** @type {Record<string, number>} */
+            const shares = {};
+            areas.forEach(([cls, area]) => {
+                const kind = (ROAD_KINDS.find(k => k.classes.includes(cls)) || ROAD_KINDS[ROAD_KINDS.length - 1]).label;
+                shares[kind] = (shares[kind] || 0) + area / total * 100;
+            });
+            return shares;
         }
 
         // Whole-config region rollup: treat every city as one fiscal entity
@@ -7735,6 +7756,14 @@
             // per-area need divides.
             const perArea = fcYear1Area > 0 ? regionYear1 / fcYear1Area : null;
             const unit = areaLargeUnit();
+            // Growth, or a city without a forecast, sets the area divided by
+            // apart from the Maintained Area card's, so say which it is.
+            const perAreaSub = fc.length === 0 ? 'No forecast data in this region' :
+                'Year-1 need ÷ ' + (fmtNum(fcYear1Area) === fmtNum(totalNetwork) ? 'the maintained area'
+                    : fmtNum(fcYear1Area) + ' ' + unit + ', the maintained area' +
+                        (fmtNum(fcYear1Area) !== fmtNum(fcArea) ? ' after a year of growth' : '') +
+                        (fc.length < allMetrics.length ? ' in the cities with a forecast' : '')) +
+                ' (' + scopeName() + ')';
             // A config with cities but no computed forecasts (e.g. exported
             // before `forecast`) has no horizon; drop the "N-Year" prefix and
             // dash out the forecast-dependent figures rather than show "0-Year".
@@ -7755,7 +7784,7 @@
                 aggCard('Area-Weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
                 aggCard('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Financials'),
                 aggCard(horizon + 'Deferred Backlog', hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
-                aggCard('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), 'Year-1 need ÷ ' + fmtNum(fcYear1Area) + ' ' + unit + ' of maintained area in year 1 (' + scopeName() + ')'),
+                aggCard('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
                 aggCard('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
 

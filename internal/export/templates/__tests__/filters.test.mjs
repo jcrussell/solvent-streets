@@ -48,9 +48,7 @@ test('the list counts the cities each value would show, and offers none that sho
   assert.equal(option('Top 50'), undefined, 'a filter in force is still offered');
   assert.match(option('Metro').textContent, /\(2\)/, 'another value of the same dimension adds its cities');
   assert.match(option('state:CA').textContent, /\(1\)/);
-  assert.equal(option('state:CA').disabled, false);
-  assert.match(option('state:OR').textContent, /\(0\)/);
-  assert.equal(option('state:OR').disabled, true);
+  assert.equal(option('state:OR'), undefined, 'a value no city would match is offered');
 });
 
 test('a pill removes its own filter, and Clear and the chip remove them all', async () => {

@@ -73,12 +73,6 @@
             line-height: 48px; text-decoration: none; border-bottom: 2px solid transparent;
         }
         .tab-bar a.nav-link:hover { color: var(--header-fg); }
-        .tab-bar .theme-toggle {
-            background: none; border: 1px solid var(--header-muted); color: var(--header-fg);
-            font-size: 16px; width: 32px; height: 32px; border-radius: 6px; cursor: pointer;
-            align-self: center; margin-left: 8px; flex-shrink: 0;
-        }
-        .tab-bar .theme-toggle:hover { border-color: var(--header-fg); }
         .tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 28px; z-index: 1; }
         .tab-content.active { display: block; }
         /* Every tab but the map scrolls as a whole, its scroll bar at the
@@ -97,7 +91,8 @@
             max-width: 360px;
             font-size: 14px;
             z-index: 1;
-            max-height: calc(100% - 20px);
+            /* Ends clear of the map attribution in the corner below it. */
+            max-height: calc(100% - 50px);
             overflow-y: auto;
         }
         #panel h2 { font-size: 18px; margin-bottom: 4px; }
@@ -394,22 +389,6 @@
             font-size: 13px;
             cursor: pointer;
         }
-        /* Theme toggle inside the popover: same visual treatment as
-           the header-bar version, just with panel-context borders. */
-        .gear-menu .theme-toggle {
-            background: none;
-            border: 1px solid var(--border);
-            color: var(--text);
-            font-size: 16px;
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            cursor: pointer;
-            margin: 0;
-            padding: 0;
-            line-height: 1;
-        }
-        .gear-menu .theme-toggle:hover { border-color: var(--text); }
         /* Every tab opens with one of these: a sentence naming what the
            page covers (a city, or the cities in view), then notes. */
         .solvency-headline, .page-lead {
@@ -889,7 +868,6 @@
         /* Visible focus indicator for keyboard nav (browser default is
            often suppressed once we touch :hover styles). */
         .tab-btn:focus-visible,
-        .theme-toggle:focus-visible,
         .strategy-buttons button:focus-visible,
         .jurisdiction-toggle button:focus-visible {
             outline: 2px solid var(--accent);
@@ -938,6 +916,11 @@
            drop the map panel to the bottom, shrink chart-grid minimums so
            cards reflow to a single column, allow the cohort table to
            scroll, and reduce the largest typographic accents. */
+        /* On a short phone the legend's sentence would run over the city card
+           below it and its button. */
+        @media (max-width: 640px) and (max-height: 700px) {
+            #legend .legend-def { display: none; }
+        }
         @media (max-width: 640px) {
             /* The WIP banner wraps to two lines rather than truncating. */
             :root { --banner-h: 34px; --tabbar-h: 84px; }
@@ -945,6 +928,7 @@
             .tab-bar { padding: 0 8px; }
             .tab-bar h1 { font-size: 14px; margin-right: 12px; }
             #city-select { font-size: 13px; }
+            .filter-chip-of { display: none; }
             .tab-bar .tab-btn, .tab-bar a.nav-link { padding: 0 10px; font-size: 13px; }
             .jurisdiction-toggle button { padding: 4px 8px; font-size: 12px; }
 
@@ -954,7 +938,8 @@
                 top: auto;
                 left: 8px;
                 right: 8px;
-                bottom: 8px;
+                /* Clear of the map attribution below it. */
+                bottom: 40px;
                 max-width: none;
                 padding: 12px 14px;
                 max-height: 45%;
@@ -963,8 +948,7 @@
             #panel h2 { font-size: 16px; }
             #map-tab .map-unavailable { padding: 24px 24px 50%; }
             /* Docked at the bottom, the panel collapses downward to a tab
-               at the bottom left, clear of the legend (top right) and the
-               map attribution (bottom right). */
+               at the bottom left, clear of the legend (top right). */
             .panel-toggle svg { transform: rotate(180deg); }
             #panel.collapsed { right: auto; max-width: calc(100% - 16px); }
             #panel.collapsed .panel-toggle svg { transform: none; }
@@ -1103,7 +1087,10 @@
         {{end}}
         <div class="gear-row">
             <span class="gear-label">Theme</span>
-            <button class="theme-toggle" role="switch" aria-label="Toggle dark mode" onclick="toggleTheme()"></button>
+            <div class="jurisdiction-toggle" id="theme-toggle" role="group" aria-label="Theme">
+                <button type="button" data-theme-choice="light">Light</button>
+                <button type="button" data-theme-choice="dark">Dark</button>
+            </div>
         </div>
         <div class="gear-row">
             <span class="gear-label">Units</span>
@@ -1444,7 +1431,7 @@
                     </div>
                     <div class="compare-chart-card">
                         <h3>Road Network Composition</h3>
-                        <p class="compare-chart-scope">Road area by class. A tag's bar averages its cities.</p>
+                        <p class="compare-chart-scope">Road area by kind of road, whoever owns it. A tag's bar averages its cities.</p>
                         <canvas id="compare-mix-chart" role="img" aria-label="Road Network Composition chart"></canvas>
                     </div>
                 </div>

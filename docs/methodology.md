@@ -330,8 +330,8 @@ does not recover within the model. Needs a current budget.
   of each slice crosses around `N / (1 − f)`, though that rule of thumb is
   optimistic: an underfunded network's need rises, so the simulated year
   comes sooner.
-- The headline names the year only when it falls within the horizon. Compare
-  shows "Not within N yrs" otherwise, for the configured horizon.
+- The headline names the year only when it falls within the horizon. Explore
+  and Compare show "None in N yrs" otherwise, for the configured horizon.
 - It says nothing about condition. A city that starts in good shape can cross
   while its streets are still better than another city's today. The share
   funded is the primary signal.

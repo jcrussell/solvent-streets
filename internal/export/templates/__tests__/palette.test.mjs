@@ -108,7 +108,7 @@ for (const [name, theme] of Object.entries(THEMES)) {
   });
 
   test(`${name}: each ramp runs one way in lightness, in steps that show`, () => {
-    for (const [family, n] of [['--metric-seq-', 6], ['--ord-', 7], ['--evidence-', 5]]) {
+    for (const [family, n] of [['--metric-seq-', 6], ['--ord-', 4], ['--evidence-', 5]]) {
       const ls = Array.from({ length: n }, (_, i) => lightness(pick(theme, [family + (i + 1)])[family + (i + 1)]));
       const steps = ls.slice(1).map((l, i) => l - ls[i]);
       assert.ok(steps.every((d) => Math.sign(d) === Math.sign(steps[0]) && Math.abs(d) >= 0.06), `${name}: ${family}* is uneven: ${ls.map((l) => l.toFixed(2))}`);
@@ -183,7 +183,7 @@ test('a scenario line is colored by what it is, and follows the theme', async ()
   // The switch redraws the charts, which is when a color is read again.
   let redrawn = 0;
   for (const c of h.win.__charts) c.update = () => { redrawn++; };
-  h.win.toggleTheme();
+  h.win.setTheme('dark');
   assert.equal(h.win.document.documentElement.dataset.theme, 'dark');
   assert.ok(redrawn > 0, 'the theme switch redraws no chart');
   assert.equal(lines(h)['Full Funding'], THEMES.dark['--scenario-full']);

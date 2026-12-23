@@ -152,7 +152,7 @@ test('openOn settles the filters and the city from the URL', () => {
 });
 
 test('the filter chip says how many cities are shown and hides with no filter', () => {
-  const { S, doc } = loadSelectors('<body><button id="filter-chip" hidden><span class="filter-chip-count"></span></button></body>');
+  const { S, doc } = loadSelectors('<body><button id="filter-chip" hidden><span class="filter-chip-count"></span><span class="filter-chip-of"></span></button></body>');
   const chip = doc.getElementById('filter-chip');
   S.syncFilterChip(doc, cities, { state: ['state:CA'] }, dims);
   assert.equal(chip.hidden, false);

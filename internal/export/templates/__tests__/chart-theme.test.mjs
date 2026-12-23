@@ -17,7 +17,8 @@ test('after a theme toggle, drawn charts take the new theme’s gridline and axi
   const chart = h.keyedChart('pci');
   assert.ok(chart, 'Financials drew no PCI chart');
 
-  h.win.toggleTheme();
+  h.$('#theme-toggle [data-theme-choice="dark"]').click();
+  assert.equal(h.$('#theme-toggle [data-theme-choice="dark"]').getAttribute('aria-pressed'), 'true');
   assert.equal(h.doc.documentElement.dataset.theme, 'dark');
   const dark = { grid: cssVar('--border'), text: cssVar('--text-muted') };
   assert.notEqual(dark.grid, light.grid, 'the two themes share a gridline color; the test proves nothing');
@@ -30,8 +31,18 @@ test('after a theme toggle, drawn charts take the new theme’s gridline and axi
     assert.equal(scale.title.color, dark.text, `axis ${id} title kept the old theme`);
   }
 
-  h.win.toggleTheme();
+  h.$('#theme-toggle [data-theme-choice="light"]').click();
   for (const [id, scale] of Object.entries(chart.config.options.scales)) {
     assert.equal(scale.grid.color, light.grid, `axis ${id} gridlines did not come back to the light theme`);
   }
+});
+
+// With nothing stored the page follows the system, so choosing the theme it
+// happens to show is still a choice.
+test('choosing the theme already showing keeps it for the next visit', async () => {
+  const h = await withSimulator({ data: fullData });
+  const showing = h.doc.documentElement.dataset.theme;
+  assert.equal(h.win.localStorage.getItem('pvmtTheme'), null, 'fixture: a theme is already stored');
+  h.$('#theme-toggle [data-theme-choice="' + showing + '"]').click();
+  assert.equal(h.win.localStorage.getItem('pvmtTheme'), showing);
 });

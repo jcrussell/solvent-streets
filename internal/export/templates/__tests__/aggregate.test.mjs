@@ -72,6 +72,21 @@ test('Year-1 need per acre divides the city-scope need by the city-maintained ar
   assert.equal(Math.round(m.year1PerAreaUnit), Math.round(want));
 });
 
+// The card's note says why its area is not the Maintained Area card's.
+test('the per-acre card blames growth only when the network grew', async () => {
+  const steady = (c) => { c.scenarios.city[0].years[0].area = c.seed.city_maintained_area; };
+  const grown = (c) => { c.scenarios.city[0].years[0].area = c.seed.city_maintained_area * 1.5; };
+  const none = (c) => { c.scenarios = null; };
+  const note = async (...cities) => card((await page(cities)).doc, CARD.perArea).querySelector('.sub').textContent;
+
+  assert.match(await note(city('Alpha', grown)), /growth/);
+  const partial = await note(city('Alpha', steady), city('Beta', none));
+  assert.doesNotMatch(partial, /growth/);
+  assert.match(partial, /cities with a forecast/);
+  const empty = await note(city('Alpha', none));
+  assert.doesNotMatch(empty, /growth|÷/, 'a dash was explained as a division');
+});
+
 test('under ?scope=all the per-acre need divides by the all-jurisdiction area', async () => {
   const c = city('Alpha', (x) => { x.seed.city_maintained_area = x.seed.maintained_area / 10; });
   const { win, doc } = await page([c], '?scope=all');
