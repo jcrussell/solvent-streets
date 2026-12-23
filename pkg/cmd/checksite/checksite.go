@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
@@ -28,6 +29,9 @@ type Options struct {
 	// the freshness check compares the tree's copies against.
 	// NewCmdCheckSite sets export.EmbeddedAssets; tests pass fakes.
 	Assets func() (*export.Assets, error)
+	// Now is the clock the budget check ages budgets by. NewCmdCheckSite
+	// sets time.Now.
+	Now func() time.Time
 	// Exporter is set by --json: one row per check result instead of text.
 	Exporter cmdutil.Exporter
 }
@@ -48,12 +52,13 @@ const (
 	chkConsistency    checkName = "consistency"
 	chkCoverage       checkName = "coverage"
 	chkDecay          checkName = "decay"
+	chkBudgets        checkName = "budgets"
 	chkVersions       checkName = "versions"
 )
 
 // checkNames lists every check, in the order they run.
 var checkNames = []checkName{chkStructure, chkReferences, chkWasmFreshness, chkHygiene, chkConstraints,
-	chkSizes, chkReasonableness, chkConsistency, chkCoverage, chkDecay, chkVersions}
+	chkSizes, chkReasonableness, chkConsistency, chkCoverage, chkDecay, chkBudgets, chkVersions}
 
 // result is one check's verdict: the check, pass/warn/fail, and the message.
 type result struct {
@@ -78,6 +83,7 @@ func NewCmdCheckSite(f *cmdutil.Factory, runF func(context.Context, *Options) er
 	opts := &Options{
 		IO:     f.IOStreams,
 		Assets: export.EmbeddedAssets,
+		Now:    time.Now,
 	}
 
 	cmd := &cobra.Command{
@@ -121,6 +127,10 @@ config.
   - DECAY: each city's map and forecast agree on its road decay rate
     within 5%. A gap means the roads were computed under another decay
     rate: recompute.
+  - BUDGETS: a cited budget over 3 times the site's median per m² of road,
+    or under a fifth of it, is warned (once at least 10 cities cite one), as
+    is one whose last fiscal year is over 2 years ago or not given. The
+    source needs another look; the figure may be right.
   - VERSIONS: hexgrid.geojson, hex-metrics.json and compare.json carry the
     format version this binary's page reads; another fails: re-export.
 
@@ -164,7 +174,7 @@ Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
 
 func runCheckSite(ctx context.Context, opts *Options) error {
 	r := newRunner(opts.IO, opts.Strict)
-	r.assets, r.exporter = opts.Assets, opts.Exporter
+	r.assets, r.exporter, r.now = opts.Assets, opts.Exporter, opts.Now
 
 	st, err := discoverSite(opts.Dir)
 	if err != nil {
@@ -185,6 +195,7 @@ func runCheckSite(ctx context.Context, opts *Options) error {
 		r.checkConsistency,
 		r.checkCoverage,
 		r.checkDecays,
+		r.checkBudgets,
 		r.checkVersions,
 	}
 	for i, check := range checks {
@@ -226,6 +237,7 @@ type runner struct {
 	io     *iostreams.IOStreams
 	strict bool
 	assets func() (*export.Assets, error) // see Options.Assets
+	now    func() time.Time               // see Options.Now
 	// exporter is --json's (nil: stream text); results holds the rows.
 	exporter cmdutil.Exporter
 	results  []result

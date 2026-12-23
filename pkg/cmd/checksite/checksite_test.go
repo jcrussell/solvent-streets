@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/export/exporttest"
@@ -41,7 +42,7 @@ func TestNewCmdCheckSite_RunFInjection(t *testing.T) {
 
 func TestCheckSite_MissingDir(t *testing.T) {
 	ios, _, _, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: filepath.Join(t.TempDir(), "nope"), Assets: testAssetsLoader(t)}
+	opts := &Options{IO: ios, Dir: filepath.Join(t.TempDir(), "nope"), Now: testNow, Assets: testAssetsLoader(t)}
 	err := runCheckSite(context.Background(), opts)
 	h, ok := errors.AsType[*hint.ErrHint](err)
 	if err == nil || !strings.Contains(err.Error(), opts.Dir) || !ok || !strings.Contains(h.Hint, "pvmt export") {
@@ -141,11 +142,14 @@ func failures(out string) []verdict {
 	return fs
 }
 
+// testNow is the clock every test's site is judged by.
+func testNow() time.Time { return time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC) }
+
 // run executes the checker against dir and returns (combined stdout, err).
 func run(t *testing.T, dir string, strict bool) (string, error) {
 	t.Helper()
 	ios, _, out, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: dir, Strict: strict, Assets: testAssetsLoader(t)}
+	opts := &Options{IO: ios, Dir: dir, Strict: strict, Now: testNow, Assets: testAssetsLoader(t)}
 	err := runCheckSite(context.Background(), opts)
 	return out.String(), err
 }
@@ -171,7 +175,7 @@ func TestCheckSite_ValidSite(t *testing.T) {
 func TestCheckSite_CanceledContext(t *testing.T) {
 	dir := buildValidSite(t)
 	ios, _, out, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: dir, Assets: testAssetsLoader(t)}
+	opts := &Options{IO: ios, Dir: dir, Now: testNow, Assets: testAssetsLoader(t)}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -234,7 +238,7 @@ func TestCheckSite_TamperedWasm(t *testing.T) {
 func TestCheckSite_BinaryWithoutWasm(t *testing.T) {
 	dir := buildValidSite(t)
 	ios, _, out, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: dir, Assets: func() (*export.Assets, error) {
+	opts := &Options{IO: ios, Dir: dir, Now: testNow, Assets: func() (*export.Assets, error) {
 		return nil, fmt.Errorf("load: %w", export.ErrNoWasm)
 	}}
 	if err := runCheckSite(context.Background(), opts); !errors.Is(err, cmdutil.ErrSilent) {
@@ -818,7 +822,7 @@ func TestCheckSite_InterruptedAfterFailStillReportsFailure(t *testing.T) {
 	}
 
 	ios, _, out, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: dir, Assets: testAssetsLoader(t)}
+	opts := &Options{IO: ios, Dir: dir, Now: testNow, Assets: testAssetsLoader(t)}
 	// Let the first check run (recording the FAIL), then cancel.
 	ctx := &cancelAfterNProbes{Context: context.Background(), after: 1}
 
@@ -866,7 +870,7 @@ func interruptNote(out string) (skipped, total int, ok bool) {
 func TestCheckSite_CompletedRunHasNoInterruptLine(t *testing.T) {
 	dir := buildValidSite(t)
 	ios, _, out, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: dir, Assets: testAssetsLoader(t)}
+	opts := &Options{IO: ios, Dir: dir, Now: testNow, Assets: testAssetsLoader(t)}
 	_ = runCheckSite(context.Background(), opts)
 	if _, _, _, ok := tally(out.String()); !ok {
 		t.Fatalf("completed run printed no summary:\n%s", out.String())
@@ -886,7 +890,7 @@ func TestCheckSite_InterruptedWithNoFailuresStaysQuiet(t *testing.T) {
 	dir := buildValidSite(t)
 
 	ios, _, out, _ := iostreams.Test()
-	opts := &Options{IO: ios, Dir: dir, Assets: testAssetsLoader(t)}
+	opts := &Options{IO: ios, Dir: dir, Now: testNow, Assets: testAssetsLoader(t)}
 	ctx := &cancelAfterNProbes{Context: context.Background(), after: 1}
 
 	err := runCheckSite(ctx, opts)
