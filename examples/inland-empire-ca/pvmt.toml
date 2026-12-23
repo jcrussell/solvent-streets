@@ -1,19 +1,18 @@
 # Inland Empire, CA — hot, dry, fast-growing SoCal interior
 #
 # A regional analysis across eight Inland Empire jurisdictions in Riverside
-# and San Bernardino counties. The region's intense summer heat and UV load
-# accelerate pavement aging, while rapid population growth keeps expanding
-# the road network.
+# and San Bernardino counties. No source was found for how fast the network
+# grows, so growth_rate is not set.
 #
 # Techniques demonstrated:
-#   - Climate-tuned decay_rate (0.035) for high heat / UV exposure.
-#   - growth_rate (0.015) models the fast-expanding network.
 #   - Per-city hex_edge_m overrides for the two largest cities.
 #   - min_hex_area scaled with hex area at both scopes: [grid] for the
 #     125 m grid, per city for the two larger edges.
 #
 # Cities cite a PCI (initial_pci_cite) or budget (funding) where one was
-# found. The top-level [forecast] values are illustrative regional tuning. Ingest fetches 8 cities from Nominatim and Overpass.
+# found, and otherwise run on the package defaults.
+#
+# Ingest fetches 8 cities from Nominatim and Overpass.
 
 config_id = "inland-empire-ca"
 
@@ -22,10 +21,6 @@ hex_edge_m = 125
 # The 100 m² sliver cutoff is set for a 100 m hex; scaled with hex area
 # (100 x 1.25²), slivers on this 125 m grid are judged at the same share.
 min_hex_area = 156
-
-[forecast]
-decay_rate = 0.035
-growth_rate = 0.015
 
 [export]
 title = "Inland Empire Pavement Analysis"

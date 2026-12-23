@@ -255,7 +255,7 @@ overpass = true
 name = "Boulder, CO"  # 30.5% students, pop. 106,274; CU Boulder
 overpass = true
 hex_edge_m = 100               # = denver-metro-co
-forecast.growth_rate = 0.015   # = denver-metro-co
+forecast.growth_rate = 0  # = denver-metro-co, which sets none
 
 [[cities]]
 name = "Ruston, LA"  # 29.9% students, pop. 22,224; Louisiana Tech

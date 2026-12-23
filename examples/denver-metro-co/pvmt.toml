@@ -1,12 +1,10 @@
 # Denver Metro, CO — fast-growing Front Range with freeze/thaw climate
 #
-# The Denver metro's high-altitude freeze/thaw cycles accelerate pavement
-# deterioration (higher decay_rate), while the region's rapid population
-# growth expands the road network year over year (positive growth_rate).
+# Freeze/thaw likely wears these streets faster than the default decay rates
+# say, and new subdivisions add to the network. No source was found for how
+# much, so neither decay_rate nor growth_rate is set.
 #
 # Techniques demonstrated:
-#   - Climate-tuned decay_rate (0.06) for freeze/thaw.
-#   - growth_rate (0.015) models an expanding network in the forecast.
 #   - boundary_relation_id for Denver, whose admin boundary Nominatim
 #     returns only as a place=city node (see the [[cities]] note below).
 #
@@ -16,10 +14,6 @@ config_id = "denver-metro-co"
 
 [grid]
 hex_edge_m = 100
-
-[forecast]
-decay_rate = 0.06
-growth_rate = 0.015
 
 [export]
 title = "Denver Metro Pavement Analysis"

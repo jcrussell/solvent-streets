@@ -2,8 +2,7 @@
 #
 # A regional analysis across six Central Valley jurisdictions strung along
 # the Highway 99 corridor, from Bakersfield in the south to Stockton in the
-# north. Heavy agricultural truck traffic drives faster-than-average surface
-# wear.
+# north.
 #
 # Note: these cities span a wide range of longitude, so they fall in
 # different UTM zones (roughly zone 10 for Stockton/Modesto, zone 11 for
@@ -11,19 +10,17 @@
 # its own auto-detected zone, so areas and distances stay accurate.
 #
 # Techniques demonstrated:
-#   - Traffic-tuned decay_rate (0.035) for heavy truck loading.
 #   - Per-city hex_edge_m overrides for the two largest cities.
 #
-# No city's PCI or budget is cited: the [forecast] values are illustrative
-# regional tuning. Ingest fetches 6 cities from Nominatim and Overpass.
+# Cities cite a budget (funding) where one was found, and otherwise run on
+# the package defaults.
+#
+# Ingest fetches 6 cities from Nominatim and Overpass.
 
 config_id = "central-valley-ca"
 
 [grid]
 hex_edge_m = 125
-
-[forecast]
-decay_rate = 0.035
 
 [export]
 title = "Central Valley Pavement Analysis"

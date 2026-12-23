@@ -1,14 +1,14 @@
 # Greater Boston, MA — northeast metro with harsh winters
 #
-# Boston and its inner-ring neighbors share a severe freeze/thaw + road
-# salt climate that accelerates pavement deterioration, so this config
-# raises decay_rate. The compact, dense cities (Cambridge, Somerville) drop
-# to a finer hex grid for higher-resolution analysis.
+# Boston and its inner-ring neighbors. The compact, dense cities (Cambridge,
+# Somerville) drop to a finer hex grid for higher-resolution analysis.
 #
 # Techniques demonstrated:
-#   - Climate-tuned decay_rate (0.065) for salt + freeze/thaw.
 #   - Per-city hex_edge_m overrides (60 m for compact Cambridge/Somerville),
 #     each with a min_hex_area scaled to match.
+#
+# Road salt and freeze/thaw likely wear these streets faster than the default
+# decay rates say. No source was found for how much, so none is set.
 #
 # Ingest fetches 8 cities from Nominatim and Overpass.
 
@@ -16,9 +16,6 @@ config_id = "greater-boston-ma"
 
 [grid]
 hex_edge_m = 100
-
-[forecast]
-decay_rate = 0.065
 
 [export]
 title = "Greater Boston Pavement Analysis"

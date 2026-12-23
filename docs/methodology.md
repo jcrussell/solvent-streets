@@ -118,7 +118,8 @@ and do not account for local climate, traffic or construction quality.
 
 A per-city `decay_rate` tunes for local conditions. It is applied as the rate
 of a typical road and scales every road class proportionally, so the ordering
-of classes is preserved.
+of classes is preserved. The shipped examples set none: no public source
+gives a local rate ([validation](validation.md#2-decay-form-and-rate)).
 
 **The Play board** decays each hex at one blended rate: the rates of the road
 classes the city maintains in that hex, weighted by each class's paved area

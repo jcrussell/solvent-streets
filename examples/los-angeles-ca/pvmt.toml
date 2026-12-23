@@ -20,16 +20,14 @@
 #     pinned to a specific OSM relation instead.
 #
 # Cities cite a PCI (initial_pci_cite) or budget (funding) where one was
-# found, and otherwise run on the top-level [forecast] values. Ingest fetches 87 cities from
-# Nominatim and Overpass.
+# found, and otherwise run on the package defaults.
+#
+# Ingest fetches 87 cities from Nominatim and Overpass.
 
 config_id = "los-angeles-ca"
 
 [grid]
 hex_edge_m = 125
-
-[forecast]
-decay_rate = 0.03
 
 [[cities]]
 name = "Agoura Hills, CA"
