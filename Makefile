@@ -1,6 +1,9 @@
 BINARY ?= pvmt
 PREFIX ?= $(HOME)/.local
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
+# -dirty for an untracked file too, which git describe --dirty leaves out: go
+# build compiles it all the same.
+VERSION ?= $(shell v=$$(git describe --tags --always 2>/dev/null) || { echo dev; exit; }; \
+	test -z "$$(git status --porcelain)" || v=$$v-dirty; echo $$v)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 DATE    ?= $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
 
@@ -80,13 +83,14 @@ site-unchecked:
 site-clean:
 	rm -rf $(SITE_DIR)
 
-# Publishes only a site built from committed code (make site stamps git
-# describe --dirty into the page) that passes the check-site audit: per-city
-# file sizes against their budgets, and the asset checks.
+# Publishes only a site built from the commit checked out (make site stamps
+# VERSION into the page) that passes the rest of the check-site audit:
+# per-city file sizes against their budgets, and the asset checks.
 deploy:
-	go run ./cmd/pvmt check-site $(SITE_DIR)
 	@st=$$(git status --porcelain) || exit 1; \
 		test -z "$$st" || { git status --short; echo "commit, then rebuild with 'make site' before deploying"; exit 1; }
+	@v=$$(git describe --tags --always) && test -n "$$v" && \
+		go run ./cmd/pvmt check-site --built-by "$$v" $(SITE_DIR)
 	@cd $(SITE_DIR) && \
 		git init -q && \
 		git remote add origin "$$(git -C .. remote get-url origin)" && \

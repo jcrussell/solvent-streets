@@ -5,8 +5,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"html"
 	"html/template"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -100,6 +102,18 @@ func NewTemplateData(cfg *config.Config, meta MetaJSON, seed template.JS, cities
 		AboutHTML:     about,
 		BuildVersion:  build.Current().Version,
 	}, nil
+}
+
+var generatorRe = regexp.MustCompile(`<meta name="generator" content="pvmt ([^"]+)">`)
+
+// PageVersion is the pvmt version that rendered an exported index.html, from
+// its generator tag, and "" for a page without one.
+func PageVersion(index []byte) string {
+	m := generatorRe.FindSubmatch(index)
+	if m == nil {
+		return ""
+	}
+	return html.UnescapeString(string(m[1]))
 }
 
 // RenderPage parses a page template (ParseIndexTemplate, ParseGameTemplate)

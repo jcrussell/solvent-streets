@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/internal/build"
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
@@ -386,6 +387,14 @@ func TestRunSingleCity_WritesPlayPage(t *testing.T) {
 	dir := t.TempDir()
 	if err := New([]CityEntry{entry}, cfg, dir, "metric", testAssets(t)).Run(context.Background()); err != nil {
 		t.Fatalf("Run: %v", err)
+	}
+
+	index, err := os.ReadFile(filepath.Join(dir, IndexFileName))
+	if err != nil {
+		t.Fatalf("read index.html: %v", err)
+	}
+	if got, want := PageVersion(index), build.Current().Version; got != want {
+		t.Errorf("index.html says pvmt %q exported it, want %q", got, want)
 	}
 
 	play, err := os.ReadFile(filepath.Join(dir, "play.html"))

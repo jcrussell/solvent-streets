@@ -25,6 +25,9 @@ type Options struct {
 	IO     *iostreams.IOStreams
 	Dir    string
 	Strict bool
+	// BuiltBy is the pvmt version the site must have been exported by; empty
+	// accepts any.
+	BuiltBy string
 	// Assets loads the site-root browser files this binary would write, which
 	// the freshness check compares the tree's copies against.
 	// NewCmdCheckSite sets export.EmbeddedAssets; tests pass fakes.
@@ -54,11 +57,12 @@ const (
 	chkDecay          checkName = "decay"
 	chkBudgets        checkName = "budgets"
 	chkVersions       checkName = "versions"
+	chkBuild          checkName = "build"
 )
 
 // checkNames lists every check, in the order they run.
 var checkNames = []checkName{chkStructure, chkReferences, chkWasmFreshness, chkHygiene, chkConstraints,
-	chkSizes, chkReasonableness, chkConsistency, chkCoverage, chkDecay, chkBudgets, chkVersions}
+	chkSizes, chkReasonableness, chkConsistency, chkCoverage, chkDecay, chkBudgets, chkVersions, chkBuild}
 
 // result is one check's verdict: the check, pass/warn/fail, and the message.
 type result struct {
@@ -133,6 +137,8 @@ config.
     source needs another look; the figure may be right.
   - VERSIONS: hexgrid.geojson, hex-metrics.json and compare.json carry the
     format version this binary's page reads; another fails: re-export.
+  - BUILD: with --built-by, the site was exported by that pvmt version;
+    another fails: re-export.
 
 Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
 		Example: `  # Validate the default ./site tree
@@ -143,6 +149,9 @@ Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
 
   # Treat warnings as failures (CI gate)
   pvmt check-site --strict
+
+  # Refuse a site another version exported
+  pvmt check-site --built-by v0.7.0
 
   # Only the warnings and failures, as JSON
   pvmt check-site --json check,status,message \
@@ -167,6 +176,7 @@ Exits non-zero if any check FAILs. With --strict, warnings fail too.`,
 	}
 
 	cmd.Flags().BoolVar(&opts.Strict, "strict", false, "Treat warnings as failures")
+	cmd.Flags().StringVar(&opts.BuiltBy, "built-by", "", "Fail unless this pvmt `version` exported the site")
 	cmdutil.AddJSONFlags(cmd, &opts.Exporter, resultFields.Names())
 
 	return cmd
@@ -197,6 +207,7 @@ func runCheckSite(ctx context.Context, opts *Options) error {
 		r.checkDecays,
 		r.checkBudgets,
 		r.checkVersions,
+		func(s *site) { r.checkBuild(s, opts.BuiltBy) },
 	}
 	for i, check := range checks {
 		if cerr := ctx.Err(); cerr != nil {

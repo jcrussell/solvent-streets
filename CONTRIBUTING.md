@@ -339,8 +339,10 @@ make deploy        # check-site, then force-push ./site/ to gh-pages
 ```
 
 `make deploy` runs `pvmt check-site site` first, so a site that fails the
-audit (per-city size budgets and the asset checks) is not pushed, and refuses
-a working tree with uncommitted changes.
+audit (per-city size budgets and the asset checks) is not pushed. It refuses
+a working tree with uncommitted changes, and a site that `make site` did not
+build from the commit checked out. A new tag changes the version the pages
+carry, so tag first, then run `make site` and `make deploy`.
 
 Ingest does not fetch measured street widths. Import them after the ingest
 and before the compute ([widths](docs/widths.md#running-it)).
