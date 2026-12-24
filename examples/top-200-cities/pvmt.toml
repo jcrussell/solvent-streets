@@ -18,8 +18,10 @@
 # Shared cities: a city another example has (marked "= <example>") repeats
 # that example's grid, growth rate, PCI and budget, so examples/all merges the
 # two without a new warning and no forecast moves. That is why this file sets
-# no top-level growth_rate: it would reach the shared cities that leave
-# theirs unset. The 98 cities only here each set top-50-cities' 0.005.
+# no top-level hex_edge_m or growth_rate: they would reach the shared cities
+# that leave theirs unset, and a hex_edge_m also moves where examples/all
+# reads a city's data. The 98 cities only here each set their own, with
+# top-50-cities' growth_rate of 0.005.
 #
 # Grid: 200 m for the cities only here, coarser than the other national
 # examples, to keep the showcase under the 1 GB that check-site warns at.
@@ -38,9 +40,6 @@
 
 # docs/configuration.md, "Config identity".
 config_id = "top-200-cities"
-
-[grid]
-hex_edge_m = 200
 
 [export]
 title = "Top 200 US Cities"
@@ -559,24 +558,28 @@ hex_edge_m = 150
 name = "Wichita, KS"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  53. 363,608 residents
 [[cities]]
 name = "Cleveland, OH"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  54. 362,154 residents
 [[cities]]
 name = "New Orleans, LA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  55. 353,289 residents
 [[cities]]
 name = "Henderson, NV"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  56. 341,868 residents, = state-capitals-us
 [[cities]]
@@ -589,18 +592,21 @@ hex_edge_m = 100
 name = "Anaheim, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  58. 333,888 residents
 [[cities]]
 name = "Orlando, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  59. 329,751 residents
 [[cities]]
 name = "Lexington, KY"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  60. 324,597 residents, = central-valley-ca
 [[cities]]
@@ -620,6 +626,7 @@ hex_edge_m = 125
 name = "Newark, NJ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  62. 323,057 residents, = inland-empire-ca
 [[cities]]
@@ -640,36 +647,42 @@ min_hex_area = 400
 name = "Irvine, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  64. 317,247 residents
 [[cities]]
 name = "Corpus Christi, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  65. 315,586 residents
 [[cities]]
 name = "Santa Ana, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  66. 314,367 residents
 [[cities]]
 name = "Cincinnati, OH"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  67. 308,667 residents
 [[cities]]
 name = "Greensboro, NC"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  68. 307,632 residents
 [[cities]]
 name = "Pittsburgh, PA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  69. 306,684 residents, = state-capitals-us
 [[cities]]
@@ -682,12 +695,14 @@ hex_edge_m = 100
 name = "Durham, NC"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  71. 302,013 residents
 [[cities]]
 name = "Jersey City, NJ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  72. 301,522 residents, = state-capitals-us
 [[cities]]
@@ -700,6 +715,7 @@ hex_edge_m = 100
 name = "North Las Vegas, NV"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  74. 293,028 residents, = dfw-metro-tx
 [[cities]]
@@ -712,6 +728,7 @@ hex_edge_m = 150
 name = "Gilbert, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  76. 287,155 residents
 [[cities]]
@@ -731,18 +748,21 @@ hex_edge_m = 100
 name = "Reno, NV"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  79. 278,748 residents
 [[cities]]
 name = "Chandler, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  80. 278,144 residents
 [[cities]]
 name = "St. Louis, MO"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  81. 275,533 residents, = san-diego-ca
 [[cities]]
@@ -765,54 +785,63 @@ forecast.growth_rate = 0.005
 name = "Fort Wayne, IN"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  83. 274,613 residents
 [[cities]]
 name = "Buffalo, NY"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  84. 273,071 residents
 [[cities]]
 name = "Lubbock, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  85. 269,515 residents
 [[cities]]
 name = "Laredo, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  86. 268,062 residents
 [[cities]]
 name = "Port St. Lucie, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  87. 264,033 residents
 [[cities]]
 name = "St. Petersburg, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  88. 263,423 residents
 [[cities]]
 name = "Toledo, OH"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  89. 260,572 residents
 [[cities]]
 name = "Glendale, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  90. 257,271 residents
 [[cities]]
 name = "Winston-Salem, NC"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  91. 257,076 residents, = dfw-metro-tx
 [[cities]]
@@ -825,6 +854,7 @@ hex_edge_m = 150
 name = "Chesapeake, VA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  93. 249,625 residents, = dfw-metro-tx
 [[cities]]
@@ -837,6 +867,7 @@ hex_edge_m = 150
 name = "Scottsdale, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  95. 238,429 residents, = state-capitals-us
 [[cities]]
@@ -864,6 +895,7 @@ hex_edge_m = 150
 name = "Cape Coral, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 #  99. 236,001 residents, = dfw-metro-tx
 [[cities]]
@@ -879,30 +911,35 @@ hex_edge_m = 150
 name = "Huntsville, AL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 101. 231,013 residents
 [[cities]]
 name = "Norfolk, VA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 102. 230,968 residents
 [[cities]]
 name = "Hialeah, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 103. 230,783 residents
 [[cities]]
 name = "Spokane, WA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 104. 229,816 residents
 [[cities]]
 name = "Tacoma, WA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 105. 228,430 residents, = los-angeles-ca
 [[cities]]
@@ -1005,18 +1042,21 @@ min_hex_area = 156
 name = "Worcester, MA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 114. 213,748 residents
 [[cities]]
 name = "Sioux Falls, SD"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 115. 212,603 residents
 [[cities]]
 name = "Yonkers, NY"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 116. 212,086 residents, = state-capitals-us
 [[cities]]
@@ -1038,6 +1078,7 @@ hex_edge_m = 150
 name = "Fayetteville, NC"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 119. 206,427 residents, = state-capitals-us
 [[cities]]
@@ -1050,12 +1091,14 @@ hex_edge_m = 100
 name = "Rochester, NY"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 121. 205,130 residents
 [[cities]]
 name = "Amarillo, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 122. 204,902 residents, = state-capitals-us
 [[cities]]
@@ -1068,60 +1111,70 @@ hex_edge_m = 100
 name = "Overland Park, KS"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 124. 202,171 residents
 [[cities]]
 name = "Columbus, GA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 125. 202,021 residents
 [[cities]]
 name = "Knoxville, TN"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 126. 201,999 residents
 [[cities]]
 name = "Augusta, GA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 127. 201,183 residents
 [[cities]]
 name = "Grand Rapids, MI"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 128. 200,881 residents
 [[cities]]
 name = "Peoria, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 129. 200,824 residents
 [[cities]]
 name = "Mobile, AL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 130. 199,698 residents
 [[cities]]
 name = "Vancouver, WA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 131. 199,651 residents
 [[cities]]
 name = "Oxnard, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 132. 195,893 residents
 [[cities]]
 name = "Birmingham, AL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 133. 195,310 residents, = state-capitals-us
 [[cities]]
@@ -1142,42 +1195,49 @@ hex_edge_m = 100
 name = "Chattanooga, TN"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 136. 192,957 residents
 [[cities]]
 name = "Brownsville, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 137. 191,451 residents
 [[cities]]
 name = "Huntington Beach, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 138. 190,571 residents
 [[cities]]
 name = "Tempe, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 139. 189,691 residents
 [[cities]]
 name = "Akron, OH"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 140. 188,829 residents
 [[cities]]
 name = "Clarksville, TN"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 141. 188,677 residents
 [[cities]]
 name = "Fort Lauderdale, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 142. 187,160 residents, = los-angeles-ca
 [[cities]]
@@ -1229,12 +1289,14 @@ forecast.growth_rate = 0.01
 name = "Cary, NC"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 146. 183,230 residents
 [[cities]]
 name = "Newport News, VA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 147. 181,779 residents, = state-capitals-us
 [[cities]]
@@ -1247,18 +1309,21 @@ hex_edge_m = 100
 name = "Aurora, IL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 149. 179,437 residents
 [[cities]]
 name = "Santa Rosa, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 150. 178,618 residents
 [[cities]]
 name = "Eugene, OR"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 151. 177,856 residents, = inland-empire-ca
 [[cities]]
@@ -1279,30 +1344,35 @@ min_hex_area = 156
 name = "Pembroke Pines, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 153. 175,902 residents
 [[cities]]
 name = "Shreveport, LA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 154. 175,304 residents
 [[cities]]
 name = "Surprise, AZ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 155. 171,500 residents
 [[cities]]
 name = "Fort Collins, CO"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 156. 171,178 residents
 [[cities]]
 name = "Murfreesboro, TN"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 157. 170,483 residents, = san-diego-ca
 [[cities]]
@@ -1316,6 +1386,7 @@ forecast.growth_rate = 0.005
 name = "Garden Grove, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 159. 170,084 residents, = los-angeles-ca
 [[cities]]
@@ -1336,7 +1407,6 @@ hex_edge_m = 250
 [[cities]]
 name = "Springfield, MO"
 overpass = true
-hex_edge_m = 100
 
 # 161. 169,431 residents, = dfw-metro-tx
 [[cities]]
@@ -1366,6 +1436,7 @@ forecast.growth_rate = 0.01
 name = "Killeen, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 164. 161,845 residents, = los-angeles-ca
 [[cities]]
@@ -1385,6 +1456,7 @@ hex_edge_m = 250
 name = "Paterson, NJ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 166. 161,734 residents, = inland-empire-ca
 [[cities]]
@@ -1405,30 +1477,35 @@ min_hex_area = 156
 name = "Alexandria, VA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 168. 159,423 residents
 [[cities]]
 name = "Charleston, SC"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 169. 159,134 residents
 [[cities]]
 name = "Salinas, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 170. 157,805 residents
 [[cities]]
 name = "Kansas City, KS"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 171. 157,556 residents
 [[cities]]
 name = "Macon, GA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 172. 157,113 residents, = bay-area-ca
 [[cities]]
@@ -1450,6 +1527,7 @@ forecast.growth_rate = 0.005
 name = "Hollywood, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 174. 156,927 residents, = denver-metro-co
 [[cities]]
@@ -1485,31 +1563,34 @@ forecast.growth_rate = 0.005
 [[cities]]
 name = "Springfield, MA"
 overpass = true
-hex_edge_m = 100
 
 # 177. 154,193 residents
 [[cities]]
 name = "Bellevue, WA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 178. 153,114 residents
 [[cities]]
 name = "Naperville, IL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 179. 152,273 residents
 [[cities]]
 name = "Bridgeport, CT"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 180. 152,241 residents
 [[cities]]
 name = "Joliet, IL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 181. 150,693 residents, = dfw-metro-tx
 [[cities]]
@@ -1522,18 +1603,21 @@ hex_edge_m = 150
 name = "McAllen, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 183. 150,025 residents
 [[cities]]
 name = "Olathe, KS"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 184. 149,440 residents
 [[cities]]
 name = "Savannah, GA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 185. 148,671 residents, = college-towns-us
 [[cities]]
@@ -1547,12 +1631,14 @@ forecast.growth_rate = 0.002
 name = "Pasadena, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 187. 148,092 residents
 [[cities]]
 name = "Palm Bay, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 188. 147,807 residents, = los-angeles-ca
 [[cities]]
@@ -1572,6 +1658,7 @@ hex_edge_m = 150
 name = "Waco, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 190. 147,766 residents, = denver-metro-co
 [[cities]]
@@ -1584,12 +1671,14 @@ hex_edge_m = 100
 name = "Midland, TX"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 192. 147,384 residents
 [[cities]]
 name = "Rockford, IL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 193. 147,035 residents, = state-capitals-us
 [[cities]]
@@ -1629,27 +1718,32 @@ forecast.growth_rate = 0.005
 name = "Syracuse, NY"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 197. 142,988 residents
 [[cities]]
 name = "Meridian, ID"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 198. 142,570 residents
 [[cities]]
 name = "Miramar, FL"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 199. 141,675 residents
 [[cities]]
 name = "Elizabeth, NJ"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
 
 # 200. 141,395 residents
 [[cities]]
 name = "Victorville, CA"
 forecast.growth_rate = 0.005
 overpass = true
+hex_edge_m = 200
