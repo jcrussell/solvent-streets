@@ -27,14 +27,14 @@ import (
 // they are reported as tree totals and carry no per-city budget.
 //
 // Every budget is a ceiling that catches a runaway, not a tracker of current
-// size. The budgets are seeded against a real full export: 407 cities, 462 MiB
+// size. The budgets are seeded against a real full export: 505 cities, 623 MiB
 // total. Worst city per file in that export:
 //
-//	hexgrid.geojson       6.8 MiB  (jacksonville-fl)  total 311.8 MiB
-//	hex-metrics.json      1.1 MiB  (portland-or)      total  63.7 MiB
-//	boundary.geojson      1.3 MiB  (jacksonville-fl)  total  15.8 MiB
-//	forecast.json          60 KiB  (boston-ma)        total  24.4 MiB
-//	scenarios.json         90 KiB  (houston-tx)       total  31.9 MiB
+//	hexgrid.geojson       6.8 MiB  (jacksonville-fl)  total 427.6 MiB
+//	hex-metrics.json      1.1 MiB  (portland-or)      total  83.4 MiB
+//	boundary.geojson      1.3 MiB  (jacksonville-fl)  total  24.0 MiB
+//	forecast.json          66 KiB  (los-angeles-ca)   total  30.7 MiB
+//	scenarios.json         88 KiB  (los-angeles-ca)   total  41.8 MiB
 //
 // The hexgrid budget is set from that measurement rather than from a target:
 // a ceiling chosen for a hoped-for endpoint would fire on every export. What

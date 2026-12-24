@@ -20,7 +20,7 @@ const minCoverageCorpus = 10
 
 // lowCoverageFraction is the share of the corpus median per-resident area
 // below which a city's resource is WARNed as a likely mapping gap. At 10%
-// the 407-city release site flags about 12 parking and 21 sidewalk layers,
+// the 505-city release site flags about 12 parking and 18 sidewalk layers,
 // mostly LA County cities where OpenStreetMap barely maps lots or
 // sidewalks.
 const lowCoverageFraction = 0.10
