@@ -406,7 +406,7 @@ ignores the query.
 classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
 code selects `.tab-btn` and `.tab-content` across the whole document. They
 are an ARIA tablist; the page tabs are not, but buttons in a `<nav>`, because
-some of them sit in a menu (More, or the sidebar on a narrow screen). What
+on a narrow screen they are a menu, in a sidebar. What
 the parking view needs from compute comes in the page config, so the page
 holds no copy of it.
 

@@ -656,20 +656,15 @@
             return PvmtCommon.callWasm('simulateForecast', [JSON.stringify(input)], 'forecast simulator');
         }
 
-        // Page switching. Each page's button is in the nav (#site-nav), which
-        // shows some of them in the bar and the rest in a menu, so what the
-        // closed menus hide is said on their buttons: syncNav marks the page
-        // in view with aria-current, names it on the narrow screen's nav
-        // button, and names it on More when it is one of More's.
+        // Page switching. Each page's button is in the nav (#site-nav): a row
+        // in the bar, or on a narrow screen a sidebar. syncNav marks the page
+        // in view with aria-current, and names it on the button that opens
+        // the sidebar.
         function syncNav() {
             queryAll('.tab-btn').forEach(b => {
                 if (!b.classList.contains('active')) { b.removeAttribute('aria-current'); return; }
                 b.setAttribute('aria-current', 'page');
-                const name = b.textContent || '';
-                const inMore = b.closest('#nav-more') !== null;
-                elementById('nav-here').textContent = name;
-                elementById('nav-more-label').textContent = inMore ? 'More: ' + name : 'More';
-                elementById('nav-more-btn').classList.toggle('active', inMore);
+                elementById('nav-here').textContent = b.textContent;
             });
         }
         /** The tab button for tabId, matched by value so a hostile ?tab= cannot break a selector. @param {string|null} tabId */
@@ -707,7 +702,7 @@
             const from = focused && focused.closest('.tab-content');
             queryAll('.tab-content').forEach(c => c.classList.toggle('active', c === content));
             // Focus in the page being left would be lost with it. The new
-            // page takes it: its button may be in a closed menu.
+            // page takes it: its button may be in the closed sidebar.
             if (from && from !== content) content.focus({ preventScroll: true });
             // The layers are the map's alone.
             elementById('gear-toggles-row').hidden = content.id !== 'map-tab';
@@ -5463,31 +5458,27 @@
             return setOpen;
         }
 
-        // The nav's two menus: More on a wide screen, and on a narrow one
-        // the whole nav, as a sidebar. Both close once a page is picked,
-        // which takes the focus the closing menu would lose, and when the
-        // window is resized past the width that shows their button.
-        (function initNavMenus() {
+        // The nav as a sidebar, on a narrow screen. It opens with the focus on
+        // the page in view, and closes once a page is picked, which takes the
+        // focus the sidebar would lose, and when the window is resized past
+        // the width that shows its button.
+        (function initSidebar() {
+            const btn = elementById('nav-btn');
             const nav = elementById('site-nav');
-            for (const [btnId, panelId] of [['nav-btn', 'site-nav'], ['nav-more-btn', 'nav-more']]) {
-                const btn = elementById(btnId);
-                const panel = elementById(panelId);
-                const isOpen = () => panel.classList.contains('open');
-                const setOpen = disclosure(btn, panel, isOpen, (open) => {
-                    panel.classList.toggle('open', open);
-                    // Focus starts at the page in view.
-                    if (open && panel === nav) queryEl('.tab-btn.active').focus({ preventScroll: true });
-                });
-                panel.addEventListener('click', (e) => {
-                    const picked = e.target instanceof Element && e.target.closest('.tab-btn, .nav-link');
-                    if (!picked || !isOpen()) return;
-                    setOpen(false);
-                    queryEl('.tab-content.active').focus({ preventScroll: true });
-                });
-                window.addEventListener('resize', () => {
-                    if (isOpen() && getComputedStyle(btn).display === 'none') setOpen(false);
-                });
-            }
+            const isOpen = () => nav.classList.contains('open');
+            const setOpen = disclosure(btn, nav, isOpen, (open) => {
+                nav.classList.toggle('open', open);
+                if (open) queryEl('.tab-btn.active').focus({ preventScroll: true });
+            });
+            nav.addEventListener('click', (e) => {
+                const picked = e.target instanceof Element && e.target.closest('.tab-btn, .nav-link');
+                if (!picked || !isOpen()) return;
+                setOpen(false);
+                queryEl('.tab-content.active').focus({ preventScroll: true });
+            });
+            window.addEventListener('resize', () => {
+                if (isOpen() && getComputedStyle(btn).display === 'none') setOpen(false);
+            });
         })();
 
         // Gear popover: groups snapshot picker, scope toggle, and theme
