@@ -1,0 +1,1655 @@
+# Top 200 US Cities — the 200 largest US cities by 2025 population.
+#
+# top-50-cities carried down to 200, which is where the big mid-size cities
+# are: Wichita, Cleveland, New Orleans, Pittsburgh, Boise. The first fifty
+# and 52 more are in other examples too; 98 are only here.
+#
+# Selection: the 200 most populous incorporated places on July 1, 2025,
+# largest first. The balance of a consolidated city-county counts as one.
+#
+# Source: US Census Bureau, Vintage 2025 subcounty population estimates
+# (POPESTIMATE2025 in sub-est2025.csv), retrieved 2026-12-24 from
+#   https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025.csv
+#
+# Names: "City, ST", with the Census type suffix dropped. The consolidated
+# governments (Nashville-Davidson, Louisville/Jefferson, Lexington-Fayette,
+# Augusta-Richmond, Macon-Bibb) go by their common short name.
+#
+# Shared cities: a city another example has (marked "= <example>") repeats
+# that example's grid, growth rate, PCI and budget, so examples/all merges the
+# two without a new warning and no forecast moves. That is why this file sets
+# no top-level growth_rate: it would reach the shared cities that leave
+# theirs unset. The 98 cities only here each set top-50-cities' 0.005.
+#
+# Grid: 200 m for the cities only here, coarser than the other national
+# examples, to keep the showcase under the 1 GB that check-site warns at.
+#
+# Caveats:
+#   - The 98 cities only here cite no pavement condition and no budget, so
+#     each starts at the default initial_pci and its forecast shows the
+#     model, not the city's own finances.
+#   - Five OSM boundaries differ from the Census place by more than water
+#     explains. Fayetteville, NC (241 km² against 387) leaves out Fort Bragg.
+#     Overland Park, KS and Killeen, TX are about 14% small, Midland, TX is
+#     19% large and Murfreesboro, TN 29% large, and so are their road
+#     networks.
+#
+# Ingest fetches 200 cities from Nominatim and Overpass, which takes hours.
+
+# docs/configuration.md, "Config identity".
+config_id = "top-200-cities"
+
+[grid]
+hex_edge_m = 200
+
+[export]
+title = "Top 200 US Cities"
+
+#   1. 8,584,629 residents, = top-50-cities
+[[cities]]
+name = "New York, NY"
+overpass = true
+hex_edge_m = 250
+forecast.growth_rate = 0.005
+
+#   2. 3,869,089 residents, = los-angeles-ca
+[[cities]]
+name = "Los Angeles, CA"
+forecast.initial_pci = 71
+forecast.initial_pci_cite = {source = "StreetsLA citywide network-average PCI 71", url = "https://data.streetsforall.org/blog/repaving/", accessed = "2026-06-14"}
+forecast.current_budget = 382319895.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 382319895, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 300
+
+#   3. 2,731,585 residents, = top-50-cities
+[[cities]]
+name = "Chicago, IL"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#   4. 2,397,315 residents, = top-50-cities
+[[cities]]
+name = "Houston, TX"
+forecast.initial_pci = 66
+forecast.initial_pci_cite = {source = "Public Works Pavement Conditions, length-weighted network average, ratings through 2023", url = "https://geohub.houstontx.gov/datasets/pavement-conditions", accessed = "2026-06-14"}
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#   5. 1,665,481 residents, = top-50-cities
+[[cities]]
+name = "Phoenix, AZ"
+forecast.current_budget = 90000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.lines = [
+  {source = "Pavement Maintenance Program ~$90M/yr (gas tax + Transportation 2050)", amount = 90000000, url = "https://www.phoenix.gov/administration/departments/streets/initiatives/pavement-maintenance.html", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#   6. 1,574,281 residents, = top-50-cities
+[[cities]]
+name = "Philadelphia, PA"
+forecast.current_budget = 60000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2024]
+forecast.funding.lines = [
+  {source = "Paving capital, ~$30M, FY2024 (includes ADA ramps rebuilt with the paving)", amount = 30000000, url = "https://www.phila.gov/2023-03-02-mayors-capital-budget-proposes-continued-investments-in-better-safer-streets-2/", accessed = "2026-06-14"},
+  {source = "Paving operating, ~$30M, FY2024 (includes ADA ramps rebuilt with the paving)", amount = 30000000, url = "https://www.phila.gov/2023-03-02-mayors-capital-budget-proposes-continued-investments-in-better-safer-streets-2/", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#   7. 1,548,422 residents, = top-50-cities
+[[cities]]
+name = "San Antonio, TX"
+forecast.initial_pci = 71
+forecast.initial_pci_cite = {source = "length-weighted average of Weighted PCI over IMP program segments (not full network), 2026", url = "https://data.sanantonio.gov/dataset/imp-street", accessed = "2026-06-14"}
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#   8. 1,406,106 residents, = san-diego-ca
+[[cities]]
+name = "San Diego, CA"
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#   9. 1,329,491 residents, = dfw-metro-tx
+[[cities]]
+name = "Dallas, TX"
+forecast.initial_pci = 64
+forecast.initial_pci_cite = {source = "City pavement condition layer, mostly 2025 surveys, streets without alleys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=7daf2cce378b4335b2441096ba23c634", accessed = "2026-12-22"}
+overpass = true
+hex_edge_m = 150
+
+#  10. 1,028,117 residents, = dfw-metro-tx
+[[cities]]
+name = "Fort Worth, TX"
+overpass = true
+hex_edge_m = 150
+
+#  11. 1,017,689 residents, = top-50-cities
+[[cities]]
+name = "Jacksonville, FL"
+forecast.current_budget = 22500000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "FY2025 countywide road resurfacing $22.5M (City of Jacksonville CIP; JaxToday)", amount = 22500000, url = "https://jaxtoday.org/2025/09/26/city-operating-budget/", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#  12. 1,002,632 residents, = top-50-cities
+[[cities]]
+name = "Austin, TX"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  13. 989,814 residents, = bay-area-ca
+[[cities]]
+name = "San Jose, CA"
+forecast.initial_pci = 73
+forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  14. 964,784 residents, = top-50-cities
+[[cities]]
+name = "Charlotte, NC"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  15. 938,396 residents, = top-50-cities
+[[cities]]
+name = "Columbus, OH"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  16. 901,116 residents, = top-50-cities
+[[cities]]
+name = "Indianapolis, IN"
+overpass = true
+hex_edge_m = 250
+forecast.growth_rate = 0.005
+
+#  17. 826,079 residents, = bay-area-ca
+[[cities]]
+name = "San Francisco, CA"
+forecast.initial_pci = 75
+forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 44144336.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 44144336, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 100
+forecast.growth_rate = 0.005
+
+#  18. 784,777 residents, = top-50-cities
+[[cities]]
+name = "Seattle, WA"
+forecast.current_budget = 27400000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2024]
+forecast.funding.lines = [
+  {source = "Street Paving & Resurfacing ongoing programs, 2024 SDOT Proposed CIP", amount = 27400000, url = "https://www.seattle.gov/documents/departments/financedepartment/2429proposedcip/sdotcip.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  19. 740,613 residents, = denver-metro-co
+[[cities]]
+name = "Denver, CO"
+forecast.initial_pci = 76
+forecast.initial_pci_cite = {source = "CAPA 2025 Transportation Infrastructure Summary", url = "https://capa.memberclicks.net/assets/docs/Transportation%20Infrastructure%20Summary%202025.pdf", accessed = "2026-06-14"}
+forecast.current_budget = 23700000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "CAPA 2025 annual asphalt program $23,700,000; roads-only", amount = 23700000, url = "https://capa.memberclicks.net/assets/docs/Transportation%20Infrastructure%20Summary%202025.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+boundary_relation_id = 1411339
+hex_edge_m = 100
+
+#  20. 721,074 residents, = top-50-cities
+[[cities]]
+name = "Nashville, TN"
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#  21. 719,849 residents, = top-50-cities
+[[cities]]
+name = "Oklahoma City, OK"
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#  22. 693,645 residents, = top-50-cities
+[[cities]]
+name = "Washington, DC"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  23. 683,012 residents, = top-50-cities
+[[cities]]
+name = "El Paso, TX"
+forecast.initial_pci = 64
+forecast.initial_pci_cite = {source = "City PCI study, 2022, area-weighted", url = "https://www.arcgis.com/home/item.html?id=7c69312c7c794a84a9a2e25a7840792f", accessed = "2026-12-22"}
+forecast.current_budget = 35000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2023, 2025]
+forecast.funding.lines = [
+  {source = "~$35M/yr avg resurfacing + reconstruction, last 3 years (2025)", amount = 35000000, url = "https://elpasomatters.org/2025/11/15/chris-canales-opinion-el-paso-transportation-user-fee-street-repairs/", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  24. 679,817 residents, = top-50-cities
+[[cities]]
+name = "Las Vegas, NV"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  25. 672,973 residents, = greater-boston-ma
+[[cities]]
+name = "Boston, MA"
+forecast.current_budget = 24000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025, 2026]
+forecast.funding.lines = [
+  {source = "Roadway Reconstruction & Resurfacing annual program, FY25-26 planned (capital + grant sources)", amount = 24000000, url = "https://www.boston.gov/sites/default/files/file/2025/11/Streets%20Cabinet%20Capital.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 100
+
+#  26. 649,095 residents, = top-50-cities
+[[cities]]
+name = "Detroit, MI"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  27. 641,962 residents, = top-50-cities
+[[cities]]
+name = "Louisville, KY"
+forecast.current_budget = 30000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "FY2025 paving budget, Metro Public Works 3-Year Paving Plan 2025-2027", amount = 30000000, url = "https://louisvilleky.gov/sites/default/files/2024-12/fy-25-3-yr-paving-plan-final-20240415.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 300
+forecast.growth_rate = 0.005
+
+#  28. 635,109 residents, = portland-metro-or
+[[cities]]
+name = "Portland, OR"
+forecast.initial_pci = 53
+forecast.initial_pci_cite = {source = "PBOT citywide network PCI 53, Mar 2024 (down from 76 in 2008)", url = "https://www.portland.gov/transportation/news/2024/3/1/news-release-pbot-launches-two-week-pothole-march-madness-campaign", accessed = "2026-06-14"}
+overpass = true
+hex_edge_m = 80
+
+#  29. 609,647 residents, = top-50-cities
+[[cities]]
+name = "Memphis, TN"
+forecast.current_budget = 20000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2027]
+forecast.funding.lines = [
+  {source = "FY2027 proposed CIP $20M repaving + pothole repair (City of Memphis; Action News 5)", amount = 20000000, url = "https://www.actionnews5.com/2026/04/22/memphis-mayor-proposes-898-million-budget-with-no-new-tax-increase-2027/", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  30. 569,997 residents, = top-50-cities
+[[cities]]
+name = "Baltimore, MD"
+forecast.current_budget = 22400000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2027]
+forecast.funding.lines = [
+  {source = "FY2027 proposed resurfacing $22.4M (Baltimore DOT; The Baltimore Banner)", amount = 22400000, url = "https://www.thebanner.com/politics-power/local-government/baltimore-brandon-scott-budget-XMWKFU5DRNFUZBCCZXFR66BIY4/", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  31. 562,407 residents, = top-50-cities
+[[cities]]
+name = "Milwaukee, WI"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  32. 556,588 residents, = top-50-cities
+[[cities]]
+name = "Albuquerque, NM"
+overpass = true
+boundary_relation_id = 171262
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  33. 555,549 residents, = central-valley-ca
+[[cities]]
+name = "Fresno, CA"
+overpass = true
+hex_edge_m = 200
+
+#  34. 548,371 residents, = top-50-cities
+[[cities]]
+name = "Tucson, AZ"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  35. 536,449 residents, = sacramento-ca
+[[cities]]
+name = "Sacramento, CA"
+overpass = true
+hex_edge_m = 200
+forecast.growth_rate = 0.01
+
+#  36. 529,110 residents, = top-50-cities
+[[cities]]
+name = "Atlanta, GA"
+forecast.initial_pci = 63
+forecast.initial_pci_cite = {source = "City pavement inventory, 2024, asphalt streets, length-weighted", url = "https://www.arcgis.com/home/item.html?id=610262f168b14491983f5780e04411a1", accessed = "2026-12-22"}
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  37. 521,220 residents, = top-50-cities
+[[cities]]
+name = "Kansas City, MO"
+forecast.current_budget = 39400000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2027]
+forecast.funding.lines = [
+  {source = "Street resurfacing, $30.9M, FY2027 (KCMO; KCTV5)", amount = 30900000, url = "https://www.kctv5.com/2026/03/24/kansas-city-finance-committee-adds-8m-road-resurfacing-aiming-300-lane-miles-work/", accessed = "2026-06-14"},
+  {source = "Street resurfacing amendment, $8.5M, FY2027 (KCMO; KCTV5)", amount = 8500000, url = "https://www.kctv5.com/2026/03/24/kansas-city-finance-committee-adds-8m-road-resurfacing-aiming-300-lane-miles-work/", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  38. 513,656 residents, = top-50-cities
+[[cities]]
+name = "Mesa, AZ"
+forecast.initial_pci = 81
+forecast.initial_pci_cite = {source = "Mesa published Streets PCI measure (length-weighted over active segments), surveys through Jan 2025", url = "https://data.mesaaz.gov/Transportation/Streets-Pavement-Condition-Index-PCI-/m9e5-yw55", accessed = "2026-06-14"}
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  39. 506,306 residents, = top-50-cities
+[[cities]]
+name = "Raleigh, NC"
+forecast.current_budget = 7800000.0
+forecast.funding.scope = "pavement"
+forecast.funding.partial = true
+forecast.funding.years = [2026]
+forecast.funding.lines = [
+  {source = "dedicated street-resurfacing capital ~$7.8M/yr, FY2026 budget", amount = 7800000, url = "https://raleighnc.gov/government/news/raleigh-city-council-approves-178b-budget-no-tax-increase-fy-2026", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  40. 494,743 residents, = top-50-cities
+[[cities]]
+name = "Colorado Springs, CO"
+forecast.current_budget = 25000000.0
+forecast.funding.scope = "streets"
+forecast.funding.years = [2023]
+forecast.funding.lines = [
+  {source = "2C road-improvement program annual revenues $50M, ~50% of which funds sidewalks/curbs (2023); the pavement half, $25M", amount = 25000000, url = "https://coloradosprings.gov/public-works/page/what-2c", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  41. 489,812 residents, = top-50-cities
+[[cities]]
+name = "Miami, FL"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  42. 488,797 residents, = top-50-cities
+[[cities]]
+name = "Omaha, NE"
+forecast.current_budget = 28600000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "2025 resurfacing/repair program $28.6M, 41 projects", amount = 28600000, url = "https://mayors-office.cityofomaha.org/city-news/737-road-repair-projects-planned-in-2025", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  43. 453,737 residents, = top-50-cities
+[[cities]]
+name = "Virginia Beach, VA"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  44. 450,469 residents, = los-angeles-ca
+[[cities]]
+name = "Long Beach, CA"
+forecast.initial_pci = 61
+forecast.initial_pci_cite = {source = "Citywide PCI 61, 2025 City Manager memo (longbeach.gov)", url = "https://www.longbeach.gov/globalassets/city-manager/media-library/documents/memos-to-the-mayor-tabbed-file-list-folders/2025/august-1--2025---city-of-long-beach-updated-pavement-condition-index--pci--score", accessed = "2026-06-14"}
+forecast.current_budget = 45500000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "Arterial street repairs, $27.5M, FY2025", amount = 27500000, url = "https://www.longbeach.gov/globalassets/finance/media-library/documents/city-budget-and-finances/budget/budget-documents/fy-25-adopted-budget/32-public-works", accessed = "2026-06-14"},
+  {source = "Residential street repairs, $18M, FY2025", amount = 18000000, url = "https://www.longbeach.gov/globalassets/finance/media-library/documents/city-budget-and-finances/budget/budget-documents/fy-25-adopted-budget/32-public-works", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 200
+
+#  45. 440,838 residents, = bay-area-ca
+[[cities]]
+name = "Oakland, CA"
+forecast.initial_pci = 58
+forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 60000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2022]
+forecast.funding.lines = [
+  {source = "~$60M/yr pavement system funding (Measure KK), 2022 5-Year Paving Plan", amount = 60000000, url = "https://www.oaklandca.gov/projects/20225yp", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 100
+forecast.growth_rate = 0.005
+
+#  46. 430,324 residents, = top-50-cities
+[[cities]]
+name = "Minneapolis, MN"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  47. 422,165 residents, = central-valley-ca
+[[cities]]
+name = "Bakersfield, CA"
+forecast.current_budget = 29856988.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 29856988, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 250
+
+#  48. 416,209 residents, = top-50-cities
+[[cities]]
+name = "Tulsa, OK"
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  49. 413,554 residents, = top-50-cities
+[[cities]]
+name = "Tampa, FL"
+forecast.current_budget = 4140000.0
+forecast.funding.scope = "pavement"
+forecast.funding.partial = true
+forecast.funding.years = [2026, 2029]
+forecast.funding.lines = [
+  {source = "Resurfacing CIP line $4.14M/yr FY2026-FY2029 (FY25-29 CIP; FY2025 was $11.84M)", amount = 4140000, url = "https://www.tampa.gov/sites/default/files/document/2024/summary-cip-fy2025_fy2029_full.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  50. 410,053 residents, = denver-metro-co
+[[cities]]
+name = "Aurora, CO"
+forecast.initial_pci = 73
+forecast.initial_pci_cite = {source = "CAPA 2025 Transportation Infrastructure Summary", url = "https://capa.memberclicks.net/assets/docs/Transportation%20Infrastructure%20Summary%202025.pdf", accessed = "2026-06-14"}
+forecast.current_budget = 23000000.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "CAPA 2025 annual asphalt program $23,000,000; roads-only", amount = 23000000, url = "https://capa.memberclicks.net/assets/docs/Transportation%20Infrastructure%20Summary%202025.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 100
+
+#  51. 402,134 residents, = dfw-metro-tx
+[[cities]]
+name = "Arlington, TX"
+overpass = true
+hex_edge_m = 150
+
+#  52. 400,987 residents
+[[cities]]
+name = "Wichita, KS"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  53. 363,608 residents
+[[cities]]
+name = "Cleveland, OH"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  54. 362,154 residents
+[[cities]]
+name = "New Orleans, LA"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  55. 353,289 residents
+[[cities]]
+name = "Henderson, NV"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  56. 341,868 residents, = state-capitals-us
+[[cities]]
+name = "Honolulu, HI"
+overpass = true
+hex_edge_m = 100
+
+#  57. 341,008 residents
+[[cities]]
+name = "Anaheim, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  58. 333,888 residents
+[[cities]]
+name = "Orlando, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  59. 329,751 residents
+[[cities]]
+name = "Lexington, KY"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  60. 324,597 residents, = central-valley-ca
+[[cities]]
+name = "Stockton, CA"
+forecast.current_budget = 11608607.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 11608607, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+
+#  61. 323,808 residents
+[[cities]]
+name = "Newark, NJ"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  62. 323,057 residents, = inland-empire-ca
+[[cities]]
+name = "Riverside, CA"
+forecast.current_budget = 32830934.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 32830934, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 200
+min_hex_area = 400
+
+#  63. 318,764 residents
+[[cities]]
+name = "Irvine, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  64. 317,247 residents
+[[cities]]
+name = "Corpus Christi, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  65. 315,586 residents
+[[cities]]
+name = "Santa Ana, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  66. 314,367 residents
+[[cities]]
+name = "Cincinnati, OH"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  67. 308,667 residents
+[[cities]]
+name = "Greensboro, NC"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  68. 307,632 residents
+[[cities]]
+name = "Pittsburgh, PA"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  69. 306,684 residents, = state-capitals-us
+[[cities]]
+name = "Saint Paul, MN"
+overpass = true
+hex_edge_m = 100
+
+#  70. 305,561 residents
+[[cities]]
+name = "Durham, NC"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  71. 302,013 residents
+[[cities]]
+name = "Jersey City, NJ"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  72. 301,522 residents, = state-capitals-us
+[[cities]]
+name = "Lincoln, NE"
+overpass = true
+hex_edge_m = 100
+
+#  73. 296,653 residents
+[[cities]]
+name = "North Las Vegas, NV"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  74. 293,028 residents, = dfw-metro-tx
+[[cities]]
+name = "Plano, TX"
+overpass = true
+hex_edge_m = 150
+
+#  75. 287,285 residents
+[[cities]]
+name = "Gilbert, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  76. 287,155 residents
+[[cities]]
+name = "Anchorage, AK"
+forecast.growth_rate = 0.005
+overpass = true
+hex_edge_m = 400  # = Juneau in state-capitals-us; 4,400 km² of land, most of it mountains
+
+#  77. 286,233 residents, = state-capitals-us
+[[cities]]
+name = "Madison, WI"
+overpass = true
+hex_edge_m = 100
+
+#  78. 283,621 residents
+[[cities]]
+name = "Reno, NV"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  79. 278,748 residents
+[[cities]]
+name = "Chandler, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  80. 278,144 residents
+[[cities]]
+name = "St. Louis, MO"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  81. 275,533 residents, = san-diego-ca
+[[cities]]
+name = "Chula Vista, CA"
+forecast.initial_pci = 72
+forecast.initial_pci_cite = {source = "City pavement condition data, 2024, length-weighted", url = "https://www.arcgis.com/home/item.html?id=8ab9477f12ab4ebd883c5e95beecabb4", accessed = "2026-12-22"}
+forecast.current_budget = 7709936.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 7709936, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.005
+
+#  82. 275,203 residents
+[[cities]]
+name = "Fort Wayne, IN"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  83. 274,613 residents
+[[cities]]
+name = "Buffalo, NY"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  84. 273,071 residents
+[[cities]]
+name = "Lubbock, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  85. 269,515 residents
+[[cities]]
+name = "Laredo, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  86. 268,062 residents
+[[cities]]
+name = "Port St. Lucie, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  87. 264,033 residents
+[[cities]]
+name = "St. Petersburg, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  88. 263,423 residents
+[[cities]]
+name = "Toledo, OH"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  89. 260,572 residents
+[[cities]]
+name = "Glendale, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  90. 257,271 residents
+[[cities]]
+name = "Winston-Salem, NC"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  91. 257,076 residents, = dfw-metro-tx
+[[cities]]
+name = "Irving, TX"
+overpass = true
+hex_edge_m = 150
+
+#  92. 255,332 residents
+[[cities]]
+name = "Chesapeake, VA"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  93. 249,625 residents, = dfw-metro-tx
+[[cities]]
+name = "Garland, TX"
+overpass = true
+hex_edge_m = 150
+
+#  94. 243,006 residents
+[[cities]]
+name = "Scottsdale, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  95. 238,429 residents, = state-capitals-us
+[[cities]]
+name = "Boise, ID"
+overpass = true
+hex_edge_m = 100
+
+#  96. 237,257 residents, = state-capitals-us
+[[cities]]
+name = "Richmond, VA"
+overpass = true
+hex_edge_m = 100
+
+#  97. 236,955 residents, = dfw-metro-tx
+[[cities]]
+name = "Frisco, TX"
+#@cite Census V2025 place estimates: 200,531 (Apr 2020 base) to 236,955 (Jul 2025), +18.2% over 5.25 yr
+#@cite     https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx (accessed 2026-11-14)
+forecast.growth_rate = 0.035
+overpass = true
+hex_edge_m = 150
+
+#  98. 236,264 residents
+[[cities]]
+name = "Cape Coral, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+#  99. 236,001 residents, = dfw-metro-tx
+[[cities]]
+name = "McKinney, TX"
+#@cite Census V2025 place estimates: 195,331 (Apr 2020 base) to 236,001 (Jul 2025), +20.8% over 5.25 yr
+#@cite     https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx (accessed 2026-11-14)
+forecast.growth_rate = 0.040
+overpass = true
+hex_edge_m = 150
+
+# 100. 233,627 residents
+[[cities]]
+name = "Huntsville, AL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 101. 231,013 residents
+[[cities]]
+name = "Norfolk, VA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 102. 230,968 residents
+[[cities]]
+name = "Hialeah, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 103. 230,783 residents
+[[cities]]
+name = "Spokane, WA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 104. 229,816 residents
+[[cities]]
+name = "Tacoma, WA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 105. 228,430 residents, = los-angeles-ca
+[[cities]]
+name = "Santa Clarita, CA"
+forecast.current_budget = 26196879.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 26196879, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 200
+
+# 106. 226,442 residents, = bay-area-ca
+[[cities]]
+name = "Fremont, CA"
+forecast.initial_pci = 71
+forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 12115081.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 12115081, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 100
+forecast.growth_rate = 0.005
+
+# 107. 222,795 residents, = state-capitals-us
+[[cities]]
+name = "Baton Rouge, LA"
+overpass = true
+hex_edge_m = 100
+
+# 108. 222,044 residents, = inland-empire-ca
+[[cities]]
+name = "San Bernardino, CA"
+forecast.current_budget = 13083207.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 13083207, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 150
+min_hex_area = 225
+
+# 109. 221,223 residents, = inland-empire-ca
+[[cities]]
+name = "Fontana, CA"
+forecast.current_budget = 12170424.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 12170424, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+min_hex_area = 156
+
+# 110. 219,652 residents, = central-valley-ca
+[[cities]]
+name = "Modesto, CA"
+forecast.current_budget = 24136061.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 24136061, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+
+# 111. 218,428 residents, = state-capitals-us
+[[cities]]
+name = "Salt Lake City, UT"
+overpass = true
+hex_edge_m = 100
+
+# 112. 214,263 residents, = inland-empire-ca
+[[cities]]
+name = "Moreno Valley, CA"
+forecast.current_budget = 26388354.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 26388354, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+min_hex_area = 156
+
+# 113. 213,862 residents
+[[cities]]
+name = "Worcester, MA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 114. 213,748 residents
+[[cities]]
+name = "Sioux Falls, SD"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 115. 212,603 residents
+[[cities]]
+name = "Yonkers, NY"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 116. 212,086 residents, = state-capitals-us
+[[cities]]
+name = "Des Moines, IA"
+overpass = true
+hex_edge_m = 100
+
+# 117. 209,434 residents, = dfw-metro-tx
+[[cities]]
+name = "Grand Prairie, TX"
+#@cite Census V2025 place estimates: 196,081 (Apr 2020 base) to 209,434 (Jul 2025), +6.8% over 5.25 yr
+#@cite     https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx (accessed 2026-11-14)
+forecast.growth_rate = 0.013
+overpass = true
+hex_edge_m = 150
+
+# 118. 209,120 residents
+[[cities]]
+name = "Fayetteville, NC"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 119. 206,427 residents, = state-capitals-us
+[[cities]]
+name = "Little Rock, AR"
+overpass = true
+hex_edge_m = 100
+
+# 120. 206,108 residents
+[[cities]]
+name = "Rochester, NY"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 121. 205,130 residents
+[[cities]]
+name = "Amarillo, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 122. 204,902 residents, = state-capitals-us
+[[cities]]
+name = "Tallahassee, FL"
+overpass = true
+hex_edge_m = 100
+
+# 123. 203,677 residents
+[[cities]]
+name = "Overland Park, KS"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 124. 202,171 residents
+[[cities]]
+name = "Columbus, GA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 125. 202,021 residents
+[[cities]]
+name = "Knoxville, TN"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 126. 201,999 residents
+[[cities]]
+name = "Augusta, GA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 127. 201,183 residents
+[[cities]]
+name = "Grand Rapids, MI"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 128. 200,881 residents
+[[cities]]
+name = "Peoria, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 129. 200,824 residents
+[[cities]]
+name = "Mobile, AL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 130. 199,698 residents
+[[cities]]
+name = "Vancouver, WA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 131. 199,651 residents
+[[cities]]
+name = "Oxnard, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 132. 195,893 residents
+[[cities]]
+name = "Birmingham, AL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 133. 195,310 residents, = state-capitals-us
+[[cities]]
+name = "Providence, RI"
+forecast.initial_pci = 71
+forecast.initial_pci_cite = {source = "City DPW road layer, 2020 PCI, city-owned streets, area-weighted", url = "https://www.arcgis.com/home/item.html?id=b91176b85bef4f3c940fc7a52fb7f46f", accessed = "2026-12-22"}
+overpass = true
+hex_edge_m = 100
+
+# 134. 195,300 residents, = state-capitals-us
+[[cities]]
+name = "Montgomery, AL"
+overpass = true
+hex_edge_m = 100
+
+# 135. 194,144 residents
+[[cities]]
+name = "Chattanooga, TN"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 136. 192,957 residents
+[[cities]]
+name = "Brownsville, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 137. 191,451 residents
+[[cities]]
+name = "Huntington Beach, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 138. 190,571 residents
+[[cities]]
+name = "Tempe, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 139. 189,691 residents
+[[cities]]
+name = "Akron, OH"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 140. 188,829 residents
+[[cities]]
+name = "Clarksville, TN"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 141. 188,677 residents
+[[cities]]
+name = "Fort Lauderdale, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 142. 187,160 residents, = los-angeles-ca
+[[cities]]
+name = "Glendale, CA"
+forecast.initial_pci = 58
+forecast.initial_pci_cite = {source = "Citywide PCI 58, Sept 2023 City Council PMP report", url = "https://www.glendalestar.com/news/article_f358ac62-5a5f-11ee-b646-27d066b51a60.html", accessed = "2026-06-14"}
+forecast.current_budget = 8406392.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 8406392, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 150
+
+# 143. 187,013 residents, = inland-empire-ca
+[[cities]]
+name = "Ontario, CA"
+forecast.current_budget = 17260943.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 17260943, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+min_hex_area = 156
+
+# 144. 185,007 residents, = sacramento-ca
+[[cities]]
+name = "Elk Grove, CA"
+forecast.initial_pci = 80
+forecast.initial_pci_cite = {source = "City pavement maintenance page, citywide average", url = "https://elkgrovecity.org/street-maintenance/pavement-maintenance", accessed = "2026-12-22"}
+forecast.current_budget = 10401819.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 10401819, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 150
+forecast.growth_rate = 0.01
+
+# 145. 183,582 residents
+[[cities]]
+name = "Cary, NC"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 146. 183,230 residents
+[[cities]]
+name = "Newport News, VA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 147. 181,779 residents, = state-capitals-us
+[[cities]]
+name = "Salem, OR"
+overpass = true
+hex_edge_m = 100
+
+# 148. 181,505 residents
+[[cities]]
+name = "Aurora, IL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 149. 179,437 residents
+[[cities]]
+name = "Santa Rosa, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 150. 178,618 residents
+[[cities]]
+name = "Eugene, OR"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 151. 177,856 residents, = inland-empire-ca
+[[cities]]
+name = "Rancho Cucamonga, CA"
+forecast.current_budget = 13371676.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 13371676, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+min_hex_area = 156
+
+# 152. 176,714 residents
+[[cities]]
+name = "Pembroke Pines, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 153. 175,902 residents
+[[cities]]
+name = "Shreveport, LA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 154. 175,304 residents
+[[cities]]
+name = "Surprise, AZ"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 155. 171,500 residents
+[[cities]]
+name = "Fort Collins, CO"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 156. 171,178 residents
+[[cities]]
+name = "Murfreesboro, TN"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 157. 170,483 residents, = san-diego-ca
+[[cities]]
+name = "Oceanside, CA"
+overpass = true
+hex_edge_m = 125
+forecast.growth_rate = 0.005
+
+# 158. 170,455 residents
+[[cities]]
+name = "Garden Grove, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 159. 170,084 residents, = los-angeles-ca
+[[cities]]
+name = "Lancaster, CA"
+forecast.initial_pci = 52
+forecast.initial_pci_cite = {source = "City PCI layer, 2026 scores on 2021-24 surveys, area-weighted", url = "https://www.arcgis.com/home/item.html?id=6bbc7307947a45588a4969586840bc5f", accessed = "2026-12-22"}
+forecast.current_budget = 16911765.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 16911765, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 250
+
+# 160. 169,847 residents, = springfields-us
+[[cities]]
+name = "Springfield, MO"
+overpass = true
+hex_edge_m = 100
+
+# 161. 169,431 residents, = dfw-metro-tx
+[[cities]]
+name = "Denton, TX"
+#@cite Census V2025 place estimates: 139,898 (Apr 2020 base) to 169,431 (Jul 2025), +21.1% over 5.25 yr
+#@cite     https://www2.census.gov/programs-surveys/popest/tables/2020-2025/cities/totals/SUB-IP-EST2025-ANNRNK.xlsx (accessed 2026-11-14)
+forecast.growth_rate = 0.040
+overpass = true
+hex_edge_m = 150
+
+# 162. 167,302 residents, = sacramento-ca
+[[cities]]
+name = "Roseville, CA"
+forecast.current_budget = 18617995.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 18617995, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+forecast.growth_rate = 0.01
+
+# 163. 161,883 residents
+[[cities]]
+name = "Killeen, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 164. 161,845 residents, = los-angeles-ca
+[[cities]]
+name = "Palmdale, CA"
+forecast.current_budget = 16509494.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 16509494, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 250
+
+# 165. 161,793 residents
+[[cities]]
+name = "Paterson, NJ"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 166. 161,734 residents, = inland-empire-ca
+[[cities]]
+name = "Corona, CA"
+forecast.current_budget = 25580079.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 25580079, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+min_hex_area = 156
+
+# 167. 160,662 residents
+[[cities]]
+name = "Alexandria, VA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 168. 159,423 residents
+[[cities]]
+name = "Charleston, SC"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 169. 159,134 residents
+[[cities]]
+name = "Salinas, CA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 170. 157,805 residents
+[[cities]]
+name = "Kansas City, KS"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 171. 157,556 residents
+[[cities]]
+name = "Macon, GA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 172. 157,113 residents, = bay-area-ca
+[[cities]]
+name = "Hayward, CA"
+forecast.initial_pci = 73
+forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 10063947.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2026]
+forecast.funding.lines = [
+  {source = "FY2026 Pavement Improvement Project base investment ~$10.06M/yr", amount = 10063947, url = "https://www.hayward-ca.gov/content/fiscal-year-2026-pavement-improvement-project-pip", accessed = "2026-06-27"},
+]
+overpass = true
+hex_edge_m = 100
+forecast.growth_rate = 0.005
+
+# 173. 157,019 residents
+[[cities]]
+name = "Hollywood, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 174. 156,927 residents, = denver-metro-co
+[[cities]]
+name = "Lakewood, CO"
+forecast.initial_pci = 76
+forecast.initial_pci_cite = {source = "CAPA 2025 Transportation Infrastructure Summary", url = "https://capa.memberclicks.net/assets/docs/Transportation%20Infrastructure%20Summary%202025.pdf", accessed = "2026-06-14"}
+forecast.current_budget = 7638144.0
+forecast.funding.scope = "pavement"
+forecast.funding.years = [2025]
+forecast.funding.lines = [
+  {source = "CAPA 2025 annual asphalt program $7,638,144; roads-only", amount = 7638144, url = "https://capa.memberclicks.net/assets/docs/Transportation%20Infrastructure%20Summary%202025.pdf", accessed = "2026-06-14"},
+]
+overpass = true
+hex_edge_m = 100
+
+# 175. 156,577 residents, = bay-area-ca
+[[cities]]
+name = "Sunnyvale, CA"
+forecast.initial_pci = 75
+forecast.initial_pci_cite = {source = "MTC 2024 (Pavement Condition of Bay Area Jurisdictions 2024, 3-yr moving avg)", url = "https://mtc.ca.gov/digital-library/5099739-pavement-condition-bay-area-jurisdictions-2024", accessed = "2026-06-14"}
+forecast.current_budget = 17513369.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 17513369, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 100
+forecast.growth_rate = 0.005
+
+# 176. 154,702 residents, = springfields-us
+[[cities]]
+name = "Springfield, MA"
+overpass = true
+hex_edge_m = 100
+
+# 177. 154,193 residents
+[[cities]]
+name = "Bellevue, WA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 178. 153,114 residents
+[[cities]]
+name = "Naperville, IL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 179. 152,273 residents
+[[cities]]
+name = "Bridgeport, CT"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 180. 152,241 residents
+[[cities]]
+name = "Joliet, IL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 181. 150,693 residents, = dfw-metro-tx
+[[cities]]
+name = "Mesquite, TX"
+overpass = true
+hex_edge_m = 150
+
+# 182. 150,640 residents
+[[cities]]
+name = "McAllen, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 183. 150,025 residents
+[[cities]]
+name = "Olathe, KS"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 184. 149,440 residents
+[[cities]]
+name = "Savannah, GA"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 185. 148,671 residents, = college-towns-us
+[[cities]]
+name = "Gainesville, FL"
+overpass = true
+hex_edge_m = 75
+forecast.growth_rate = 0.002
+
+# 186. 148,539 residents
+[[cities]]
+name = "Pasadena, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 187. 148,092 residents
+[[cities]]
+name = "Palm Bay, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 188. 147,807 residents, = los-angeles-ca
+[[cities]]
+name = "Pomona, CA"
+forecast.current_budget = 7611342.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 7611342, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 150
+
+# 189. 147,788 residents
+[[cities]]
+name = "Waco, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 190. 147,766 residents, = denver-metro-co
+[[cities]]
+name = "Thornton, CO"
+overpass = true
+hex_edge_m = 100
+
+# 191. 147,615 residents
+[[cities]]
+name = "Midland, TX"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 192. 147,384 residents
+[[cities]]
+name = "Rockford, IL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 193. 147,035 residents, = state-capitals-us
+[[cities]]
+name = "Columbia, SC"
+overpass = true
+hex_edge_m = 100
+
+# 194. 146,541 residents, = central-valley-ca
+[[cities]]
+name = "Visalia, CA"
+forecast.current_budget = 14545776.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 14545776, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+
+# 195. 146,030 residents, = san-diego-ca
+[[cities]]
+name = "Escondido, CA"
+forecast.current_budget = 9945574.0
+forecast.funding.scope = "pavement"
+forecast.funding.reported = true
+forecast.funding.years = [2021, 2025]
+forecast.funding.lines = [
+  {source = "Street patching, overlay, sealing and reconstruction spending the city reported to the California State Controller, average of FY2021-25", amount = 9945574, url = "https://bythenumbers.sco.ca.gov/d/kpck-fpqv", accessed = "2026-12-22"},
+]
+overpass = true
+hex_edge_m = 125
+forecast.growth_rate = 0.005
+
+# 196. 144,896 residents
+[[cities]]
+name = "Syracuse, NY"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 197. 142,988 residents
+[[cities]]
+name = "Meridian, ID"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 198. 142,570 residents
+[[cities]]
+name = "Miramar, FL"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 199. 141,675 residents
+[[cities]]
+name = "Elizabeth, NJ"
+forecast.growth_rate = 0.005
+overpass = true
+
+# 200. 141,395 residents
+[[cities]]
+name = "Victorville, CA"
+forecast.growth_rate = 0.005
+overpass = true

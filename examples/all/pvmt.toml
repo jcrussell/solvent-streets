@@ -73,8 +73,8 @@ path = "../springfields-us/pvmt.toml"
 tags = ["Springfields"]
 
 [[include]]
-path = "../large-cities-us/pvmt.toml"
-tags = ["Large Cities"]
+path = "../top-200-cities/pvmt.toml"
+tags = ["Top 200"]
 
 # The showcase ingest is long and is replayed after
 # ingest fixes (`pvmt all ingest --rebuild-boundary`), so keep upstream
