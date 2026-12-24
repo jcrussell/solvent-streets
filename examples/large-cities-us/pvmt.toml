@@ -1,0 +1,421 @@
+# Large US Cities — every city of 144,000 or more that no other example has.
+#
+# With this list, examples/all holds every incorporated US place of at least
+# 144,000 residents. top-50-cities takes the largest fifty, and the metro
+# and category examples take many of the rest; these 93 are what was left,
+# from Wichita, KS to Syracuse, NY.
+#
+# Selection: every incorporated place with a July 1, 2025 population of
+# 144,000 or more that is in no other example, listed by population, largest
+# first. The next place below the floor is Meridian, ID (142,988).
+#
+# Source: US Census Bureau, Vintage 2025 subcounty population estimates
+# (POPESTIMATE2025 in sub-est2025.csv), retrieved 2026-12-24 from
+#   https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025.csv
+#
+# Names: "City, ST", with the Census type suffix dropped. The consolidated
+# governments of Lexington-Fayette and Macon-Bibb are Lexington, KY and
+# Macon, GA.
+#
+# Grid: 200 m, coarser than the other national examples, because 93 more
+# cities on their 100-150 m grids would take the showcase past the 1 GB that
+# check-site warns at.
+#
+# Caveats:
+#   - No city cites a pavement condition or a budget, so each starts at the
+#     default initial_pci and its forecast shows the model, not the city's
+#     own finances.
+#
+#   - Every name resolves to its own city boundary in Nominatim (checked
+#     2026-12-24), but five OSM boundaries differ from the Census place by
+#     more than water explains. Fayetteville, NC (241 km² against 387) leaves
+#     out Fort Bragg. Overland Park, KS and Killeen, TX are about 14% small,
+#     Midland, TX is 19% large and Murfreesboro, TN 29% large, and so are
+#     their road networks.
+#
+# Ingest fetches 93 cities from Nominatim and Overpass, which takes hours.
+
+# docs/configuration.md, "Config identity".
+config_id = "large-cities-us"
+
+[grid]
+hex_edge_m = 200
+
+[forecast]
+growth_rate = 0.005  # = top-50-cities
+
+[export]
+title = "Large US Cities"
+
+[[cities]]
+name = "Wichita, KS"  # 400,987 residents
+overpass = true
+
+[[cities]]
+name = "Cleveland, OH"  # 363,608 residents
+overpass = true
+
+[[cities]]
+name = "New Orleans, LA"  # 362,154 residents
+overpass = true
+
+[[cities]]
+name = "Henderson, NV"  # 353,289 residents
+overpass = true
+
+[[cities]]
+name = "Anaheim, CA"  # 341,008 residents
+overpass = true
+
+[[cities]]
+name = "Orlando, FL"  # 333,888 residents
+overpass = true
+
+[[cities]]
+name = "Lexington, KY"  # 329,751 residents
+overpass = true
+
+[[cities]]
+name = "Newark, NJ"  # 323,808 residents
+overpass = true
+
+[[cities]]
+name = "Irvine, CA"  # 318,764 residents
+overpass = true
+
+[[cities]]
+name = "Corpus Christi, TX"  # 317,247 residents
+overpass = true
+
+[[cities]]
+name = "Santa Ana, CA"  # 315,586 residents
+overpass = true
+
+[[cities]]
+name = "Cincinnati, OH"  # 314,367 residents
+overpass = true
+
+[[cities]]
+name = "Greensboro, NC"  # 308,667 residents
+overpass = true
+
+[[cities]]
+name = "Pittsburgh, PA"  # 307,632 residents
+overpass = true
+
+[[cities]]
+name = "Durham, NC"  # 305,561 residents
+overpass = true
+
+[[cities]]
+name = "Jersey City, NJ"  # 302,013 residents
+overpass = true
+
+[[cities]]
+name = "North Las Vegas, NV"  # 296,653 residents
+overpass = true
+
+[[cities]]
+name = "Gilbert, AZ"  # 287,285 residents
+overpass = true
+
+[[cities]]
+name = "Anchorage, AK"  # 287,155 residents
+overpass = true
+hex_edge_m = 400  # = Juneau in state-capitals-us; 4,400 km² of land, most of it mountains
+
+[[cities]]
+name = "Reno, NV"  # 283,621 residents
+overpass = true
+
+[[cities]]
+name = "Chandler, AZ"  # 278,748 residents
+overpass = true
+
+[[cities]]
+name = "St. Louis, MO"  # 278,144 residents
+overpass = true
+
+[[cities]]
+name = "Fort Wayne, IN"  # 275,203 residents
+overpass = true
+
+[[cities]]
+name = "Buffalo, NY"  # 274,613 residents
+overpass = true
+
+[[cities]]
+name = "Lubbock, TX"  # 273,071 residents
+overpass = true
+
+[[cities]]
+name = "Laredo, TX"  # 269,515 residents
+overpass = true
+
+[[cities]]
+name = "Port St. Lucie, FL"  # 268,062 residents
+overpass = true
+
+[[cities]]
+name = "St. Petersburg, FL"  # 264,033 residents
+overpass = true
+
+[[cities]]
+name = "Toledo, OH"  # 263,423 residents
+overpass = true
+
+[[cities]]
+name = "Glendale, AZ"  # 260,572 residents
+overpass = true
+
+[[cities]]
+name = "Winston-Salem, NC"  # 257,271 residents
+overpass = true
+
+[[cities]]
+name = "Chesapeake, VA"  # 255,332 residents
+overpass = true
+
+[[cities]]
+name = "Scottsdale, AZ"  # 243,006 residents
+overpass = true
+
+[[cities]]
+name = "Cape Coral, FL"  # 236,264 residents
+overpass = true
+
+[[cities]]
+name = "Huntsville, AL"  # 233,627 residents
+overpass = true
+
+[[cities]]
+name = "Norfolk, VA"  # 231,013 residents
+overpass = true
+
+[[cities]]
+name = "Hialeah, FL"  # 230,968 residents
+overpass = true
+
+[[cities]]
+name = "Spokane, WA"  # 230,783 residents
+overpass = true
+
+[[cities]]
+name = "Tacoma, WA"  # 229,816 residents
+overpass = true
+
+[[cities]]
+name = "Worcester, MA"  # 213,862 residents
+overpass = true
+
+[[cities]]
+name = "Sioux Falls, SD"  # 213,748 residents
+overpass = true
+
+[[cities]]
+name = "Yonkers, NY"  # 212,603 residents
+overpass = true
+
+[[cities]]
+name = "Fayetteville, NC"  # 209,120 residents
+overpass = true
+
+[[cities]]
+name = "Rochester, NY"  # 206,108 residents
+overpass = true
+
+[[cities]]
+name = "Amarillo, TX"  # 205,130 residents
+overpass = true
+
+[[cities]]
+name = "Overland Park, KS"  # 203,677 residents
+overpass = true
+
+[[cities]]
+name = "Columbus, GA"  # 202,171 residents
+overpass = true
+
+[[cities]]
+name = "Knoxville, TN"  # 202,021 residents
+overpass = true
+
+[[cities]]
+name = "Grand Rapids, MI"  # 201,183 residents
+overpass = true
+
+[[cities]]
+name = "Peoria, AZ"  # 200,881 residents
+overpass = true
+
+[[cities]]
+name = "Mobile, AL"  # 200,824 residents
+overpass = true
+
+[[cities]]
+name = "Vancouver, WA"  # 199,698 residents
+overpass = true
+
+[[cities]]
+name = "Oxnard, CA"  # 199,651 residents
+overpass = true
+
+[[cities]]
+name = "Birmingham, AL"  # 195,893 residents
+overpass = true
+
+[[cities]]
+name = "Chattanooga, TN"  # 194,144 residents
+overpass = true
+
+[[cities]]
+name = "Brownsville, TX"  # 192,957 residents
+overpass = true
+
+[[cities]]
+name = "Huntington Beach, CA"  # 191,451 residents
+overpass = true
+
+[[cities]]
+name = "Tempe, AZ"  # 190,571 residents
+overpass = true
+
+[[cities]]
+name = "Akron, OH"  # 189,691 residents
+overpass = true
+
+[[cities]]
+name = "Clarksville, TN"  # 188,829 residents
+overpass = true
+
+[[cities]]
+name = "Fort Lauderdale, FL"  # 188,677 residents
+overpass = true
+
+[[cities]]
+name = "Cary, NC"  # 183,582 residents
+overpass = true
+
+[[cities]]
+name = "Newport News, VA"  # 183,230 residents
+overpass = true
+
+[[cities]]
+name = "Aurora, IL"  # 181,505 residents
+overpass = true
+
+[[cities]]
+name = "Santa Rosa, CA"  # 179,437 residents
+overpass = true
+
+[[cities]]
+name = "Eugene, OR"  # 178,618 residents
+overpass = true
+
+[[cities]]
+name = "Pembroke Pines, FL"  # 176,714 residents
+overpass = true
+
+[[cities]]
+name = "Shreveport, LA"  # 175,902 residents
+overpass = true
+
+[[cities]]
+name = "Surprise, AZ"  # 175,304 residents
+overpass = true
+
+[[cities]]
+name = "Fort Collins, CO"  # 171,500 residents
+overpass = true
+
+[[cities]]
+name = "Murfreesboro, TN"  # 171,178 residents
+overpass = true
+
+[[cities]]
+name = "Garden Grove, CA"  # 170,455 residents
+overpass = true
+
+[[cities]]
+name = "Killeen, TX"  # 161,883 residents
+overpass = true
+
+[[cities]]
+name = "Paterson, NJ"  # 161,793 residents
+overpass = true
+
+[[cities]]
+name = "Alexandria, VA"  # 160,662 residents
+overpass = true
+
+[[cities]]
+name = "Charleston, SC"  # 159,423 residents
+overpass = true
+
+[[cities]]
+name = "Salinas, CA"  # 159,134 residents
+overpass = true
+
+[[cities]]
+name = "Kansas City, KS"  # 157,805 residents
+overpass = true
+
+[[cities]]
+name = "Macon, GA"  # 157,556 residents
+overpass = true
+
+[[cities]]
+name = "Hollywood, FL"  # 157,019 residents
+overpass = true
+
+[[cities]]
+name = "Bellevue, WA"  # 154,193 residents
+overpass = true
+
+[[cities]]
+name = "Naperville, IL"  # 153,114 residents
+overpass = true
+
+[[cities]]
+name = "Bridgeport, CT"  # 152,273 residents
+overpass = true
+
+[[cities]]
+name = "Joliet, IL"  # 152,241 residents
+overpass = true
+
+[[cities]]
+name = "McAllen, TX"  # 150,640 residents
+overpass = true
+
+[[cities]]
+name = "Olathe, KS"  # 150,025 residents
+overpass = true
+
+[[cities]]
+name = "Savannah, GA"  # 149,440 residents
+overpass = true
+
+[[cities]]
+name = "Pasadena, TX"  # 148,539 residents
+overpass = true
+
+[[cities]]
+name = "Palm Bay, FL"  # 148,092 residents
+overpass = true
+
+[[cities]]
+name = "Waco, TX"  # 147,788 residents
+overpass = true
+
+[[cities]]
+name = "Midland, TX"  # 147,615 residents
+overpass = true
+
+[[cities]]
+name = "Rockford, IL"  # 147,384 residents
+overpass = true
+
+[[cities]]
+name = "Syracuse, NY"  # 144,896 residents
+overpass = true

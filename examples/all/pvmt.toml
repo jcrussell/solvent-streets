@@ -72,6 +72,10 @@ tags = ["College Towns"]
 path = "../springfields-us/pvmt.toml"
 tags = ["Springfields"]
 
+[[include]]
+path = "../large-cities-us/pvmt.toml"
+tags = ["Large Cities"]
+
 # The showcase ingest is long and is replayed after
 # ingest fixes (`pvmt all ingest --rebuild-boundary`), so keep upstream
 # responses for 30 days instead of the default (docs/configuration.md,
