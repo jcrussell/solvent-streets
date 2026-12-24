@@ -11,7 +11,7 @@
         * { margin: 0; padding: 0; box-sizing: border-box; }
         /* --banner-h and --tabbar-h are the fixed WIP banner and tab bar; every
            panel below them is offset by their sum. The phone query re-sizes
-           both (the banner wraps, the bar takes two rows). */
+           the banner, which wraps there; the bar is one row at any width. */
         :root { --banner-h: 26px; --tabbar-h: 48px; }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
         #map { width: 100%; height: 100%; }
@@ -30,14 +30,24 @@
         .tab-bar h1 { color: var(--header-fg); font-size: 16px; line-height: 48px; margin-right: 24px; white-space: nowrap; flex-shrink: 0; }
         /* The pages, in three groups. On a wide screen they are a row in
            the bar; on a narrow one the nav is a sidebar that the bar's first
-           button opens (the max-width: 1250px rules below). */
+           button opens (the "Too narrow" rules below). */
         .site-nav, .nav-group { display: flex; flex-shrink: 0; }
         .nav-group + .nav-group::before {
             content: ''; align-self: center; width: 1px; height: 20px; margin: 0 8px;
             background: var(--header-border);
         }
-        .site-nav { margin-right: 8px; }
+        /* In a wide font or enlarged text the row can outgrow the bar. The
+           city select gives way first, down to its min-width; then the row
+           scrolls sideways, so nothing is pushed off the bar's end. */
+        .site-nav { flex-shrink: 1; min-width: 0; margin-right: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
         .nav-toggle, .nav-title, .nav-heading, .nav-backdrop { display: none; }
+        /* Out of sight until the keyboard reaches it, before anything else. */
+        .skip-link {
+            position: fixed; top: calc(var(--banner-h) + 6px); left: 8px; z-index: 1101; padding: 8px 14px;
+            background: var(--panel); color: var(--text-strong); border-radius: 6px; font-size: 14px;
+            transform: translateY(-200%);
+        }
+        .skip-link:focus { transform: none; box-shadow: var(--shadow); outline: 2px solid var(--accent); outline-offset: 2px; }
         /* Play is a link to another page, so it is not a .tab-btn, which the
            page-switching code selects. */
         .tab-btn, .nav-link {
@@ -840,7 +850,7 @@
 
         #city-select {
             /* A long city name gives way to the pages beside it. */
-            flex: 0 1 auto; min-width: 0; max-width: 260px;
+            flex: 0 1000 auto; min-width: 110px; max-width: 260px;
             margin-left: auto; margin-right: 16px; align-self: center;
             background: var(--header-bg); color: var(--header-fg);
             border: 1px solid var(--header-muted); border-radius: 6px;
@@ -884,8 +894,9 @@
 
         /* Too narrow for the title, the pages, the filter chip and the city
            select in one row: the bar names the page in view, and the nav is
-           a sidebar under it. */
-        @media (max-width: 1250px) {
+           a sidebar under it. A one-city page has fewer pages, and neither
+           chip nor select, so its row fits a narrower window. */
+        @media (max-width: {{if .Cities}}1250px{{else}}800px{{end}}) {
             .tab-bar { align-items: center; }
             /* Out of sight, still the page's heading: the sidebar repeats it. */
             .tab-bar h1 {
@@ -898,18 +909,19 @@
                 background: none; border: none; border-radius: 6px; cursor: pointer;
                 color: var(--header-fg); font: inherit; font-size: 15px; font-weight: 600;
             }
-            #city-select { margin-right: 8px; }
+            #city-select { min-width: 0; margin-right: 8px; }
             .gear-toggle { margin-right: 0; }
             .site-nav {
                 position: fixed; top: calc(var(--tabbar-h) + var(--banner-h)); bottom: 0; left: 0; margin: 0;
                 width: 260px; max-width: 80vw; box-sizing: border-box; padding: 12px 0;
-                flex-direction: column; overflow-y: auto; z-index: 1;
+                flex-direction: column; overflow: hidden auto; scrollbar-width: auto; z-index: 1;
                 background: var(--panel); border-right: 1px solid var(--border); box-shadow: var(--shadow);
                 /* Closed, it is out of the tab order as well as out of sight. */
                 visibility: hidden; transform: translateX(-100%);
-                transition: transform 0.2s ease, visibility 0s 0.2s;
             }
-            .site-nav.open { visibility: visible; transform: none; transition: transform 0.2s ease; }
+            .site-nav.open { visibility: visible; transform: none; }
+            .site-nav.slides { transition: transform 0.2s ease, visibility 0s 0.2s; }
+            .site-nav.slides.open { transition: transform 0.2s ease; }
             .site-nav.open ~ .nav-backdrop {
                 display: block; position: fixed; inset: calc(var(--tabbar-h) + var(--banner-h)) 0 0;
                 background: rgba(0,0,0,0.4);
@@ -1054,6 +1066,7 @@
     {{template "about_styles" .}}
 </head>
 <body>
+    <a class="skip-link" id="skip-link" href="#map-tab">Skip to content</a>
     {{template "wip_banner" .}}
     {{template "error_banner" .}}
     <div class="tab-bar">

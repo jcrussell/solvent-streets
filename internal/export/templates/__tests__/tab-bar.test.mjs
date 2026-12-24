@@ -71,6 +71,38 @@ test('the sidebar closes on a page, Escape, a click outside and a hidden button'
   assert.equal(isOpen(h, btn, panel), false, 'stayed open with its button gone');
 });
 
+test('the sidebar closes when the focus moves past it, but not to its button', async () => {
+  const h = await page();
+  h.$('#nav-btn').click();
+  h.$('a.nav-link').focus();
+  h.$('#nav-btn').focus();
+  assert.ok(isOpen(h, '#nav-btn', '#site-nav'));
+  h.$('#city-select').focus();
+  assert.equal(isOpen(h, '#nav-btn', '#site-nav'), false);
+  assert.equal(h.doc.activeElement.id, 'city-select', 'closing took the focus back');
+});
+
+test('Back closes the sidebar over the page it returns to', async () => {
+  const h = await page();
+  h.$('#financials-tab-btn').click();
+  h.$('#nav-btn').style.display = 'block';
+  h.$('#nav-btn').click();
+  h.win.history.back();
+  await h.flush();
+  assert.equal(h.$('.tab-content.active').id, 'map-tab');
+  assert.equal(isOpen(h, '#nav-btn', '#site-nav'), false);
+  assert.equal(h.doc.activeElement.id, 'nav-btn');
+});
+
+test('the skip link goes to the page in view and leaves the address alone', async () => {
+  const h = await page('https://example.test/index.html?tab=data');
+  const before = h.win.location.href;
+  assert.equal(h.$('a, button, select, input'), h.$('#skip-link'), 'something comes before the skip link');
+  h.$('#skip-link').click();
+  assert.equal(h.doc.activeElement.id, 'data-tab');
+  assert.equal(h.win.location.href, before);
+});
+
 test('the sidebar opens with the focus on the page in view', async () => {
   const h = await page('https://example.test/index.html?tab=data');
   h.$('#nav-btn').click();

@@ -5459,16 +5459,23 @@
         }
 
         // The nav as a sidebar, on a narrow screen. It opens with the focus on
-        // the page in view, and closes once a page is picked, which takes the
-        // focus the sidebar would lose, and when the window is resized past
-        // the width that shows its button.
+        // the page in view, scrolled to on a short screen. It closes once a
+        // page is picked, which takes the focus the sidebar would lose; when
+        // the focus moves on to what it covers; on Back or Forward; and when
+        // the window is resized past the width that shows its button.
         (function initSidebar() {
             const btn = elementById('nav-btn');
             const nav = elementById('site-nav');
             const isOpen = () => nav.classList.contains('open');
             const setOpen = disclosure(btn, nav, isOpen, (open) => {
+                // It slides only when opened or closed, not when a resize
+                // turns the row in the bar into a closed sidebar.
+                nav.classList.add('slides');
                 nav.classList.toggle('open', open);
-                if (open) queryEl('.tab-btn.active').focus({ preventScroll: true });
+                if (!open) return;
+                const here = queryEl('.tab-btn.active');
+                here.focus({ preventScroll: true });
+                nav.scrollTop = here.offsetTop - (nav.clientHeight - here.offsetHeight) / 2;
             });
             nav.addEventListener('click', (e) => {
                 const picked = e.target instanceof Element && e.target.closest('.tab-btn, .nav-link');
@@ -5476,10 +5483,26 @@
                 setOpen(false);
                 queryEl('.tab-content.active').focus({ preventScroll: true });
             });
+            document.addEventListener('focusin', (e) => {
+                if (isOpen() && e.target instanceof Node && e.target !== btn && !nav.contains(e.target)) setOpen(false);
+            });
+            window.addEventListener('popstate', () => {
+                if (!isOpen()) return;
+                setOpen(false);
+                btn.focus({ preventScroll: true });
+            });
             window.addEventListener('resize', () => {
                 if (isOpen() && getComputedStyle(btn).display === 'none') setOpen(false);
+                nav.classList.remove('slides');
             });
         })();
+
+        // The skip link steps over the nav to whichever page is in view. Its
+        // href would put a fragment in the address the Router writes.
+        elementById('skip-link').addEventListener('click', (e) => {
+            e.preventDefault();
+            queryEl('.tab-content.active').focus({ preventScroll: true });
+        });
 
         // Gear popover: groups snapshot picker, scope toggle, and theme
         // toggle behind a single settings affordance. A disclosure (button

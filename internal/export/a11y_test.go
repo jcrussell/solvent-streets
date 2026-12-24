@@ -25,8 +25,8 @@ func TestDashboardNavAria(t *testing.T) {
 	}
 	out := buf.String()
 
-	// The pages are buttons in a named nav, not a tablist: a menu holds some
-	// of them. The one in view is marked with aria-current.
+	// The pages are buttons in a named nav, not a tablist: on a narrow
+	// screen they are a menu. The one in view is marked with aria-current.
 	if !regexp.MustCompile(`<nav class="site-nav" id="site-nav" aria-label="[^"]+"`).MatchString(out) {
 		t.Error("the pages are not in a named nav")
 	}
@@ -47,7 +47,7 @@ func TestDashboardNavAria(t *testing.T) {
 		}
 	}
 
-	// Every group of pages and every menu button points at an element that exists.
+	// Every group's heading and the sidebar the menu button opens exist.
 	for _, m := range regexp.MustCompile(`aria-(?:labelledby|controls)="(nav-[^"]+|site-nav)"`).FindAllStringSubmatch(out, -1) {
 		if !strings.Contains(out, `id="`+m[1]+`"`) {
 			t.Errorf("the nav refers to #%s, which is not on the page", m[1])
