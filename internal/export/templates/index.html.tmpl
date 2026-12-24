@@ -27,53 +27,51 @@
             z-index: 1000;
             height: var(--tabbar-h);
         }
-        /* The tabs (and the Play link) are their own flex row, so on a phone
-           they scroll sideways in their own box while the city select and
-           the gear stay put. The tablist inside holds only the tabs: the Play
-           link is a link, not a tab, so it sits beside it in the strip. */
-        .tab-list { display: flex; min-width: 0; }
-        .tab-tabs { display: flex; flex-shrink: 0; }
-        /* At any width the strip clips and scrolls sideways rather than
-           running under the controls beside it, with a fade at each edge
-           that has more beyond it (app.js bindTabStripFades sets
-           fade-left / fade-right). */
-        .tab-list {
-            overflow-x: auto; overflow-y: hidden;
-            -webkit-overflow-scrolling: touch; scrollbar-width: none;
+        .tab-bar h1 { color: var(--header-fg); font-size: 16px; line-height: 48px; margin-right: 24px; white-space: nowrap; flex-shrink: 0; }
+        /* The pages, in three groups. On a wide screen the first two groups
+           are a row in the bar and the third is the More menu; on a narrow
+           one the whole nav is a sidebar that the bar's first button opens
+           (the max-width: 1200px rules below). */
+        .site-nav, .nav-group { display: flex; flex-shrink: 0; }
+        .site-nav > .nav-group + *::before {
+            content: ''; align-self: center; width: 1px; height: 20px; margin: 0 8px;
+            background: var(--header-border);
         }
-        .tab-list::-webkit-scrollbar { display: none; }
-        .tab-list.fade-right {
-            -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-            mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-        }
-        .tab-list.fade-left {
-            -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-            mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
-        }
-        .tab-list.fade-left.fade-right {
-            -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-            mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-        }
-        .tab-bar .tab-btn, .tab-bar a.nav-link { flex-shrink: 0; white-space: nowrap; }
-        .tab-bar h1 { color: var(--header-fg); font-size: 16px; line-height: 48px; margin-right: 32px; white-space: nowrap; flex-shrink: 0; }
-        .tab-btn {
+        .site-nav { margin-right: 8px; }
+        .nav-toggle, .nav-title, .nav-heading, .nav-backdrop { display: none; }
+        /* Play is a link to another page, so it is not a .tab-btn, which the
+           page-switching code selects. */
+        .tab-btn, .nav-link, .nav-more-btn {
             background: none;
             border: none;
             color: var(--header-muted);
+            font: inherit;
             font-size: 14px;
-            padding: 0 16px;
+            padding: 0 13px;
             cursor: pointer;
-            line-height: 48px;
+            line-height: 46px;
             border-bottom: 2px solid transparent;
+            text-decoration: none;
+            white-space: nowrap;
         }
-        .tab-btn.active { color: var(--header-fg); border-bottom-color: var(--accent); }
-        /* Nav link (e.g. Play) — looks like a tab but navigates; kept distinct
-           from .tab-btn so the tab-switch JS never treats it as a tab. */
-        .tab-bar a.nav-link {
-            color: var(--header-muted); font-size: 14px; padding: 0 16px;
-            line-height: 48px; text-decoration: none; border-bottom: 2px solid transparent;
+        .tab-btn:hover, .nav-link:hover, .nav-more-btn:hover { color: var(--header-fg); }
+        .tab-btn.active, .nav-more-btn.active { color: var(--header-fg); border-bottom-color: var(--accent); }
+        .nav-more-wrap { position: relative; display: flex; }
+        .site-nav .nav-more { display: none; }
+        .site-nav .nav-more.open {
+            display: flex; flex-direction: column;
+            position: absolute; top: calc(100% + 4px); left: 17px; min-width: 160px; padding: 6px;
+            background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
-        .tab-bar a.nav-link:hover { color: var(--header-fg); }
+        .nav-more .tab-btn, .nav-more .nav-link {
+            color: var(--text); text-align: left; line-height: 36px; border-bottom: none; border-radius: 4px;
+        }
+        .nav-more .tab-btn:hover, .nav-more .nav-link:hover { color: var(--text); background: var(--panel-2); }
+        .nav-more .tab-btn.active { color: var(--text-strong); font-weight: 600; background: var(--panel-2); }
+        /* A page takes the focus when it opens from a menu; it is no control,
+           so it shows no ring. */
+        .tab-content:focus { outline: none; }
         .tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 28px; z-index: 1; }
         .tab-content.active { display: block; }
         /* Every tab but the map scrolls as a whole, its scroll bar at the
@@ -855,6 +853,8 @@
         {{template "error_banner_styles" .}}
 
         #city-select {
+            /* A long city name gives way to the pages beside it. */
+            flex: 0 1 auto; min-width: 0; max-width: 260px;
             margin-left: auto; margin-right: 16px; align-self: center;
             background: var(--header-bg); color: var(--header-fg);
             border: 1px solid var(--header-muted); border-radius: 6px;
@@ -868,15 +868,16 @@
 
         /* Visible focus indicator for keyboard nav (browser default is
            often suppressed once we touch :hover styles). */
-        .tab-btn:focus-visible,
+        .tab-btn:focus-visible, .nav-link:focus-visible,
+        .nav-more-btn:focus-visible, .nav-toggle:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: -2px;
+        }
         .strategy-buttons button:focus-visible,
         .jurisdiction-toggle button:focus-visible {
             outline: 2px solid var(--accent);
             outline-offset: 2px;
         }
-
-        /* The tabs draw together to leave room for the filter chip. */
-        @media (max-width: 1400px) { .tab-btn, .tab-bar a.nav-link { padding: 0 11px; } }
 
         /* Fingers need bigger targets than a mouse. */
         @media (pointer: coarse) {
@@ -895,26 +896,60 @@
             .tab-content { bottom: 0; }
         }
 
-        /* Too narrow for the title, tabs and city select in one
-           row (about 1170px): two rows. The title,
-           city select and gear on top, always in view; the tabs
-           below, scrolling sideways in their own row. */
+        /* Too narrow for the title, the pages, the filter chip and the city
+           select in one row: the bar names the page in view, and the nav is
+           a sidebar under it. */
         @media (max-width: 1200px) {
-            :root { --tabbar-h: 84px; }
-            .tab-bar { flex-wrap: wrap; align-items: center; }
-            .tab-bar h1 { line-height: 40px; }
-            #city-select { flex: 1 1 0; min-width: 0; max-width: 260px; margin-right: 8px; }
+            .tab-bar { align-items: center; }
+            /* Out of sight, still the page's heading: the sidebar repeats it. */
+            .tab-bar h1 {
+                position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+                clip-path: inset(50%);
+            }
+            .nav-toggle {
+                display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
+                height: 44px; margin: 0 12px 0 -8px; padding: 0 8px;
+                background: none; border: none; border-radius: 6px; cursor: pointer;
+                color: var(--header-fg); font: inherit; font-size: 15px; font-weight: 600;
+            }
+            #city-select { margin-right: 8px; }
             .gear-toggle { margin-right: 0; }
-            .tab-list { order: 1; flex: 0 0 100%; height: 44px; }
-            .tab-bar .tab-btn, .tab-bar a.nav-link { line-height: 42px; }
+            .site-nav {
+                position: fixed; top: calc(var(--tabbar-h) + var(--banner-h)); bottom: 0; left: 0; margin: 0;
+                width: 260px; max-width: 80vw; box-sizing: border-box; padding: 12px 0;
+                flex-direction: column; overflow-y: auto; z-index: 1;
+                background: var(--panel); border-right: 1px solid var(--border); box-shadow: var(--shadow);
+                /* Closed, it is out of the tab order as well as out of sight. */
+                visibility: hidden; transform: translateX(-100%);
+                transition: transform 0.2s ease, visibility 0s 0.2s;
+            }
+            .site-nav.open { visibility: visible; transform: none; transition: transform 0.2s ease; }
+            .site-nav.open ~ .nav-backdrop {
+                display: block; position: fixed; inset: calc(var(--tabbar-h) + var(--banner-h)) 0 0;
+                background: rgba(0,0,0,0.4);
+            }
+            .nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 16px; font-weight: 700; }
+            .nav-heading { display: block; padding: 10px 20px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+            .site-nav .nav-group, .site-nav .nav-more.open { display: flex; flex-direction: column; }
+            .site-nav > .nav-group + *::before { content: none; }
+            .nav-more-wrap { display: block; }
+            .nav-more-btn { display: none; }
+            .site-nav .nav-more.open { position: static; padding: 0; border: none; box-shadow: none; }
+            .site-nav .tab-btn, .site-nav .nav-link {
+                color: var(--text); text-align: left; font-size: 15px; line-height: 44px; padding: 0 20px 0 17px;
+                border-bottom: none; border-left: 3px solid transparent; border-radius: 0;
+            }
+            .site-nav .tab-btn:hover, .site-nav .nav-link:hover { color: var(--text); background: var(--panel-2); }
+            .site-nav .tab-btn.active {
+                color: var(--text-strong); font-weight: 600; background: var(--panel-2); border-left-color: var(--accent);
+            }
         }
 
         /* Narrow viewport (phones / small tablets in portrait).
            The desktop layout assumes ~1200px-wide canvases for the
            Financials/Compare grids and a fixed top-right map panel; on a
            375px viewport these overflow or cover the map entirely.
-           Adjust the worst offenders: let the tab bar scroll horizontally,
-           drop the map panel to the bottom, shrink chart-grid minimums so
+           Adjust the worst offenders: drop the map panel to the bottom, shrink chart-grid minimums so
            cards reflow to a single column, allow the cohort table to
            scroll, and reduce the largest typographic accents. */
         /* On a short phone the legend's sentence would run over the city card
@@ -924,13 +959,10 @@
         }
         @media (max-width: 640px) {
             /* The WIP banner wraps to two lines rather than truncating. */
-            :root { --banner-h: 34px; --tabbar-h: 84px; }
-            /* The two-row tab bar (below 1200px) in smaller type. */
+            :root { --banner-h: 34px; }
             .tab-bar { padding: 0 8px; }
-            .tab-bar h1 { font-size: 14px; margin-right: 12px; }
             #city-select { font-size: 13px; }
             .filter-chip-of { display: none; }
-            .tab-bar .tab-btn, .tab-bar a.nav-link { padding: 0 10px; font-size: 13px; }
             .jurisdiction-toggle button { padding: 4px 8px; font-size: 12px; }
 
             /* Map panel: stop covering the map; dock at the bottom with a
@@ -1042,23 +1074,39 @@
     {{template "wip_banner" .}}
     {{template "error_banner" .}}
     <div class="tab-bar">
+        <button class="nav-toggle" id="nav-btn" aria-expanded="false" aria-controls="site-nav">
+            <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M0 1h18M0 7h18M0 13h18" stroke="currentColor" stroke-width="2"/></svg>
+            <span id="nav-here">Map</span>
+        </button>
         <h1>Solvent Streets</h1>
-        <div class="tab-list">
-            <div class="tab-tabs" role="tablist" aria-label="Sections">
-                <button class="tab-btn active" data-tab="map-tab" id="map-tab-btn" role="tab" aria-selected="true" aria-controls="map-tab" tabindex="0">Map</button>
-                <button class="tab-btn" data-tab="financials-tab" id="financials-tab-btn" role="tab" aria-selected="false" aria-controls="financials-tab" tabindex="-1">Financials</button>
-                <button class="tab-btn" data-tab="materials-tab" id="materials-tab-btn" role="tab" aria-selected="false" aria-controls="materials-tab" tabindex="-1">Materials</button>
-                <button class="tab-btn" data-tab="data-tab" id="data-tab-btn" role="tab" aria-selected="false" aria-controls="data-tab" tabindex="-1">Data</button>
-                {{if .Cities}}
-                <button class="tab-btn" data-tab="explore-tab" id="explore-tab-btn" role="tab" aria-selected="false" aria-controls="explore-tab" tabindex="-1">Explore</button>
-                <button class="tab-btn" data-tab="compare-tab" id="compare-tab-btn" role="tab" aria-selected="false" aria-controls="compare-tab" tabindex="-1">Compare</button>
-                <button class="tab-btn" data-tab="aggregate-tab" id="aggregate-tab-btn" role="tab" aria-selected="false" aria-controls="aggregate-tab" tabindex="-1">Aggregate</button>
-                {{end}}
-                <button class="tab-btn" data-tab="config-tab" id="config-tab-btn" role="tab" aria-selected="false" aria-controls="config-tab" tabindex="-1">Config</button>
-                <button class="tab-btn" data-tab="about-tab" id="about-tab-btn" role="tab" aria-selected="false" aria-controls="about-tab" tabindex="-1">About</button>
+        <nav class="site-nav" id="site-nav" aria-label="Pages">
+            <div class="nav-title" aria-hidden="true">Solvent Streets</div>
+            <div class="nav-group" role="group" aria-labelledby="nav-city-heading">
+                <span class="nav-heading" id="nav-city-heading">This city</span>
+                <button class="tab-btn active" data-tab="map-tab" id="map-tab-btn" aria-current="page">Map</button>
+                <button class="tab-btn" data-tab="financials-tab" id="financials-tab-btn">Financials</button>
+                <button class="tab-btn" data-tab="materials-tab" id="materials-tab-btn">Materials</button>
+                <button class="tab-btn" data-tab="data-tab" id="data-tab-btn">Data</button>
             </div>
-            <a class="nav-link" href="{{if .IsLiveServer}}/play{{else}}play.html{{end}}" title="Play the Solvent Streets game">Play &#9656;</a>
-        </div>
+            {{if .Cities}}
+            <div class="nav-group" role="group" aria-labelledby="nav-cities-heading">
+                <span class="nav-heading" id="nav-cities-heading">All cities</span>
+                <button class="tab-btn" data-tab="explore-tab" id="explore-tab-btn">Explore</button>
+                <button class="tab-btn" data-tab="compare-tab" id="compare-tab-btn">Compare</button>
+                <button class="tab-btn" data-tab="aggregate-tab" id="aggregate-tab-btn">Aggregate</button>
+            </div>
+            {{end}}
+            <div class="nav-more-wrap">
+                <button class="nav-more-btn" id="nav-more-btn" aria-expanded="false" aria-controls="nav-more"><span id="nav-more-label">More</span> <span aria-hidden="true">&#9662;</span></button>
+                <div class="nav-group nav-more" id="nav-more" role="group" aria-labelledby="nav-more-heading">
+                    <span class="nav-heading" id="nav-more-heading">More</span>
+                    <button class="tab-btn" data-tab="config-tab" id="config-tab-btn">Config</button>
+                    <button class="tab-btn" data-tab="about-tab" id="about-tab-btn">About</button>
+                    <a class="nav-link" href="{{if .IsLiveServer}}/play{{else}}play.html{{end}}" title="Play the Solvent Streets game">Play &#9656;</a>
+                </div>
+            </div>
+        </nav>
+        <div class="nav-backdrop"></div>
         {{if .Cities}}
         {{template "filter_chip" .}}
         {{template "city_select" .}}
@@ -1111,7 +1159,7 @@
         </div>
     </div>
 
-    <div id="map-tab" class="tab-content active" role="tabpanel" aria-labelledby="map-tab-btn">
+    <div id="map-tab" class="tab-content active" role="region" tabindex="-1" aria-labelledby="map-tab-btn">
         <div id="map"></div>
         <div id="map-loading" class="map-loading" role="status" hidden>Loading map data&hellip;</div>
         <!-- Map toolbar: what the hexes are colored by, and region select.
@@ -1163,7 +1211,7 @@
         <div id="hex-popup-status" class="visually-hidden" role="status" aria-live="polite"></div>
     </div>
 
-    <div id="financials-tab" class="tab-content" role="tabpanel" aria-labelledby="financials-tab-btn">
+    <div id="financials-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="financials-tab-btn">
         <div class="financials">
             <div class="compare-loading" id="financials-loading" role="status" hidden>Loading the forecast&hellip;</div>
             <div class="solvency-headline" id="solvency-headline" style="display:none"></div>
@@ -1275,7 +1323,7 @@
         </div>
     </div>
 
-    <div id="materials-tab" class="tab-content" role="tabpanel" aria-labelledby="materials-tab-btn">
+    <div id="materials-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="materials-tab-btn">
         <div class="financials">
             <div class="compare-loading" id="materials-loading" role="status" hidden>Loading materials&hellip;</div>
             <div class="page-lead" id="materials-lead" style="display:none">
@@ -1325,7 +1373,7 @@
          renderDataTab: headline figures, then a section per sub-tab. The
          sub-tabs are a tablist of their own, with their own classes: the
          page's tab code selects .tab-btn and .tab-content document-wide. -->
-    <div id="data-tab" class="tab-content" role="tabpanel" aria-labelledby="data-tab-btn">
+    <div id="data-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="data-tab-btn">
         <div class="financials data-tab">
             <div class="page-lead">
                 <div class="lead">The data behind <span id="data-city-name">{{.HeadingName}}</span></div>
@@ -1352,11 +1400,11 @@
         </div>
     </div>
 
-    <div id="about-tab" class="tab-content" role="tabpanel" aria-labelledby="about-tab-btn">
+    <div id="about-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="about-tab-btn">
         {{template "about" .AboutHTML}}
     </div>
 
-    <div id="config-tab" class="tab-content" role="tabpanel" aria-labelledby="config-tab-btn">
+    <div id="config-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="config-tab-btn">
         <div class="config-tab">
             {{if .Cities}}
             <!-- One city's settings (meta.json settings_toml), filled and
@@ -1381,7 +1429,7 @@
     </div>
 
     {{if .Cities}}
-    <div id="explore-tab" class="tab-content" role="tabpanel" aria-labelledby="explore-tab-btn">
+    <div id="explore-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="explore-tab-btn">
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="explore-scope">Every city, and how it is doing.</div>
@@ -1410,7 +1458,7 @@
             </div>
         </div>
     </div>
-    <div id="compare-tab" class="tab-content" role="tabpanel" aria-labelledby="compare-tab-btn">
+    <div id="compare-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="compare-tab-btn">
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="compare-scope">Cities side by side.</div>
@@ -1444,7 +1492,7 @@
             </div>
         </div>
     </div>
-    <div id="aggregate-tab" class="tab-content" role="tabpanel" aria-labelledby="aggregate-tab-btn">
+    <div id="aggregate-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="aggregate-tab-btn">
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="aggregate-scope">The cities as one fiscal entity: what does it cost to keep them solvent?</div>

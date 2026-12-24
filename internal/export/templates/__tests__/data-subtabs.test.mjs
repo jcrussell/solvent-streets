@@ -90,7 +90,7 @@ test('back and forward move between sections', async () => {
   assert.equal(shown($$), 'roads');
 });
 
-test('arrow keys move between the sections on show, and the page\'s tab keys ignore them', async () => {
+test('arrow keys move between the sections on show', async () => {
   const { $, $$, win, flush } = await open();
   const key = (el, k) => el.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
   key($('#data-view-pavement-btn'), 'ArrowRight');
@@ -106,8 +106,4 @@ test('arrow keys move between the sections on show, and the page\'s tab keys ign
   const last = $$('.subtab-btn').filter(b => !b.hidden).pop();
   assert.equal(shown($$), last.dataset.view);
   assert.equal($('.tab-btn.active').dataset.tab, 'data-tab', 'a sub-tab key moved the page\'s tab');
-  // And the page's own arrow keys step over page tabs only.
-  key($('#data-tab-btn'), 'ArrowLeft');
-  await flush();
-  assert.equal($('.tab-btn.active').dataset.tab, 'materials-tab');
 });

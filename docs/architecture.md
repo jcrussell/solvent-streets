@@ -404,7 +404,9 @@ ignores the query.
 
 **The Data tab.** Everything on it comes from `meta.json`. Its sub-tabs have
 classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
-code selects `.tab-btn` and `.tab-content` across the whole document. What
+code selects `.tab-btn` and `.tab-content` across the whole document. They
+are an ARIA tablist; the page tabs are not, but buttons in a `<nav>`, because
+some of them sit in a menu (More, or the sidebar on a narrow screen). What
 the parking view needs from compute comes in the page config, so the page
 holds no copy of it.
 

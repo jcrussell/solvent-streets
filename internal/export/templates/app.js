@@ -656,27 +656,21 @@
             return PvmtCommon.callWasm('simulateForecast', [JSON.stringify(input)], 'forecast simulator');
         }
 
-        // Tab switching. Keeps .active class, aria-selected, and roving
-        // tabindex in lockstep so screen readers and keyboard users see the
-        // same selection state as sighted users.
-        function syncTabAria() {
+        // Page switching. Each page's button is in the nav (#site-nav), which
+        // shows some of them in the bar and the rest in a menu, so what the
+        // closed menus hide is said on their buttons: syncNav marks the page
+        // in view with aria-current, names it on the narrow screen's nav
+        // button, and names it on More when it is one of More's.
+        function syncNav() {
             queryAll('.tab-btn').forEach(b => {
-                const active = b.classList.contains('active');
-                b.setAttribute('aria-selected', active ? 'true' : 'false');
-                b.setAttribute('tabindex', active ? '0' : '-1');
+                if (!b.classList.contains('active')) { b.removeAttribute('aria-current'); return; }
+                b.setAttribute('aria-current', 'page');
+                const name = b.textContent || '';
+                const inMore = b.closest('#nav-more') !== null;
+                elementById('nav-here').textContent = name;
+                elementById('nav-more-label').textContent = inMore ? 'More: ' + name : 'More';
+                elementById('nav-more-btn').classList.toggle('active', inMore);
             });
-        }
-        // revealTabButton scrolls the tab row (which scrolls sideways on a
-        // phone) so the selected tab is in view, e.g. a ?tab=about link.
-        /** @param {HTMLElement} btn */
-        function revealTabButton(btn) {
-            const list = /** @type {HTMLElement | null} */ (btn.closest('.tab-list'));
-            if (!list || list.scrollWidth <= list.clientWidth) return;
-            const left = btn.offsetLeft - list.offsetLeft;
-            if (left < list.scrollLeft || left + btn.offsetWidth > list.scrollLeft + list.clientWidth) {
-                // Clear of the phone strip's 28 px left fade.
-                list.scrollLeft = Math.max(0, left - 32);
-            }
         }
         /** The tab button for tabId, matched by value so a hostile ?tab= cannot break a selector. @param {string|null} tabId */
         function tabButton(tabId) {
@@ -703,30 +697,29 @@
             });
         }
 
-        // showTab marks btn and its panel content as the active tab, and
-        // brings btn into view in the tab bar. It loads nothing: selectTab
-        // does that, and the deep-link boot calls the loaders itself.
-        /** @param {HTMLElement} btn @param {Element} content */
+        // showTab marks btn and its panel content as the page in view. It
+        // loads nothing: selectTab does that, and the deep-link boot calls
+        // the loaders itself.
+        /** @param {HTMLElement} btn @param {HTMLElement} content */
         function showTab(btn, content) {
             queryAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
-            // Focus in the tab being left would be lost with it.
             const focused = document.activeElement;
             const from = focused && focused.closest('.tab-content');
-            if (from && from !== content) btn.focus({ preventScroll: true });
             queryAll('.tab-content').forEach(c => c.classList.toggle('active', c === content));
+            // Focus in the page being left would be lost with it. The new
+            // page takes it: its button may be in a closed menu.
+            if (from && from !== content) content.focus({ preventScroll: true });
             // The layers are the map's alone.
             elementById('gear-toggles-row').hidden = content.id !== 'map-tab';
-            syncTabAria();
-            revealTabButton(btn);
+            syncNav();
         }
 
-        /** @param {string} tabId @param {{focus?: boolean, push?: boolean}} [opts] */
+        /** @param {string} tabId @param {{push?: boolean}} [opts] */
         function selectTab(tabId, opts) {
             const btn = tabButton(tabId);
             const content = document.getElementById(tabId);
             if (!btn || !content) return;
             showTab(btn, content);
-            if (opts && opts.focus) btn.focus();
             if (tabId === 'map-tab' && window._map) window._map.resize();
             if (tabId === 'data-tab') showDataView();
             if (WASM_TABS.includes(tabId)) bootWasm();
@@ -754,49 +747,6 @@
             const target = document.getElementById((a.getAttribute('href') || '').slice(1));
             if (target) target.scrollIntoView();
         });
-        // WAI-ARIA tablist keyboard pattern: arrows move focus & selection,
-        // Home/End jump to first/last.
-        (function bindTabKeyboardNav() {
-            const tabs = queryAll('.tab-btn');
-            if (tabs.length === 0) return;
-            tabs.forEach((tab, idx) => {
-                tab.addEventListener('keydown', (e) => {
-                    let target = null;
-                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-                        target = tabs[(idx + 1) % tabs.length];
-                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-                        target = tabs[(idx - 1 + tabs.length) % tabs.length];
-                    } else if (e.key === 'Home') {
-                        target = tabs[0];
-                    } else if (e.key === 'End') {
-                        target = tabs[tabs.length - 1];
-                    }
-                    if (target) {
-                        e.preventDefault();
-                        selectTab(/** @type {string} */ (target.dataset.tab), { focus: true });
-                    }
-                });
-            });
-        })();
-
-        // Phone tab strip fades: the .tab-list scrolls sideways on a phone,
-        // and each edge fades only while more tabs lie beyond it, so the
-        // last tab (Play) is not left faded at the end of the scroll. The
-        // masks themselves are CSS, keyed on these classes, and only apply
-        // in the phone layout. 1px of slack absorbs fractional scrollLeft.
-        (function bindTabStripFades() {
-            const strip = queryEl('.tab-list');
-            if (!strip) return;
-            const sync = () => {
-                const max = strip.scrollWidth - strip.clientWidth;
-                strip.classList.toggle('fade-left', strip.scrollLeft > 1);
-                strip.classList.toggle('fade-right', strip.scrollLeft < max - 1);
-            };
-            strip.addEventListener('scroll', sync, { passive: true });
-            window.addEventListener('resize', sync);
-            sync();
-        })();
-
         // Map
         const CENTER = PVMT_CONFIG.center;
         const layerColors = PVMT_CONFIG.layer_colors;
@@ -5481,7 +5431,8 @@
         // disclosure wires btn to open and close panel, a popover: btn
         // toggles it and says so in aria-expanded, and a click outside both,
         // or Escape, closes it (Escape returns focus to btn). isOpen and show
-        // read and set the panel's open state.
+        // read and set the panel's open state. Returns the function that
+        // sets both.
         /**
          * @param {HTMLElement} btn @param {HTMLElement} panel
          * @param {() => boolean} isOpen @param {(open: boolean) => void} show
@@ -5492,10 +5443,9 @@
                 show(open);
                 btn.setAttribute('aria-expanded', open ? 'true' : 'false');
             };
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                setOpen(!isOpen());
-            });
+            // Not stopped here: the click has to reach the other
+            // disclosures, which close on it.
+            btn.addEventListener('click', () => setOpen(!isOpen()));
             document.addEventListener('click', (e) => {
                 if (!isOpen()) return;
                 // The path as clicked: a control in the panel may have
@@ -5510,7 +5460,35 @@
                     btn.focus();
                 }
             });
+            return setOpen;
         }
+
+        // The nav's two menus: More on a wide screen, and on a narrow one
+        // the whole nav, as a sidebar. Both close once a page is picked,
+        // which takes the focus the closing menu would lose, and when the
+        // window is resized past the width that shows their button.
+        (function initNavMenus() {
+            const nav = elementById('site-nav');
+            for (const [btnId, panelId] of [['nav-btn', 'site-nav'], ['nav-more-btn', 'nav-more']]) {
+                const btn = elementById(btnId);
+                const panel = elementById(panelId);
+                const isOpen = () => panel.classList.contains('open');
+                const setOpen = disclosure(btn, panel, isOpen, (open) => {
+                    panel.classList.toggle('open', open);
+                    // Focus starts at the page in view.
+                    if (open && panel === nav) queryEl('.tab-btn.active').focus({ preventScroll: true });
+                });
+                panel.addEventListener('click', (e) => {
+                    const picked = e.target instanceof Element && e.target.closest('.tab-btn, .nav-link');
+                    if (!picked || !isOpen()) return;
+                    setOpen(false);
+                    queryEl('.tab-content.active').focus({ preventScroll: true });
+                });
+                window.addEventListener('resize', () => {
+                    if (isOpen() && getComputedStyle(btn).display === 'none') setOpen(false);
+                });
+            }
+        })();
 
         // Gear popover: groups snapshot picker, scope toggle, and theme
         // toggle behind a single settings affordance. A disclosure (button

@@ -8,12 +8,11 @@ import (
 	"testing"
 )
 
-// TestDashboardTablistAria asserts the WAI-ARIA tablist pattern is wired
-// into the rendered dashboard: the tab row carries role="tablist", each tab
-// button carries role="tab"/aria-selected/aria-controls and a unique id,
-// and each tab panel carries role="tabpanel"/aria-labelledby pointing at
-// the matching button.
-func TestDashboardTablistAria(t *testing.T) {
+// TestDashboardNavAria asserts the navigation's ARIA in the rendered
+// dashboard: the pages are buttons in a named nav, the one
+// in view marked with aria-current, each page is a region named by its
+// button, and the Data tab's sections are a tablist.
+func TestDashboardNavAria(t *testing.T) {
 	tmpl := parseDashboardTemplates(t)
 
 	var buf bytes.Buffer
@@ -26,40 +25,32 @@ func TestDashboardTablistAria(t *testing.T) {
 	}
 	out := buf.String()
 
-	// The tab row is a tablist with an accessible name, whatever it says.
-	if !regexp.MustCompile(`class="tab-tabs" role="tablist" aria-label="[^"]+"`).MatchString(out) {
-		t.Error("tab-tabs missing role=tablist + aria-label")
+	// The pages are buttons in a named nav, not a tablist: a menu holds some
+	// of them. The one in view is marked with aria-current.
+	if !regexp.MustCompile(`<nav class="site-nav" id="site-nav" aria-label="[^"]+"`).MatchString(out) {
+		t.Error("the pages are not in a named nav")
 	}
 
-	tabs := []struct {
-		id       string
-		panelID  string
-		selected string
-		tabindex string
-	}{
-		{"map-tab-btn", "map-tab", "true", "0"},
-		{"financials-tab-btn", "financials-tab", "false", "-1"},
-		{"materials-tab-btn", "materials-tab", "false", "-1"},
-		{"data-tab-btn", "data-tab", "false", "-1"},
-		{"explore-tab-btn", "explore-tab", "false", "-1"},
-		{"compare-tab-btn", "compare-tab", "false", "-1"},
-		{"aggregate-tab-btn", "aggregate-tab", "false", "-1"},
-		{"config-tab-btn", "config-tab", "false", "-1"},
-		{"about-tab-btn", "about-tab", "false", "-1"},
-	}
-	for _, tc := range tabs {
-		btn := `id="` + tc.id + `" role="tab" aria-selected="` + tc.selected + `" aria-controls="` + tc.panelID + `" tabindex="` + tc.tabindex + `"`
+	tabs := []string{"map", "financials", "materials", "data", "explore", "compare", "aggregate", "config", "about"}
+	for _, name := range tabs {
+		current := ""
+		if name == "map" {
+			current = ` aria-current="page"`
+		}
+		btn := `data-tab="` + name + `-tab" id="` + name + `-tab-btn"` + current + `>`
 		if !strings.Contains(out, btn) {
-			t.Errorf("tab button %q missing expected ARIA attributes (looking for %q)", tc.id, btn)
+			t.Errorf("page button %q missing expected attributes (looking for %q)", name, btn)
 		}
-		panel := `id="` + tc.panelID + `" class="tab-content`
-		if !strings.Contains(out, panel) {
-			t.Errorf("panel %q missing", tc.panelID)
-			continue
+		panel := regexp.MustCompile(`id="` + name + `-tab" class="tab-content[^"]*" role="region" tabindex="-1" aria-labelledby="` + name + `-tab-btn"`)
+		if !panel.MatchString(out) {
+			t.Errorf("panel %q is not a focusable region named by its button", name)
 		}
-		labeledBy := `role="tabpanel" aria-labelledby="` + tc.id + `"`
-		if !strings.Contains(out, labeledBy) {
-			t.Errorf("panel %q missing role=tabpanel aria-labelledby=%q", tc.panelID, tc.id)
+	}
+
+	// Every group of pages and every menu button points at an element that exists.
+	for _, m := range regexp.MustCompile(`aria-(?:labelledby|controls)="(nav-[^"]+|site-nav)"`).FindAllStringSubmatch(out, -1) {
+		if !strings.Contains(out, `id="`+m[1]+`"`) {
+			t.Errorf("the nav refers to #%s, which is not on the page", m[1])
 		}
 	}
 
@@ -71,6 +62,17 @@ func TestDashboardTablistAria(t *testing.T) {
 	}
 	if n := len(regexp.MustCompile(`class="tab-btn[ "]`).FindAllString(out, -1)); n != len(tabs) {
 		t.Errorf("%d .tab-btn buttons, want the %d page tabs and no sub-tab among them", n, len(tabs))
+	}
+}
+
+// TestSingleCityNav asserts a one-city page has no group of pages about many.
+func TestSingleCityNav(t *testing.T) {
+	var buf bytes.Buffer
+	if err := parseDashboardTemplates(t).Execute(&buf, TemplateData{}); err != nil {
+		t.Fatalf("execute index: %v", err)
+	}
+	if out := buf.String(); strings.Contains(out, `id="nav-cities-heading"`) || strings.Contains(out, `id="explore-tab-btn"`) {
+		t.Error("a single-city page shows the All cities group")
 	}
 }
 

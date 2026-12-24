@@ -155,11 +155,11 @@ test('the focus stays on a row pill when its click redraws the table', async () 
   assert.equal(h.doc.activeElement, h.$(sel));
 });
 
-test('leaving a tab with the focus in it moves the focus to the new tab', async () => {
+test('leaving a tab with the focus in it moves the focus to the new page', async () => {
   const h = await explore();
   h.$('#explore-table [data-open-city="gamma-or"]').focus();
   await click(h, '#explore-table [data-open-city="gamma-or"]');
-  assert.equal(h.doc.activeElement.dataset.tab, 'financials-tab');
+  assert.equal(h.doc.activeElement.id, 'financials-tab');
 });
 
 // Some browsers change a closed list's value on every arrow key.
