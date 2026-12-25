@@ -10,15 +10,15 @@ function open(meta = metaJSON, query = '?city=alpha-ca&tab=data') {
   return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
 }
 // onShow lists the sub-tabs on show, in order.
-const onShow = ($$) => $$('.subtab-btn').filter(b => !b.hidden).map(b => b.dataset.view);
+const onShow = ($$) => $$('#data-tab .subtab-btn').filter(b => !b.hidden).map(b => b.dataset.view);
 
 test('each resource has its section: the overview, the roads with their widths, and the parking', async () => {
   const { $, $$ } = await open();
-  assert.deepEqual(onShow($$), ['pavement', 'roads', 'parking', 'services', 'sources']);
+  assert.deepEqual(onShow($$), ['overview', 'roads', 'parking', 'services', 'sources', 'settings']);
   // Pavement is the overview: the three bars and the sidewalks.
-  assert.ok($('#data-view-pavement').contains($('#pavement-areas')));
-  assert.ok($('#data-view-pavement').contains($('#pavement-sidewalks')));
-  assert.equal($('#data-view-pavement').querySelector('table'), null, 'the overview has a breakdown that belongs to a section');
+  assert.ok($('#data-view-overview').contains($('#pavement-areas')));
+  assert.ok($('#data-view-overview').contains($('#pavement-sidewalks')));
+  assert.equal($('#data-view-overview').querySelector('table'), null, 'the overview has a breakdown that belongs to a section');
   assert.match($('#pavement-more').textContent, /Roads and parking are broken down under their own tabs/);
   // Roads: by type first, then how wide they are.
   const roads = $('#data-view-roads');
@@ -39,7 +39,7 @@ test('?view=roads and ?view=parking open their sections', async () => {
   for (const view of ['roads', 'parking']) {
     const { $, win } = await open(metaJSON, '?city=alpha-ca&tab=data&view=' + view);
     assert.equal($('#data-view-' + view).hidden, false);
-    assert.equal($('#data-view-pavement').hidden, true);
+    assert.equal($('#data-view-overview').hidden, true);
     assert.equal(new URLSearchParams(win.location.search).get('view'), view);
   }
 });
@@ -48,8 +48,8 @@ test('a city with no parking has no Parking section, and a link to it opens Pave
   const { $, $$, win } = await open({ ...metaJSON, missing_resources: ['parking'] }, '?city=alpha-ca&tab=data&view=parking');
   assert.equal($('#data-view-parking-btn').hidden, true);
   assert.equal($('#data-view-parking').innerHTML, '');
-  assert.deepEqual(onShow($$).slice(0, 2), ['pavement', 'roads']);
-  assert.equal($('#data-view-pavement').hidden, false);
+  assert.deepEqual(onShow($$).slice(0, 2), ['overview', 'roads']);
+  assert.equal($('#data-view-overview').hidden, false);
   assert.equal(new URLSearchParams(win.location.search).get('view'), null);
 });
 

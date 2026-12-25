@@ -8,7 +8,7 @@ import { withSimulator, params, slide } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
 function ready() {
-  return withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=financials' });
+  return withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=forecast' });
 }
 const pciParam = (win) => params(win).get('pci');
 
@@ -29,7 +29,7 @@ test('leaving the page inside the debounce window writes the last edit', async (
 test('Back right after releasing a slider keeps the edit on the entry left', async () => {
   const { win, flush } = await ready();
   win.selectTab('map-tab');
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   const { el, v } = drag(win);
   el.dispatchEvent(new win.Event('pointerup', { bubbles: true }));
   win.history.back();

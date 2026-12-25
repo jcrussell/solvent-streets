@@ -68,8 +68,8 @@ test('a city with no census figures has no People section, and a link to it open
   assert.equal($('#data-view-people-btn').hidden, true);
   assert.equal($('#data-view-people').hidden, true);
   assert.equal($('#data-view-people').innerHTML, '');
-  assert.equal($('#data-view-pavement').hidden, false);
-  assert.deepEqual($$('.subtab-btn').filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.dataset.view), ['pavement']);
+  assert.equal($('#data-view-overview').hidden, false);
+  assert.deepEqual($$('#data-tab .subtab-btn').filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.dataset.view), ['overview']);
   assert.equal(params(win).get('view'), null, 'the address bar still names a section that is not on show');
   assert.equal(params(win).get('tab'), 'data');
 });
@@ -83,7 +83,7 @@ test('switching to a city without census figures leaves People for Pavement', as
   win.selectCity('beta-ca');
   await flush();
   assert.equal($('#data-view-people-btn').hidden, true);
-  assert.equal($('#data-view-pavement').hidden, false);
+  assert.equal($('#data-view-overview').hidden, false);
   assert.equal(params(win).get('view'), null);
 });
 
@@ -92,6 +92,6 @@ test('the arrow keys skip a section that is not on show', async () => {
   const last = Array.from(win.document.querySelectorAll('.subtab-btn')).filter(b => !b.hidden).pop();
   last.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   await flush();
-  assert.equal($('#data-view-pavement').hidden, false, 'right from the last section on show wraps to the first');
+  assert.equal($('#data-view-overview').hidden, false, 'right from the last section on show wraps to the first');
   assert.equal($('#data-view-people').hidden, true);
 });

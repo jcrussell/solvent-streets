@@ -92,8 +92,9 @@ whatever these say.
 An `arcgis_url` may carry an access token in its query string. pvmt prints
 and records the URL with the value of every parameter named like a token,
 key, secret, password or signature replaced by `REDACTED`, including on an
-exported site's Config tab. When TOML escapes spell a token so that pvmt
-cannot be sure it caught it, the Config tab shows only the resolved settings.
+exported site's Settings section (under Data). When TOML escapes spell a token
+so that pvmt cannot be sure it caught it, that section shows only the resolved
+settings.
 
 **Boundary.** The boundary comes from a Nominatim search for the name. When
 Nominatim has no polygon for the city, set `boundary_relation_id` to the
@@ -146,9 +147,9 @@ value is everything after the first colon.
 
 - `group` builds the selector's sections.
 - Every dimension with at least two values can be filtered by, from Explore,
-  Aggregate or a city's pills. A city passes with any of the values picked
+  Totals or a city's pills. A city passes with any of the values picked
   in a dimension, and must pass every dimension. The filters narrow the city
-  selector, Explore, Aggregate and Play, and are recorded in the URL as
+  selector, Explore, Totals and Play, and are recorded in the URL as
   `?tag=dimension:value`, repeated.
 - Any tag can be a column on Compare, as `?vs=dimension:value`. With nothing
   picked, Compare sets the city in view against its own `group`, `size` and
@@ -346,7 +347,7 @@ these rules fails the load; an env value that does is ignored with a
 
 Do not put an API key in the URL. An instance that takes its key as a path
 segment is not supported: the key would be stored in the cache's metadata,
-printed in messages and published on an exported site's Config tab.
+printed in messages and published in an exported site's Settings section.
 
 **Cached responses are per instance**, keyed on the full URL. A city ingested
 from one instance replays from the cache only with that endpoint set. When a
@@ -419,7 +420,7 @@ The scope and the three marks set the budget's grade
 ([Solvency Score](methodology.md#solvency-score)).
 
 **One horizon per config.** Every city in a config, and so every city side by
-side on Compare and Aggregate, is forecast over the same years. A
+side on Compare and Totals, is forecast over the same years. A
 `horizon_years` inside `[cities.forecast]` fails to load, and an included
 file must resolve to the same horizon as the file that includes it.
 

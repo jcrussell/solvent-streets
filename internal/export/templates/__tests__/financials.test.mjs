@@ -17,7 +17,7 @@ function ready(opts = {}) {
 // titles: this is the tripwire that drift trips.
 test('all four Financials charts render from real exporter data', async () => {
   const { win, $$, flush } = await ready();
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
 
   // Four titled cards, each with a chart drawn on its canvas and data in it.
@@ -222,7 +222,7 @@ test('the custom scenario, not the baseline, has the last word on the tiles', as
 // which then had what-if lines drawn into it.
 test('with no funded scenario the tier chart is still the tier chart', async () => {
   const { win, get, flush, chartsOn } = await ready();
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
   const scope = get('currentScope');
   const unfunded = win.financialScenarios(scope).filter((s) => !s.scenario.full_funding);
@@ -240,7 +240,7 @@ test('with no funded scenario the tier chart is still the tier chart', async () 
 // mid-animation, drawn below their data.
 test('the Financials charts are built without the entry animation', async () => {
   const { win, flush } = await ready();
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
   // renderFinancials builds the four charts last, in this order.
   const financial = win.__charts.slice(-4);
@@ -257,7 +257,7 @@ test('the Financials charts are built without the entry animation', async () => 
 test('the Financials files are fetched together and render once all land', async () => {
   const { win, $$, flush, hold, release, fetches } = load({ data: fullData });
   await flush();
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
 
   // Clear the first load's charts, so what is drawn below is this load's.

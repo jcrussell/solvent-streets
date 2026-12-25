@@ -75,6 +75,6 @@ test('a city with no coverage metric has no Services section, and a link to it o
   const { $, win } = await open({ ...metaJSON, metrics: rest });
   assert.equal($('#data-view-services-btn').hidden, true);
   assert.equal($('#data-view-services').innerHTML, '');
-  assert.equal($('#data-view-pavement').hidden, false);
+  assert.equal($('#data-view-overview').hidden, false);
   assert.equal(new URLSearchParams(win.location.search).get('view'), null);
 });

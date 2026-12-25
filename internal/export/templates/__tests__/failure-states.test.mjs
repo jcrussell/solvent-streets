@@ -59,14 +59,14 @@ for (const [name, before] of [['WebGL is off', noWebGL], ['the map constructor t
     assert.ok(h.fetches().some((k) => k.endsWith('meta.json')), 'the city data never loaded');
     assert.notEqual(h.$('#stats').textContent.trim(), '', 'the stats panel stayed empty');
 
-    h.win.selectTab('financials-tab');
+    h.win.selectTab('forecast-tab');
     await h.flush();
-    assert.ok(h.$('#financials-tab').classList.contains('active'), 'Financials did not open');
+    assert.ok(h.$('#forecast-tab').classList.contains('active'), 'Financials did not open');
     assert.ok(h.chartsOn('#charts').length > 0, 'Financials drew no chart');
 
     h.win.selectTab('data-tab');
     await h.flush();
-    assert.notEqual(h.$('#data-view-pavement').textContent.trim(), '', 'the Data tab stayed empty');
+    assert.notEqual(h.$('#data-view-overview').textContent.trim(), '', 'the Data tab stayed empty');
 
     h.win.selectTab('compare-tab');
     await h.flush();
@@ -96,7 +96,7 @@ test('without WebAssembly, Financials says the interactive forecast cannot run',
   const h = load({ data: fullData, before: noWasm });
   await h.flush();
   assert.ok(h.$('#no-wasm-note').hidden, 'the note showed before a forecast tab opened');
-  h.win.selectTab('financials-tab');
+  h.win.selectTab('forecast-tab');
   await h.flush();
   assert.equal(h.$('#no-wasm-note').hidden, false, 'no word that the forecast cannot run');
   assert.match(h.$('#no-wasm-note').textContent, /WebAssembly/);
@@ -107,15 +107,15 @@ test('without WebAssembly, Financials says the interactive forecast cannot run',
 test('with WebAssembly, the no-WASM note stays hidden', async () => {
   const h = load({ data: fullData, wasm: true });
   await h.flush();
-  h.win.selectTab('financials-tab');
+  h.win.selectTab('forecast-tab');
   await h.flush();
   assert.ok(h.$('#no-wasm-note').hidden);
 });
 
 for (const [tab, note, file, start] of [
   ['map-tab', '#map-loading', 'hexgrid.geojson', (h) => h.fireMap('style.load')],
-  ['financials-tab', '#financials-loading', 'scenarios.json', () => {}],
-  ['materials-tab', '#materials-loading', 'scenarios.json', (h) => h.win.selectTab('materials-tab')],
+  ['forecast-tab', '#financials-loading', 'scenarios.json', () => {}],
+  ['forecast-tab', '#materials-loading', 'scenarios.json', (h) => { h.win.selectTab('forecast-tab'); h.win.selectSubtab('forecast-tab', 'materials'); }],
 ]) {
   test(`${tab} shows a loading note until its data is in`, async () => {
     const h = load({ data: fullData, hold: [file] });

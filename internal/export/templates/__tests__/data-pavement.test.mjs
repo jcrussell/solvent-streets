@@ -149,5 +149,5 @@ test('a city whose data did not load has no tiles and an empty section', async (
   const { $, win } = await open();
   win.renderDataTab(null);
   assert.equal($('#data-header-tiles').innerHTML, '');
-  assert.equal($('#data-view-pavement').innerHTML, '');
+  assert.equal($('#data-view-overview').innerHTML, '');
 });

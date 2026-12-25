@@ -2,15 +2,14 @@
 
 Solvent Streets estimates what it costs a city to keep its streets in good
 repair, and whether today's paving budget is enough. The Map shows a city's
-streets, parking lots and sidewalks. Financials forecasts the streets'
-condition and repair costs, by default over the next 30 years, and Materials
-estimates the asphalt that work takes. Data lays out what the figures are
-built from: the city's pavement, roads and their widths, parking, people and
-services, and the sources behind each. Where several cities are loaded,
-Explore lists them in a table to search and sort, Compare sets a few side by
-side, and Aggregate adds them up as one network.
-Config shows the settings its figures are computed under, and Play turns the
-paving budget into a game.
+streets, parking lots and sidewalks. Forecast projects the streets'
+condition and repair costs, by default over the next 30 years, and the
+asphalt that work takes. Data lays out what the figures are built from: the
+city's pavement, roads and their widths, parking, people and services, the
+sources behind each, and the settings they are computed under. Where several
+cities are loaded, Explore lists them in a table to search and sort, Compare
+sets a few side by side, and Totals adds them up as one network. Play turns
+the paving budget into a game.
 
 ### Where the data comes from
 
@@ -40,8 +39,8 @@ streets faster than main roads, and repairs cost more the worse a road gets:
 about $5 per square meter to seal a good road, $50 to resurface a worn one
 and $150 to rebuild a failed one. Those prices and the 30 years are the
 model's defaults. Some cities set their own repair prices, often in more
-condition tiers, and the Config tab shows the prices and the horizon each
-city uses. The **hold-steady budget** is what a city would have to
+condition tiers, and Data's Settings section shows the prices and the horizon
+each city uses. The **hold-steady budget** is what a city would have to
 spend each year to keep its streets from falling further behind.
 
 ### What "solvent" means here
@@ -49,7 +48,7 @@ spend each year to keep its streets from falling further behind.
 A city's streets are **solvent** when its street budget pays for their
 upkeep: it at least matches the hold-steady budget. Nothing happens to a
 city that isn't. Its streets just get worse each year it falls short. The
-Financials headline says what share of the upkeep the city funds, and the
+Forecast headline says what share of the upkeep the city funds, and the
 tiles below it where its streets are headed at that rate.
 
 The **Solvency Score** puts that share on a scale of 0 to 100. A score of

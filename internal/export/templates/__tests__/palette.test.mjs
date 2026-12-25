@@ -164,7 +164,7 @@ test('a scenario line is colored by what it is, and follows the theme', async ()
   const draw = async (scenarios) => {
     const h = load({ data: { ...fullData, 'scenarios.json': scenarios } });
     await h.flush();
-    h.win.selectTab('financials-tab');
+    h.win.selectTab('forecast-tab');
     await h.flush();
     return h;
   };
@@ -191,7 +191,7 @@ test('a scenario line is colored by what it is, and follows the theme', async ()
 
 // The interactive lines take the other two scenario colors, the what-if dashed.
 test('today\'s budget and the what-if have scenario colors of their own', async () => {
-  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=financials' });
+  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=forecast' });
   // A budget off today's draws the what-if beside the status quo.
   const slider = h.$('#budget-slider');
   drag(h.win, '#budget-slider', slider.value === slider.min ? slider.max : slider.min);

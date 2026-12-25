@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { withSimulator, params } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
-const BASE = 'https://example.test/index.html?tab=financials';
+const BASE = 'https://example.test/index.html?tab=forecast';
 
 function ready(query = '') {
   return withSimulator({ data: fullData, url: BASE + query });
@@ -111,14 +111,14 @@ test('the settings are written on the Financials tab only', async () => {
   setByHand(win);
   win.selectTab('map-tab');
   assert.deepEqual(modelParams(win), [null, null, null, null]);
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   assert.ok(params(win).get('pci'));
 });
 
 test('settings linked on another tab are not applied, as that tab never writes them', async () => {
   const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=map&pci=' + PCI + '&cost=' + COST + '&budget=1000' });
   assert.equal(params(h.win).get('budget'), null);
-  h.win.selectTab('financials-tab');
+  h.win.selectTab('forecast-tab');
   await h.flush();
   assert.deepEqual(model(h.win), seedModel);
   assert.deepEqual(modelParams(h.win), [null, null, null, null]);
@@ -155,7 +155,7 @@ test('back/forward restores the settings of the history entry', async () => {
   const city = params(win).get('city');
   const tiers = SEED_TIERS.map((t) => t.min_pci + '-' + t.max_pci + ':' + t.cost_per_sqm * 2).join(',');
   win.dispatchEvent(new win.PopStateEvent('popstate', {
-    state: { city, tab: 'financials-tab', tags: {}, strategy: 'preventive_first', pci: String(PCI), cost: String(COST), tiers },
+    state: { city, tab: 'forecast-tab', tags: {}, strategy: 'preventive_first', pci: String(PCI), cost: String(COST), tiers },
   }));
   await flush();
   assert.deepEqual(model(win), {
@@ -164,7 +164,7 @@ test('back/forward restores the settings of the history entry', async () => {
   });
   assert.ok($('#strategy-buttons button[data-strategy="preventive_first"]').classList.contains('active'));
 
-  win.dispatchEvent(new win.PopStateEvent('popstate', { state: { city, tab: 'financials-tab', tags: {} } }));
+  win.dispatchEvent(new win.PopStateEvent('popstate', { state: { city, tab: 'forecast-tab', tags: {} } }));
   await flush();
   assert.deepEqual(model(win), seedModel, 'an entry without settings must restore the seed');
 });
@@ -172,7 +172,7 @@ test('back/forward restores the settings of the history entry', async () => {
 test('back/forward to another city applies the entry\'s settings over that city\'s seed', async () => {
   const { win, flush } = await ready();
   win.dispatchEvent(new win.PopStateEvent('popstate', {
-    state: { city: 'beta-ca', tab: 'financials-tab', tags: {}, strategy: 'preventive_first', pci: String(PCI) },
+    state: { city: 'beta-ca', tab: 'forecast-tab', tags: {}, strategy: 'preventive_first', pci: String(PCI) },
   }));
   await flush();
   assert.equal(params(win).get('city') || win.document.getElementById('city-select').value, 'beta-ca');
@@ -196,7 +196,7 @@ test('Back through a non-Financials entry keeps the model settings and budget', 
   win.history.back();
   await flush();
   assert.equal(params(win).get('tab'), 'map');
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
   for (const k of [...MODEL_KEYS, 'budget']) {
     assert.equal(params(win).get(k), before.get(k), `?${k}= was reset by Back through the Map entry`);
@@ -250,6 +250,6 @@ test('a tab switch mid-drag keeps the dragged value on the entry it leaves', asy
   assert.equal(params(win).get('pci'), null, 'the Map entry carries a Financials setting');
   win.history.back();
   await flush();
-  assert.equal(params(win).get('tab'), 'financials');
+  assert.equal(params(win).get('tab'), 'forecast');
   assert.equal(params(win).get('pci'), String(PCI), 'the Financials entry lost the dragged PCI');
 });

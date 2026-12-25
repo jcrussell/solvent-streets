@@ -362,8 +362,8 @@ tells apart six things at most, and past four each is named beside its mark as
 well. That is why Compare stops at six columns. A column keeps its color as
 others come and go.
 
-The scenario lines are blue because Financials and Materials chart no
-resource. The series color is violet because Data and Aggregate do,
+The scenario lines are blue because Forecast's Money and Materials chart no
+resource. The series color is violet because Data and Totals do,
 and parking is blue there.
 
 One overlap is known: sidewalks and a fair condition are the same amber. They
@@ -410,7 +410,7 @@ on a narrow screen they are a menu, in a sidebar. What
 the parking view needs from compute comes in the page config, so the page
 holds no copy of it.
 
-**One rollup for every city.** Explore, Compare and Aggregate read a small slice
+**One rollup for every city.** Explore, Compare and Totals read a small slice
 of four data files for every city. A multi-city export writes that slice for
 all cities into one `compare.json`, in the same shape as the per-city files,
 so a large site loads it in one request rather than four per city. The

@@ -12,9 +12,9 @@ function open(query = '?city=alpha-ca&tab=data') {
 // shown is the sub-tab in view: the selected button's view, checked against
 // the one panel that is not hidden.
 function shown($$) {
-  const on = $$('.subtab-btn').filter(b => b.getAttribute('aria-selected') === 'true');
+  const on = $$('#data-tab .subtab-btn').filter(b => b.getAttribute('aria-selected') === 'true');
   assert.equal(on.length, 1, 'exactly one sub-tab is selected');
-  const open = $$('.subtab-panel').filter(p => !p.hidden).map(p => p.id);
+  const open = $$('#data-tab .subtab-panel').filter(p => !p.hidden).map(p => p.id);
   assert.deepEqual(open, [on[0].getAttribute('aria-controls')], 'only the selected sub-tab\'s panel shows');
   assert.equal(on[0].getAttribute('tabindex'), '0');
   return on[0].dataset.view;
@@ -23,11 +23,11 @@ function shown($$) {
 test('the Data tab opens on Pavement, with its sections a named tablist', async () => {
   const { $, $$, win } = await open();
   assert.ok($('#data-tab').classList.contains('active'));
-  assert.equal(shown($$), 'pavement');
+  assert.equal(shown($$), 'overview');
   const list = $('#data-views');
   assert.equal(list.getAttribute('role'), 'tablist');
   assert.ok((list.getAttribute('aria-label') || '').trim().length > 0, 'the sub-tablist has no accessible name');
-  for (const b of $$('.subtab-btn')) {
+  for (const b of $$('#data-tab .subtab-btn')) {
     assert.equal(b.getAttribute('role'), 'tab');
     const panel = $('#' + b.getAttribute('aria-controls'));
     assert.ok(panel, `${b.dataset.view} controls no panel`);
@@ -56,14 +56,14 @@ test('?view= opens a section, and an unknown one opens Pavement', async () => {
   assert.equal(shown(page.$$), 'roads');
   assert.equal(params(page.win).get('view'), 'roads', 'the boot replace dropped ?view=');
   page = await open('?city=alpha-ca&tab=data&view=nonsense');
-  assert.equal(shown(page.$$), 'pavement');
+  assert.equal(shown(page.$$), 'overview');
   assert.equal(params(page.win).get('view'), null);
 });
 
 test('?view= belongs to the Data tab: another tab neither reads nor writes it', async () => {
-  const { $, $$, win, flush } = await open('?city=alpha-ca&tab=config&view=roads');
-  assert.equal(params(win).get('view'), null, 'Config kept a ?view= it does nothing with');
-  assert.equal(shown($$), 'pavement');
+  const { $, $$, win, flush } = await open('?city=alpha-ca&tab=compare&view=roads');
+  assert.equal(params(win).get('view'), null, 'Compare kept a ?view= it does nothing with');
+  assert.equal(shown($$), 'overview');
   win.selectTab('data-tab');
   await flush();
   $('#data-view-roads-btn').click();
@@ -84,7 +84,7 @@ test('back and forward move between sections', async () => {
   await flush();
   win.history.back();
   await flush();
-  assert.equal(shown($$), 'pavement');
+  assert.equal(shown($$), 'overview');
   win.history.forward();
   await flush();
   assert.equal(shown($$), 'roads');
@@ -93,17 +93,17 @@ test('back and forward move between sections', async () => {
 test('arrow keys move between the sections on show', async () => {
   const { $, $$, win, flush } = await open();
   const key = (el, k) => el.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-  key($('#data-view-pavement-btn'), 'ArrowRight');
+  key($('#data-view-overview-btn'), 'ArrowRight');
   await flush();
   assert.equal(shown($$), 'roads');
   assert.equal(win.document.activeElement.id, 'data-view-roads-btn');
   key($('#data-view-roads-btn'), 'Home');
   await flush();
-  assert.equal(shown($$), 'pavement');
+  assert.equal(shown($$), 'overview');
   // From the first, left wraps to the last section on show.
-  key($('#data-view-pavement-btn'), 'ArrowLeft');
+  key($('#data-view-overview-btn'), 'ArrowLeft');
   await flush();
-  const last = $$('.subtab-btn').filter(b => !b.hidden).pop();
+  const last = $$('#data-tab .subtab-btn').filter(b => !b.hidden).pop();
   assert.equal(shown($$), last.dataset.view);
   assert.equal($('.tab-btn.active').dataset.tab, 'data-tab', 'a sub-tab key moved the page\'s tab');
 });

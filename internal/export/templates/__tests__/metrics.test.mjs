@@ -174,7 +174,7 @@ test('?metric= rides the URL only on the Map tab and restores on load', async ()
   const { win, get } = await loadWithMetrics();
   win.selectHexMetric('fire_response_s');
   assert.equal(params(win).get('metric'), 'fire_response_s');
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(params(win).get('metric'), null, 'a metric must not pin ?metric= on a tab where it does nothing');
   win.selectTab('map-tab');

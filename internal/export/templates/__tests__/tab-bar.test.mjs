@@ -25,12 +25,12 @@ test('the pages come in three named groups, Play among them as a link', async ()
     Array.from(g.querySelectorAll('button, a')).map((b) => b.dataset.tab || b.className),
   ]);
   assert.deepEqual(groups, [
-    ['This city', ['map-tab', 'financials-tab', 'materials-tab', 'data-tab', 'config-tab']],
-    ['All cities', ['explore-tab', 'compare-tab', 'aggregate-tab']],
+    ['This city', ['map-tab', 'forecast-tab', 'data-tab']],
+    ['All cities', ['explore-tab', 'compare-tab', 'totals-tab']],
     ['This site', ['about-tab', 'nav-link']],
   ]);
-  // The page's one tablist is the Data tab's sections.
-  assert.deepEqual($$('[role="tablist"]').map((l) => l.id), ['data-views']);
+  // The tablists are the sections of Forecast and of Data.
+  assert.deepEqual($$('[role="tablist"]').map((l) => l.id), ['forecast-views', 'data-views']);
   assert.ok($('#site-nav').getAttribute('aria-label'));
 });
 
@@ -38,8 +38,8 @@ test('the page in view is marked, and named on the sidebar button', async () => 
   const h = await page('https://example.test/index.html?tab=about');
   const state = () => [h.$$('[aria-current="page"]').map((b) => b.dataset.tab), h.$('#nav-here').textContent];
   assert.deepEqual(state(), [['about-tab'], 'About']);
-  h.$('#config-tab-btn').click();
-  assert.deepEqual(state(), [['config-tab'], 'Config']);
+  h.$('#data-tab-btn').click();
+  assert.deepEqual(state(), [['data-tab'], 'Data']);
 });
 
 test('the sidebar closes on a page, Escape, a click outside and a hidden button', async () => {
@@ -84,7 +84,7 @@ test('the sidebar closes when the focus moves past it, but not to its button', a
 
 test('Back closes the sidebar over the page it returns to', async () => {
   const h = await page();
-  h.$('#financials-tab-btn').click();
+  h.$('#forecast-tab-btn').click();
   h.$('#nav-btn').style.display = 'block';
   h.$('#nav-btn').click();
   h.win.history.back();

@@ -108,7 +108,7 @@ test('a city name opens its finances', async () => {
   const h = await explore();
   await click(h, '#explore-table [data-open-city="gamma-or"]');
   assert.equal(params(h.win).get('city'), 'gamma-or');
-  assert.ok(h.$('#financials-tab').classList.contains('active'));
+  assert.ok(h.$('#forecast-tab').classList.contains('active'));
 });
 
 test('a figure that reads a layer the city lacks is a dash, not a zero', async () => {
@@ -176,7 +176,7 @@ test('leaving a tab with the focus in it moves the focus to the new page', async
   const h = await explore();
   h.$('#explore-table [data-open-city="gamma-or"]').focus();
   await click(h, '#explore-table [data-open-city="gamma-or"]');
-  assert.equal(h.doc.activeElement.id, 'financials-tab');
+  assert.equal(h.doc.activeElement.id, 'forecast-tab');
 });
 
 // Some browsers change a closed list's value on every arrow key.

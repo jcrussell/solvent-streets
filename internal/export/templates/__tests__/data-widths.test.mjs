@@ -304,9 +304,9 @@ test('the widths are a section of the Data tab, which a link can open, and not u
   assert.ok($('#data-tab').classList.contains('active'), '?tab=data opens the Data tab');
   assert.ok($('#data-view-roads').contains($('#widths-table')));
   assert.equal($('#data-view-roads').hidden, false, '?view=roads opens the Roads section');
-  assert.equal($('#data-view-pavement').hidden, true);
+  assert.equal($('#data-view-overview').hidden, true);
   assert.equal($('#config-city-widths'), null);
-  assert.equal($('#config-tab').querySelector('#widths-table'), null);
+  assert.equal($('#data-view-settings').querySelector('#widths-table'), null);
 });
 
 test('tags far wider than the measured streets are explained as right-of-way', async () => {

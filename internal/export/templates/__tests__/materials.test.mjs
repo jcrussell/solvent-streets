@@ -136,7 +136,7 @@ test('the tier table reads its figures from the seed in the display units', asyn
 
   // Opening the tab reloads it, as a reader would after the switch.
   win.selectUnits('metric');
-  win.selectTab('materials-tab');
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials');
   await flush(12);
   const metric = unitsOf();
   assert.equal(metric.intensity, 'kg/m²');
@@ -224,17 +224,21 @@ test('a zero-asphalt network gets a truthful sentence, not a percentage', async 
 // drops the Materials button (selectTab silently no-ops without it) fails,
 // and renders the charts off the real exporter scenarios, so a scenario-name
 // or key drift fails too.
-test('clicking the Materials tab button opens the tab and renders its charts', async () => {
+test('Materials is a section of Forecast: opening it renders its charts', async () => {
   const { $, $$, flush } = load({ data: fullData });
   await flush();
 
-  const btn = $('.tab-btn[data-tab="materials-tab"]');
-  assert.ok(btn, 'the page has no Materials tab button');
-  btn.click();
+  assert.equal($('.tab-btn[data-tab="materials-tab"]'), null, 'Materials is still a page of its own');
+  $('#forecast-tab-btn').click();
+  await flush();
+  assert.equal($('#forecast-view-materials').hidden, true, 'Forecast opened on Materials, not Money');
+  $('#forecast-view-materials-btn').click();
   await flush();
 
-  assert.ok($('#materials-tab').classList.contains('active'), 'clicking the button did not open the Materials tab');
-  assert.ok($$('#materials-charts h3').length > 0, 'opening the Materials tab rendered no charts');
+  assert.ok($('#forecast-tab').classList.contains('active'));
+  assert.equal($('#forecast-view-materials').hidden, false, 'clicking the sub-tab did not open Materials');
+  assert.equal($('#forecast-view-money').hidden, true);
+  assert.ok($$('#materials-charts h3').length > 0, 'opening Materials rendered no charts');
 });
 
 // The headline names the scenario as text, so a label is shown as written,

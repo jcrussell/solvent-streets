@@ -29,13 +29,13 @@ test('a deep-linked city is restored on load', async () => {
 test('a deep-linked tab is restored on load', async () => {
   const { $, flush } = load({
     data: fullData,
-    url: 'https://example.test/index.html?tab=financials',
+    url: 'https://example.test/index.html?tab=forecast',
   });
   await flush();
 
   const active = $('.tab-btn.active');
   assert.ok(active, 'no active tab');
-  assert.equal(active.dataset.tab, 'financials-tab',
+  assert.equal(active.dataset.tab, 'forecast-tab',
     'the active tab did not adopt ?tab=');
 });
 
@@ -251,7 +251,7 @@ test('back to a different tab of the same city does not reload the city', async 
   assert.ok(before > 0, 'the deep-linked city never loaded');
   const startTab = params(win).get('tab');
 
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
   assert.notEqual(params(win).get('tab'), startTab, 'selectTab did not push a new tab');
   win.history.back();
@@ -321,11 +321,11 @@ test('a tab switch that reveals the scope row keeps the previous history entry',
   const before = win.history.length;
 
   get('regionHasBothScopes = true');
-  win.selectTab('aggregate-tab');
+  win.selectTab('totals-tab');
   await flush();
   assert.equal(doc.getElementById('scope-toggle').hidden, false, 'the tab switch did not reveal the row');
   assert.equal(win.history.length, before + 1, 'want one new history entry');
-  assert.equal(params(win).get('tab'), 'aggregate');
+  assert.equal(params(win).get('tab'), 'totals');
   assert.equal(params(win).get('scope'), 'all');
 
   win.history.back();
@@ -333,12 +333,32 @@ test('a tab switch that reveals the scope row keeps the previous history entry',
   assert.equal(params(win).get('tab'), 'map', 'Back did not return to the Map tab');
 });
 
-// ?tab= carries the tab's short name.
-test('?tab= is the short tab name', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=materials' });
+// ?tab= carries the page's short name and ?view= its section's.
+test('?tab= is the short page name, and ?view= the section of it', async () => {
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=forecast&view=materials' });
   await h.flush();
-  assert.ok(h.$('#materials-tab').classList.contains('active'), '?tab=materials did not open Materials');
-  assert.equal(new URLSearchParams(h.win.location.search).get('tab'), 'materials');
+  assert.ok(h.$('#forecast-tab').classList.contains('active'), '?tab=forecast did not open Forecast');
+  assert.equal(h.$('#forecast-view-materials').hidden, false, '?view=materials did not open Materials');
+  const q = new URLSearchParams(h.win.location.search);
+  assert.deepEqual([q.get('tab'), q.get('view')], ['forecast', 'materials']);
+  // The first section is the default and stays out of the address bar.
+  h.$('#forecast-view-money-btn').click();
+  await h.flush();
+  assert.equal(new URLSearchParams(h.win.location.search).get('view'), null);
+});
+
+// Every page name and query variable is one word, so an address reads and
+// types easily.
+test('page names and query variables are single words', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  for (const b of h.$$('.tab-btn')) {
+    assert.match(b.textContent.trim(), /^[A-Z][a-z]+$/, 'page label');
+    const q = new URL(b.href).searchParams;
+    assert.match(q.get('tab'), /^[a-z]+$/, 'page name');
+    for (const k of q.keys()) assert.match(k, /^[a-z]+$/, 'query variable');
+  }
+  for (const b of h.$$('.subtab-btn')) assert.match(b.dataset.view, /^[a-z]+$/, 'section name');
 });
 
 // warnings collects what the page logs with console.warn as it boots.
@@ -347,14 +367,14 @@ const collectWarnings = (into) => (win) => { win.console.warn = (...args) => int
 // An unknown ?tab= (a long element id, a capitalized name, a typo) lands on
 // Map, and the console says why, once, as it does for an unknown ?tag=.
 test('an unknown ?tab= lands on Map and says so once', async () => {
-  for (const bad of ['materials-tab', 'Materials', 'bogus']) {
+  for (const bad of ['forecast-tab', 'Forecast', 'bogus']) {
     const warnings = [];
     const h = load({ data: fullData, url: 'https://example.test/index.html?tab=' + bad, before: collectWarnings(warnings) });
     await h.flush();
     assert.ok(h.$('#map-tab').classList.contains('active'), bad + ' did not land on Map');
     const said = warnings.filter((w) => w.includes('?tab=' + bad));
     assert.equal(said.length, 1, bad + ': ' + JSON.stringify(warnings));
-    assert.match(said[0], /materials/, 'the warning does not list the tabs: ' + said[0]);
+    assert.match(said[0], /forecast/, 'the warning does not list the tabs: ' + said[0]);
   }
 });
 

@@ -36,7 +36,7 @@ test('a unit toggle on the open Materials tab re-renders it, and back again', as
   const h = load({ data: fullData });
   const { win, $, $$, flush } = h;
   await flush();
-  win.selectTab('materials-tab');
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials');
   await flush(12);
   // The fixture page is imperial.
   const imperial = { h: headers($$), r: firstRow($$), sub: $('#hl-oil-sub').textContent };
@@ -66,7 +66,7 @@ test('the Materials mass charts plot display units, ticks unconverted', async ()
   const mixChart = () => h.keyedChart('mix');
 
   win.selectUnits('metric');
-  win.selectTab('materials-tab');
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials');
   await flush(12);
   const metric = mixChart().data.datasets.map((d) => d.data);
   assert.ok(metric.length > 0 && metric[0].length > 0, 'the mix chart plotted nothing');
@@ -89,14 +89,14 @@ test('a unit toggle on another tab shows on the next Materials open', async () =
   const h = load({ data: fullData });
   const { win, flush } = h;
   await flush();
-  win.selectTab('materials-tab'); await flush(12);
-  win.selectTab('financials-tab'); await flush(12);
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials'); await flush(12);
+  win.selectTab('forecast-tab'); await flush(12);
   win.selectUnits('metric'); await flush(12);
-  win.selectTab('materials-tab'); await flush(12);
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials'); await flush(12);
   inUnits(h, 'metric');
 
-  win.selectTab('financials-tab'); await flush(12);
+  win.selectTab('forecast-tab'); await flush(12);
   win.selectUnits('imperial'); await flush(12);
-  win.selectTab('materials-tab'); await flush(12);
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials'); await flush(12);
   inUnits(h, 'imperial');
 });

@@ -237,7 +237,7 @@ test('loadWasm fetches the Go runtime itself when the page has not loaded it', a
     const { win, $$, flush } = load({ page, goRuntime: false });
     await flush();
     // The dashboard boots the simulator when a tab that runs it opens.
-    if (page === 'index') { win.selectTab('financials-tab'); await flush(); }
+    if (page === 'index') { win.selectTab('forecast-tab'); await flush(); }
     assert.equal($$('head script[src="wasm_exec.js"]').length, 1, page);
     // A second caller joins the same boot rather than starting another.
     win.PvmtCommon.loadWasm();
@@ -248,7 +248,7 @@ test('loadWasm fetches the Go runtime itself when the page has not loaded it', a
 test('loadWasm boots the WASM once and hands over to the page', async () => {
   const index = load({ data: fullData, goRuntime: true, wasm: true });
   await index.flush();
-  index.win.selectTab('financials-tab');
+  index.win.selectTab('forecast-tab');
   await index.flush();
   assert.equal(index.get('wasmReady'), true, 'the dashboard never learned the simulator was up');
   await index.win.PvmtCommon.loadWasm();
@@ -268,7 +268,7 @@ test('a WASM that fails to load is reported on both pages', async () => {
     const lines = async (wasm) => {
       const { win, $, $$, flush } = load({ page, goRuntime: true, wasm });
       await flush();
-      if (page === 'index') { win.selectTab('financials-tab'); await flush(); }
+      if (page === 'index') { win.selectTab('forecast-tab'); await flush(); }
       return { hidden: $('#error-banner').hidden, items: $$('#error-banner-list li').map((li) => li.textContent) };
     };
     const failed = await lines(false);
@@ -295,13 +295,13 @@ test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab open
 
   const onTab = load({ data: fullData, goRuntime: true, wasm: true });
   await onTab.flush();
-  onTab.win.selectTab('financials-tab');
+  onTab.win.selectTab('forecast-tab');
   await onTab.flush();
-  assert.equal(onTab.get('wasmReady'), true, 'opening Financials did not boot the simulator');
+  assert.equal(onTab.get('wasmReady'), true, 'opening Forecast did not boot the simulator');
 
   // A deep link straight to a forecast tab boots it on first load, without
   // waiting for the map.
-  for (const tab of ['financials', 'materials', 'compare', 'aggregate']) {
+  for (const tab of ['forecast', 'forecast&view=materials', 'compare', 'totals']) {
     const deep = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=' + tab });
     await deep.flush();
     assert.equal(deep.get('wasmReady'), true, 'a ?tab=' + tab + ' deep link did not boot the simulator');
@@ -316,20 +316,20 @@ test('the WASM and wasm_exec.js are loaded by their content-hashed URLs', async 
   const assets = (cfg) => { cfg.assets = { 'pvmt.wasm': 'pvmt.wasm?v=aaaaaaaaaaaa', 'wasm_exec.js': 'wasm_exec.js?v=bbbbbbbbbbbb' }; };
   const h = load({ data: fullData, goRuntime: true, wasm: true, config: assets });
   await h.flush();
-  h.win.selectTab('financials-tab');
+  h.win.selectTab('forecast-tab');
   await h.flush();
   assert.ok(h.fetchURLs().includes('pvmt.wasm?v=aaaaaaaaaaaa'), 'pvmt.wasm was fetched by ' + h.fetchURLs().filter((u) => u.includes('wasm')));
 
   const loader = load({ data: fullData, goRuntime: false, config: assets });
   await loader.flush();
-  loader.win.selectTab('financials-tab');
+  loader.win.selectTab('forecast-tab');
   await loader.flush();
   const src = Array.from(loader.doc.querySelectorAll('script[src]')).map((s) => s.getAttribute('src'));
   assert.ok(src.includes('wasm_exec.js?v=bbbbbbbbbbbb'), 'wasm_exec.js was injected as ' + src);
 
   const bare = load({ data: fullData, goRuntime: true, wasm: true, config: (cfg) => { delete cfg.assets; } });
   await bare.flush();
-  bare.win.selectTab('financials-tab');
+  bare.win.selectTab('forecast-tab');
   await bare.flush();
   assert.ok(bare.fetchURLs().includes('pvmt.wasm'));
 });

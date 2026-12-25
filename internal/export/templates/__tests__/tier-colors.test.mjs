@@ -55,7 +55,7 @@ test('the PCI badge follows the whole number it shows', async () => {
 // The PCI chart's tooltip shows the same whole number, not the raw value.
 test('the PCI Over Time tooltip shows a whole-number PCI', async () => {
   const { win, flush, keyedChart } = await page();
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
   const chart = keyedChart('pci');
   assert.ok(chart, 'no PCI chart rendered');
@@ -135,7 +135,7 @@ test('the Materials mix legend lists the material tiers under a custom cost sche
   // The page-config seed is the city's too, as on a single-city export.
   win.eval('FORECAST_SEED = { cost_tiers: ' + JSON.stringify(custom) + ' }');
   win.__charts.length = 0;
-  win.selectTab('materials-tab');
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials');
   await flush(12);
 
   const chart = win.__charts.find((c) => c.config.type === 'bar' && c.options?.plugins?.legend?.labels?.generateLabels);

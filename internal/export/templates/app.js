@@ -96,7 +96,7 @@
                 return {
                     city:     p.get('city'),
                     // ?tab= names the tab without the element id's -tab
-                    // suffix (?tab=materials).
+                    // suffix (?tab=forecast).
                     tab:      tabIdFromParam(p.get('tab')),
                     tags:     PvmtSelectors.parseTags(p, TAG_DIMS),
                     scope:    p.get('scope'),
@@ -130,11 +130,11 @@
                 const onMap = tab === 'map-tab';
                 // The Financials budget, likewise, only once the reader has
                 // set one: the default (today's budget) needs no URL.
-                const onFinancials = tab === 'financials-tab';
+                const onFinancials = tab === 'forecast-tab';
                 // Compare's columns, likewise, once the reader has picked some.
                 const onCompare = tab === 'compare-tab';
-                // The Data tab's sub-tab, likewise: Pavement is the default.
-                const onData = tab === 'data-tab';
+                // A page's sub-tab, likewise: its first is the default.
+                const view = tab && SUBTABS[tab] && subView[tab] !== SUBTABS[tab] ? subView[tab] : null;
                 return {
                     city:     sel ? (sel.value || null) : null,
                     tab:      tab || null,
@@ -145,7 +145,7 @@
                     scope:    (scopeVis && scopeBtn && scopeBtn.dataset.scope !== 'city') ? scopeBtn.dataset.scope : null,
                     snapshot: snapEl ? snapEl.value : null,
                     metric:   (onMap && hexMetric !== DEFAULT_METRIC) ? hexMetric : null,
-                    view:     (onData && dataView !== 'pavement') ? dataView : null,
+                    view:     view,
                     budget:   (onFinancials && budgetUserSet) ? String(Math.round(budgetDollars)) : null,
                     // And the model settings (strategy, Initial PCI, cost
                     // multiplier, tier costs) that differ from the city's seed.
@@ -233,10 +233,14 @@
         // Scope state. Declared above applyInitialState so the URL-state IIFE
         // can read/write it before the map state block runs.
         let currentScope = 'city';
-        // dataView is the Data tab's sub-tab in view (a .subtab-btn's
-        // data-view). selectDataView is the only function that changes it
+        // SUBTABS are the pages with sub-tabs, each with the view it opens
+        // on; subView is each one's view on show (a .subtab-btn's
+        // data-view). selectSubtab is the only function that changes it
         // after boot.
-        let dataView = 'pavement';
+        /** @type {Record<string, string>} */
+        const SUBTABS = { 'data-tab': 'overview', 'forecast-tab': 'money' };
+        /** @type {Record<string, string>} */
+        const subView = { ...SUBTABS };
 
         // Financials budget state, declared here for the
         // same reason: Router.current serializes it. budgetDollars is the
@@ -372,7 +376,7 @@
         let headlineSolvency = null;
 
         // Compare/Aggregate tab state. These MUST be initialized above the
-        // applyInitialState IIFE: for a deep link (?tab=aggregate/compare)
+        // applyInitialState IIFE: for a deep link (?tab=totals/compare)
         // the IIFE synchronously calls loadAggregateData()/loadCompareData(), which
         // create allCityDataPromise. If its `var ... =` initializer stayed
         // further down in the script, evaluation would re-run it in place and
@@ -422,7 +426,7 @@
         /** @type {PvmtTableSort} */
         var contribSort = { key: 'need', dir: -1 };
         // Materials tab chart handles + stale-load guard. Declared here (like the
-        // compare/aggregate arrays above) so a boot-time deep link ?tab=materials
+        // compare/aggregate arrays above) so a boot-time deep link ?tab=forecast&view=materials
         // — which calls loadMaterials() from the applyInitialState IIFE below,
         // before the Materials function block executes — sees an initialized
         // generation counter rather than a hoisted-undefined `var` (++undefined is
@@ -499,10 +503,9 @@
                 // Toggling classes does NOT trigger the per-tab data load that
                 // a selectTab() click would, so a deep-linked ?tab= for a
                 // lazy-loaded tab would otherwise hang on its loading spinner.
-                if (init.tab === 'aggregate-tab') loadAggregateData();
+                if (init.tab === 'totals-tab') loadAggregateData();
                 else if (init.tab === 'explore-tab') loadExplore();
                 else if (init.tab === 'compare-tab') loadCompareData();
-                else if (init.tab === 'materials-tab') loadMaterials();
             }
             if (init.scope === 'city' || init.scope === 'all') {
                 currentScope = init.scope;
@@ -511,14 +514,15 @@
             // The metric list arrives with the city's data; keep the requested
             // key and let loadCityData fall back to coverage if it is absent.
             if (init.metric) hexMetric = init.metric;
-            // The Data tab's sub-tab, likewise: a sub-tab the city has no
+            // The page's sub-tab, likewise: a Data sub-tab the city has no
             // data for stays hidden, and renderDataTab falls back from it.
-            // Read only on the Data tab, the one tab that writes it.
-            if (init.view && activeTab() === 'data-tab' &&
-                queryAll('.subtab-btn').some(b => b.dataset.view === init.view)) {
-                dataView = init.view;
-                showDataView();
+            // Read only on a page with sub-tabs, the ones that write it.
+            const bootTab = activeTab() || '';
+            if (init.view && SUBTABS[bootTab] && subtabButtons(bootTab).some(b => b.dataset.view === init.view)) {
+                subView[bootTab] = init.view;
+                showSubtab(bootTab);
             }
+            if (materialsShown()) loadMaterials();
             // Settle the budget and the model settings
             // before the replaceState below, or it would serialize the defaults
             // and drop a shared ?budget= / ?pci= ... from the
@@ -527,7 +531,7 @@
             // only there too: elsewhere they would apply settings the address
             // bar no longer shows.
             /** @type {Partial<RouterState>} */
-            const fin = activeTab() === 'financials-tab' ? init : {};
+            const fin = activeTab() === 'forecast-tab' ? init : {};
             resetBudget(fin.budget);
             pendingModel = parseModel(fin);
             Router.replace();
@@ -578,11 +582,10 @@
             if (s.tab === 'compare-tab') { comparePicks = parsePicks(s.vs); syncPicks(); }
             if (cityChanged) selectCity(s.city, { push: false });
             if (s.tab)  selectTab(s.tab,   { push: false });
-            // Only a Data entry carries a sub-tab; another tab's entry
-            // leaves the one in view alone.
-            if (activeTab() === 'data-tab') {
-                selectDataView(s.view || 'pavement', { push: false });
-            }
+            // Only an entry for a page with sub-tabs carries one; another
+            // page's entry leaves the ones in view alone.
+            const shown = activeTab() || '';
+            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false });
             // A hand-edited URL can carry ?tag= with no ?tab=, so selectTab
             // never fired and nothing re-rendered. Router.push always writes
             // both, so this only guards that case.
@@ -615,7 +618,7 @@
             // or Financials -> Map -> About -> Back -> Financials would reset
             // them to the seed. A city change has reset
             // them in selectCity already.
-            if (!cityChanged && activeTab() !== 'financials-tab') return;
+            if (!cityChanged && activeTab() !== 'forecast-tab') return;
             // Restore the Financials budget. selectCity
             // has already reset the budget for a new city; this puts the
             // entry's own back. A city or snapshot change reloads Financials,
@@ -689,7 +692,7 @@
         }
         // WASM_TABS are the tabs that run the forecast simulator (or show
         // what it computes); opening one boots it (bootWasm).
-        const WASM_TABS = ['financials-tab', 'materials-tab', 'compare-tab', 'aggregate-tab'];
+        const WASM_TABS = ['forecast-tab', 'compare-tab', 'totals-tab'];
         let wasmBooting = false;
         // bootWasm starts the forecast simulator's one boot (PvmtCommon.loadWasm)
         // and runs onWasmReady once it is up; later calls do nothing.
@@ -730,12 +733,12 @@
             if (!btn || !content) return;
             showTab(btn, content);
             if (tabId === 'map-tab' && window._map) window._map.resize();
-            if (tabId === 'data-tab') showDataView();
+            if (SUBTABS[tabId]) showSubtab(tabId);
             if (WASM_TABS.includes(tabId)) bootWasm();
             if (tabId === 'explore-tab') loadExplore();
             if (tabId === 'compare-tab') loadCompareData();
-            if (tabId === 'aggregate-tab') loadAggregateData();
-            if (tabId === 'materials-tab') loadMaterials();
+            if (tabId === 'totals-tab') loadAggregateData();
+            if (materialsShown()) loadMaterials();
             // The aggregate honors the region-wide scope, so re-evaluate the
             // scope-toggle reveal whenever the active tab changes. A push
             // follows, which writes the revealed scope itself.
@@ -1459,12 +1462,23 @@
             el.innerHTML = html;
         }
 
-        // showDataView puts the Data tab's sub-tabs and panels in step with
-        // dataView: the selected button, the roving tabindex, the one panel
+        // subtabButtons are the sub-tabs of the page tabId.
+        /** @param {string} tabId */
+        function subtabButtons(tabId) {
+            return queryAll('#' + tabId + ' .subtab-btn');
+        }
+        // materialsShown says whether Forecast's Materials sub-tab is on
+        // show, which is when its figures are loaded and kept current.
+        function materialsShown() {
+            return activeTab() === 'forecast-tab' && subView['forecast-tab'] === 'materials';
+        }
+        // showSubtab puts a page's sub-tabs and panels in step with its
+        // subView: the selected button, the roving tabindex, the one panel
         // shown.
-        function showDataView() {
-            queryAll('.subtab-btn').forEach(b => {
-                const on = b.dataset.view === dataView;
+        /** @param {string} tabId */
+        function showSubtab(tabId) {
+            subtabButtons(tabId).forEach(b => {
+                const on = b.dataset.view === subView[tabId];
                 b.setAttribute('aria-selected', on ? 'true' : 'false');
                 b.setAttribute('tabindex', on ? '0' : '-1');
                 const panel = document.getElementById(b.getAttribute('aria-controls') || '');
@@ -1474,8 +1488,8 @@
         }
         // revealSubtab scrolls the sub-tab row, which scrolls sideways on a
         // phone, so the selected sub-tab is in view (a ?view=sources link).
-        // While the Data tab is not on show the row has no width and this
-        // does nothing; selectTab calls showDataView again when it opens.
+        // While its page is not on show the row has no width and this
+        // does nothing; selectTab calls showSubtab again when it opens.
         /** @param {HTMLElement} btn */
         function revealSubtab(btn) {
             const list = btn.parentElement;
@@ -1485,22 +1499,23 @@
                 list.scrollLeft = Math.max(0, left - 16);
             }
         }
-        // selectDataView opens a Data sub-tab. One the city in view has no
-        // data for is hidden and cannot be opened: the overview (view
-        // "pavement"), which every city has, opens instead.
-        /** @param {string} view @param {{push?: boolean, focus?: boolean}} [opts] */
-        function selectDataView(view, opts) {
-            const btn = queryAll('.subtab-btn').find(b => b.dataset.view === view && !b.hidden);
-            dataView = btn ? view : 'pavement';
-            showDataView();
+        // selectSubtab opens a sub-tab of the page tabId. One the city in
+        // view has no data for is hidden and cannot be opened: the page's
+        // first, which every city has, opens instead.
+        /** @param {string} tabId @param {string} view @param {{push?: boolean, focus?: boolean}} [opts] */
+        function selectSubtab(tabId, view, opts) {
+            const btn = subtabButtons(tabId).find(b => b.dataset.view === view && !b.hidden);
+            subView[tabId] = btn ? view : SUBTABS[tabId];
+            showSubtab(tabId);
+            if (materialsShown()) loadMaterials();
             if (btn && opts && opts.focus) btn.focus();
             if (!opts || opts.push !== false) Router.push();
         }
-        queryAll('.subtab-btn').forEach(btn => {
-            btn.addEventListener('click', () => selectDataView(btn.dataset.view || ''));
+        Object.keys(SUBTABS).forEach(tabId => subtabButtons(tabId).forEach(btn => {
+            btn.addEventListener('click', () => selectSubtab(tabId, btn.dataset.view || ''));
             // The tablist keyboard pattern, over the sub-tabs on show.
             btn.addEventListener('keydown', (e) => {
-                const tabs = queryAll('.subtab-btn').filter(b => !b.hidden);
+                const tabs = subtabButtons(tabId).filter(b => !b.hidden);
                 const idx = tabs.indexOf(btn);
                 let target = null;
                 if (e.key === 'ArrowRight' || e.key === 'ArrowDown') target = tabs[(idx + 1) % tabs.length];
@@ -1509,10 +1524,10 @@
                 else if (e.key === 'End') target = tabs[tabs.length - 1];
                 if (target) {
                     e.preventDefault();
-                    selectDataView(target.dataset.view || '', { focus: true });
+                    selectSubtab(tabId, target.dataset.view || '', { focus: true });
                 }
             });
-        });
+        }));
 
         // DATA_VIEW_HAS says, per Data sub-tab that not every city has data
         // for, whether meta has any. Pavement and Roads always show.
@@ -1528,18 +1543,19 @@
         // address bar with it.
         /** @param {PvmtMeta | null} meta */
         function syncDataViews(meta) {
-            queryAll('.subtab-btn').forEach(b => {
+            const buttons = subtabButtons('data-tab');
+            buttons.forEach(b => {
                 const has = DATA_VIEW_HAS[b.dataset.view || ''];
                 b.hidden = !!has && !(meta && has(meta));
             });
-            const btn = queryAll('.subtab-btn').find(b => b.dataset.view === dataView);
+            const btn = buttons.find(b => b.dataset.view === subView['data-tab']);
             if (btn && !btn.hidden) {
                 // The row has changed width under the selected sub-tab.
                 revealSubtab(btn);
                 return;
             }
-            dataView = 'pavement';
-            showDataView();
+            subView['data-tab'] = SUBTABS['data-tab'];
+            showSubtab('data-tab');
             if (activeTab() === 'data-tab') Router.replace();
         }
 
@@ -1722,7 +1738,7 @@
         // figure was stored shows what it has.
         /** @param {any} meta */
         function renderDataPavement(meta) {
-            const el = document.getElementById('data-view-pavement');
+            const el = document.getElementById('data-view-overview');
             if (!el) return;
             if (!meta) { el.innerHTML = ''; return; }
             const sc = dataScope(meta);
@@ -1748,7 +1764,7 @@
             if (stats.length > 1) {
                 html += '<p class="widths-note">The three overlap where a sidewalk runs beside a road or a lot\'s edge meets a street, so they add up to more than the paved area above, which counts shared ground once.</p>';
             }
-            html += '<p class="widths-note" id="pavement-more">Roads and parking are broken down under their own tabs above. What the pavement costs to maintain is under Financials.</p>';
+            html += '<p class="widths-note" id="pavement-more">Roads and parking are broken down under their own tabs above. What the pavement costs to maintain is under Forecast.</p>';
             if (missing.length > 0) {
                 html += '<p class="widths-note" id="pavement-missing">No data for ' + esc(missing.join(' or ')) + ' in this city, so ' + (missing.length > 1 ? 'they are' : 'it is') + ' left out.</p>';
             }
@@ -4702,7 +4718,7 @@
         // deep link) reloads unconditionally, so a change made while
         // elsewhere is still reflected on next open.
         function reloadMaterialsIfActive() {
-            if (activeTab() === 'materials-tab') loadMaterials();
+            if (materialsShown()) loadMaterials();
         }
 
         // Metric tonnes by default; US short tons under imperial display (barrels
@@ -5099,7 +5115,7 @@
         function maybeRevealScopeToggle(urlFollows) {
             const haveCity = hasHexes('city') || !!(scenarioData && scenarioData.city);
             const haveAll = hasHexes('all') || !!(scenarioData && scenarioData.all);
-            const aggActive = activeTab() === 'aggregate-tab';
+            const aggActive = activeTab() === 'totals-tab';
             const reveal = (haveCity && haveAll) || (aggActive && regionHasBothScopes);
             const row = elementById('scope-toggle');
             const revealed = reveal && row.hidden;
@@ -5875,7 +5891,7 @@
             if (!forecastSeedReady) rebuildTierInputs();
             // Materials drew the exported set (all asphalt) while it waited:
             // redraw it over the streets.
-            if (activeTab() === 'materials-tab') loadMaterials();
+            if (materialsShown()) loadMaterials();
         }
 
         // seedCohortsFor is the seed's cohorts of one resource type for a
@@ -6687,7 +6703,7 @@
             const id = activeTab();
             if (id === 'compare-tab') loadCompareData();
             else if (id === 'explore-tab') loadExplore();
-            else if (id === 'aggregate-tab') loadAggregateData();
+            else if (id === 'totals-tab') loadAggregateData();
         }
 
         // canFilter reports whether filtering by tag can leave any city out.
@@ -7552,7 +7568,7 @@
             }
             const slug = btn.dataset.openCity || '';
             if (slug !== currentCitySlug()) selectCity(slug, { push: false });
-            selectTab(btn.dataset.openTab || 'financials-tab');
+            selectTab(btn.dataset.openTab || 'forecast-tab');
         });
         {
             const table = document.getElementById('explore-table');
@@ -7862,7 +7878,7 @@
                 // baselineYears[0] is year 1, after one year's decay from the
                 // configured starting PCI, so say so.
                 headlineTile('Area-Weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
-                headlineTile('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Financials'),
+                headlineTile('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Forecast'),
                 headlineTile(horizon + 'Deferred Backlog', hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
                 headlineTile('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
                 headlineTile('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')

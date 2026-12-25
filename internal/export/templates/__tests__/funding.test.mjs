@@ -21,7 +21,7 @@ function ready(forecast, url = undefined) {
 const line = (source, amount, url = 'https://example.com/cip') => ({ source, amount, url, accessed: '2026-06-14' });
 
 async function headline(extra) {
-  const h = await ready(withRoads({ current_budget: need / 2, ...extra }), 'https://example.test/index.html?tab=financials');
+  const h = await ready(withRoads({ current_budget: need / 2, ...extra }), 'https://example.test/index.html?tab=forecast');
   h.win.renderSolvencyHeadline();
   return h;
 }

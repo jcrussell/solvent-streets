@@ -853,10 +853,7 @@
         }
 
         /* Config tab */
-        .config-tab { padding: 24px; max-width: 900px; margin: 0 auto; }
-        .config-tab h2 { font-size: 1.125rem; margin-bottom: 16px; color: var(--text); }
-        .config-tab h3 { font-size: 0.9375rem; margin-bottom: 8px; color: var(--text-muted); }
-        .config-tab pre {
+        .config-view pre {
             background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
             padding: 20px; overflow-x: auto; font-size: 0.875rem; line-height: 1.6; color: var(--text);
             margin-bottom: 24px;
@@ -1018,7 +1015,7 @@
 
             /* Financials / Compare layouts: collapse multi-column grids to
                single column by dropping minmax floors below the viewport. */
-            .financials, .compare, .config-tab { padding: 16px 12px; }
+            .financials, .compare { padding: 16px 12px; }
             .headlines { grid-template-columns: 1fr; gap: 12px; margin-bottom: 20px; }
             /* The width strips: the label sits above its track. */
             .width-dist .dist-row, .width-dist .dist-axis { grid-template-columns: 1fr 64px; gap: 2px 8px; }
@@ -1100,17 +1097,15 @@
             <div class="nav-group" role="group" aria-labelledby="nav-city-heading">
                 <span class="nav-heading" id="nav-city-heading">This city</span>
                 <a class="tab-btn active" href="?tab=map" data-tab="map-tab" id="map-tab-btn" aria-current="page">Map</a>
-                <a class="tab-btn" href="?tab=financials" data-tab="financials-tab" id="financials-tab-btn">Financials</a>
-                <a class="tab-btn" href="?tab=materials" data-tab="materials-tab" id="materials-tab-btn">Materials</a>
+                <a class="tab-btn" href="?tab=forecast" data-tab="forecast-tab" id="forecast-tab-btn">Forecast</a>
                 <a class="tab-btn" href="?tab=data" data-tab="data-tab" id="data-tab-btn">Data</a>
-                <a class="tab-btn" href="?tab=config" data-tab="config-tab" id="config-tab-btn">Config</a>
             </div>
             {{if .Cities}}
             <div class="nav-group" role="group" aria-labelledby="nav-cities-heading">
                 <span class="nav-heading" id="nav-cities-heading">All cities</span>
                 <a class="tab-btn" href="?tab=explore" data-tab="explore-tab" id="explore-tab-btn">Explore</a>
                 <a class="tab-btn" href="?tab=compare" data-tab="compare-tab" id="compare-tab-btn">Compare</a>
-                <a class="tab-btn" href="?tab=aggregate" data-tab="aggregate-tab" id="aggregate-tab-btn">Aggregate</a>
+                <a class="tab-btn" href="?tab=totals" data-tab="totals-tab" id="totals-tab-btn">Totals</a>
             </div>
             {{end}}
             <div class="nav-group" role="group" aria-labelledby="nav-site-heading">
@@ -1131,11 +1126,11 @@
         {{template "city_select" .}}
         {{end}}
         <button class="gear-toggle" id="gear-btn"
-                aria-label="Settings"
+                aria-label="Preferences" title="Preferences: theme and units"
                 aria-expanded="false"
                 aria-controls="gear-menu">&#9881;</button>
     </div>
-    <div class="gear-menu" id="gear-menu" role="group" aria-label="Settings" hidden>
+    <div class="gear-menu" id="gear-menu" role="group" aria-label="Preferences" hidden>
         {{if .IsLiveServer}}
         <div class="gear-row">
             <span class="gear-label">Snapshot</span>
@@ -1219,11 +1214,16 @@
         <div id="hex-popup-status" class="visually-hidden" role="status" aria-live="polite"></div>
     </div>
 
-    <div id="financials-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="financials-tab-btn">
+    <div id="forecast-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="forecast-tab-btn">
         <div class="financials">
             <div class="compare-loading" id="financials-loading" role="status" hidden>Loading the forecast&hellip;</div>
             <div class="solvency-headline" id="solvency-headline" hidden></div>
-            <div class="agg-note" id="financials-roads-note" hidden>Heads up: this tab covers streets and roads only. Parking lots and sidewalks are left out, since other owners maintain many of them and no city budget covers them.</div>
+            <div class="subtab-list" id="forecast-views" role="tablist" aria-label="Forecast sections">
+                <button class="subtab-btn" data-view="money" id="forecast-view-money-btn" role="tab" aria-selected="true" aria-controls="forecast-view-money" tabindex="0">Money</button>
+                <button class="subtab-btn" data-view="materials" id="forecast-view-materials-btn" role="tab" aria-selected="false" aria-controls="forecast-view-materials" tabindex="-1">Materials</button>
+            </div>
+            <div class="subtab-panel" id="forecast-view-money" role="tabpanel" aria-labelledby="forecast-view-money-btn">
+            <div class="agg-note" id="financials-roads-note" hidden>Heads up: the forecast covers streets and roads only. Parking lots and sidewalks are left out, since other owners maintain many of them and no city budget covers them.</div>
             <div class="headlines" id="headlines" hidden>
                 <div class="headline-card">
                     <div class="label">Pavement Condition Index (PCI)</div>
@@ -1328,17 +1328,14 @@
             </div>
 
             <div class="chart-grid" id="charts"></div>
-        </div>
-    </div>
-
-    <div id="materials-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="materials-tab-btn">
-        <div class="financials">
+            </div>
+            <div class="subtab-panel" id="forecast-view-materials" role="tabpanel" aria-labelledby="forecast-view-materials-btn" hidden>
             <div class="compare-loading" id="materials-loading" role="status" hidden>Loading materials&hellip;</div>
             <div class="page-lead" id="materials-lead" hidden>
                 <div class="lead" id="materials-lead-text"></div>
                 <div class="detail">The hot-mix asphalt and the binder in it that keeping the network in repair takes, averaged over the forecast.</div>
             </div>
-            <div class="agg-note" id="materials-roads-note" hidden>Heads up: this tab covers streets and roads only, like Financials. Parking lots and sidewalks are left out.</div>
+            <div class="agg-note" id="materials-roads-note" hidden>Heads up: these figures cover streets and roads only, like the money ones. Parking lots and sidewalks are left out.</div>
             <div class="headlines" id="materials-headlines" hidden>
                 <div class="headline-card">
                     <div class="label">Annual Asphalt Mix</div>
@@ -1374,6 +1371,7 @@
             </div>
 
             <div class="chart-grid" id="materials-charts"></div>
+            </div>
         </div>
     </div>
 
@@ -1389,14 +1387,15 @@
             </div>
             <div class="headlines" id="data-header-tiles"></div>
             <div class="subtab-list" id="data-views" role="tablist" aria-label="Data sections">
-                <button class="subtab-btn" data-view="pavement" id="data-view-pavement-btn" role="tab" aria-selected="true" aria-controls="data-view-pavement" tabindex="0">Overview</button>
+                <button class="subtab-btn" data-view="overview" id="data-view-overview-btn" role="tab" aria-selected="true" aria-controls="data-view-overview" tabindex="0">Overview</button>
                 <button class="subtab-btn" data-view="roads" id="data-view-roads-btn" role="tab" aria-selected="false" aria-controls="data-view-roads" tabindex="-1">Roads</button>
                 <button class="subtab-btn" data-view="parking" id="data-view-parking-btn" role="tab" aria-selected="false" aria-controls="data-view-parking" tabindex="-1" hidden>Parking</button>
                 <button class="subtab-btn" data-view="people" id="data-view-people-btn" role="tab" aria-selected="false" aria-controls="data-view-people" tabindex="-1" hidden>People</button>
                 <button class="subtab-btn" data-view="services" id="data-view-services-btn" role="tab" aria-selected="false" aria-controls="data-view-services" tabindex="-1" hidden>Services</button>
                 <button class="subtab-btn" data-view="sources" id="data-view-sources-btn" role="tab" aria-selected="false" aria-controls="data-view-sources" tabindex="-1" hidden>Sources</button>
+                <button class="subtab-btn" data-view="settings" id="data-view-settings-btn" role="tab" aria-selected="false" aria-controls="data-view-settings" tabindex="-1">Settings</button>
             </div>
-            <div class="subtab-panel" id="data-view-pavement" role="tabpanel" aria-labelledby="data-view-pavement-btn"></div>
+            <div class="subtab-panel" id="data-view-overview" role="tabpanel" aria-labelledby="data-view-overview-btn"></div>
             <div class="subtab-panel" id="data-view-roads" role="tabpanel" aria-labelledby="data-view-roads-btn" hidden>
                 <div id="data-roads-types"></div>
                 <div id="data-city-widths"></div>
@@ -1405,28 +1404,16 @@
             <div class="subtab-panel" id="data-view-people" role="tabpanel" aria-labelledby="data-view-people-btn" hidden></div>
             <div class="subtab-panel" id="data-view-services" role="tabpanel" aria-labelledby="data-view-services-btn" hidden></div>
             <div class="subtab-panel" id="data-view-sources" role="tabpanel" aria-labelledby="data-view-sources-btn" hidden></div>
-        </div>
-    </div>
-
-    <div id="about-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="about-tab-btn">
-        {{template "about" .AboutHTML}}
-        {{template "site_footer" .}}
-    </div>
-
-    <div id="config-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="config-tab-btn">
-        <div class="config-tab">
+            <div class="subtab-panel config-view" id="data-view-settings" role="tabpanel" aria-labelledby="data-view-settings-btn" hidden>
             {{if .Cities}}
             <!-- One city's settings (meta.json settings_toml), filled and
                  switched with the city select by app.js renderCitySettings:
                  the combined file of a multi-city site is far too long to
                  show whole. -->
-            <div class="page-lead">
-                <div class="lead">Settings for <span id="config-city-name">{{.HeadingName}}</span></div>
-                <div class="detail">The settings this city's figures are computed under, with defaults filled in.</div>
-            </div>
+            <h3>Settings for <span id="config-city-name">{{.HeadingName}}</span></h3>
+            <p>The settings this city's figures are computed under, with defaults filled in, as they would be written in a <code>pvmt.toml</code>.</p>
             <pre><code id="config-city-toml">Loading…</code></pre>
             {{else}}
-            <h2>Project Configuration</h2>
             {{if .RawTOML}}
             <h3>Input Configuration</h3>
             <pre><code>{{.RawTOML}}</code></pre>
@@ -1434,7 +1421,13 @@
             <h3>Effective configuration (with defaults)</h3>
             <pre><code>{{.ResolvedTOML}}</code></pre>
             {{end}}
+            </div>
         </div>
+    </div>
+
+    <div id="about-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="about-tab-btn">
+        {{template "about" .AboutHTML}}
+        {{template "site_footer" .}}
     </div>
 
     {{if .Cities}}
@@ -1501,7 +1494,7 @@
             </div>
         </div>
     </div>
-    <div id="aggregate-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="aggregate-tab-btn">
+    <div id="totals-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="totals-tab-btn">
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="aggregate-scope">The cities as one fiscal entity: what does it cost to keep them solvent?</div>

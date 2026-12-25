@@ -27,7 +27,7 @@ function refSim(input) {
 }
 
 function ready(url, data = fullData) {
-  return withSimulator({ data, simulate: refSim, url: 'https://example.test/index.html?tab=financials' + (url || '') });
+  return withSimulator({ data, simulate: refSim, url: 'https://example.test/index.html?tab=forecast' + (url || '') });
 }
 
 const custom = (win) => win.__simCalls.filter((c) => !c.solvency && !c.scenarios).at(-1);

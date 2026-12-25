@@ -36,7 +36,7 @@ function sim(input) {
 }
 
 async function ready({ wasm = true } = {}) {
-  const h = load({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=materials' });
+  const h = load({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=forecast&view=materials' });
   await h.flush();
   if (wasm) h.win.onWasmReady();
   await h.flush();
@@ -51,7 +51,7 @@ const mixChart = (h) => h.keyedChart('mix');
 // simulator is up before that data lands, the tab redraws once it does,
 // rather than staying on the exported all-asphalt set.
 test('Materials redraws over the streets when Financials lands after the simulator', async () => {
-  const h = await withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=materials', hold: ['forecast.json'] });
+  const h = await withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=forecast&view=materials', hold: ['forecast.json'] });
   assert.equal(h.$('#materials-roads-note').hidden, true, 'fixture: the streets set drew before Financials landed');
   h.release('forecast.json');
   await h.flush(12);

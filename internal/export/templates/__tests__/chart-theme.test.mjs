@@ -10,7 +10,7 @@ import { fullData } from './fixtures.mjs';
 
 test('after a theme toggle, drawn charts take the new theme’s gridline and axis text colors', async () => {
   const h = await withSimulator({ data: fullData, beforeParse: (win) => win.localStorage.setItem('pvmtTheme', 'light') });
-  h.win.selectTab('financials-tab');
+  h.win.selectTab('forecast-tab');
   await h.flush();
   const cssVar = (name) => h.win.PvmtCommon.cssVar(name);
   const light = { grid: cssVar('--border'), text: cssVar('--text-muted') };

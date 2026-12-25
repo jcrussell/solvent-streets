@@ -31,7 +31,7 @@ const pciOf = (budget, strategy = 'worst_first', initial = SEED_PCI) =>
   40 + budget / 1e6 + (strategy === 'preventive_first' ? 1 : 0) + (initial - SEED_PCI);
 
 function ready(opts = {}) {
-  return withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=financials', ...opts });
+  return withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=forecast', ...opts });
 }
 
 // The slider runs in tenths of a percent of hold steady ($30M above).

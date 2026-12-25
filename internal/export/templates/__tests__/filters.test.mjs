@@ -22,7 +22,7 @@ test('the filters are on the pages they scope, not in the gear menu or the top b
   const h = load({ data: fullData });
   await h.flush();
   assert.ok(h.$('#explore-tab .filter-control'));
-  assert.ok(h.$('#aggregate-tab .filter-control'));
+  assert.ok(h.$('#totals-tab .filter-control'));
   assert.equal(h.$('#gear-menu .filter-control'), null);
   assert.equal(h.$('.tab-bar .filter-control'), null);
   assert.equal(h.$('#filter-chip').hidden, true, 'the chip shows with no filter set');
@@ -31,7 +31,7 @@ test('the filters are on the pages they scope, not in the gear menu or the top b
 });
 
 test('a filter narrows the city selector and Aggregate, and every control shows it', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=aggregate' });
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=totals' });
   await h.flush(12);
   assert.match(h.$('#aggregate-scope').textContent, /all 3 cities/i);
 
@@ -41,7 +41,7 @@ test('a filter narrows the city selector and Aggregate, and every control shows 
   assert.match(h.$('#aggregate-scope').textContent, /the 2 cities/i);
   assert.deepEqual(tags(h), ['group:Metro']);
   assert.match(h.$('#filter-chip').textContent, /2 of 3/);
-  for (const root of ['#explore-tab', '#aggregate-tab']) assert.deepEqual(pills(h, root), ['Metro'], root);
+  for (const root of ['#explore-tab', '#totals-tab']) assert.deepEqual(pills(h, root), ['Metro'], root);
 });
 
 test('the list counts the cities each value would show, and offers none that shows nothing', async () => {

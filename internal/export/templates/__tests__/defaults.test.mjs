@@ -65,7 +65,7 @@ test('Materials falls back to the page treatment cycle and oil factor for a seed
     },
   });
   await flush();
-  win.selectTab('materials-tab');
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials');
   await flush(12);
   assert.match($('#materials-note').textContent, /\b1\/7\b/);
   // The fixture page is imperial: 5.5 bbl per tonne is ~5 bbl per short ton.
@@ -93,7 +93,7 @@ test('Financials and Materials plot whatever scenarios the set describes', async
   }
   const { win, $$, flush, keyedChart } = load({ data: { ...fullData, 'scenarios.json': scenarios } });
   await flush(12);
-  win.selectTab('financials-tab');
+  win.selectTab('forecast-tab');
   await flush();
   assert.equal($$('#charts h3').length, 4, 'a renamed scenario set dropped Financials charts');
 
@@ -114,7 +114,7 @@ test('Financials and Materials plot whatever scenarios the set describes', async
   assert.deepEqual(spending.data.datasets.map((d) => d.label).filter((l) => !interactive.includes(l)), bounds.slice(1));
 
   win.__charts.length = 0;
-  win.selectTab('materials-tab');
+  win.selectTab('forecast-tab'); win.selectSubtab('forecast-tab', 'materials');
   await flush(12);
   const mix = win.__charts.find((c) => c.config.type === 'line');
   assert.ok(mix, 'Materials drew no funding-level chart');

@@ -36,8 +36,8 @@ test('Compare renders the same from compare.json as from the per-city files', as
 });
 
 test('Aggregate renders the same from compare.json as from the per-city files', async () => {
-  const rollup = await render(withRollup, 'aggregate-tab');
-  const files = await render(fullData, 'aggregate-tab');
+  const rollup = await render(withRollup, 'totals-tab');
+  const files = await render(fullData, 'totals-tab');
   const cards = (h) => h.doc.getElementById('aggregate-headlines').innerHTML;
   assert.ok(cards(rollup).length > 0, 'aggregate cards did not render from the rollup');
   assert.equal(cards(rollup), cards(files));

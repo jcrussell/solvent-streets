@@ -90,7 +90,7 @@ test('a city with no results has no Sources section, and a link to it opens Pave
   const { $, win } = await open(meta);
   assert.equal($('#data-view-sources-btn').hidden, true);
   assert.equal($('#data-view-sources').innerHTML, '');
-  assert.equal($('#data-view-pavement').hidden, false);
+  assert.equal($('#data-view-overview').hidden, false);
   assert.equal(new URLSearchParams(win.location.search).get('view'), null);
 });
 

@@ -36,8 +36,8 @@ city is *solvent* when its budget covers the need.
   starting condition matches reality. Changing this input is the way to
   explore sensitivity to it.
 
-A city's Data tab lists its sources and when each was fetched, and its Config
-tab the settings it is computed and forecast under.
+A city's Data tab lists its sources and when each was fetched, and, under
+Settings, the settings it is computed and forecast under.
 
 ## Road widths
 
@@ -128,7 +128,7 @@ there. It starts in the forecast's [condition spread](#condition-spread),
 with each slice of the spread on hexes picked by a fixed hash of the hex id,
 so the same city always starts the same board. Each year's need is priced as
 the forecast prices it, so the board's need and the backlog at which the game
-is lost match the Financials tab's for the same roads.
+is lost match the Forecast tab's for the same roads.
 
 ## Cost model
 
@@ -162,7 +162,7 @@ overhead twice
 ([evidence](validation.md#3-cost-basis-bare-construction-vs-loaded-program-cost)).
 
 `cost_multiplier` (default 1.0) makes the regime explicit and adjustable, and
-the Financials tab exposes it as a slider. It scales every dollar figure on
+the Forecast tab exposes it as a slider. It scales every dollar figure on
 the tab and nothing else.
 
 ## Condition spread
@@ -191,7 +191,7 @@ published budget ([evidence](validation.md#5-treatment-cycle)).
 
 ## Materials
 
-The Materials tab turns each forecast year's spending into the asphalt it
+Forecast's Materials section turns each forecast year's spending into the asphalt it
 lays. It covers streets only, and draws Full Funding and Today's budget.
 Doing nothing lays no asphalt.
 
@@ -224,7 +224,7 @@ Three comparison runs differ by annual funding, all
 
 A **do-nothing** baseline (no spend) is the lower bound.
 
-The Financials charts draw the two bounds, do-nothing and Full Funding, and
+The Forecast charts draw the two bounds, do-nothing and Full Funding, and
 between them the interactive lines:
 
 - **Today's budget** (solid) is the status quo: the city's cited budget,
@@ -241,7 +241,7 @@ the what-if, at Hold steady until the slider moves. So is the
 all-jurisdictions scope, whose network is larger than the one the cited
 budget pays for.
 
-Financials covers streets only, the network the cited budget and the solvency
+Forecast covers streets only, the network the cited budget and the solvency
 headline describe. Parking lots and sidewalks have other owners and no cited
 budget. The 25% and 50% runs appear in `pvmt forecast` and the exported
 `scenarios.json`.
@@ -363,7 +363,7 @@ The site reports two areas:
   apportioned uses it.
 
 Which resources maintained area sums depends on the figure. Compare and
-Aggregate sum roads, parking and sidewalks. Financials sums streets only. The
+Totals sum roads, parking and sidewalks. Forecast sums streets only. The
 Map's colorings and per-resident figures sum the layers toggled on.
 
 ### The two scopes
@@ -476,7 +476,7 @@ Each cited budget is graded by what its source covers
 | A | a recurring budget for the whole pavement program | `City budget` |
 | B | recurring, but the source also pays for other street work | `City budget`, with what it covers among the sources |
 | B | reported spending rather than a budget | `Reported spending` |
-| C | one project's or year's estimate, or one line of the program | `Partial budget`: the city may spend more, so Financials says "at least" |
+| C | one project's or year's estimate, or one line of the program | `Partial budget`: the city may spend more, so Forecast says "at least" |
 
 **Reported spending.** California cities report their street spending to the
 State Controller in one format. A California city with no cited budget is

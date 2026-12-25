@@ -145,7 +145,7 @@ test('a budget over three times the hold-steady cost is not scored, but its doll
   assert.equal(figure(h, 'hold', 0).querySelector('.no-figure'), null);
   assert.equal(figure(h, 'score', 1).textContent, '100', 'a surplus under three times is capped');
 
-  h.win.selectTab('financials-tab');
+  h.win.selectTab('forecast-tab');
   await h.flush(12);
   assert.match(h.$('#solvency-headline').textContent, /3× the hold-steady cost/);
   assert.doesNotMatch(h.$('#solvency-headline .lead').textContent, /fully funds/);
