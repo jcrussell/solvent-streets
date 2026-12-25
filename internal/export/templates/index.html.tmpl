@@ -78,7 +78,7 @@
         {{template "site_footer_styles" .}}
         /* The version line closes the About page; it is not fixed over
            every page. */
-        .site-footer { position: static; height: auto; line-height: 1.5; padding: 16px 24px 24px; background: none; }
+        .site-footer { position: static; height: auto; line-height: 1.5; padding: 16px 24px 24px; background: none; color: var(--text); }
         #map-tab { overflow: hidden; }
         #panel {
             position: absolute;
@@ -121,6 +121,9 @@
         .latest-compute-badge[hidden] { display: none; }
         .stat-card { background: var(--panel-2); border-radius: 6px; padding: 12px; margin-bottom: 8px; }
         .stat-card.summary-card { background: var(--summary-bg); border-left: 3px solid var(--summary-border); }
+        /* Muted text falls short of 4.5:1 on the card's tint. */
+        .stat-card.summary-card :is(.stat-label, .stat-note) { color: var(--text); }
+        .page-lead h2.lead { margin: 0; }
         .stat-card h3 { font-size: 0.875rem; text-transform: capitalize; margin-bottom: 8px; }
         .stat-row { display: flex; justify-content: space-between; padding: 2px 0; }
         /* A card's finer rows, shut until asked for. */
@@ -372,7 +375,7 @@
            dashed, muted outline; its words say why, not the dashes. */
         .pill {
             display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
-            padding: 1px 8px; font: inherit; font-size: 0.75rem; line-height: 18px; white-space: nowrap;
+            padding: 1px 8px; font: inherit; font-size: 0.75rem; line-height: 20px; white-space: nowrap;
             color: var(--text); background: var(--bg);
             border: 1px solid var(--text-muted); border-radius: 999px;
             text-decoration: none; cursor: pointer;
@@ -387,6 +390,11 @@
         .filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .filter-pills:empty { display: none; }
         .filter-pills .pill { font-size: 0.75rem; line-height: 22px; }
+        /* WCAG 2.2 target size: nothing a reader presses is under 24px tall. */
+        .city-link, .data-table th button, .filter-clear, .budget-today, summary { min-height: 24px; }
+        .city-link, .data-table th button, .filter-clear, .budget-today { display: inline-flex; align-items: center; }
+        .compare-drop { min-width: 24px; min-height: 24px; }
+        .control-group input[type="range"] { --control-h: 24px; }
         .filter-add, #compare-add {
             background: var(--bg); color: var(--text); border: 1px solid var(--border-strong);
             border-radius: 6px; padding: 5px 8px; font-size: 0.8125rem; cursor: pointer; max-width: 200px;
@@ -617,7 +625,7 @@
         .city-link { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--link); cursor: pointer; text-align: left; }
         .city-link:hover { text-decoration: underline; }
         .city-link:focus-visible, .row-toggle:focus-visible, .explore-bar input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .row-pick { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+        .row-pick { flex: none; width: 16px; height: 16px; margin: 4px; accent-color: var(--accent); }
         .pick-bar {
             position: sticky; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px;
             padding: 10px 16px; font-size: 0.8125rem; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow-hover);
@@ -626,8 +634,8 @@
         .pick-go { margin-left: auto; padding: 6px 16px; border: none; border-radius: 6px; background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer; }
         .pick-go:hover { background: var(--accent-hover); }
         .row-toggle {
-            flex: none; width: 20px; height: 20px; padding: 0; border: none; background: none;
-            color: var(--text-muted); font-size: 0.75rem; line-height: 20px; cursor: pointer;
+            flex: none; width: 24px; height: 24px; padding: 0; border: none; background: none;
+            color: var(--text-muted); font-size: 0.75rem; line-height: 24px; cursor: pointer;
         }
         .row-toggle::before { content: "▶"; }
         .row-toggle[aria-expanded="true"]::before { content: "▼"; }
@@ -725,7 +733,7 @@
            with 100% named Hold steady and showing its dollars. Notches sit at
            the thumb center's position, which travels the track less half a
            thumb at each end (--thumb). */
-        .budget-scale { --thumb: 16px; position: relative; height: 24px; margin-top: 2px; }
+        .budget-scale { --thumb: 16px; position: relative; height: 30px; margin-top: 2px; }
         .budget-scale[hidden] { display: none; }
         .budget-notch { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; color: var(--text-muted); line-height: 1.2; pointer-events: none; }
         .budget-notch::before { content: ""; width: 1px; height: 6px; background: var(--border); margin-bottom: 2px; }
@@ -738,13 +746,13 @@
         .budget-notch.hold::before { background: var(--text-muted); height: 8px; }
         /* The 100% notch is labeled with the hold-steady dollars, and the
            label is the button that snaps the budget there. */
-        .budget-hold { position: absolute; top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: 0.75rem; line-height: 1.2; font-weight: 600; padding: 0 2px; border: none; border-radius: 3px; background: transparent; color: var(--text-strong); cursor: pointer; }
+        .budget-hold { position: absolute; top: 4px; min-height: 24px; transform: translateX(-50%); white-space: nowrap; font-size: 0.75rem; line-height: 1.2; font-weight: 600; padding: 0 2px; border: none; border-radius: 3px; background: transparent; color: var(--text-strong); cursor: pointer; }
         .budget-hold:hover, .budget-hold:focus-visible { text-decoration: underline; }
         /* "(… today)" beside the budget: reads as part of the label, and
            resets the budget to the cited figure when clicked. */
         .budget-today { font: inherit; font-size: 0.8125rem; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
         .budget-today:hover, .budget-today:focus-visible { color: var(--text-strong); text-decoration: underline; }
-        .budget-quick { font: inherit; font-size: 0.75rem; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
+        .budget-quick { font: inherit; font-size: 0.75rem; min-height: 24px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
         .budget-quick:hover, .budget-quick:focus-visible { border-color: var(--accent); color: var(--accent); }
         .budget-quick[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
         .control-group input[type="range"] {
@@ -930,6 +938,11 @@
             .jurisdiction-toggle button { min-height: 34px; }
             .filter-clear { min-height: 34px; }
             .compare-drop { padding: 8px; }
+            /* The controls a reader taps first, at a finger's size. */
+            .budget-quick { min-height: 40px; padding: 0 14px; }
+            .advanced-controls > summary, .cohort-section > summary, .stat-more > summary { padding: 11px 0; }
+            .summary-next a, .summary-more a { display: inline-block; padding: 10px 0; }
+            .control-group input[type="range"] { --control-h: 28px; }
         }
 
         /* Too narrow for the title, the pages, the filter chip and the city
@@ -1366,7 +1379,7 @@
                 <div class="headline-card">
                     <div class="label" id="hl-deficit-label">{{.ForecastDefaults.HorizonYears}}-Year Backlog</div>
                     <div class="value" id="hl-total-deficit">—</div>
-                    <div class="sub">Repairs due but not paid for. Not a debt</div>
+                    <div class="sub">Work the streets need that the budget did not cover</div>
                     <div class="sub today" id="hl-deficit-today" hidden></div>
                 </div>
             </div>
@@ -1392,6 +1405,7 @@
             <div class="chart-grid" id="charts"></div>
             </div>
             <div class="subtab-panel" id="forecast-view-materials" role="tabpanel" aria-labelledby="forecast-view-materials-btn" hidden>
+            <h2 class="visually-hidden">Materials</h2>
             <div class="compare-loading" id="materials-loading" role="status" hidden>Loading materials&hellip;</div>
             <div class="page-lead" id="materials-lead" hidden>
                 <div class="lead" id="materials-lead-text"></div>
@@ -1444,7 +1458,7 @@
     <div id="data-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="data-tab-btn">
         <div class="financials data-tab">
             <div class="page-lead">
-                <div class="lead">The data behind <span id="data-city-name">{{.HeadingName}}</span></div>
+                <h2 class="lead">The data behind <span id="data-city-name">{{.HeadingName}}</span></h2>
                 <div class="detail">What is paved in this city and how that was worked out. The figures below are what every forecast on this site starts from.</div>
             </div>
             <div class="headlines" id="data-header-tiles"></div>
@@ -1526,7 +1540,7 @@
         <div class="compare">
             <div class="page-lead">
                 <div class="lead" id="compare-scope">Cities side by side.</div>
-                <div class="detail">Up to six columns, each a city or a tag. A tag's column is its typical city: the median over the cities that carry it.</div>
+                <div class="detail">Up to six columns, each a city or a tag. A tag is a group of cities, such as a state or a size; its column shows the middle city of the group for each figure.</div>
             </div>
             <div class="compare-loading" id="compare-loading">Loading city data...</div>
             <div id="compare-content" hidden>

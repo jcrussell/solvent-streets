@@ -51,7 +51,7 @@ func (r *runner) checkExampleStructure(ex example) {
 	} else {
 		r.failf(chkStructure, "%s is missing cities.json", ex.slug)
 	}
-	// The Compare/Aggregate rollup; without it those tabs fall back to
+	// The Compare/Totals rollup; without it those tabs fall back to
 	// fetching four files per city.
 	if fileExists(filepath.Join(ex.dir, export.CompareFileName)) {
 		r.passf(chkStructure, "%s has %s", ex.slug, export.CompareFileName)

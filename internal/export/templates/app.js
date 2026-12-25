@@ -1257,6 +1257,18 @@
                 '</ul></div>';
         }
 
+        // quantileStrip draws five quantiles (the 10th, 25th, 50th, 75th and
+        // 90th percentile) on a track: a line over the outer pair, a box over
+        // the middle half, and a mark at the median. pos places a value along
+        // the track, from 0 to 1.
+        /** @param {number[]} q @param {(v: number) => number} pos */
+        function quantileStrip(q, pos) {
+            /** @param {number} a @param {number} b */
+            const span = (a, b) => 'left:' + (100 * pos(a)).toFixed(2) + '%;width:' + (100 * (pos(b) - pos(a))).toFixed(2) + '%';
+            return '<span class="dist-line" style="' + span(q[0], q[4]) + '"></span><span class="dist-box" style="' + span(q[1], q[3]) + '"></span>' +
+                '<span class="dist-median" style="left:' + (100 * pos(q[2])).toFixed(2) + '%"></span>';
+        }
+
         // WIDTH_DIST_MIN is the fewest measured streets a strip is drawn for:
         // quantiles of fewer say little.
         const WIDTH_DIST_MIN = 10;
@@ -1301,13 +1313,8 @@
             }
             /** @param {number} m */
             const at = function (m) { return (100 * (conv(m) - lo) / (hi - lo)).toFixed(2) + '%'; };
-            /** @param {number} a @param {number} b */
-            const span = function (a, b) { return 'left:' + at(a) + ';width:' + (100 * (conv(b) - conv(a)) / (hi - lo)).toFixed(2) + '%'; };
             /** @param {number[]} q */
-            const strip = function (q) {
-                return '<span class="dist-line" style="' + span(q[0], q[4]) + '"></span><span class="dist-box" style="' + span(q[1], q[3]) + '"></span>' +
-                    '<span class="dist-median" style="left:' + at(q[2]) + '"></span>';
-            };
+            const strip = function (q) { return quantileStrip(q, (m) => (conv(m) - lo) / (hi - lo)); };
             /** @param {number} n @param {boolean} sampled */
             const streets = function (n, sampled) { return fmtNum(n) + (sampled ? ' sampled' : '') + (n === 1 ? ' street' : ' streets'); };
             let html = '<div class="width-dist" id="widths-dist">' +
@@ -1730,8 +1737,6 @@
             const lo = Math.log(q[0] / 1.5), hi = Math.log(q[4] * 1.5);
             /** @param {number} v */
             const at = function (v) { return (100 * (Math.log(v) - lo) / (hi - lo)).toFixed(2); };
-            /** @param {number} a @param {number} b */
-            const span = function (a, b) { return 'left:' + at(a) + '%;width:' + (Number(at(b)) - Number(at(a))).toFixed(2) + '%'; };
             /** @param {number} v */
             const bare = function (v) { return lotAreaText(v).replace(' ' + areaUnit(), ''); };
             const spaces = Math.max(1, Math.round(q[2] / PARKING_SPACE_SQM));
@@ -1739,8 +1744,7 @@
                 ', room for about ' + fmtNum(spaces) + (spaces === 1 ? ' car' : ' cars') + '. A tenth are under ' + lotAreaText(q[0]) + ' and a tenth over ' + lotAreaText(q[4]) + '.';
             return '<p id="lot-sizes-says">' + says + '</p>' +
                 '<div class="width-dist no-value" id="lot-sizes"><div class="dist-row" title="' + esc(says) + '"><div class="dist-label">Surface lots<small>size in ' + areaUnit() + '</small></div>' +
-                '<div class="dist-track" role="img" aria-label="' + esc(says) + '"><span class="dist-line" style="' + span(q[0], q[4]) + '"></span>' +
-                '<span class="dist-box" style="' + span(q[1], q[3]) + '"></span><span class="dist-median" style="left:' + at(q[2]) + '%"></span></div></div>' +
+                '<div class="dist-track" role="img" aria-label="' + esc(says) + '">' + quantileStrip(q, (v) => (Math.log(v) - lo) / (hi - lo)) + '</div></div>' +
                 '<div class="dist-axis" aria-hidden="true"><div class="dist-label"></div><div class="dist-ticks">' +
                 [q[0], q[2], q[4]].map((v) => { return '<span style="left:' + at(v) + '%">' + bare(v) + '</span>'; }).join('') +
                 '</div></div></div>' +
@@ -3657,8 +3661,7 @@
                     }
                     if (vals.length === 0) continue;
                     vals.sort((a, b) => a - b);
-                    const mid = vals.length >> 1;
-                    const med = vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+                    const med = median(vals) || 0;
                     const total = vals.reduce((a, b) => a + b, 0);
                     const within = s.threshold_s > 0 ? vals.filter(v => v <= s.threshold_s).length / vals.length : null;
                     html += metricCard(m.label, m.format, {
@@ -5391,7 +5394,8 @@
                     ? name + ' fully funds its streets’ upkeep.'
                     : name + ' funds ' + atLeast + '<span class="num">' + fundedShareText(budget, breakEven) + '</span> of its streets’ upkeep.';
                 detail = 'It spends ' + atLeast + fmtMoney(budget) + (funded ? ' a year, at least the ' : ' of the ')
-                    + fmtMoney(breakEven) + ' a year it takes to hold its streets steady.';
+                    + fmtMoney(breakEven) + ' a year it takes to hold its streets steady'
+                    + (funded ? '.' : ': ' + (atLeast ? 'up to ' : '') + fmtMoney(breakEven - budget) + ' a year short.');
                 if (budget > MAX_SCORED_COVERAGE * breakEven) {
                     lead = name + ' has no solvency score.';
                     detail += ' Not scored: ' + MISMATCH_NOTE + '.';
@@ -5442,8 +5446,8 @@
             }
             const roads = headlineSolvency || roadsForecast(forecastData);
             if (pop > 0 && roads && roads.break_even_budget > 0) {
-                html += headlineTile('Upkeep per resident', fmtMoney(roads.break_even_budget / pop) + '/yr',
-                    'To hold the streets steady' + (roads.current_budget > 0 ? '. The city spends ' + fmtMoney(roads.current_budget / pop) : ''));
+                html += headlineTile('Needed per resident', fmtMoney(roads.break_even_budget / pop) + '/yr',
+                    'To hold the streets steady' + (roads.current_budget > 0 ? '. The city spends ' + fmtMoney(roads.current_budget / pop) + ' per resident now' : ''));
             }
             elementById('summary-facts').innerHTML = html;
             showSummaryFacts();
@@ -6629,7 +6633,7 @@
             // One row of tiles, the controls' run; under a what-if each
             // also says what it reads at today's budget.
             fillTiles(result, budgetDollars, input.initial_pci, whatIf ? todayResult : null);
-            fillSummary(result, input.initial_pci);
+            fillSummary(result, input.initial_pci, whatIf ? todayResult : null);
             elementById('whatif-section').hidden = false;
             renderWhatIfHead(whatIf, !!todayResult);
 
@@ -6727,20 +6731,26 @@
         // fillSummary fills Summary's tiles from the same run: where the
         // streets go, the budget that takes them there, and hold steady to
         // read it against.
-        /** @param {PvmtScenarioResult} result @param {number} startPCI */
-        function fillSummary(result, startPCI) {
+        /** @param {PvmtScenarioResult} result @param {number} startPCI @param {PvmtScenarioResult | null} todayResult the status quo, under a what-if */
+        function fillSummary(result, startPCI, todayResult) {
             const f = tileFigures(result);
+            const t = todayResult ? tileFigures(todayResult) : null;
             const start = shownPCI(startPCI);
             const hold = budgetAnchors.hold;
             const endYear = forecastYearOne() + financialsHorizon() - 1;
+            // Under a what-if each figure that moved says where today's
+            // budget leaves it, since the headline above stays at today's.
             elementById('summary-tiles').innerHTML =
-                headlineTile('Street condition (PCI)', start + ' → ' + f.endPCI,
-                    'Out of 100: ' + pciWord(start) + ' today, ' + pciWord(f.endPCI) + ' in ' + endYear) +
+                headlineTile('Street condition <abbr title="Pavement Condition Index">(PCI)</abbr>', start + ' → ' + f.endPCI,
+                    'Out of 100: ' + pciWord(start) + ' today, ' + pciWord(f.endPCI) + ' in ' + endYear +
+                    (t ? '. At today’s budget: ' + t.endPCI : '')) +
                 headlineTile('Yearly budget', fmtMoney(budgetDollars),
-                    hold > 0 ? fundedShareText(budgetDollars, hold) + ' of what holding steady takes' : 'Spent on street repairs') +
+                    (hold > 0 ? fundedShareText(budgetDollars, hold) + ' of what holding steady takes' : 'Spent on street repairs') +
+                    (t ? '. Today: ' + fmtMoney(budgetAnchors.today) : '')) +
                 (hold > 0 ? headlineTile('Holding steady takes', fmtMoney(hold),
                     'A year, to keep the streets from getting worse') : '') +
-                headlineTile('Repairs put off by ' + endYear, fmtMoney(f.backlog), 'Due but not paid for. Not a debt');
+                headlineTile('Repairs put off by ' + endYear, fmtMoney(f.backlog),
+                    'Work the streets need that the budget did not cover' + (t ? '. At today’s budget: ' + fmtMoney(t.backlog) : ''));
             elementById('summary-whatif').hidden = false;
         }
 
@@ -7511,7 +7521,7 @@
             const noBudget = (m) => m.mismatched ? 'Not scored: ' + MISMATCH_NOTE : m.currentBudget > 0 ? 'No hold-steady budget for this city' : 'No street budget is on file';
             const per = areaLargeUnitSingular();
             return [
-                { key: 'score', label: 'Solvency Score', group: 'money', needs: ['roads'],
+                { key: 'score', label: 'Solvency Score (of 100)', group: 'money', needs: ['roads'],
                   value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(Math.floor(v)), why: noBudget,
                   note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep the streets as they are; 50 needs about twice today\u2019s budget.' },
                 { key: 'pci', label: 'PCI', group: 'money', value: m => m.initialPCI, fmt: v => String(shownPCI(v)),
@@ -7524,7 +7534,7 @@
                   note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
                 { key: 'hold', label: 'Hold steady', group: 'money', needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
                   note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
-                { key: 'gap', label: 'Funding gap', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
+                { key: 'gap', label: 'Funding gap (raise needed)', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
                   note: 'How much the budget would have to grow to hold the streets steady, or how much of it is to spare.' },
                 // Not within the forecast is an answer, later than any year.
                 { key: 'tipping', label: 'Tipping point', group: 'money', needs: ['roads'],
@@ -8003,7 +8013,7 @@
                 const mid = median(vals);
                 if (mid === null) return '<span class="no-figure" title="None of these cities has this figure">—</span>';
                 const about = f.typical ? f.typical(c.members) : '';
-                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>' + fmtNum(vals.length) + ' of ' + fmtNum(c.members.length) + ' cities</small>' : '') +
+                return f.fmt(mid, horizon) + (vals.length < c.members.length ? '<small>known for ' + fmtNum(vals.length) + ' of ' + fmtNum(c.members.length) + ' cities</small>' : '') +
                     (about ? '<small>' + about + '</small>' : '');
             };
             return '<thead><tr><td></td>' + head + '</tr></thead>' + FIGURE_GROUPS.map((g, i) =>

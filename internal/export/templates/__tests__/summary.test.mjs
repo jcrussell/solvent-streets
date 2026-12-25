@@ -55,6 +55,9 @@ test('Summary\'s budget is the Forecast\'s: moving one moves the other, the tile
   assert.equal(params(h.win).get('budget'), String(what), 'the budget is not in the address');
   assert.match(tile(h, 'Street condition'), /→ 46 /);
   assert.match(tile(h, 'Yearly budget'), /^\$6\.0M \| 20% of what holding steady takes/);
+  // The headline stays at today's budget, so the tiles say what it comes to.
+  assert.ok(tile(h, 'Street condition').includes('At today’s budget: ' + (40 + TODAY / 1e6)), tile(h, 'Street condition'));
+  assert.ok(tile(h, 'Yearly budget').includes('Today: ' + h.win.PvmtCommon.fmtMoney(TODAY)));
   assert.match(tile(h, 'Holding steady takes'), /^\$30\.0M/);
   assert.equal(h.$('#budget-slider').value, h.$('#summary-budget').value);
 
@@ -94,7 +97,7 @@ test('the key facts say how much road, how many people, and what each would pay'
   await h.flush();
   assert.ok(tile(h, 'Road length').startsWith(h.win.lengthText(90_000)), 'the length is not the city-maintained streets\'');
   assert.match(tile(h, 'Residents'), new RegExp('^' + pop.toLocaleString('en-US')));
-  assert.ok(tile(h, 'Upkeep per resident').startsWith(h.win.PvmtCommon.fmtMoney(HOLD / pop) + '/yr'));
+  assert.ok(tile(h, 'Needed per resident').startsWith(h.win.PvmtCommon.fmtMoney(HOLD / pop) + '/yr'));
 });
 
 test('Summary\'s links open their pages and carry the city', async () => {
