@@ -31,10 +31,10 @@ func TestDashboardNavAria(t *testing.T) {
 		t.Error("the pages are not in a named nav")
 	}
 
-	tabs := []string{"map", "forecast", "data", "explore", "compare", "totals", "about"}
+	tabs := []string{"summary", "map", "forecast", "data", "explore", "compare", "totals", "about"}
 	for _, name := range tabs {
 		current := ""
-		if name == "map" {
+		if name == "summary" {
 			current = ` aria-current="page"`
 		}
 		btn := `data-tab="` + name + `-tab" id="` + name + `-tab-btn"` + current + `>`

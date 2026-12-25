@@ -93,7 +93,7 @@ test('a tile error is not mistaken for a map that cannot draw', async () => {
 });
 
 test('without WebAssembly, Financials says the interactive forecast cannot run', async () => {
-  const h = load({ data: fullData, before: noWasm });
+  const h = load({ data: fullData, before: noWasm, url: 'https://example.test/index.html?tab=map' });
   await h.flush();
   assert.ok(h.$('#no-wasm-note').hidden, 'the note showed before a forecast tab opened');
   h.win.selectTab('forecast-tab');

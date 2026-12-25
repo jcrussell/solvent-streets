@@ -1,10 +1,12 @@
 ## About
 
 Solvent Streets estimates what it costs a city to keep its streets in good
-repair, and whether today's paving budget is enough. The Map shows a city's
+repair, and whether today's paving budget is enough. Summary, where a visit
+starts, gives the answer for one city: the share of its streets' upkeep it
+funds, and what a different budget would do. The Map shows the city's
 streets, parking lots and sidewalks. Forecast projects the streets'
-condition and repair costs, by default over the next 30 years, and the
-asphalt that work takes. Data lays out what the figures are built from: the
+condition and repair costs year by year, by default over the next 30 years,
+and the asphalt that work takes. Data lays out what the figures are built from: the
 city's pavement, roads and their widths, parking, people and services, the
 sources behind each, and the settings they are computed under. Where several
 cities are loaded, Explore lists them in a table to search and sort, Compare
@@ -48,8 +50,8 @@ spend each year to keep its streets from falling further behind.
 A city's streets are **solvent** when its street budget pays for their
 upkeep: it at least matches the hold-steady budget. Nothing happens to a
 city that isn't. Its streets just get worse each year it falls short. The
-Forecast headline says what share of the upkeep the city funds, and the
-tiles below it where its streets are headed at that rate.
+headline on Summary and Forecast says what share of the upkeep the city
+funds, and the tiles below it where its streets are headed at that rate.
 
 The **Solvency Score** puts that share on a scale of 0 to 100. A score of
 100 means the city spends enough to hold its streets steady; 50 means it

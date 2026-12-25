@@ -419,6 +419,28 @@
         .solvency-headline .lead .num, .page-lead .lead .num { color: var(--accent); }
         .solvency-headline .detail, .page-lead .detail { font-size: 0.875rem; color: var(--text-muted); margin-top: 8px; }
         .solvency-headline a { color: var(--link); }
+        /* Summary: the answer first, in a column narrow enough to read. It
+           shows the headline's claim; where the claim comes from and the
+           city's tags stay with the full forecast. */
+        .summary-page { max-width: 900px; }
+        .summary-city { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 16px; }
+        .summary-city h2 { font-size: 1.5rem; margin: 0; color: var(--text-strong); line-height: 1.25; }
+        .summary-page .solvency-headline .lead { font-size: 1.5rem; }
+        .summary-page .solvency-headline .detail { font-size: 1rem; max-width: 70ch; }
+        .summary-page .solvency-headline :is(.city-pills, .headline-sources, .cost-regime, .default-pci-detail) { display: none; }
+        .summary-page h3 { font-size: 1.125rem; margin: 28px 0 12px; color: var(--text-strong); }
+        .summary-whatif .control-group { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+        .summary-whatif .control-group label { font-size: 0.9375rem; }
+        .summary-whatif .control-group .control-value { font-size: 0.9375rem; }
+        .summary-page .headlines { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 12px; }
+        .summary-more { font-size: 0.875rem; color: var(--text-muted); margin: 0 0 6px; max-width: 70ch; }
+        .summary-more a, .summary-next a, #summary-none a { color: var(--link); }
+        .summary-facts-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+        .summary-facts-row .headlines { flex: 1 1 320px; margin-bottom: 0; }
+        .summary-outline { flex: 0 0 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--link); font-size: 0.8125rem; text-decoration: none; }
+        .summary-outline:hover, .summary-outline:focus-visible { border-color: var(--accent); }
+        .summary-outline svg { width: 120px; height: 90px; fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+        .summary-next { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 28px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.9375rem; }
         .headline-sources summary { cursor: pointer; }
         .headline-sources ul { margin: 6px 0 0; padding-left: 20px; }
         .headline-sources li { margin-top: 4px; overflow-wrap: anywhere; }
@@ -1086,20 +1108,21 @@
     {{template "about_styles" .}}
 </head>
 <body>
-    <a class="skip-link" id="skip-link" href="#map-tab">Skip to content</a>
+    <a class="skip-link" id="skip-link" href="#summary-tab">Skip to content</a>
     {{template "wip_banner" .}}
     {{template "error_banner" .}}
     <div class="tab-bar">
         <button class="nav-toggle" id="nav-btn" aria-expanded="false" aria-controls="site-nav">
             <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M0 1h18M0 7h18M0 13h18" stroke="currentColor" stroke-width="2"/></svg>
-            <span id="nav-here">Map</span>
+            <span id="nav-here">Summary</span>
         </button>
         <h1>Solvent Streets</h1>
         <nav class="site-nav" id="site-nav" aria-label="Pages">
             <div class="nav-title" aria-hidden="true">Solvent Streets</div>
             <div class="nav-group" role="group" aria-labelledby="nav-city-heading">
                 <span class="nav-heading" id="nav-city-heading">This city</span>
-                <a class="tab-btn active" href="?tab=map" data-tab="map-tab" id="map-tab-btn" aria-current="page">Map</a>
+                <a class="tab-btn active" href="?tab=summary" data-tab="summary-tab" id="summary-tab-btn" aria-current="page">Summary</a>
+                <a class="tab-btn" href="?tab=map" data-tab="map-tab" id="map-tab-btn">Map</a>
                 <a class="tab-btn" href="?tab=forecast" data-tab="forecast-tab" id="forecast-tab-btn">Forecast</a>
                 <a class="tab-btn" href="?tab=data" data-tab="data-tab" id="data-tab-btn">Data</a>
             </div>
@@ -1159,7 +1182,49 @@
     </div>
 
     <main id="main">
-    <div id="map-tab" class="tab-content active" role="region" tabindex="-1" aria-labelledby="map-tab-btn">
+    <div id="summary-tab" class="tab-content active" role="region" tabindex="-1" aria-labelledby="summary-tab-btn">
+        <div class="financials summary-page">
+            <div class="summary-city">
+                <h2>Can <span id="summary-city-name">this city</span> afford its streets?</h2>
+                {{if .Cities}}<button type="button" class="budget-quick" id="summary-change-city">Choose another city</button>{{end}}
+            </div>
+            <!-- The headline is one element, shown on the page in view that
+                 has a slot for it (placeHeadline). -->
+            <div class="headline-slot">
+                <div class="solvency-headline" id="solvency-headline" hidden></div>
+            </div>
+            <div class="agg-note" id="summary-none" hidden role="status">There is no forecast for this city yet. Its streets, parking and sidewalks are on the <a href="?tab=map" data-page-link="map-tab">Map</a> and <a href="?tab=data" data-page-link="data-tab">Data</a> pages.</div>
+            <section class="summary-whatif" id="summary-whatif" aria-labelledby="summary-whatif-h" hidden>
+                <h3 id="summary-whatif-h">What would a different budget do?</h3>
+                <div class="control-group">
+                    <div class="budget-head">
+                        <label for="summary-budget">Street budget: <span class="control-value" id="summary-budget-value">—</span></label>
+                        <button type="button" class="budget-quick" data-budget-from="budget-today" hidden>Today’s budget</button>
+                        <button type="button" class="budget-quick" data-budget-from="budget-double" hidden>Double it</button>
+                        <button type="button" class="budget-quick" data-budget-from="budget-hold" hidden>Hold steady</button>
+                    </div>
+                    <input type="range" id="summary-budget" min="0" max="1" value="0" step="1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
+                </div>
+                <div class="headlines" id="summary-tiles" aria-live="polite"></div>
+                <p class="summary-more" id="summary-what"></p>
+                <p class="summary-more"><a href="?tab=forecast" data-page-link="forecast-tab">See the full forecast, year by year</a></p>
+            </section>
+            <section class="summary-facts" id="summary-facts-section" aria-labelledby="summary-facts-h" hidden>
+                <h3 id="summary-facts-h">The streets in question</h3>
+                <div class="summary-facts-row">
+                    <a class="summary-outline" id="summary-outline" href="?tab=map" data-page-link="map-tab" hidden></a>
+                    <div class="headlines" id="summary-facts"></div>
+                </div>
+            </section>
+            <nav class="summary-next" aria-label="Where to go next">
+                <a href="?tab=map" data-page-link="map-tab">See where the pavement is</a>
+                {{if .Cities}}<a href="?tab=compare" data-page-link="compare-tab">Compare with other cities</a>{{end}}
+                <a href="?tab=about" data-page-link="about-tab">How these figures are worked out</a>
+            </nav>
+        </div>
+    </div>
+
+    <div id="map-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="map-tab-btn">
         <div id="map"></div>
         <div id="map-loading" class="map-loading" role="status" hidden>Loading map data&hellip;</div>
         <!-- Map toolbar: what the hexes are colored by, and region select.
@@ -1220,7 +1285,7 @@
     <div id="forecast-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="forecast-tab-btn">
         <div class="financials">
             <div class="compare-loading" id="financials-loading" role="status" hidden>Loading the forecast&hellip;</div>
-            <div class="solvency-headline" id="solvency-headline" hidden></div>
+            <div class="headline-slot"></div>
             <div class="subtab-list" id="forecast-views" role="tablist" aria-label="Forecast sections">
                 <button class="subtab-btn" data-view="money" id="forecast-view-money-btn" role="tab" aria-selected="true" aria-controls="forecast-view-money" tabindex="0">Money</button>
                 <button class="subtab-btn" data-view="materials" id="forecast-view-materials-btn" role="tab" aria-selected="false" aria-controls="forecast-view-materials" tabindex="-1">Materials</button>

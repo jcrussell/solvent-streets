@@ -25,7 +25,7 @@ test('the pages come in three named groups, Play among them as a link', async ()
     Array.from(g.querySelectorAll('button, a')).map((b) => b.dataset.tab || b.className),
   ]);
   assert.deepEqual(groups, [
-    ['This city', ['map-tab', 'forecast-tab', 'data-tab']],
+    ['This city', ['summary-tab', 'map-tab', 'forecast-tab', 'data-tab']],
     ['All cities', ['explore-tab', 'compare-tab', 'totals-tab']],
     ['This site', ['about-tab', 'nav-link']],
   ]);
@@ -89,7 +89,7 @@ test('Back closes the sidebar over the page it returns to', async () => {
   h.$('#nav-btn').click();
   h.win.history.back();
   await h.flush();
-  assert.equal(h.$('.tab-content.active').id, 'map-tab');
+  assert.equal(h.$('.tab-content.active').id, 'summary-tab');
   assert.equal(isOpen(h, '#nav-btn', '#site-nav'), false);
   assert.equal(h.doc.activeElement.id, 'nav-btn');
 });

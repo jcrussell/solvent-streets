@@ -1,0 +1,134 @@
+// Summary is where a visit starts: the headline, one budget control that is
+// the Forecast's own, the figures it moves, and the facts about the city's
+// streets, with links on to the other pages.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withSimulator, defaultSimulate, drag, load, openCity, params } from './harness.mjs';
+import { fullData, forecastJSON, metaJSON } from './fixtures.mjs';
+
+const TODAY = forecastJSON.find((f) => f.resource_type === 'roads').current_budget;
+const HOLD = 30_000_000;
+
+// Each run's PCI names its budget, so a tile says which run filled it.
+function sim(input) {
+  const out = defaultSimulate(input);
+  if (input.solvency) {
+    out.break_even_budget = HOLD;
+    return out;
+  }
+  out.years.forEach((y) => { y.pci = 40 + (input.annual_budget || 0) / 1e6; });
+  return out;
+}
+const ready = (opts = {}) => withSimulator({ data: fullData, simulate: sim, ...opts });
+const visible = (el) => !!el && !el.closest('[hidden]') && !!el.closest('.tab-content.active');
+const tile = (h, label) => {
+  const card = h.$$('#summary-tab .headline-card').find((c) => c.querySelector('.label').textContent.startsWith(label));
+  assert.ok(card, 'no "' + label + '" tile among ' + h.$$('#summary-tab .headline-card .label').map((l) => l.textContent).join(', '));
+  return card.querySelector('.value').textContent + ' | ' + card.querySelector('.sub').textContent;
+};
+const button = (h, name) => h.$$('#summary-tab button').find((b) => !b.closest('[hidden]') && b.textContent.trim() === name);
+
+test('a visit opens on Summary, which leads with the headline', async () => {
+  const h = await ready();
+  assert.equal(h.$('.tab-content.active').id, 'summary-tab');
+  assert.equal(params(h.win).get('tab'), 'summary');
+  assert.equal(h.$('#nav-here').textContent, 'Summary');
+  assert.ok(visible(h.$('#solvency-headline')), 'the headline is not on the opening page');
+  assert.match(h.$('#solvency-headline .lead').textContent, /funds \d+% of its streets/);
+  assert.match(h.$('#summary-tab h2').textContent, new RegExp(metaJSON.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
+
+test('the headline is one element, on Summary and on Forecast', async () => {
+  const h = await ready();
+  h.win.selectTab('forecast-tab');
+  assert.equal(h.$$('.solvency-headline').length, 1);
+  assert.ok(visible(h.$('#solvency-headline')), 'Forecast lost the headline');
+  h.win.selectTab('summary-tab');
+  assert.ok(visible(h.$('#solvency-headline')), 'Summary lost the headline');
+});
+
+test('Summary\'s budget is the Forecast\'s: moving one moves the other, the tiles and the address', async () => {
+  const h = await ready();
+  const what = 6_000_000;
+  assert.match(tile(h, 'Street condition'), new RegExp('→ ' + (40 + TODAY / 1e6) + ' '));
+  drag(h.win, '#summary-budget', String(Math.round(1000 * what / HOLD)));
+  assert.equal(params(h.win).get('budget'), String(what), 'the budget is not in the address');
+  assert.match(tile(h, 'Street condition'), /→ 46 /);
+  assert.match(tile(h, 'Yearly budget'), /^\$6\.0M \| 20% of what holding steady takes/);
+  assert.match(tile(h, 'Holding steady takes'), /^\$30\.0M/);
+  assert.equal(h.$('#budget-slider').value, h.$('#summary-budget').value);
+
+  h.win.selectTab('forecast-tab');
+  assert.equal(params(h.win).get('budget'), String(what), 'Forecast dropped Summary\'s budget');
+  assert.equal(Number(h.$('#hl-end-pci').textContent), 46);
+  drag(h.win, '#budget-slider', String(Math.round(1000 * 9_000_000 / HOLD)));
+  h.win.selectTab('summary-tab');
+  assert.match(tile(h, 'Street condition'), /→ 49 /);
+  assert.match(h.$('#summary-budget').getAttribute('aria-valuetext'), /\$9\.0M a year/);
+});
+
+test('Summary offers today\'s budget, twice it, and hold steady', async () => {
+  const h = await ready();
+  button(h, 'Double it').click();
+  assert.equal(params(h.win).get('budget'), String(2 * TODAY));
+  button(h, 'Hold steady').click();
+  assert.equal(params(h.win).get('budget'), String(HOLD));
+  assert.match(tile(h, 'Yearly budget'), /100% of what holding steady takes/);
+  button(h, 'Today’s budget').click();
+  assert.match(tile(h, 'Street condition'), new RegExp('→ ' + (40 + TODAY / 1e6) + ' '));
+});
+
+test('a link to Summary with a budget opens on that budget', async () => {
+  const h = await ready({ url: 'https://example.test/index.html?tab=summary&budget=6000000' });
+  assert.match(tile(h, 'Street condition'), /→ 46 /);
+  assert.equal(params(h.win).get('budget'), '6000000');
+});
+
+test('the key facts say how much road, how many people, and what each would pay', async () => {
+  const pop = 12_345;
+  const withLength = (stats, m) => stats.map((s) => (s.resource_type === 'roads' ? { ...s, length_m: m } : s));
+  const meta = { ...metaJSON, metrics: { ...metaJSON.metrics, population: { total: pop } },
+    stats: withLength(metaJSON.stats, 150_000), city_stats: withLength(metaJSON.city_stats, 90_000) };
+  const h = await openCity({ data: { ...fullData, 'meta.json': meta }, simulate: sim });
+  h.win.onWasmReady();
+  await h.flush();
+  assert.ok(tile(h, 'Road length').startsWith(h.win.lengthText(90_000)), 'the length is not the city-maintained streets\'');
+  assert.match(tile(h, 'Residents'), new RegExp('^' + pop.toLocaleString('en-US')));
+  assert.ok(tile(h, 'Upkeep per resident').startsWith(h.win.PvmtCommon.fmtMoney(HOLD / pop) + '/yr'));
+});
+
+test('Summary\'s links open their pages and carry the city', async () => {
+  const h = await ready();
+  const links = h.$$('#summary-tab a[data-page-link]').filter((a) => !a.closest('[hidden]'));
+  assert.ok(links.length >= 3);
+  for (const a of links) {
+    const u = new URL(a.href);
+    assert.equal(u.searchParams.get('tab') + '-tab', a.dataset.pageLink, a.textContent + ' links elsewhere');
+    assert.equal(u.searchParams.get('city'), params(h.win).get('city'), a.textContent + ' drops the city');
+  }
+  h.$$('#summary-tab a[data-page-link="forecast-tab"]')[0].click();
+  assert.equal(h.$('.tab-content.active').id, 'forecast-tab');
+  assert.equal(h.doc.activeElement.id, 'forecast-tab', 'the focus stayed on the page left behind');
+});
+
+test('a city with no forecast says so in place of the answer', async () => {
+  const h = load({ data: { 'meta.json': metaJSON } });
+  await h.flush();
+  assert.ok(visible(h.$('#summary-none')), 'Summary is blank for a city with no forecast');
+  assert.equal(visible(h.$('#solvency-headline')), false);
+  assert.equal(visible(h.$('#summary-budget')), false);
+});
+
+test('the city\'s outline is drawn from its boundary and leads to the map', async () => {
+  const boundary = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {},
+    geometry: { type: 'Polygon', coordinates: [[[-122.3, 37.7], [-122.2, 37.7], [-122.2, 37.8], [-122.3, 37.8], [-122.3, 37.7]]] } }] };
+  const h = await openCity({ data: { ...fullData, 'boundary.geojson': boundary } });
+  const outline = h.$('#summary-outline');
+  assert.ok(visible(outline), 'no outline: ' + h.$('#summary-facts-section').outerHTML.slice(0, 400) + ' fetched ' + h.fetches().join(' '));
+  assert.match(outline.querySelector('path').getAttribute('d'), /^M[\d. ]+L.*Z$/);
+  outline.click();
+  assert.equal(h.$('.tab-content.active').id, 'map-tab');
+
+  const none = await openCity({ data: fullData });
+  assert.equal(none.$('#summary-outline').hidden, true, 'an outline with no boundary to draw');
+});

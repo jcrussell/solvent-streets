@@ -103,3 +103,18 @@ test('the first city is framed at once, the next is flown to', async () => {
   await page.flush(12);
   assert.notEqual(page.win.__fitOptions.at(-1).animate, false);
 });
+
+// A visit opens on Summary, so the city is framed on a map with no size.
+test('a city framed with the map out of view is framed again when the map opens', async () => {
+  const { page } = await fitAfterLoad((win) => layout(win, rect(0, 0, 1440, 800), rect(1070, 10, 360, 590)));
+  assert.equal(page.$('.tab-content.active').id, 'summary-tab');
+  const framed = page.win.__fitBounds.length;
+  page.win.selectTab('map-tab');
+  assert.equal(page.win.__fitBounds.length, framed + 1, 'the map kept the frame it took while hidden');
+  assert.deepEqual(plain(page.win.__fitBounds.at(-1)), plain(page.win.__fitBounds.at(-2)));
+  assert.equal(plain(page.win.__fitOptions.at(-1)).animate, false);
+  // Once is enough: coming back leaves the reader's own view alone.
+  page.win.selectTab('data-tab');
+  page.win.selectTab('map-tab');
+  assert.equal(page.win.__fitBounds.length, framed + 1);
+});

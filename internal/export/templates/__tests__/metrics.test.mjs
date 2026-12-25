@@ -50,7 +50,7 @@ function fireRows(h) {
   };
 }
 
-function loadWithMetrics(url) {
+function loadWithMetrics(url = 'https://example.test/index.html?tab=map') {
   return openCity({ data, url });
 }
 

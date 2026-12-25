@@ -130,7 +130,7 @@
                 const onMap = tab === 'map-tab';
                 // The Financials budget, likewise, only once the reader has
                 // set one: the default (today's budget) needs no URL.
-                const onFinancials = tab === 'forecast-tab';
+                const onFinancials = FORECAST_TABS.includes(tab);
                 // Compare's columns, likewise, once the reader has picked some.
                 const onCompare = tab === 'compare-tab';
                 // A page's sub-tab, likewise: its first is the default.
@@ -233,6 +233,9 @@
         // Scope state. Declared above applyInitialState so the URL-state IIFE
         // can read/write it before the map state block runs.
         let currentScope = 'city';
+        // FORECAST_TABS are the pages with a budget control, Summary's and
+        // Forecast's: both show the one what-if, and carry it in the URL.
+        const FORECAST_TABS = ['summary-tab', 'forecast-tab'];
         // SUBTABS are the pages with sub-tabs, each with the view it opens
         // on; subView is each one's view on show (a .subtab-btn's
         // data-view). selectSubtab is the only function that changes it
@@ -531,7 +534,7 @@
             // only there too: elsewhere they would apply settings the address
             // bar no longer shows.
             /** @type {Partial<RouterState>} */
-            const fin = activeTab() === 'forecast-tab' ? init : {};
+            const fin = FORECAST_TABS.includes(activeTab()) ? init : {};
             resetBudget(fin.budget);
             pendingModel = parseModel(fin);
             Router.replace();
@@ -618,7 +621,7 @@
             // or Financials -> Map -> About -> Back -> Financials would reset
             // them to the seed. A city change has reset
             // them in selectCity already.
-            if (!cityChanged && activeTab() !== 'forecast-tab') return;
+            if (!cityChanged && !FORECAST_TABS.includes(activeTab())) return;
             // Restore the Financials budget. selectCity
             // has already reset the budget for a new city; this puts the
             // entry's own back. A city or snapshot change reloads Financials,
@@ -678,9 +681,9 @@
         // filters, scope and snapshot in view (s, a Router state).
         /** @param {RouterState} s */
         function syncTabLinks(s) {
-            queryAll('.tab-btn').forEach(b => {
+            queryAll('.tab-btn, a[data-page-link]').forEach(b => {
                 b.setAttribute('href', Router.url({
-                    city: s.city, tab: b.dataset.tab || null, tags: s.tags, scope: s.scope, snapshot: s.snapshot,
+                    city: s.city, tab: b.dataset.tab || b.dataset.pageLink || null, tags: s.tags, scope: s.scope, snapshot: s.snapshot,
                     metric: null, view: null, budget: null, strategy: null, pci: null, cost: null, tiers: null,
                     vs: [], q: null, sort: null, cols: null,
                 }));
@@ -692,7 +695,7 @@
         }
         // WASM_TABS are the tabs that run the forecast simulator (or show
         // what it computes); opening one boots it (bootWasm).
-        const WASM_TABS = ['forecast-tab', 'compare-tab', 'totals-tab'];
+        const WASM_TABS = ['summary-tab', 'forecast-tab', 'compare-tab', 'totals-tab'];
         let wasmBooting = false;
         // bootWasm starts the forecast simulator's one boot (PvmtCommon.loadWasm)
         // and runs onWasmReady once it is up; later calls do nothing.
@@ -723,6 +726,10 @@
             // Focus in the page being left would be lost with it. The new
             // page takes it: its button may be in the closed sidebar.
             if (from && from !== content) content.focus({ preventScroll: true });
+            // The headline is one element, on whichever page in view has a
+            // slot for it (Summary and Forecast).
+            const slot = content.querySelector('.headline-slot');
+            if (slot) slot.appendChild(elementById('solvency-headline'));
             syncNav();
         }
 
@@ -732,7 +739,11 @@
             const content = document.getElementById(tabId);
             if (!btn || !content) return;
             showTab(btn, content);
-            if (tabId === 'map-tab' && window._map) window._map.resize();
+            if (tabId === 'map-tab' && window._map) {
+                window._map.resize();
+                if (hiddenFrame) window._map.fitBounds(hiddenFrame, { padding: mapFitPadding(), animate: false });
+                hiddenFrame = null;
+            }
             if (SUBTABS[tabId]) showSubtab(tabId);
             if (WASM_TABS.includes(tabId)) bootWasm();
             if (tabId === 'explore-tab') loadExplore();
@@ -748,12 +759,13 @@
         }
         // Each page's entry is a link to it, so it can be opened in a new
         // tab or copied; a plain click switches pages in place.
-        queryAll('.tab-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                e.preventDefault();
-                selectTab(/** @type {string} */ (btn.dataset.tab));
-            });
+        // A data-page-link link in a page's text does the same.
+        document.addEventListener('click', (e) => {
+            const a = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest('.tab-btn, a[data-page-link]')) : null;
+            if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            selectTab(/** @type {string} */ (a.dataset.tab || a.dataset.pageLink));
+            if (!a.classList.contains('tab-btn')) elementById(/** @type {string} */ (a.dataset.pageLink)).focus({ preventScroll: true });
         });
         // A data-about-link link names a heading in the About tab: it opens
         // the tab and scrolls to that heading.
@@ -967,6 +979,10 @@
 
         // mapFramed is whether the map has shown a city yet.
         let mapFramed = false;
+        // hiddenFrame is the city's frame when it was set with the map out
+        // of view, for selectTab to set again; null once the map has it.
+        /** @type {[[number, number], [number, number]] | null} */
+        let hiddenFrame = null;
 
         // framingBounds is the [[west, south], [east, north]] box the map
         // fits a city's boundary to: the boundary's parts, largest first, up
@@ -2514,6 +2530,7 @@
             {
                 const data = await loadJSON(dataURL(prefix, 'boundary.geojson'));
                 if (gen !== cityLoadGen) return; // a newer load superseded us
+                renderSummaryOutline(data);
                 if (data) {
                     if (!map.getSource('boundary')) {
                         map.addSource('boundary', { type: 'geojson', data });
@@ -2527,6 +2544,9 @@
                     // middle of all of them takes seconds.
                     if (frame) map.fitBounds(frame, { padding: mapFitPadding(), animate: mapFramed });
                     mapFramed = true;
+                    // A map framed while another page is in view has no
+                    // size to frame in: selectTab frames it again when shown.
+                    hiddenFrame = frame && activeTab() !== 'map-tab' ? frame : null;
                 }
             }
 
@@ -4595,7 +4615,13 @@
         // loadFinancials loads the city's forecast for Financials, under its
         // loading note.
         function loadFinancials() {
-            return whileLoading('financials-loading', fetchFinancials());
+            elementById('summary-none').hidden = true;
+            const load = fetchFinancials();
+            const gen = financialsLoadGen;
+            // Summary says so when the load leaves no forecast to show.
+            return whileLoading('financials-loading', load.then(() => {
+                if (gen === financialsLoadGen) elementById('summary-none').hidden = !elementById('solvency-headline').hidden;
+            }));
         }
 
         async function fetchFinancials() {
@@ -4631,6 +4657,7 @@
             // above: an early return below (no scenarios / failed fetch) must not
             // leave stale dollar tiles or a cohort table under the new city name.
             elementById('headlines').hidden = true;
+            elementById('summary-whatif').hidden = true;
             elementById('whatif-section').hidden = true;
             elementById('cohort-section').hidden = true;
             queryEl('#cohort-table tbody').innerHTML = '';
@@ -5206,6 +5233,11 @@
         // the hold-steady budget.
         // Roads/streets only, and labeled so.
         function renderSolvencyHeadline() {
+            drawSolvencyHeadline();
+            renderSummaryFacts();
+        }
+
+        function drawSolvencyHeadline() {
             const el = document.getElementById('solvency-headline');
             if (!el) return;
             // The headline states the city as its data has it: at the seeded
@@ -5261,6 +5293,68 @@
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
                 + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
             el.hidden = false;
+        }
+
+        // renderSummaryFacts fills Summary's key facts: how much road the
+        // figures are about, how many people live along it, and what holding
+        // it steady comes to for each of them. It reads the city's meta.json
+        // and the headline's forecast, whichever has landed.
+        function renderSummaryFacts() {
+            elementById('summary-city-name').textContent = currentCityName() || 'this city';
+            const meta = lastCityMeta;
+            let html = '';
+            const pop = meta ? metaPopulation(meta) : 0;
+            if (meta) {
+                const sc = dataScope(meta);
+                const roads = dataStat(sc, 'roads');
+                if (roads && roads.length_m > 0) {
+                    html += headlineTile('Road length', lengthText(roads.length_m), sc.city ? 'Streets the city maintains' : 'Every owner’s roads');
+                }
+                if (pop > 0) html += headlineTile('Residents', fmtNum(pop), 'From the 2020 Census');
+            }
+            const roads = headlineSolvency || roadsForecast(forecastData);
+            if (pop > 0 && roads && roads.break_even_budget > 0) {
+                html += headlineTile('Upkeep per resident', fmtMoney(roads.break_even_budget / pop) + '/yr',
+                    'To hold the streets steady' + (roads.current_budget > 0 ? '. The city spends ' + fmtMoney(roads.current_budget / pop) : ''));
+            }
+            elementById('summary-facts').innerHTML = html;
+            showSummaryFacts();
+        }
+
+        // showSummaryFacts shows the facts section while it has a fact or
+        // the city's outline to show.
+        function showSummaryFacts() {
+            elementById('summary-facts-section').hidden = !elementById('summary-facts').innerHTML && elementById('summary-outline').hidden;
+        }
+
+        // renderSummaryOutline draws the city's boundary as a small shape
+        // that links to the Map: its outer rings, east-west distances
+        // shortened for the latitude, thinned to a few hundred points.
+        /** @param {any} fc the boundary GeoJSON, or null for no shape */
+        function renderSummaryOutline(fc) {
+            const el = elementById('summary-outline');
+            /** @type {number[][][]} */
+            const rings = [];
+            PvmtCommon.eachPolygon(fc && fc.features, poly => { if (poly && poly[0] && poly[0].length > 2) rings.push(poly[0]); });
+            // A sliver of a part would thin to a stray line: leave it out.
+            const largest = Math.max(0, ...rings.map(ringDegArea));
+            for (let i = rings.length - 1; i >= 0; i--) if (ringDegArea(rings[i]) < 0.02 * largest) rings.splice(i, 1);
+            el.hidden = rings.length === 0;
+            showSummaryFacts();
+            if (rings.length === 0) { el.innerHTML = ''; return; }
+            const all = rings.flat();
+            const lons = all.map(p => p[0]), lats = all.map(p => p[1]);
+            const w = Math.min(...lons), n = Math.max(...lats);
+            const k = Math.cos((n + Math.min(...lats)) / 2 * Math.PI / 180);
+            const width = (Math.max(...lons) - w) * k, height = n - Math.min(...lats);
+            const unit = 100 / Math.max(width, height, 1e-9);
+            const d = rings.map(ring => {
+                const step = Math.max(1, Math.ceil(ring.length / 300));
+                return 'M' + ring.filter((_, i) => i % step === 0)
+                    .map(p => ((p[0] - w) * k * unit).toFixed(1) + ' ' + ((n - p[1]) * unit).toFixed(1)).join('L') + 'Z';
+            }).join('');
+            el.innerHTML = '<svg viewBox="-2 -2 ' + (width * unit + 4).toFixed(1) + ' ' + (height * unit + 4).toFixed(1) +
+                '" aria-hidden="true"><path d="' + d + '"/></svg><span>See it on the map</span>';
         }
 
         // A grade C budget is one project or one line of the pavement program
@@ -6252,6 +6346,9 @@
         // notches and Firefox/Safari don't snap at all.)
         /** @type {number[]} */
         let budgetSnaps = [];
+        // budgetAnchors are the two budgets the slider is read against:
+        // today's cited one and hold steady (0 for one the city lacks).
+        let budgetAnchors = { today: 0, hold: 0 };
         const BUDGET_SNAP = 0.015;
 
         // budgetFromSlider is the dollars at a slider position, rounded to a
@@ -6340,6 +6437,19 @@
             doubleBtn.dataset.budget = String(2 * today);
             doubleBtn.title = 'Set the budget to ' + fmtMoney(2 * today) + ' a year, twice today’s';
             elementById('budget-scale-note').hidden = !(hold > 0);
+            // Summary's budget control is the same budget on the same scale.
+            const mirror = inputById('summary-budget');
+            mirror.max = slider.max;
+            mirror.value = slider.value;
+            for (const a of ['aria-valuemax', 'aria-valuenow', 'aria-valuetext']) mirror.setAttribute(a, slider.getAttribute(a) || '');
+            elementById('summary-budget-value').textContent = fmtMoney(budgetDollars) + ' a year';
+            queryAll('#summary-whatif [data-budget-from]').forEach(b => {
+                const from = buttonById(/** @type {string} */ (b.dataset.budgetFrom));
+                b.hidden = from.hidden;
+                b.dataset.budget = from.dataset.budget;
+                b.setAttribute('aria-pressed', String(Math.abs(budgetDollars - Number(from.dataset.budget)) < 1));
+            });
+            budgetAnchors = { today: today, hold: hold };
         }
 
         // drawnReference is the reference set the Financials charts were last
@@ -6391,6 +6501,7 @@
             // One row of tiles, the controls' run; under a what-if each
             // also says what it reads at today's budget.
             fillTiles(result, budgetDollars, input.initial_pci, whatIf ? todayResult : null);
+            fillSummary(result, input.initial_pci);
             elementById('whatif-section').hidden = false;
             renderWhatIfHead(whatIf, !!todayResult);
 
@@ -6445,6 +6556,10 @@
                 : hasToday
                     ? 'Move the budget or the strategy to compare with today’s budget.'
                     : 'Move the budget to see where the streets go.';
+            // Summary names what its tiles show: a strategy set on Forecast
+            // would otherwise move them unseen, as would every owner's roads.
+            elementById('summary-what').textContent = (whatIf ? 'Showing ' + parts.join(', ') + '. ' : 'Move the budget to see where the streets go. ') +
+                (sliderRoadsAreWider() ? 'The budget here covers streets under all jurisdictions.' : '');
             // A city with no cited budget opens at hold steady, the default
             // strategy: once the controls leave either, the reset goes back.
             const reset = buttonById('whatif-reset');
@@ -6479,6 +6594,26 @@
                 spend: years.reduce((s, y) => s + y.annual_spend, 0),
                 backlog: at ? at.deferred_backlog : 0,
             };
+        }
+
+        // fillSummary fills Summary's tiles from the same run: where the
+        // streets go, the budget that takes them there, and hold steady to
+        // read it against.
+        /** @param {PvmtScenarioResult} result @param {number} startPCI */
+        function fillSummary(result, startPCI) {
+            const f = tileFigures(result);
+            const start = shownPCI(startPCI);
+            const hold = budgetAnchors.hold;
+            const endYear = forecastYearOne() + financialsHorizon() - 1;
+            elementById('summary-tiles').innerHTML =
+                headlineTile('Street condition (PCI)', start + ' → ' + f.endPCI,
+                    'Out of 100: ' + pciWord(start) + ' today, ' + pciWord(f.endPCI) + ' in ' + endYear) +
+                headlineTile('Yearly budget', fmtMoney(budgetDollars),
+                    hold > 0 ? fundedShareText(budgetDollars, hold) + ' of what holding steady takes' : 'Spent on street repairs') +
+                (hold > 0 ? headlineTile('Holding steady takes', fmtMoney(hold),
+                    'A year, to keep the streets from getting worse') : '') +
+                headlineTile('Repairs put off by ' + endYear, fmtMoney(f.backlog), 'Due but not paid for. Not a debt');
+            elementById('summary-whatif').hidden = false;
         }
 
         // pciWord is the plain word for a PCI: good in the best cost tier,
@@ -6595,12 +6730,20 @@
             if (soon) Router.replaceSoon();
             else Router.replace();
         }
-        budgetSlider.addEventListener('input', () => setBudget(budgetFromSlider(parseFloat(budgetSlider.value) || 0), true));
-        flushOnRelease(budgetSlider);
-        for (const id of ['budget-today', 'budget-double', 'budget-hold']) {
-            const btn = buttonById(id);
-            btn.addEventListener('click', () => setBudget(parseFloat(btn.dataset.budget || '0') || 0));
+        for (const el of [budgetSlider, inputById('summary-budget')]) {
+            el.addEventListener('input', () => setBudget(budgetFromSlider(parseFloat(el.value) || 0), true));
+            flushOnRelease(el);
         }
+        queryAll('#budget-today, #budget-double, #budget-hold, #summary-whatif [data-budget-from]').forEach(btn => {
+            btn.addEventListener('click', () => setBudget(parseFloat(btn.dataset.budget || '0') || 0));
+        });
+        const changeCity = document.getElementById('summary-change-city');
+        if (changeCity) changeCity.addEventListener('click', () => {
+            const sel = selectById('city-select');
+            sel.focus();
+            // The list opens where the browser allows a script to open it.
+            try { sel.showPicker(); } catch (_) { /* focus alone */ }
+        });
         const pciSlider = inputById('pci-slider');
         pciSlider.addEventListener('input', () => {
             snapToShippedStep(pciSlider);
@@ -7605,7 +7748,7 @@
             }
             const slug = btn.dataset.openCity || '';
             if (slug !== currentCitySlug()) selectCity(slug, { push: false });
-            selectTab(btn.dataset.openTab || 'forecast-tab');
+            selectTab(btn.dataset.openTab || 'summary-tab');
         });
         {
             const table = document.getElementById('explore-table');
@@ -8032,8 +8175,9 @@
         // ~1 MB download does not compete with the hex grid on first paint.
         // The page works without it (the static exports stand in), so a
         // browser with no WebAssembly is not an error.
-        // A page opened on such a tab (a ?tab= deep link, which sets the tab's
-        // classes rather than calling selectTab) boots it at once.
+        // A page opened on such a tab (Summary, where a visit starts, or a
+        // ?tab= deep link, which sets the tab's classes rather than calling
+        // selectTab) boots it at once.
         {
             const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 0));
             if (!window._map || WASM_TABS.includes(activeTab())) bootWasm();

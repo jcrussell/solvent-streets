@@ -281,11 +281,12 @@ test('a WASM that fails to load is reported on both pages', async () => {
 
 // The dashboard's Map tab never runs the forecast simulator, so opening on it
 // leaves pvmt.wasm unfetched until the map has drawn (its 'idle' event, then
-// the browser's idle time) or a tab that runs it opens.
+// the browser's idle time) or a tab that runs it opens. Summary, where the
+// site opens, runs it.
 test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab opens', async () => {
   const wasmFetched = (h) => h.fetches().some((p) => p.endsWith('pvmt.wasm'));
 
-  const onMap = load({ data: fullData, goRuntime: true, wasm: true });
+  const onMap = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=map' });
   await onMap.flush();
   assert.equal(wasmFetched(onMap), false, 'the Map tab fetched pvmt.wasm before the map drew');
   onMap.fireMap('idle');
@@ -293,7 +294,7 @@ test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab open
   await onMap.flush();
   assert.equal(onMap.get('wasmReady'), true, 'the simulator did not boot once the map was idle');
 
-  const onTab = load({ data: fullData, goRuntime: true, wasm: true });
+  const onTab = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=map' });
   await onTab.flush();
   onTab.win.selectTab('forecast-tab');
   await onTab.flush();
@@ -301,7 +302,7 @@ test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab open
 
   // A deep link straight to a forecast tab boots it on first load, without
   // waiting for the map.
-  for (const tab of ['forecast', 'forecast&view=materials', 'compare', 'totals']) {
+  for (const tab of ['', 'summary', 'forecast', 'forecast&view=materials', 'compare', 'totals']) {
     const deep = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=' + tab });
     await deep.flush();
     assert.equal(deep.get('wasmReady'), true, 'a ?tab=' + tab + ' deep link did not boot the simulator');

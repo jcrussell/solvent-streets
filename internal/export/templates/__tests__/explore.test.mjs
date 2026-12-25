@@ -104,11 +104,11 @@ test('a row opens to every figure, whatever the columns', async () => {
   assert.ok(detail.querySelector('[data-open-tab="map-tab"]'));
 });
 
-test('a city name opens its finances', async () => {
+test('a city name opens its summary', async () => {
   const h = await explore();
   await click(h, '#explore-table [data-open-city="gamma-or"]');
   assert.equal(params(h.win).get('city'), 'gamma-or');
-  assert.ok(h.$('#forecast-tab').classList.contains('active'));
+  assert.ok(h.$('#summary-tab').classList.contains('active'));
 });
 
 test('a figure that reads a layer the city lacks is a dash, not a zero', async () => {
@@ -161,7 +161,7 @@ test('a click for a new tab is left to the browser', async () => {
   h.win.addEventListener('click', (ev) => { h.taken = ev.defaultPrevented; ev.preventDefault(); });
   h.$('#city-pills .pill').dispatchEvent(e);
   assert.equal(h.taken, false);
-  assert.ok(h.$('#map-tab').classList.contains('active'));
+  assert.ok(h.$('#summary-tab').classList.contains('active'), 'the click changed the page');
 });
 
 test('the focus stays on a row pill when its click redraws the table', async () => {
@@ -176,7 +176,7 @@ test('leaving a tab with the focus in it moves the focus to the new page', async
   const h = await explore();
   h.$('#explore-table [data-open-city="gamma-or"]').focus();
   await click(h, '#explore-table [data-open-city="gamma-or"]');
-  assert.equal(h.doc.activeElement.id, 'forecast-tab');
+  assert.equal(h.doc.activeElement.id, 'summary-tab');
 });
 
 // Some browsers change a closed list's value on every arrow key.

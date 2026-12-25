@@ -288,7 +288,7 @@ test('a history entry whose tab is no valid selector is ignored', async () => {
   win.dispatchEvent(new win.PopStateEvent('popstate', { state: { tab: 'a"]b' } }));
   await flush();
   assert.deepEqual(errors, []);
-  assert.equal($('.tab-btn.active').dataset.tab, 'map-tab');
+  assert.equal($('.tab-btn.active').dataset.tab, 'summary-tab');
 });
 
 // The boot replace runs before the city's data reveals the scope row, so a
@@ -365,13 +365,13 @@ test('page names and query variables are single words', async () => {
 const collectWarnings = (into) => (win) => { win.console.warn = (...args) => into.push(args.join(' ')); };
 
 // An unknown ?tab= (a long element id, a capitalized name, a typo) lands on
-// Map, and the console says why, once, as it does for an unknown ?tag=.
-test('an unknown ?tab= lands on Map and says so once', async () => {
+// Summary, and the console says why, once, as it does for an unknown ?tag=.
+test('an unknown ?tab= lands on Summary and says so once', async () => {
   for (const bad of ['forecast-tab', 'Forecast', 'bogus']) {
     const warnings = [];
     const h = load({ data: fullData, url: 'https://example.test/index.html?tab=' + bad, before: collectWarnings(warnings) });
     await h.flush();
-    assert.ok(h.$('#map-tab').classList.contains('active'), bad + ' did not land on Map');
+    assert.ok(h.$('#summary-tab').classList.contains('active'), bad + ' did not land on Summary');
     const said = warnings.filter((w) => w.includes('?tab=' + bad));
     assert.equal(said.length, 1, bad + ': ' + JSON.stringify(warnings));
     assert.match(said[0], /forecast/, 'the warning does not list the tabs: ' + said[0]);
