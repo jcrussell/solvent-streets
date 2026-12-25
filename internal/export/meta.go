@@ -98,7 +98,12 @@ type TemplateData struct {
 	// per-city and uses it to emit DATA_PREFIX ('cities/<slug>/') and pre-select
 	// the city dropdown; the index ignores it (it switches cities client-side).
 	ActiveSlug string
-	AboutHTML  template.HTML
+	// DefaultSlug is the city the selector opens on when ActiveSlug names
+	// none: the config's export.default_city, or "" for the first option.
+	// Unlike ActiveSlug it says nothing about which city's data the page was
+	// rendered with.
+	DefaultSlug string
+	AboutHTML   template.HTML
 	// IsLiveServer is true when rendered by pvmt serve; false for static
 	// export. Gates server-only UI (e.g. the snapshot picker) that depends
 	// on live /api endpoints absent from the static output.
@@ -175,12 +180,12 @@ type CityOptionGroup struct {
 // CitySelect is the city selector as the city_select partial renders it and
 // as selectors.js rebuildCitySelect rebuilds it: CityGroups' layout, one
 // option shape, and exactly one option selected. That is ActiveSlug's first
-// occurrence (a multi-tag city is listed under each of its groups), or the
-// first option when ActiveSlug is empty or names no listed city.
+// occurrence (a multi-tag city is listed under each of its groups), else
+// DefaultSlug's, or the first option when neither names a listed city.
 func (d TemplateData) CitySelect() []CityOptionGroup {
 	groups := d.CityGroups()
 	out := make([]CityOptionGroup, 0, len(groups))
-	var first, active *CityOption
+	var first, active, fallback *CityOption
 	for _, g := range groups {
 		og := CityOptionGroup{Grouped: g.Tag != "", Label: g.Label, Options: make([]CityOption, len(g.Cities))}
 		for i, c := range g.Cities {
@@ -192,14 +197,14 @@ func (d TemplateData) CitySelect() []CityOptionGroup {
 			if active == nil && d.ActiveSlug != "" && c.Slug == d.ActiveSlug {
 				active = opt
 			}
+			if fallback == nil && d.DefaultSlug != "" && c.Slug == d.DefaultSlug {
+				fallback = opt
+			}
 		}
 		out = append(out, og)
 	}
-	if active == nil {
-		active = first
-	}
-	if active != nil {
-		active.Selected = true
+	if selected := cmp.Or(active, fallback, first); selected != nil {
+		selected.Selected = true
 	}
 	return out
 }
@@ -242,10 +247,15 @@ func (d TemplateData) selectedCity() (CityOption, bool) {
 }
 
 // DefaultCitySlug is the city a multi-city page opens on when none is asked
-// for: the selector's first option, which follows the tag groups rather than
-// the config order. Empty when no city is listed.
-func DefaultCitySlug(cities []CityInfo) string {
-	opt, _ := TemplateData{Cities: cities, TagDimensions: GroupCitiesByDimension(cities)}.selectedCity()
+// for: the config's export.default_city when it is listed, else the selector's
+// first option, which follows the tag groups rather than the config order.
+// Empty when no city is listed.
+func DefaultCitySlug(cfg *config.Config, cities []CityInfo) string {
+	opt, _ := TemplateData{
+		Cities:        cities,
+		TagDimensions: GroupCitiesByDimension(cities),
+		DefaultSlug:   cfg.DefaultCitySlug(),
+	}.selectedCity()
 	return opt.Slug
 }
 

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -217,6 +219,56 @@ func TestConfig_MinHexArea_FallsBackToDefault(t *testing.T) {
 			c := &Config{Grid: GridConfig{MinHexArea: tc.set}}
 			if got := c.ResolvedMinHexArea(nil); got != tc.want {
 				t.Errorf("MinHexArea() = %v; want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_DefaultCity: export.default_city takes a city's name or slug, may
+// name a city an [[include]] brings in, and is refused when it names none.
+func TestLoad_DefaultCity(t *testing.T) {
+	const cities = "[[cities]]\nname = \"Reno, NV\"\noverpass = true\n"
+	for name, tc := range map[string]struct {
+		value, want string
+		include     bool
+	}{
+		"unset":            {},
+		"name":             {value: "Reno, NV", want: "reno-nv"},
+		"slug":             {value: "reno-nv", want: "reno-nv"},
+		"included city":    {value: "Reno, NV", want: "reno-nv", include: true},
+		"unknown":          {value: "Rneo, NV"},
+		"unknown, include": {value: "Rneo, NV", include: true},
+		"no letters":       {value: "?"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			export := ""
+			if tc.value != "" {
+				export = "[export]\ndefault_city = \"" + tc.value + "\"\n"
+			}
+			body := export + cities
+			if tc.include {
+				if err := os.WriteFile(filepath.Join(dir, "child.toml"), []byte(cities), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				body = export + "[[include]]\npath = \"child.toml\"\ntags = [\"T\"]\n"
+			}
+			path := filepath.Join(dir, "pvmt.toml")
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Load(path)
+			if tc.value != "" && tc.want == "" {
+				if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), "export.default_city") {
+					t.Fatalf("Load error = %v, want ErrInvalidConfig naming export.default_city", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.DefaultCitySlug(); got != tc.want {
+				t.Errorf("DefaultCitySlug() = %q, want %q", got, tc.want)
 			}
 		})
 	}

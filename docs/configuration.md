@@ -465,6 +465,12 @@ The `[export]` settings apply to `pvmt serve` as well as `pvmt export`.
 **`title`** names a multi-city dashboard. It defaults to the output
 directory's name for export and the config file's directory name for serve.
 
+**`default_city`** is the city a multi-city dashboard and its game open on when
+the link names none, by name or slug (`"San Jose, CA"` or `"san-jose-ca"`). It
+may be a city an `[[include]]` brings in, and one the config does not have is
+an error. Unset, they open on the first city in the selector. A tag filter in
+the link that leaves the city out opens on the first city it lets through.
+
 **`coordinate_decimals`** is the precision of emitted GeoJSON. The default is
 5, about 1 m, and the range 1–15; `0` means the default.
 

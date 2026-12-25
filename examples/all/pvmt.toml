@@ -15,6 +15,7 @@
 
 [export]
 title = "Solvent Streets"
+default_city = "Livermore, CA"
 
 [[include]]
 path = "../bay-area-ca/pvmt.toml"

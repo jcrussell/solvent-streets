@@ -33,16 +33,21 @@ func selectedOptions(groups []CityOptionGroup) []string {
 
 func TestCitySelect_SelectsExactlyOneOption(t *testing.T) {
 	tests := []struct {
-		name, active, want string
+		name, active, def, want string
 	}{
-		{"no active city: the first option", "", "Bay Area/oakland"},
-		{"an unknown active city: the first option", "nowhere", "Bay Area/oakland"},
-		{"an untagged active city", "denver", "/denver"},
-		{"a city in two groups: its first listing only", "san-jose", "Bay Area/san-jose"},
+		{"no active city: the first option", "", "", "Bay Area/oakland"},
+		{"an unknown active city: the first option", "nowhere", "", "Bay Area/oakland"},
+		{"an untagged active city", "denver", "", "/denver"},
+		{"a city in two groups: its first listing only", "san-jose", "", "Bay Area/san-jose"},
+		{"no active city: the default", "", "san-jose", "Bay Area/san-jose"},
+		{"the active city over the default", "denver", "san-jose", "/denver"},
+		{"an unlisted default: the first option", "", "nowhere", "Bay Area/oakland"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := selectedOptions(citySelectFixture(tc.active).CitySelect())
+			td := citySelectFixture(tc.active)
+			td.DefaultSlug = tc.def
+			got := selectedOptions(td.CitySelect())
 			if len(got) != 1 || got[0] != tc.want {
 				t.Errorf("selected = %v; want [%s]", got, tc.want)
 			}

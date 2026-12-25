@@ -99,6 +99,7 @@ func NewTemplateData(cfg *config.Config, meta MetaJSON, seed template.JS, cities
 		UnitSystem:    unitSystem,
 		Cities:        cities,
 		TagDimensions: GroupCitiesByDimension(cities),
+		DefaultSlug:   cfg.DefaultCitySlug(),
 		AboutHTML:     about,
 		BuildVersion:  build.Current().Version,
 	}, nil

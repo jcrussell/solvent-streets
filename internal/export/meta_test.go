@@ -425,10 +425,14 @@ func TestHeadingName_FollowsTheSelectedCity(t *testing.T) {
 	if got := citySelectFixture("").HeadingName(); got != "Oakland, CA" {
 		t.Errorf("HeadingName with no active city = %q, want the first option, Oakland, CA", got)
 	}
-	if got := DefaultCitySlug(citySelectFixture("").Cities); got != "oakland" {
+	if got := DefaultCitySlug(&config.Config{}, citySelectFixture("").Cities); got != "oakland" {
 		t.Errorf("DefaultCitySlug = %q, want oakland", got)
 	}
-	if got := DefaultCitySlug(nil); got != "" {
+	cfg := &config.Config{Export: config.ExportConfig{DefaultCity: "denver"}}
+	if got := DefaultCitySlug(cfg, citySelectFixture("").Cities); got != "denver" {
+		t.Errorf("DefaultCitySlug with default_city denver = %q, want denver", got)
+	}
+	if got := DefaultCitySlug(&config.Config{}, nil); got != "" {
 		t.Errorf("DefaultCitySlug(nil) = %q, want empty", got)
 	}
 }

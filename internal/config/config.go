@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -221,6 +222,10 @@ func (c *Config) UnitSystem() units.System {
 
 type ExportConfig struct {
 	Title string `toml:"title"`
+	// DefaultCity is the city a multi-city site opens on, by name or slug.
+	// Resolve via Config.DefaultCitySlug(); unset leaves the choice to the
+	// city selector, which opens on its first option.
+	DefaultCity string `toml:"default_city,omitempty"`
 	// CoordinateDecimals sets the precision of emitted GeoJSON
 	// coordinates — the hex grid and the display boundary. Resolve via
 	// Config.CoordinateDecimals(); zero or unset falls back to
@@ -231,6 +236,12 @@ type ExportConfig struct {
 	// back to DefaultBoundarySimplifyM, and a NEGATIVE value opts out
 	// entirely (the stored GeoJSON is emitted byte-for-byte).
 	BoundarySimplifyM float64 `toml:"boundary_simplify_m"`
+}
+
+// DefaultCitySlug is the slug of the city a multi-city site opens on, or ""
+// when export.default_city is unset.
+func (c *Config) DefaultCitySlug() string {
+	return Slugify(c.Export.DefaultCity)
 }
 
 // CoordinateDecimals returns the effective GeoJSON coordinate precision:
@@ -947,6 +958,13 @@ func (c *Config) validate(requireCities bool) error {
 	if err := c.validateIngestTables(); err != nil {
 		return err
 	}
+	// Only once every city is known: a file with [[include]] is first checked
+	// before its includes are merged.
+	if requireCities {
+		if err := c.validateDefaultCity(); err != nil {
+			return err
+		}
+	}
 	// export.coordinate_decimals feeds CoordinateDecimals(), which silently
 	// falls back to DefaultCoordinateDecimals for any non-positive value — so a
 	// negative literal (a typo) loads clean and the intended precision is lost
@@ -1000,6 +1018,20 @@ func (c *Config) validate(requireCities bool) error {
 		return err
 	}
 	return c.validateCities()
+}
+
+// validateDefaultCity rejects an export.default_city that names no configured
+// city, which would otherwise open the site on another one without a word.
+func (c *Config) validateDefaultCity() error {
+	if c.Export.DefaultCity == "" {
+		return nil
+	}
+	slug := c.DefaultCitySlug()
+	if slices.ContainsFunc(c.Cities, func(city CityConfig) bool { return city.Slug() == slug }) {
+		return nil
+	}
+	return errors.Join(ErrInvalidConfig,
+		fmt.Errorf("export.default_city %q is not a configured city (want a city's name or slug)", c.Export.DefaultCity))
 }
 
 // validateServices checks the shape of [[services]] overrides: a name, and

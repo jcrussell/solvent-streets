@@ -470,8 +470,8 @@
             // selector: the tab block below calls loadCompareData()/
             // loadAggregateData(), which read selectedTags via scopeCityData.
             // The data prefix follows the selector's city, not CITIES[0]: with
-            // no ?city= the selector opens on its first option, which follows
-            // the tag groups.
+            // no ?city= the page is served with export.default_city selected,
+            // or the first option, which follows the tag groups.
             if (sel && CITIES.length > 0) {
                 const open = PvmtSelectors.openOn(sel, CITIES, TAG_DIMS, new URLSearchParams(location.search), sel.value);
                 selectedTags = open.filters;

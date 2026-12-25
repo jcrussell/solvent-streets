@@ -152,12 +152,11 @@ func (s *Server) renderGame(slug string) ([]byte, error) {
 }
 
 // defaultGameCity is the city /play opens on when the request names none: the
-// one a static export's play.html opens on (export.DefaultCitySlug, the city
-// selector's first option). A city that fails to build, or a list that cannot
+// one a static export's play.html opens on (export.DefaultCitySlug). A city that fails to build, or a list that cannot
 // be read, falls back to firstRenderableCity.
 func (s *Server) defaultGameCity(ctx context.Context) (export.CityEntry, export.TemplateData, error) {
 	if cities, err := s.listedCities(ctx); err == nil {
-		if entry := s.cityBySlug(export.DefaultCitySlug(cities)); entry != nil {
+		if entry := s.cityBySlug(export.DefaultCitySlug(s.cities[0].Config, cities)); entry != nil {
 			if td, err := s.buildIndexData(ctx, *entry); err == nil {
 				return *entry, td, nil
 			}
