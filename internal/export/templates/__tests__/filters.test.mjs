@@ -89,6 +89,26 @@ test('a data-quality pill explains itself', async () => {
   assert.ok(assumed.classList.contains('pill-weak'));
   assert.match(assumed.title, /default PCI/);
   assert.ok(!draw('condition:Cited PCI').classList.contains('pill-weak'));
-  // A dimension this site has one value of, or none, filters nothing.
-  assert.equal(draw('widths:Estimated widths').tagName, 'SPAN');
+  // One in force says so with more than color.
+  h.win.applyFilters({ state: ['state:OR'] });
+  assert.ok(draw('state:OR').classList.contains('on'));
+  assert.match(draw('state:OR').textContent, /✓/);
+});
+
+test('a tag every city has is plain text beside a city, and left out of Explore rows', async () => {
+  // Every city's widths are measured, so that tag filters nothing.
+  const h = load({ data: fullData, config: (c) => {
+    c.cities.forEach((city) => { city.tags = (city.tags || []).filter((t) => !t.startsWith('widths:')).concat('widths:Measured widths'); });
+    c.tag_dimensions = c.tag_dimensions.filter((d) => d.name !== 'widths')
+      .concat({ name: 'widths', label: 'Widths', values: [{ tag: 'widths:Measured widths', label: 'Measured widths' }] });
+  } });
+  await h.flush();
+  const map = h.$('#city-pills');
+  assert.match(map.querySelector('.tag-facts').textContent, /Measured widths/);
+  assert.equal(map.querySelector('[data-tag="widths:Measured widths"]'), null);
+  assert.equal(map.querySelector('.pill-lead').textContent, 'Filter cities by:');
+  h.win.selectTab('explore-tab');
+  await h.flush(12);
+  assert.ok(h.$('#explore-table .pill'));
+  assert.doesNotMatch(h.$('#explore-table').textContent, /Measured widths/);
 });

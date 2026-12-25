@@ -344,20 +344,22 @@
         /* The chip that says tag filters are on, beside the city selector. */
 {{template "filter_chip_styles" .}}        .tab-bar .filter-chip { margin-left: auto; align-self: center; }
         .tab-bar .filter-chip:not([hidden]) + #city-select { margin-left: 8px; }
-        /* A pill is a city's tag: a button that filters by it, or plain text
-           where it filters nothing. Weaker data has a dashed, muted one; its
-           words say why, not the dashes. */
+        /* A pill is a city's tag that can filter: a toggle, or a link to
+           Explore. Only what can be pressed is drawn as one; a tag that
+           filters nothing is plain text (.tag-facts). Weaker data has a
+           dashed, muted outline; its words say why, not the dashes. */
         .pill {
             display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
             padding: 1px 8px; font: inherit; font-size: 11px; line-height: 18px; white-space: nowrap;
             color: var(--text); background: var(--bg);
-            border: 1px solid var(--border-strong); border-radius: 999px;
+            border: 1px solid var(--text-muted); border-radius: 999px;
+            text-decoration: none; cursor: pointer;
         }
-        button.pill { cursor: pointer; }
-        button.pill:hover { border-color: var(--accent); }
-        button.pill:focus-visible, .filter-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        .pill.on { border-color: var(--accent); font-weight: 600; }
+        .pill:hover { border-color: var(--accent); }
+        .pill:focus-visible, .filter-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .pill-weak { color: var(--text-muted); background: none; border-style: dashed; }
+        .pill.on { color: var(--accent-fg); background: var(--accent); border: 1px solid var(--accent); font-weight: 600; }
+        .pill-lead, .tag-facts { color: var(--text-muted); font-size: 12px; line-height: 20px; }
         /* The filters in force and the list to add one (filter_control). */
         .filter-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -583,7 +585,7 @@
         }
         .row-toggle::before { content: "▶"; }
         .row-toggle[aria-expanded="true"]::before { content: "▼"; }
-        .city-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+        .city-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
         #city-pills { margin: 0 0 12px; }
         .city-pills:empty { display: none; }
         .no-figure { color: var(--text-muted); cursor: help; }
@@ -879,7 +881,7 @@
         @media (pointer: coarse) {
             .row-pick { width: 22px; height: 22px; margin: 0; }
             .row-toggle { width: 32px; height: 22px; line-height: 22px; font-size: 14px; }
-            button.pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
+            .pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
             .city-pills { gap: 8px; }
             .jurisdiction-toggle button { min-height: 34px; }
             .filter-clear { min-height: 34px; }

@@ -57,6 +57,8 @@
         // DATA_DIMS are those tags' dimensions: they describe the city's data,
         // not the city.
         const DATA_DIMS = ['condition', 'budget', 'widths'];
+        // PILL_LEAD says what a city's pills do, before the first.
+        const PILL_LEAD = 'Filter cities by:';
 
         // The Play link in the tab bar carries the current city and tag
         // filters so the game opens on the same selection. Captured before any
@@ -5232,7 +5234,7 @@
             const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
             const defaultPCI = !!fe && fe.initial_pci_source === 'default';
             el.innerHTML = '<div class="lead">' + lead + '</div><div class="detail">' + detail
-                + '</div><div class="city-pills">' + cityPills(currentCitySlug(), DATA_DIMS) + '</div>'
+                + '</div><div class="city-pills" id="headline-pills" role="group" aria-label="The city\'s data">' + cityTagsHTML(currentCitySlug(), DATA_DIMS, PILL_LEAD) + '</div>'
                 + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
                 + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
@@ -6670,61 +6672,90 @@
             else if (id === 'aggregate-tab') loadAggregateData();
         }
 
-        // pillHTML is a tag as a pill: the one way the site shows a tag. It is
-        // a button that adds the tag to the filters, or drops it when it is
-        // among them (the click handler below), and plain text where it can
-        // filter nothing. opts.remove draws it with an ×, for a list of the
-        // filters in force; opts.plain draws text whatever the tag.
-        /** @param {string} tag @param {{remove?: boolean, plain?: boolean}} [opts] */
+        // canFilter reports whether filtering by tag can leave any city out.
+        /** @param {string} tag */
+        function canFilter(tag) {
+            const dim = (TAG_DIMS || []).find(d => d.name === PvmtSelectors.dimOf(tag));
+            return !!dim && PvmtSelectors.offered(dim);
+        }
+
+        // pillHTML is a tag that can filter, as a pill. By default it is a
+        // toggle: it adds the tag to the filters, or drops it when it is among
+        // them. opts.link makes it a link to Explore filtered by the tag, for
+        // the pages that show no list of cities to filter; opts.remove draws
+        // it with an ×, for a list of the filters in force. The click handler
+        // below serves all three.
+        /** @param {string} tag @param {{remove?: boolean, link?: boolean}} [opts] */
         function pillHTML(tag, opts) {
-            const { remove = false, plain = false } = opts || {};
+            const { remove = false, link = false } = opts || {};
             const label = PvmtSelectors.tagLabel(tag, TAG_DIMS);
             const known = PILL_NOTES[tag];
             const on = PvmtSelectors.hasTag(selectedTags, tag);
-            const cls = 'pill' + (known && known.weak ? ' pill-weak' : '');
-            const dim = (TAG_DIMS || []).find(d => d.name === PvmtSelectors.dimOf(tag));
-            if (plain || !dim || !PvmtSelectors.offered(dim)) {
-                return '<span class="' + cls + '"' + (known ? ' title="' + esc(known.note) + '."' : '') + '>' + esc(label) + '</span>';
+            const note = known ? known.note + '. ' : '';
+            const attrs = ' class="pill' + (known && known.weak ? ' pill-weak' : '') + (on && !remove ? ' on' : '') + '" data-tag="' + esc(tag) + '"';
+            const text = (on && !remove ? '<span aria-hidden="true">✓</span> ' : '') + esc(label);
+            if (link) {
+                const href = '?tab=explore&' + PvmtSelectors.linkQuery(currentCitySlug(), PvmtSelectors.withTag(selectedTags, tag), TAG_DIMS).slice(1);
+                const goes = 'show matching cities on Explore';
+                return '<a' + attrs + ' href="' + esc(href) + '" aria-label="' + esc(label + (on ? ' (filter on)' : '') + ': ' + goes) + '"' +
+                    ' title="' + esc(note + capitalize(goes)) + '.">' + text + '</a>';
             }
-            const does = on ? 'Remove this filter' : 'Show only these cities';
-            return '<button type="button" class="' + cls + (on && !remove ? ' on' : '') + '" data-tag="' + esc(tag) + '"' +
+            return '<button type="button"' + attrs +
                 (remove ? ' aria-label="Remove filter: ' + esc(label) + '"' : ' aria-pressed="' + on + '"') +
-                ' title="' + esc((known ? known.note + '. ' : '') + does) + '.">' +
-                esc(label) + (remove ? ' <span aria-hidden="true">×</span>' : '') + '</button>';
+                ' title="' + esc(note + (on ? 'Remove this filter' : 'Show only these cities')) + '.">' +
+                text + (remove ? ' <span aria-hidden="true">×</span>' : '') + '</button>';
         }
         document.addEventListener('click', (e) => {
-            const pill = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('button.pill[data-tag]') : null);
+            const pill = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('.pill[data-tag]') : null);
             if (!pill) return;
             const tag = pill.dataset.tag || '';
+            if (pill instanceof HTMLAnchorElement) {
+                // A click meant for a new tab or window is the browser's.
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                // applyFilters records both changes, as one step of history.
+                selectTab('explore-tab', { push: false });
+                applyFilters(PvmtSelectors.withTag(selectedTags, tag));
+                return;
+            }
             const drop = PvmtSelectors.hasTag(selectedTags, tag);
             // The pill is redrawn, so focus moves to the control it was in.
             const control = /** @type {HTMLElement | null} */ (pill.closest('.filter-control'));
-            const holder = pill.closest('[id]');
-            // The Map and Financials show one city; the ones it shares the
-            // tag with are on Explore. applyFilters records both changes.
-            if (!drop && !control && !pill.closest('#explore-tab')) selectTab('explore-tab', { push: false });
             applyFilters((drop ? PvmtSelectors.withoutTag : PvmtSelectors.withTag)(selectedTags, tag));
             if (control) queryEl('.filter-add', control).focus();
-            else if (drop && holder && !pill.isConnected) {
-                const again = Array.from(holder.querySelectorAll('button.pill')).find(b => b instanceof HTMLElement && b.dataset.tag === tag);
-                if (again instanceof HTMLElement) again.focus();
-            }
         });
 
-        // cityPills is a city's tags as pills, in dimension order; dims
-        // limits them to some dimensions.
-        /** @param {string} slug @param {string[]} [dims] @param {{plain?: boolean}} [opts] */
-        function cityPills(slug, dims, opts) {
+        // cityTags is a city's tags in dimension order; dims limits them to
+        // some dimensions.
+        /** @param {string} slug @param {string[]} [dims] */
+        function cityTags(slug, dims) {
             const tags = cityTagsForSlug(slug);
             return (TAG_DIMS || []).filter(d => !dims || dims.includes(d.name))
-                .flatMap(d => tags.filter(t => PvmtSelectors.dimOf(t) === d.name))
-                .map(t => pillHTML(t, opts)).join('');
+                .flatMap(d => tags.filter(t => PvmtSelectors.dimOf(t) === d.name));
         }
 
-        // renderCityPills shows the tags of the city in view on the Map panel.
+        // cityTagsHTML is a city's tags where the page is about that city:
+        // links for those that can filter, after lead, then the rest, which
+        // every city here has, as plain text.
+        /** @param {string} slug @param {string[]} [dims] @param {string} [lead] */
+        function cityTagsHTML(slug, dims, lead) {
+            const tags = cityTags(slug, dims);
+            const pills = tags.filter(canFilter).map(t => pillHTML(t, { link: true })).join('');
+            const facts = tags.filter(t => !canFilter(t)).map(t => {
+                const known = PILL_NOTES[t];
+                return '<span' + (known ? ' title="' + esc(known.note) + '."' : '') + '>' + esc(PvmtSelectors.tagLabel(t, TAG_DIMS)) + '</span>';
+            }).join(' <span aria-hidden="true">·</span> ');
+            return (pills && lead ? '<span class="pill-lead">' + esc(lead) + '</span>' : '') + pills +
+                (facts ? '<span class="tag-facts">' + facts + '</span>' : '');
+        }
+
+        // renderCityPills shows the tags of the city in view on the Map panel
+        // and, once it is drawn, under the Financials headline.
         function renderCityPills() {
-            const el = document.getElementById('city-pills');
-            if (el) el.innerHTML = cityPills(currentCitySlug());
+            const map = document.getElementById('city-pills');
+            if (map) map.innerHTML = cityTagsHTML(currentCitySlug(), undefined, PILL_LEAD);
+            const fin = document.getElementById('headline-pills');
+            if (fin) fin.innerHTML = cityTagsHTML(currentCitySlug(), DATA_DIMS, PILL_LEAD);
         }
 
         // setFilters puts filters in force and shows them, keeping city, the
@@ -7315,14 +7346,15 @@
         }
 
         // ROW_PILL_DIMS are the tags an Explore row shows: the state is in the
-        // city's name already.
+        // city's name already. A tag every city has is left out, since it
+        // would repeat on every row.
         const ROW_PILL_DIMS = ['group', 'size'].concat(DATA_DIMS);
 
         /** @param {CityMetrics} m */
         function exploreCityHTML(m) {
             return '<div class="city-cell">' + pickBox(m) + '<button type="button" class="row-toggle" aria-label="Details of ' + esc(m.name) + '"></button>' +
                 '<div><button type="button" class="city-link" data-open-city="' + esc(m.slug) + '">' + esc(m.name) + '</button>' +
-                '<div class="city-pills">' + cityPills(m.slug, ROW_PILL_DIMS) + '</div></div></div>';
+                '<div class="city-pills">' + cityTags(m.slug, ROW_PILL_DIMS).filter(canFilter).map(t => pillHTML(t)).join('') + '</div></div></div>';
         }
 
         // exploreDetail fills an opened row: every figure, what makes any of
@@ -7620,7 +7652,7 @@
             const head = cols.map(c => '<th scope="col"><div class="compare-head">' +
                 (c.isCity ? '<button type="button" class="city-link" data-open-city="' + esc(c.id) + '">' + named(c) + '</button>' : '<span>' + named(c) + '</span>') +
                 (cols.length > 1 ? '<button type="button" class="compare-drop" data-unpick="' + esc(c.id) + '" aria-label="Remove ' + esc(c.label) + '">×</button>' : '') + '</div>' +
-                (c.isCity ? '<div class="city-pills">' + cityPills(c.id, DATA_DIMS) + '</div>'
+                (c.isCity ? '<div class="city-pills">' + cityTagsHTML(c.id, DATA_DIMS) + '</div>'
                     : '<small>typical of ' + fmtNum(c.members.length) + (c.members.length === 1 ? ' city' : ' cities') + '</small>') + '</th>').join('');
             /** @param {Figure} f @param {CompareColumn} c */
             const cell = (f, c) => {
