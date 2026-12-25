@@ -951,9 +951,14 @@
         // mapFitPadding is the padding a fit to the city uses: the stats
         // panel floats over the map, down the right edge on a wide screen and
         // docked along the bottom on a phone, so the side it covers is padded
-        // (PvmtCommon.fitPadding).
+        // (PvmtCommon.fitPadding). On a phone the legend runs the width of
+        // the map under the toolbar, and pads the top the same way; beside a
+        // wide map it only takes a corner.
         function mapFitPadding() {
-            return PvmtCommon.fitPadding(document.getElementById('map'), [document.getElementById('panel')]);
+            const mapEl = document.getElementById('map');
+            const legend = document.getElementById('legend');
+            const wide = !!mapEl && !!legend && legend.getBoundingClientRect().width > mapEl.getBoundingClientRect().width / 2;
+            return PvmtCommon.fitPadding(mapEl, [document.getElementById('panel'), wide ? legend : null]);
         }
 
         // outerRing is a hex geometry's outer ring: a Polygon's, or a
@@ -2132,14 +2137,13 @@
         }
 
         // typeCard is a resource's stats card, shared by the city and region
-        // panels: its area in both large units and its parking spaces when
+        // panels: its area and its parking spaces when
         // it has any (a unitless count, so no units conversion), then the
         // caller's extra rows (trusted HTML).
         /** @param {string} type @param {number} area @param {number} spaces @param {string} extra */
         function typeCard(type, area, spaces, extra) {
             return '<div class="stat-card"><h3>' + esc(type) + '</h3>' +
                 statRow('Area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(area))) +
-                statRow('Area (' + areaVeryLargeUnit() + ')', toAreaVeryLarge(area).toFixed(2)) +
                 (spaces > 0 ? statRow(metricLabel('parking_spaces'), fmtNum(spaces)) : '') +
                 extra + '</div>';
         }
@@ -2166,7 +2170,6 @@
                 statsHTML +=
                     '<div class="stat-card summary-card"><h3>City Summary</h3>' +
                     '<div class="stat-row stat-note" id="stats-scope-note">' + esc(whose) + '</div>' +
-                    statRow('City Area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(meta.city_area))) +
                     statRow('City Area (' + areaVeryLargeUnit() + ')', toAreaVeryLarge(meta.city_area).toFixed(2)) +
                     statRow('Paved Footprint (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sc.paved)), PAVED_FOOTPRINT_TIP) +
                     statRow('Paved Share', pct1(sc.share)) +
@@ -2241,9 +2244,12 @@
                 (st.total != null ? statRow('Total', fmtMetric(st.total, format)) : '') +
                 (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), pct1(st.within)) : '') +
                 afterWithin +
+                // How the hexes spread is for a reader who asks.
+                '<details class="stat-more"><summary>Across the hexes</summary>' +
                 statRow('Median per hex', fmtMetric(st.median, format)) +
                 // Compact, unit once: "0 – 24K / sq mi", not the unit twice.
                 statRow('Range per hex', fmtLegend(st.min, format, false) + ' – ' + fmtLegend(st.max, format, true)) +
+                '</details>' +
                 trailer +
                 '</div>';
         }
@@ -2361,10 +2367,10 @@
         // resetCityMap drops the previous city's map layers, sources and
         // per-hex state before loadCityData draws the next.
         function resetCityMap() {
-            ['region-highlight', 'hex-outline', 'hex-fill', 'boundary-line', 'metric-points'].concat(Object.keys(layerColors).map(t => t + '-fill')).forEach(id => {
+            ['region-highlight', 'served-highlight', 'hex-outline', 'hex-fill', 'boundary-line', 'metric-points'].concat(Object.keys(layerColors).map(t => t + '-fill')).forEach(id => {
                 if (map.getLayer(id)) map.removeLayer(id);
             });
-            ['region-highlight', 'hexgrid', 'boundary', 'metric-points'].concat(Object.keys(layerColors)).forEach(id => {
+            ['region-highlight', 'served-highlight', 'hexgrid', 'boundary', 'metric-points'].concat(Object.keys(layerColors)).forEach(id => {
                 if (map.getSource(id)) map.removeSource(id);
             });
             hexDataByScope = { city: {}, all: {} };
@@ -2647,6 +2653,10 @@
                             });
                         }
                         updateMetricPoints();
+                        if (pointsMetricKey()) {
+                            toggles += '<label><input type="checkbox" data-points data-layers=""' + (pointsShown() ? ' checked' : '') +
+                                '><span class="legend-dot" style="background:var(--metric-seq-6)"></span>' + esc(pointsLabel(pointsMetricKey())) + '</label>';
+                        }
                         toggles += '<label><input type="checkbox" checked data-layers="hex-fill,hex-outline"><span class="legend-gradient" style="background:linear-gradient(90deg,var(--metric-seq-2),var(--metric-seq-6))"></span>hex grid</label>';
                         // Hover/click handlers for the hex-fill layer are registered
                         // ONCE at startup (registerHexHandlers), not here. MapLibre
@@ -2666,6 +2676,10 @@
                     const vis = input.checked ? 'visible' : 'none';
                     const layers = input.dataset.layers ? input.dataset.layers.split(',') : [];
                     layers.forEach(id => map.setLayoutProperty(id, 'visibility', vis));
+                    if (input.dataset.points !== undefined) {
+                        showPoints = input.checked;
+                        updateMetricPoints();
+                    }
 
                     // Update activeTypes and reblend hex grid
                     const type = input.dataset.type;
@@ -2734,11 +2748,20 @@
             map.on('click', () => closeHexPopup());
             map.on('click', 'hex-fill', e => {
                 if (selecting) return; // region-select drag in progress; don't open the popup
-                if (!e.features || e.features.length === 0) return;
+                if (!e.features || e.features.length === 0 || e.features[0].properties.hex_id == null) return;
                 openHexPopup(e.features[0].properties.hex_id, e.lngLat);
             });
+            // A station sits on a hex: its listener runs after the hex's, so
+            // a click on it ends on the station.
+            map.on('click', 'metric-points', e => {
+                if (selecting) return;
+                const idx = e.features && e.features[0] ? e.features[0].properties.point : null;
+                if (idx == null) return;
+                openPointPopup(Number(idx), e.lngLat);
+            });
+            map.on('mouseenter', 'metric-points', () => { map.getCanvas().style.cursor = 'pointer'; });
             document.addEventListener('keydown', e => {
-                if (e.key === 'Escape' && popupHexId !== null) closeHexPopup();
+                if (e.key === 'Escape' && popupOpen()) closeHexPopup();
             });
         }
 
@@ -2753,8 +2776,27 @@
         let popupHexId = null;
         /** @type {HTMLElement | null} */
         let popupBody = null;
+        // popupPoint is the point of service (a station, by its index in the
+        // metric's points) the popup shows in place of a hex; null otherwise.
+        /** @type {number | null} */
+        let popupPoint = null;
+        function popupOpen() { return popupHexId !== null || popupPoint !== null; }
+        // popupAdded is whether the popup is on the map.
+        let popupAdded = false;
         /** @param {string} hexId @param {any} lngLat */
         function openHexPopup(hexId, lngLat) {
+            popupHexId = hexId;
+            popupPoint = null;
+            showPopup(lngLat);
+        }
+        /** @param {number} idx @param {any} lngLat */
+        function openPointPopup(idx, lngLat) {
+            popupHexId = null;
+            popupPoint = idx;
+            showPopup(lngLat);
+        }
+        /** @param {any} lngLat */
+        function showPopup(lngLat) {
             if (!hexPopup) {
                 popupBody = document.createElement('div');
                 popupBody.className = 'hex-detail';
@@ -2766,6 +2808,9 @@
                     const el = hexPopup.getElement && hexPopup.getElement();
                     const hadFocus = !!(el && el.contains(document.activeElement));
                     popupHexId = null;
+                    popupPoint = null;
+                    popupAdded = false;
+                    clearHighlight('served-highlight');
                     const status = document.getElementById('hex-popup-status');
                     if (status) status.textContent = '';
                     // Focus inside the closed popup would fall to <body>;
@@ -2774,10 +2819,12 @@
                     if (hadFocus && canvas && typeof canvas.focus === 'function') canvas.focus();
                 });
             }
-            popupHexId = hexId;
             renderHexPopup();
             if (lngLat) hexPopup.setLngLat(lngLat);
-            hexPopup.addTo(map);
+            // Adding an open popup closes it first, which would end the
+            // station's popup a hex click under it has just opened.
+            if (!popupAdded) hexPopup.addTo(map);
+            popupAdded = true;
             const el = hexPopup.getElement && hexPopup.getElement();
             if (el) {
                 // A non-modal dialog named by its heading; focus moves to its
@@ -2791,12 +2838,12 @@
             if (tooltip) tooltip.style.display = 'none';
         }
         function closeHexPopup() {
-            if (hexPopup && popupHexId !== null) hexPopup.remove();
+            if (hexPopup && popupOpen()) hexPopup.remove();
         }
         // refreshHexPopup redraws an open popup from live state (resource
         // toggles, scope, units).
         function refreshHexPopup() {
-            if (popupHexId !== null) renderHexPopup();
+            if (popupOpen()) renderHexPopup();
         }
 
         // renderHexPopup fills the popup with the open hex's per-resource
@@ -2804,10 +2851,16 @@
         // matches what the heatmap paints for that hex, and puts a one-line
         // summary in the polite live region for a screen reader.
         function renderHexPopup() {
-            if (!popupBody || popupHexId === null) return;
-            const d = hexDetail(popupHexId);
+            if (!popupBody || !popupOpen()) return;
+            const point = popupPoint !== null ? pointDetail(popupPoint) : null;
+            const d = point || hexDetail(/** @type {string} */ (popupHexId));
             popupBody.innerHTML = d.html;
-            popupBody.dataset.hex = popupHexId;
+            popupBody.dataset.hex = popupHexId || '';
+            // A station's popup outlines the hexes it counts.
+            if (point && point.hexes.length > 0) {
+                const served = new Set(point.hexes);
+                setHighlight('served-highlight', buildBlendedHexFC().features.filter((/** @type {any} */ f) => served.has(f.properties.hex_id)));
+            } else clearHighlight('served-highlight');
             const status = document.getElementById('hex-popup-status');
             if (status) status.textContent = d.summary;
         }
@@ -3328,20 +3381,85 @@
         function metricPointColor() {
             return cssVar('--metric-seq-6');
         }
+        // pointsMetricKey is the metric whose points of service the map can
+        // draw: the active one when it has points, else the first stored
+        // metric that does. '' for a city with none.
+        function pointsMetricKey() {
+            /** @param {string} key */
+            const has = (key) => { const m = lookupMetric(key); return !!(m && m.points && m.points.length > 0); };
+            if (metricAvailable(hexMetric) && has(hexMetric)) return hexMetric;
+            return availableMetricKeys().find(has) || '';
+        }
+        // showPoints is the reader's choice in Layers; null until they make
+        // one, when the points show under the coloring they belong to.
+        /** @type {boolean | null} */
+        let showPoints = null;
+        function pointsShown() {
+            const key = pointsMetricKey();
+            return !!key && (showPoints != null ? showPoints : key === hexMetric);
+        }
+        // pointsLabel names the points in Layers.
+        /** @param {string} key */
+        function pointsLabel(key) {
+            const m = lookupMetric(key);
+            return key === 'fire_response_s' ? 'Fire stations' : 'Points of service' + (m ? ': ' + m.label : '');
+        }
         function updateMetricPoints() {
-            const metric = activeMetric();
+            const key = pointsShown() ? pointsMetricKey() : '';
+            const metric = key ? lookupMetric(key) : null;
             const points = metric && metric.points ? metric.points : [];
             if (map.getLayer('metric-points')) map.removeLayer('metric-points');
             if (map.getSource('metric-points')) map.removeSource('metric-points');
-            if (points.length === 0) return;
+            const box = queryInput('#toggles input[data-points]');
+            if (box) box.checked = points.length > 0;
+            if (points.length === 0) {
+                if (popupPoint !== null) closeHexPopup();
+                return;
+            }
             map.addSource('metric-points', { type: 'geojson', data: {
                 type: 'FeatureCollection',
-                features: points.map(pt => ({ type: 'Feature', geometry: { type: 'Point', coordinates: pt.position }, properties: { name: pt.name || pt.id, source: pt.source } })),
+                features: points.map((pt, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: pt.position }, properties: { point: i, name: pt.name || pt.id, source: pt.source } })),
             } });
             map.addLayer({
                 id: 'metric-points', type: 'circle', source: 'metric-points',
-                paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 7, 13, 10, 16, 14], 'circle-color': metricPointColor(), 'circle-stroke-color': cssVar('--map-point-ring'), 'circle-stroke-width': 2.5 },
+                paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 7, 13, 10, 16, 14], 'circle-color': metricPointColor(), 'circle-stroke-color': cssVar('--map-point-ring'), 'circle-stroke-width': 2 },
             });
+        }
+
+        // pointDetail is one point of service (a fire station): the popup's
+        // HTML, a plain-text summary of it, and the hexes it is nearest to,
+        // with the residents in them and how long it takes to reach them.
+        /** @param {number} idx */
+        function pointDetail(idx) {
+            const m = lookupMetric(pointsMetricKey());
+            const pt = m && m.points ? m.points[idx] : null;
+            if (!m || !pt) return { html: '', summary: '', hexes: /** @type {string[]} */ ([]) };
+            const refs = m.refs || {};
+            const values = m.values || {};
+            const hexes = Object.keys(refs).filter(h => refs[h] === idx && Number.isFinite(values[h]));
+            const times = hexes.map(h => values[h]).sort((a, b) => a - b);
+            const typical = median(times) || 0;
+            const people = (lookupMetric('population') || {}).values || {};
+            const residents = Math.round(hexes.reduce((s, h) => s + (people[h] || 0), 0));
+            const name = String(pt.name || pt.id);
+            const from = pt.source === 'osm' ? 'From OpenStreetMap' : 'Added in the city’s settings';
+            const unit = m.format === 'minutes' ? ' min' : '';
+            /** @param {number} v */
+            const time = (v) => fmtMetric(v, m.format) + unit;
+            const reach = times.length > 0
+                ? statRow('Nearest station for', fmtNum(hexes.length) + (hexes.length === 1 ? ' hex' : ' hexes')) +
+                  (residents > 0 ? statRow('Residents there', fmtNum(residents)) : '') +
+                  statRow('Typical ' + esc(m.label.toLowerCase()), time(typical)) +
+                  statRow('Quickest to slowest', time(times[0]) + ' – ' + time(times[times.length - 1]))
+                : statNote('No hex of this city is nearest to it.');
+            return {
+                html: '<h3 id="hex-popup-title">' + esc(name) + '</h3><div class="hex-sub">' + pointsLabel(pointsMetricKey()).replace(/s$/, '') + ' · ' + from + '</div>' +
+                    '<div class="hex-group">' + reach + '</div>' +
+                    (times.length > 0 ? '<div class="hex-sub">The outlined hexes are the ones it is nearest to.</div>' : ''),
+                summary: name + ': nearest station for ' + hexes.length + ' hexes' + (residents > 0 ? ', ' + fmtNum(residents) + ' residents' : '') +
+                    (times.length > 0 ? ', typical ' + m.label.toLowerCase() + ' ' + time(typical) : ''),
+                hexes: hexes,
+            };
         }
 
         // selectHexMetric switches "Color by": repaints the hex layer from the
@@ -3370,24 +3488,31 @@
         // Cleared with the card (its close and Clear selection buttons), and
         // on a city change.
         /** @param {any[]} features */
-        function setRegionHighlight(features) {
+        function setRegionHighlight(features) { setHighlight('region-highlight', features); }
+        function clearRegionHighlight() { clearHighlight('region-highlight'); }
+        // The hexes an open station popup counts are outlined the same way
+        // ('served-highlight'), until the popup closes.
+        const HIGHLIGHTS = ['region-highlight', 'served-highlight'];
+        /** @param {string} id @param {any[]} features */
+        function setHighlight(id, features) {
             const data = /** @type {GeoJSON.FeatureCollection} */ ({ type: 'FeatureCollection', features });
-            const src = /** @type {maplibregl.GeoJSONSource | undefined} */ (map.getSource('region-highlight'));
+            const src = /** @type {maplibregl.GeoJSONSource | undefined} */ (map.getSource(id));
             if (src) { src.setData(data); return; }
-            map.addSource('region-highlight', { type: 'geojson', data });
+            map.addSource(id, { type: 'geojson', data });
             map.addLayer({
-                id: 'region-highlight', type: 'line', source: 'region-highlight',
+                id: id, type: 'line', source: id,
                 // Thin while the hexes are small on screen, so the outlines
                 // do not cover the colors they enclose.
                 paint: { 'line-color': cssVar('--text-strong'), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.6, 13, 1.2, 15, 2.5] },
             });
         }
-        function clearRegionHighlight() {
-            if (map.getLayer('region-highlight')) map.removeLayer('region-highlight');
-            if (map.getSource('region-highlight')) map.removeSource('region-highlight');
+        /** @param {string} id */
+        function clearHighlight(id) {
+            if (map.getLayer(id)) map.removeLayer(id);
+            if (map.getSource(id)) map.removeSource(id);
         }
         document.addEventListener('pvmt:themechange', () => {
-            if (map.getLayer('region-highlight')) map.setPaintProperty('region-highlight', 'line-color', cssVar('--text-strong'));
+            for (const id of HIGHLIGHTS) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', cssVar('--text-strong'));
         });
 
         // --- Drag-to-select region -> aggregate totals ---------------------
@@ -3614,8 +3739,8 @@
 
         // Show/hide for the floating stats panel. Collapsed, it is a tab with
         // the city name and the toggle. The choice is the viewer's, kept in
-        // localStorage across visits; with storage unavailable the panel
-        // starts open and the toggle still works for the visit.
+        // localStorage across visits; with none stored the panel starts open
+        // on a wide screen and shut on a phone, and the toggle still works.
         const PANEL_COLLAPSED_KEY = 'pvmtPanelCollapsed';
         (function setupPanelToggle() {
             const panel = elementById('panel');
@@ -3629,7 +3754,10 @@
                 btn.setAttribute('aria-expanded', String(!collapsed));
                 btn.title = collapsed ? 'Show details' : 'Hide details';
             }
-            setCollapsed(storageGet(PANEL_COLLAPSED_KEY) === '1');
+            // With no choice stored, a phone starts with the panel shut: open,
+            // it covers the lower half of the map.
+            const stored = storageGet(PANEL_COLLAPSED_KEY);
+            setCollapsed(stored === '1' || (stored == null && !!window.matchMedia && window.matchMedia('(max-width: 640px)').matches));
             btn.addEventListener('click', () => {
                 const collapsed = btn.getAttribute('aria-expanded') === 'true';
                 setCollapsed(collapsed);

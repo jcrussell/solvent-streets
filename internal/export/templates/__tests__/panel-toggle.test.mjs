@@ -55,3 +55,19 @@ test('the panel works without storage', async () => {
   h.$('#panel-toggle').click();
   assert.equal(collapsed(h), false);
 });
+
+// Open, the panel covers the lower half of a phone's map.
+test('with no choice stored, a phone starts with the panel shut and a wide screen with it open', async () => {
+  const phone = load({ data: { 'meta.json': metaJSON }, before: (win) => { win.matchMedia = (q) => ({ matches: q === '(max-width: 640px)', media: q, addEventListener() {}, addListener() {} }); } });
+  await phone.flush();
+  assert.equal(collapsed(phone), true);
+  phone.$('#panel-toggle').click();
+  assert.equal(collapsed(phone), false, 'the phone\'s panel does not open');
+
+  const chosen = load({ data: { 'meta.json': metaJSON }, before: (win) => {
+    win.localStorage.setItem(KEY, '0');
+    win.matchMedia = (q) => ({ matches: q === '(max-width: 640px)', media: q, addEventListener() {}, addListener() {} });
+  } });
+  await chosen.flush();
+  assert.equal(collapsed(chosen), false, 'a phone reader\'s choice to keep it open was dropped');
+});

@@ -17,17 +17,17 @@ test('the fixture parking stat carries parking_spaces', () => {
 
 test('the stats panel shows the estimated spaces on the parking card only', async () => {
   const { $$ } = await openCity({ data: fullData });
-  // The resource cards are titled with their type; each lists its area in two
-  // units, and parking adds its spaces.
+  // The resource cards are titled with their type; each lists its area, and
+  // parking adds its spaces.
   const cards = $$('#stats .stat-card:not(.summary-card):not(.metric-card)');
   const values = (c) => Array.from(c.querySelectorAll('.stat-row .stat-value'), (v) => v.textContent);
   const parking = cards.find((c) => c.querySelector('h3').textContent === 'parking');
   assert.ok(parking, 'no parking card rendered');
-  assert.equal(values(parking).length, 3);
+  assert.equal(values(parking).length, 2);
   assert.equal(values(parking).at(-1), fixtureSpaces.toLocaleString('en-US'));
   assert.ok(cards.length > 1, 'only the parking card rendered');
   for (const c of cards) {
-    if (c !== parking) assert.equal(values(c).length, 2, 'only parking carries a spaces row');
+    if (c !== parking) assert.equal(values(c).length, 1, 'only parking carries a spaces row');
   }
 });
 

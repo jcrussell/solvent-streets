@@ -97,7 +97,8 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
     NavigationControl: class {},
     // Enough of MapLibre's Popup for the hex popup: addTo puts a
     // .maplibregl-popup holding the content and a close button in the page,
-    // remove takes it out and fires 'close', as MapLibre's does. Each one
+    // remove takes it out and fires 'close', and addTo on an open one removes
+    // it first, as MapLibre's do. Each one
     // is recorded in win.__popups.
     Popup: class {
       constructor(opts) {
@@ -115,7 +116,8 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
       getElement() { return this.container; }
       isOpen() { return !!this.container; }
       addTo() {
-        if (this.container) return this;
+        // MapLibre takes an open popup off the map before adding it again.
+        if (this.container) this.remove();
         const c = win.document.createElement('div');
         c.className = 'maplibregl-popup ' + (this.options.className || '');
         const close = win.document.createElement('button');

@@ -384,12 +384,12 @@ test('the region shows the city panel\'s cards: summary, each resource, each met
   const cards = h.$$('#stats .region-detail .stat-card');
   assert.ok(cards[0].classList.contains('summary-card'));
   assert.deepEqual(cards.slice(1, 3).map((c) => c.querySelector('h3').textContent), ['parking', 'roads']);
-  // A resource card: two areas, the spaces where it has any, the year-1 need.
+  // A resource card: its area, the spaces where it has any, the year-1 need.
   const parking = cardValues(h, 'parking');
-  assert.equal(parking.length, 4);
-  assert.equal(parking[2], '120');
+  assert.equal(parking.length, 3);
+  assert.equal(parking[1], '120');
   const roads = cardValues(h, 'roads');
-  assert.equal(roads.length, 3, 'roads have no parking spaces to list');
+  assert.equal(roads.length, 2, 'roads have no parking spaces to list');
   assert.equal(roads.at(-1), '$15.0K');
   // A metric card is titled as the city's card for the metric is, by the
   // metric's own label, and ends with the median and the range per hex: the
@@ -419,4 +419,78 @@ test('the region\'s hexes are highlighted until the selection is cleared or the 
   await h.win.loadCityData();
   await h.flush();
   assert.equal(highlighted(h), null, 'a city change left the old region highlighted');
+});
+
+// Stations are a layer of their own: under the coloring they belong to they
+// show without asking, and Layers shows or hides them under any other.
+const stations = (h) => h.win._map.getSource('metric-points');
+const stationsBox = (h) => Array.from(h.$$('#toggles label')).find((l) => l.textContent.trim() === 'Fire stations').querySelector('input');
+// clickStation fires the map's click handlers as a click on a station over a
+// hex would: the map-wide one, the hex's, then the station's.
+function clickStation(h, point, hex = 'hex:0:0') {
+  const lngLat = { lng: 0.5, lat: 0.5 };
+  const [any, onHex, onStation] = h.win.__mapHandlers.get('click');
+  any({ lngLat });
+  onHex({ features: [{ properties: { hex_id: hex } }], lngLat });
+  onStation({ features: [{ properties: { point } }], lngLat });
+}
+
+test('Layers shows the fire stations under any coloring', async () => {
+  const h = await loadGrid();
+  assert.equal(stations(h), undefined, 'stations drawn over a coloring that is not theirs, unasked');
+  assert.equal(stationsBox(h).checked, false);
+  stationsBox(h).click();
+  assert.equal(stations(h).data.features.length, 2);
+  assert.equal(h.get('hexMetric'), 'maintained_share', 'showing the stations changed the coloring');
+
+  // Under their own coloring they show without asking, and can be hidden.
+  const own = await loadGrid();
+  own.win.selectHexMetric('fire_response_s', { push: false });
+  assert.equal(stations(own).data.features.length, 2);
+  assert.equal(stationsBox(own).checked, true);
+  stationsBox(own).click();
+  assert.equal(stations(own), undefined);
+});
+
+test('a station click opens its popup, over the hex under it, and outlines the hexes it serves', async () => {
+  const h = await loadGrid();
+  stationsBox(h).click();
+  clickStation(h, 1);
+  const p = popup(h);
+  assert.equal(p.querySelector('#hex-popup-title').textContent, 'Station 7', 'the click ended on the hex, not the station');
+  assert.equal(p.getAttribute('role'), 'dialog');
+  const rows = Object.fromEntries(Array.from(p.querySelectorAll('.stat-row'), (r) =>
+    [r.querySelector('.stat-label').textContent, r.querySelector('.stat-value').textContent]));
+  // Station 7 is nearest to hex:0:1 alone: its 82 residents, five minutes away.
+  assert.equal(rows['Nearest station for'], '1 hex');
+  assert.equal(rows['Residents there'], '82');
+  assert.match(rows['Typical fire response'], /^5(:00)? min/);
+  assert.match(p.textContent, /OpenStreetMap/);
+  assert.ok(h.$('#hex-popup-status').textContent.includes('Station 7'), 'the station is not announced');
+  assert.deepEqual(Array.from(h.win._map.getSource('served-highlight').data.features, (f) => f.properties.hex_id), ['hex:0:1']);
+
+  // A hex click takes the popup back and drops the outline.
+  clickHex(h, 'hex:0:0');
+  assert.equal(popup(h).querySelector('#hex-popup-title').textContent, 'Hex details');
+  assert.equal(h.win._map.getSource('served-highlight'), undefined, 'the station\'s hexes stayed outlined');
+
+  // Closing the station's popup drops it too, as does hiding the stations.
+  clickStation(h, 0);
+  assert.ok(h.win._map.getSource('served-highlight'));
+  stationsBox(h).click();
+  assert.equal(popup(h), null, 'the popup outlived its station');
+  assert.equal(h.win._map.getSource('served-highlight'), undefined);
+});
+
+test('a metric card keeps its spread across the hexes shut until asked for', async () => {
+  const h = await loadGrid();
+  const more = h.$('#stats .metric-card details');
+  assert.ok(more, 'the metric cards show the per-hex spread up front');
+  assert.equal(more.open, false);
+  assert.match(more.textContent, /Median per hex/);
+  // One unit per figure: a card gives its area once.
+  for (const card of h.$$('#stats .stat-card')) {
+    const areas = Array.from(card.querySelectorAll('.stat-label'), (l) => l.textContent).filter((t) => /^(City )?Area \(/.test(t));
+    assert.ok(areas.length <= 1, card.querySelector('h3').textContent + ' gives its area in ' + areas.join(' and '));
+  }
 });

@@ -123,6 +123,9 @@
         .stat-card.summary-card { background: var(--summary-bg); border-left: 3px solid var(--summary-border); }
         .stat-card h3 { font-size: 0.875rem; text-transform: capitalize; margin-bottom: 8px; }
         .stat-row { display: flex; justify-content: space-between; padding: 2px 0; }
+        /* A card's finer rows, shut until asked for. */
+        .stat-more > summary { width: fit-content; padding: 2px 0; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; }
+        .stat-more > summary:hover { color: var(--text); }
         .stat-label { color: var(--text-muted); font-size: 0.8125rem; }
         .stat-value { font-weight: 600; font-size: 0.8125rem; }
         .layer-toggle { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }

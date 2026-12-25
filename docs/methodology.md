@@ -666,6 +666,10 @@ first-engine travel time (NFPA 1710), then two-minute steps.
 - The median and range are over the hexes that were reached.
 - The summary counts the stations that are nearest to at least one hex, and
   how many lie outside the boundary.
+- The Map draws the stations under the fire response coloring, and under any
+  other when Layers turns them on. Clicking one lists the hexes it is nearest
+  to, the residents in them, and the median and range of their response
+  times, and outlines those hexes.
 
 **Incomplete station lists.** A station missing from OSM reads as a slow
 neighborhood. The summary carries the caveat "Station list from OpenStreetMap
