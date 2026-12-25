@@ -116,7 +116,7 @@ test('without a cited budget there is no status quo: the controls\' run is the l
   const lines = pciLines(win);
   assert.deepEqual(Object.keys(lines), [win.eval('WHATIF_LINE')]);
   assert.equal($('#whatif-reset').hidden, true, 'a way back to a status quo that does not exist');
-  assert.equal($('#headlines').style.display, 'none', 'status quo tiles without a status quo');
+  assert.equal($('#headlines').hidden, true, 'status quo tiles without a status quo');
   assert.equal($('#wi-tiles').hidden, false);
 });
 

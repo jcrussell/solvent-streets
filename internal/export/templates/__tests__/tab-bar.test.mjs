@@ -121,3 +121,62 @@ test('the gear is a disclosure, not a menu', async () => {
   assert.equal(btn.getAttribute('aria-expanded'), 'true');
   assert.equal(menu.hidden, false);
 });
+
+// Each page's entry is a link, so it can be opened in a new tab or copied:
+// its address names the page and keeps the city in view.
+test('a page entry is a link to that page for the city in view', async () => {
+  const h = await page('https://example.test/index.html?city=alpha-ca');
+  const link = h.$('#data-tab-btn');
+  assert.equal(link.tagName, 'A');
+  const to = new URL(link.href);
+  assert.equal(to.searchParams.get('tab'), 'data');
+  assert.equal(to.searchParams.get('city'), new URLSearchParams(h.win.location.search).get('city'));
+});
+
+test('a plain click switches pages in place; a modified click is left to the browser', async () => {
+  const h = await page();
+  const link = h.$('#data-tab-btn');
+  const click = (init) => {
+    const e = new h.win.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+    link.dispatchEvent(e);
+    return e;
+  };
+  assert.equal(click({ ctrlKey: true }).defaultPrevented, false, 'a ctrl-click was taken from the browser');
+  assert.equal(h.$('#data-tab').classList.contains('active'), false, 'a ctrl-click switched pages here');
+  assert.equal(click({}).defaultPrevented, true, 'a plain click followed the link and reloaded');
+  assert.ok(h.$('#data-tab').classList.contains('active'));
+});
+
+test('the pages sit in one main landmark', async () => {
+  const { $, $$ } = await page();
+  assert.equal($$('main').length, 1);
+  for (const p of $$('.tab-content')) assert.equal(p.closest('main'), $('main'), p.id);
+});
+
+test('the map\'s Layers list opens from the map toolbar', async () => {
+  const { $ } = await page();
+  const btn = $('#layers-btn');
+  const list = $('#layers-menu');
+  assert.ok(btn.closest('#map-toolbar'), 'Layers is not a map control');
+  assert.equal(list.hidden, true);
+  btn.click();
+  assert.equal(list.hidden, false);
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  assert.ok(list.querySelector('#toggles'));
+});
+
+test('the gear holds preferences only', async () => {
+  const { $ } = await page();
+  assert.ok($('#gear-menu #theme-toggle'));
+  assert.ok($('#gear-menu #units-toggle'));
+  for (const sel of ['#toggles', '.filter-control', '#scope-toggle']) assert.equal($('#gear-menu ' + sel), null, sel);
+});
+
+test('the work-in-progress notice can be hidden, and gives its height back', async () => {
+  const h = await page();
+  const notice = h.$('#wip-banner');
+  assert.equal(notice.hidden, false);
+  h.$('#wip-dismiss').click();
+  assert.equal(notice.hidden, true);
+  assert.equal(h.doc.documentElement.style.getPropertyValue('--banner-h'), '0px');
+});

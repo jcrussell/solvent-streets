@@ -294,41 +294,35 @@ func TestCitySelector_NoFilterRowWithoutChoice(t *testing.T) {
 	}
 }
 
-// TestLayerTogglesInGearMenu asserts the #toggles container lives inside the
-// #gear-menu popover (under a "Layers" row), not inside the stats panel. The
-// change-handler selector "#toggles input" resolves because #toggles exists.
-func TestLayerTogglesInGearMenu(t *testing.T) {
+// TestLayerTogglesInMapToolbar asserts the #toggles container lives in the
+// map toolbar's Layers list, the map's own control, and that the gear menu
+// holds only preferences: no layers, filters or jurisdiction.
+func TestLayerTogglesInMapToolbar(t *testing.T) {
 	tmpl := parseDashboardTemplates(t)
 
 	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, TemplateData{}); err != nil {
+	if err := tmpl.Execute(&buf, TemplateData{Cities: []CityInfo{{Slug: "x", Name: "X"}}}); err != nil {
 		t.Fatalf("execute index: %v", err)
 	}
 	out := buf.String()
 
 	gearStart := strings.Index(out, `id="gear-menu"`)
-	gearEnd := strings.Index(out, `id="map-tab"`)
-	if gearStart < 0 || gearEnd < 0 || gearEnd <= gearStart {
-		t.Fatalf("could not locate gear-menu/map-tab boundaries (start=%d end=%d)", gearStart, gearEnd)
+	toolbarStart := strings.Index(out, `id="map-toolbar"`)
+	toolbarEnd := strings.Index(out, `id="region-rubberband"`)
+	if gearStart < 0 || toolbarStart <= gearStart || toolbarEnd <= toolbarStart {
+		t.Fatalf("could not locate the gear menu and map toolbar (gear=%d toolbar=%d end=%d)", gearStart, toolbarStart, toolbarEnd)
 	}
-	gearMarkup := out[gearStart:gearEnd]
-
-	if !strings.Contains(gearMarkup, `id="toggles"`) {
-		t.Error("#toggles is not inside the gear-menu markup")
+	if toolbar := out[toolbarStart:toolbarEnd]; !strings.Contains(toolbar, `id="layers-menu"`) || !strings.Contains(toolbar, `id="toggles"`) {
+		t.Error("#toggles is not inside the map toolbar's Layers list")
 	}
-	if !strings.Contains(gearMarkup, `id="gear-toggles-row"`) {
-		t.Error("gear-toggles-row missing from gear-menu")
-	}
-
-	// The stats panel (after the gear menu) must not contain #toggles.
-	statsMarkup := out[gearEnd:]
-	if strings.Contains(statsMarkup, `id="toggles"`) {
-		t.Error("#toggles still present outside the gear menu (stats panel)")
-	}
-
-	// Exactly one #toggles in the whole document (the moved one).
 	if n := strings.Count(out, `id="toggles"`); n != 1 {
 		t.Errorf("expected exactly one #toggles, got %d", n)
+	}
+	gear := out[gearStart:strings.Index(out, `<main`)]
+	for _, notHere := range []string{`id="toggles"`, `class="filter-control"`, `id="scope-toggle"`} {
+		if strings.Contains(gear, notHere) {
+			t.Errorf("the gear menu holds %s, which is not a preference", notHere)
+		}
 	}
 }
 

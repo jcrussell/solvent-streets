@@ -145,8 +145,8 @@ to the `group` dimension. A dimension name is a lowercase identifier, and the
 value is everything after the first colon.
 
 - `group` builds the selector's sections.
-- Every dimension with at least two values can be filtered by, from the gear
-  menu, Explore or a city's pills. A city passes with any of the values picked
+- Every dimension with at least two values can be filtered by, from Explore,
+  Aggregate or a city's pills. A city passes with any of the values picked
   in a dimension, and must pass every dimension. The filters narrow the city
   selector, Explore, Aggregate and Play, and are recorded in the URL as
   `?tag=dimension:value`, repeated.

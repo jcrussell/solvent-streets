@@ -101,7 +101,7 @@ test('scenarios without material quantities ask for a fresh export', async () =>
   // In place of the charts and the tiles: a message naming the command that
   // refreshes the export.
   assert.match(win.document.querySelector('#materials-charts .no-data').textContent, /\bpvmt export\b/);
-  assert.equal(win.document.getElementById('materials-headlines').style.display, 'none', 'the tiles still show');
+  assert.equal(win.document.getElementById('materials-headlines').hidden, true, 'the tiles still show');
 });
 
 // The intensity table shows each tier's per-1000 m2 figures as the seed

@@ -1,5 +1,5 @@
-// The site's tag filters are edited in the gear menu and on the tabs they
-// scope, all through one control (filter_control): the filters in force as
+// The site's tag filters are edited on the tabs they scope (Explore and
+// Aggregate), all through one control (filter_control): the filters in force as
 // pills and a list to add another. A chip by the city selector says they are
 // on. The fixture's three cities carry a "group" dimension (Metro, Top 50), a
 // "state" one (CA, OR) and the data-quality ones.
@@ -18,13 +18,16 @@ async function add(h, root, tag) {
   await h.flush(12);
 }
 
-test('the filters are in the gear menu, not the top bar', async () => {
+test('the filters are on the pages they scope, not in the gear menu or the top bar', async () => {
   const h = load({ data: fullData });
   await h.flush();
-  assert.ok(h.$('#gear-menu .filter-control'));
+  assert.ok(h.$('#explore-tab .filter-control'));
+  assert.ok(h.$('#aggregate-tab .filter-control'));
+  assert.equal(h.$('#gear-menu .filter-control'), null);
   assert.equal(h.$('.tab-bar .filter-control'), null);
   assert.equal(h.$('#filter-chip').hidden, true, 'the chip shows with no filter set');
-  assert.equal(h.$('#filter-chip').nextElementSibling, h.$('#city-select'));
+  assert.ok(h.$('#filter-chip').compareDocumentPosition(h.$('#city-select')) & h.win.Node.DOCUMENT_POSITION_FOLLOWING, 'the chip is not before the city selector');
+  assert.equal(h.$('#filter-chip').parentElement, h.$('#city-select').parentElement);
 });
 
 test('a filter narrows the city selector and Aggregate, and every control shows it', async () => {
@@ -32,19 +35,19 @@ test('a filter narrows the city selector and Aggregate, and every control shows 
   await h.flush(12);
   assert.match(h.$('#aggregate-scope').textContent, /all 3 cities/i);
 
-  await add(h, '#gear-menu', 'Metro');
+  await add(h, '#explore-tab', 'Metro');
   assert.deepEqual(cityOptions(h.$('#city-select')), ['alpha-ca', 'beta-ca']);
   assert.equal(h.$$('#aggregate-contrib-table tbody tr').length, 2);
   assert.match(h.$('#aggregate-scope').textContent, /the 2 cities/i);
   assert.deepEqual(tags(h), ['group:Metro']);
   assert.match(h.$('#filter-chip').textContent, /2 of 3/);
-  for (const root of ['#gear-menu', '#aggregate-tab']) assert.deepEqual(pills(h, root), ['Metro'], root);
+  for (const root of ['#explore-tab', '#aggregate-tab']) assert.deepEqual(pills(h, root), ['Metro'], root);
 });
 
 test('the list counts the cities each value would show, and offers none that shows nothing', async () => {
   const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Top%2050' });
   await h.flush();
-  const option = (tag) => h.$$('#gear-menu .filter-add option').find((o) => o.value === tag);
+  const option = (tag) => h.$$('#explore-tab .filter-add option').find((o) => o.value === tag);
   assert.equal(option('Top 50'), undefined, 'a filter in force is still offered');
   assert.match(option('Metro').textContent, /\(2\)/, 'another value of the same dimension adds its cities');
   assert.match(option('state:CA').textContent, /\(1\)/);
@@ -52,22 +55,18 @@ test('the list counts the cities each value would show, and offers none that sho
 });
 
 test('a pill removes its own filter, and Clear and the chip remove them all', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Metro&tag=state:CA' });
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=explore&tag=group:Metro&tag=state:CA' });
+  await h.flush(12);
+  h.$('#explore-tab .pill[data-tag="Metro"]').click();
   await h.flush();
-  // The gear menu stays open while its own controls redraw.
-  h.$('#gear-btn').click();
-  h.$('#gear-menu .pill[data-tag="Metro"]').click();
-  await h.flush();
-  assert.equal(h.$('#gear-menu').hidden, false, 'removing a filter closed the menu');
   assert.deepEqual(tags(h), ['state:CA']);
-  assert.equal(h.doc.activeElement, h.$('#gear-menu .filter-add'), 'focus was lost with the pill');
+  assert.equal(h.doc.activeElement, h.$('#explore-tab .filter-add'), 'focus was lost with the pill');
 
-  h.$('#gear-menu .filter-clear').click();
+  h.$('#explore-tab .filter-pills .filter-clear').click();
   await h.flush();
-  assert.equal(h.$('#gear-menu').hidden, false, 'Clear closed the menu');
   assert.deepEqual(tags(h), []);
 
-  await add(h, '#gear-menu', 'state:OR');
+  await add(h, '#explore-tab', 'state:OR');
   h.$('#filter-chip').click();
   await h.flush();
   assert.deepEqual(tags(h), []);

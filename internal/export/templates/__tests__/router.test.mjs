@@ -57,9 +57,9 @@ for (const tab of ['map', 'city-select', 'stats', 'a"]b']) {
   });
 }
 
-// addFilter picks tag in the gear menu's filter list.
+// addFilter picks tag in Explore's filter list.
 async function addFilter(h, tag) {
-  const add = h.$('#gear-menu .filter-add');
+  const add = h.$('#explore-tab .filter-add');
   add.value = tag;
   add.dispatchEvent(new h.win.Event('change'));
   await h.flush();
@@ -206,8 +206,8 @@ test('scope selection round-trips only while the scope row is visible', async ()
   const { win, doc, get, flush } = load({ data: fullData });
   await flush();
 
-  const row = doc.getElementById('gear-scope-row');
-  assert.ok(row, '#gear-scope-row missing from the template');
+  const row = doc.getElementById('scope-toggle');
+  assert.ok(row, '#scope-toggle missing from the template');
 
   row.hidden = true;
   get('Router.push()');
@@ -302,7 +302,7 @@ test('a deep-linked ?scope=all survives the boot replace', async () => {
   await flush();
   fireMap('load');
   await flush(12);
-  assert.equal(doc.getElementById('gear-scope-row').hidden, false, 'the fixture data has both scopes');
+  assert.equal(doc.getElementById('scope-toggle').hidden, false, 'the fixture data has both scopes');
   assert.equal(doc.querySelector('#scope-toggle button.active').dataset.scope, 'all');
   assert.equal(params(win).get('scope'), 'all', 'the deep-linked scope was dropped from the URL');
 });
@@ -316,14 +316,14 @@ test('a tab switch that reveals the scope row keeps the previous history entry',
   const data = { 'cities/beta-ca/data/scenarios.json': { all: scenariosJSON.all }, ...fullData };
   const { win, doc, get, flush } = load({ data, url: 'https://example.test/index.html?city=beta-ca&tab=map' });
   await flush();
-  assert.equal(doc.getElementById('gear-scope-row').hidden, true, 'the row must start hidden');
+  assert.equal(doc.getElementById('scope-toggle').hidden, true, 'the row must start hidden');
   assert.equal(get('currentScope'), 'all');
   const before = win.history.length;
 
   get('regionHasBothScopes = true');
   win.selectTab('aggregate-tab');
   await flush();
-  assert.equal(doc.getElementById('gear-scope-row').hidden, false, 'the tab switch did not reveal the row');
+  assert.equal(doc.getElementById('scope-toggle').hidden, false, 'the tab switch did not reveal the row');
   assert.equal(win.history.length, before + 1, 'want one new history entry');
   assert.equal(params(win).get('tab'), 'aggregate');
   assert.equal(params(win).get('scope'), 'all');

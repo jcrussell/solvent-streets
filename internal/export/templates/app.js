@@ -117,10 +117,9 @@
             current() {
                 const tab      = activeTab();
                 const scopeBtn = queryEl('#scope-toggle button.active');
-                // Scope visibility is driven by #gear-scope-row.hidden (see the
-                // reveal logic that toggles it), not #scope-toggle's inline
-                // display — so read the row's .hidden to decide serialization.
-                const scopeRow = document.getElementById('gear-scope-row');
+                // The scope is in the URL only while its toggle shows
+                // (maybeRevealScopeToggle).
+                const scopeRow = document.getElementById('scope-toggle');
                 const scopeVis = scopeRow && !scopeRow.hidden;
                 const snapEl   = selectById('snapshot-picker');
                 const sel      = selectById('city-select');
@@ -174,6 +173,7 @@
                 const s = this.current();
                 history.pushState(s, '', this.url(s));
                 syncPlayLink(s);
+                syncTabLinks(s);
             },
             // replace records the current DOM state without a history entry —
             // used at boot so the address bar reflects what was actually
@@ -184,6 +184,7 @@
                 const s = this.current();
                 history.replaceState(s, '', this.url(s));
                 syncPlayLink(s);
+                syncTabLinks(s);
             },
             // replaceSoon is replace for controls that fire on every input
             // event (the Financials sliders and tier inputs): it records the
@@ -201,6 +202,7 @@
                 const s = this.current();
                 this.pending = s;
                 syncPlayLink(s);
+                syncTabLinks(s);
                 clearTimeout(this.timer);
                 this.timer = setTimeout(() => this.flushSoon(), REPLACE_DEBOUNCE_MS);
             },
@@ -669,6 +671,18 @@
                 elementById('nav-here').textContent = b.textContent;
             });
         }
+        // syncTabLinks points each page's link at that page for the city,
+        // filters, scope and snapshot in view (s, a Router state).
+        /** @param {RouterState} s */
+        function syncTabLinks(s) {
+            queryAll('.tab-btn').forEach(b => {
+                b.setAttribute('href', Router.url({
+                    city: s.city, tab: b.dataset.tab || null, tags: s.tags, scope: s.scope, snapshot: s.snapshot,
+                    metric: null, view: null, budget: null, strategy: null, pci: null, cost: null, tiers: null,
+                    vs: [], q: null, sort: null, cols: null,
+                }));
+            });
+        }
         /** The tab button for tabId, matched by value so a hostile ?tab= cannot break a selector. @param {string|null} tabId */
         function tabButton(tabId) {
             return tabId ? queryAll('.tab-btn').find(b => b.dataset.tab === tabId) || null : null;
@@ -706,8 +720,6 @@
             // Focus in the page being left would be lost with it. The new
             // page takes it: its button may be in the closed sidebar.
             if (from && from !== content) content.focus({ preventScroll: true });
-            // The layers are the map's alone.
-            elementById('gear-toggles-row').hidden = content.id !== 'map-tab';
             syncNav();
         }
 
@@ -731,8 +743,14 @@
             maybeRevealScopeToggle(push);
             if (push) Router.push();
         }
+        // Each page's entry is a link to it, so it can be opened in a new
+        // tab or copied; a plain click switches pages in place.
         queryAll('.tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => selectTab(/** @type {string} */ (btn.dataset.tab)));
+            btn.addEventListener('click', (e) => {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                selectTab(/** @type {string} */ (btn.dataset.tab));
+            });
         });
         // A data-about-link link names a heading in the About tab: it opens
         // the tab and scrolls to that heading.
@@ -4427,7 +4445,7 @@
                 '<td class="number">' + fmtMoney(totalDeficit, { full: true }) + '</td>';
             tbody.appendChild(totTr);
 
-            elementById('cohort-section').style.display = 'block';
+            elementById('cohort-section').hidden = false;
         }
 
         // Bind sort click handlers
@@ -4588,10 +4606,10 @@
             // forecast controls up front, mirroring the solvency-headline reset
             // above: an early return below (no scenarios / failed fetch) must not
             // leave stale dollar tiles or a cohort table under the new city name.
-            elementById('headlines').style.display = 'none';
+            elementById('headlines').hidden = true;
             elementById('wi-tiles').hidden = true;
             elementById('whatif-section').hidden = true;
-            elementById('cohort-section').style.display = 'none';
+            elementById('cohort-section').hidden = true;
             queryEl('#cohort-table tbody').innerHTML = '';
             elementById('forecast-controls').classList.remove('visible');
             // Label off the outgoing seed so the tiles aren't unlabeled while the
@@ -4770,7 +4788,7 @@
         function renderMaterialTierTable(tiers) {
             const section = elementById('materials-tier-section');
             const tbody = queryEl('#materials-tier-table tbody');
-            if (!tiers || tiers.length === 0) { section.style.display = 'none'; return; }
+            if (!tiers || tiers.length === 0) { section.hidden = true; return; }
             const ranked = rankedMaterialTiers({ material_tiers: tiers });
             // Headers and cells follow the unit system.
             const metric = UNIT_SYSTEM === 'metric';
@@ -4795,7 +4813,7 @@
                     '<td class="number">' + oilIntensityToDisplay(oilPer1000).toFixed(1) + '</td>' +
                     '</tr>';
             }).join('');
-            section.style.display = '';
+            section.hidden = false;
         }
 
         // showMaterialsEmpty is the Materials tab with nothing to chart: the
@@ -4803,10 +4821,10 @@
         /** @param {string} msg */
         function showMaterialsEmpty(msg) {
             destroyMaterialsCharts();
-            elementById('materials-lead').style.display = 'none';
-            elementById('materials-headlines').style.display = 'none';
-            elementById('materials-tier-section').style.display = 'none';
-            elementById('materials-note').style.display = 'none';
+            elementById('materials-lead').hidden = true;
+            elementById('materials-headlines').hidden = true;
+            elementById('materials-tier-section').hidden = true;
+            elementById('materials-note').hidden = true;
             showNoData('materials-charts', msg);
         }
 
@@ -4929,7 +4947,7 @@
             elementById('hl-mix-sub').textContent = 'Avg/yr to keep it in repair (' + best.scenario.label + ')';
             elementById('hl-oil-sub').textContent = '~' + Number(perTonneToDisplay(barrelsPerTonBinder).toFixed(1)) +
                 ' bbl per ' + massUnitSingular() + ' binder';
-            elementById('materials-headlines').style.display = '';
+            elementById('materials-headlines').hidden = false;
             // The cards are what keeping the network in repair takes (the
             // funded bound); with a cited budget the lead also says what that
             // budget lays, the line the tier chart below shows.
@@ -4939,13 +4957,13 @@
             elementById('materials-lead-text').innerHTML = 'Keeping ' + esc(currentCityName()) +
                 (streetsOnly ? '’s streets' : '’s pavement') + ' in repair takes about <span class="num">' + esc(fmtMass(avgMix)) + '</span> of asphalt mix a year' +
                 (todayRun ? '; at today’s budget it lays about <span class="num" id="materials-today-mix">' + esc(fmtMass(todayMix)) + '</span>.' : '.');
-            elementById('materials-lead').style.display = '';
+            elementById('materials-lead').hidden = false;
 
             const note = elementById('materials-note');
             elementById('materials-roads-note').hidden = !streetsOnly;
             // The seed is in by now: a missing one has no material tiers.
             note.textContent = materialsNote(cycleYears, /** @type {number} */ (asphaltShare), !!streetsOnly);
-            note.style.display = '';
+            note.hidden = false;
 
             renderMaterialTierTable(tiers);
 
@@ -5083,7 +5101,7 @@
             const haveAll = hasHexes('all') || !!(scenarioData && scenarioData.all);
             const aggActive = activeTab() === 'aggregate-tab';
             const reveal = (haveCity && haveAll) || (aggActive && regionHasBothScopes);
-            const row = elementById('gear-scope-row');
+            const row = elementById('scope-toggle');
             const revealed = reveal && row.hidden;
             row.hidden = !reveal;
             // Router.current writes ?scope= only while the row shows, and the
@@ -5175,7 +5193,7 @@
             const fe = roadsForecast(forecastData);
             const roads = headlineSolvency || fe;
             if (!roads || !(roads.break_even_budget > 0)) {
-                el.style.display = 'none';
+                el.hidden = true;
                 return;
             }
             const name = esc(currentCityName());
@@ -5219,7 +5237,7 @@
                 + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
                 + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
-            el.style.display = 'block';
+            el.hidden = false;
         }
 
         // A grade C budget is one project or one line of the pavement program
@@ -5343,7 +5361,7 @@
             if (src && src.final_cohorts && src.final_cohorts.length > 1) {
                 renderCohortBreakdown(src.final_cohorts);
             } else {
-                elementById('cohort-section').style.display = 'none';
+                elementById('cohort-section').hidden = true;
             }
         }
 
@@ -5487,15 +5505,17 @@
             queryEl('.tab-content.active').focus({ preventScroll: true });
         });
 
-        // Gear popover: groups snapshot picker, scope toggle, and theme
-        // toggle behind a single settings affordance. A disclosure (button
+        // Gear popover: the reader's preferences (snapshot, theme, units)
+        // behind a single settings affordance. A disclosure (button
         // with aria-expanded), not an ARIA menu: it holds form controls, not
         // menu items. Closes on outside click or Escape.
         (function initGearMenu() {
-            const btn = document.getElementById('gear-btn');
-            const menu = document.getElementById('gear-menu');
-            if (!btn || !menu) return;
-            disclosure(btn, menu, () => !menu.hidden, (open) => { menu.hidden = !open; });
+            // The map's Layers list opens the same way.
+            for (const [btnId, menuId] of [['gear-btn', 'gear-menu'], ['layers-btn', 'layers-menu']]) {
+                const btn = document.getElementById(btnId);
+                const menu = document.getElementById(menuId);
+                if (btn && menu) disclosure(btn, menu, () => !menu.hidden, (open) => { menu.hidden = !open; });
+            }
         })();
 
         // drawChart draws config on canvas: the one place the page constructs
@@ -6337,7 +6357,7 @@
             // The status quo's tiles, under the headline, and the controls'
             // own beneath them. Without a status quo only the controls' show.
             if (todayResult) fillTiles('hl', todayResult, today, input.initial_pci);
-            elementById('headlines').style.display = todayResult ? '' : 'none';
+            elementById('headlines').hidden = !todayResult;
             fillTiles('wi', result, budgetDollars, input.initial_pci);
             elementById('wi-tiles').hidden = false;
             elementById('whatif-section').hidden = false;
@@ -6347,7 +6367,7 @@
             if (result.final_cohorts && result.final_cohorts.length > 1) {
                 renderCohortBreakdown(result.final_cohorts);
             } else {
-                elementById('cohort-section').style.display = 'none';
+                elementById('cohort-section').hidden = true;
             }
         }
 
@@ -6440,7 +6460,7 @@
                 ? 'Spent on repairs, of ' + fmtMoney(budgeted) + ' budgeted'
                 : 'Spent on repairs');
             set('-total-deficit', fmtMoney(at ? at.deferred_backlog : 0));
-            if (pre === 'hl') elementById('headlines').style.display = '';
+            if (pre === 'hl') elementById('headlines').hidden = false;
         }
 
         // The interactive lines: the status quo, solid, and the what-if,
@@ -7949,8 +7969,8 @@
                 '. Dollars are nominal in the config’s cost basis.' +
                 incompleteNote(allMetrics);
 
-            elementById('aggregate-loading').style.display = 'none';
-            elementById('aggregate-content').style.display = 'block';
+            elementById('aggregate-loading').hidden = true;
+            elementById('aggregate-content').hidden = false;
         }
 
         // Boot the forecast simulator once the map has drawn, in the browser's

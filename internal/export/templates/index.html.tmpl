@@ -9,6 +9,8 @@
     {{- template "lib_tags" .IndexLibs}}
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        main { display: contents; }
         /* --banner-h and --tabbar-h are the fixed WIP banner and tab bar; every
            panel below them is offset by their sum. The phone query re-sizes
            the banner, which wraps there; the bar is one row at any width. */
@@ -27,7 +29,7 @@
             z-index: 1000;
             height: var(--tabbar-h);
         }
-        .tab-bar h1 { color: var(--header-fg); font-size: 16px; line-height: 48px; margin-right: 24px; white-space: nowrap; flex-shrink: 0; }
+        .tab-bar h1 { color: var(--header-fg); font-size: 1rem; line-height: 48px; margin-right: 24px; white-space: nowrap; flex-shrink: 0; }
         /* The pages, in three groups. On a wide screen they are a row in
            the bar; on a narrow one the nav is a sidebar that the bar's first
            button opens (the "Too narrow" rules below). */
@@ -44,7 +46,7 @@
         /* Out of sight until the keyboard reaches it, before anything else. */
         .skip-link {
             position: fixed; top: calc(var(--banner-h) + 6px); left: 8px; z-index: 1101; padding: 8px 14px;
-            background: var(--panel); color: var(--text-strong); border-radius: 6px; font-size: 14px;
+            background: var(--panel); color: var(--text-strong); border-radius: 6px; font-size: 0.875rem;
             transform: translateY(-100vh);
         }
         .skip-link:focus { transform: none; box-shadow: var(--shadow); outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -55,7 +57,7 @@
             border: none;
             color: var(--header-muted);
             font: inherit;
-            font-size: 14px;
+            font-size: 0.875rem;
             padding: 0 13px;
             cursor: pointer;
             line-height: 46px;
@@ -68,12 +70,15 @@
         /* A page takes the focus when it opens from the sidebar; it is no control,
            so it shows no ring. */
         .tab-content:focus { outline: none; }
-        .tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 28px; z-index: 1; }
+        .tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 0; z-index: 1; }
         .tab-content.active { display: block; }
         /* Every tab but the map scrolls as a whole, its scroll bar at the
            window's edge; the content inside is a centered column. */
         .tab-content:not(#map-tab) { overflow-y: auto; }
         {{template "site_footer_styles" .}}
+        /* The version line closes the About page; it is not fixed over
+           every page. */
+        .site-footer { position: static; height: auto; line-height: 1.5; padding: 16px 24px 24px; background: none; }
         #map-tab { overflow: hidden; }
         #panel {
             position: absolute;
@@ -84,13 +89,13 @@
             border-radius: 8px;
             box-shadow: var(--shadow);
             max-width: 360px;
-            font-size: 14px;
+            font-size: 0.875rem;
             z-index: 1;
             /* Ends clear of the map attribution in the corner below it. */
             max-height: calc(100% - 50px);
             overflow-y: auto;
         }
-        #panel h2 { font-size: 18px; margin-bottom: 4px; }
+        #panel h2 { font-size: 1.125rem; margin-bottom: 4px; }
         /* Show/hide (setupPanelToggle): collapsed, the panel is a tab
            holding the city name and the toggle. The chevron points the way
            the panel will go. */
@@ -108,20 +113,20 @@
         #panel-body[hidden] { display: none; }
         #panel.collapsed { padding: 8px 10px 8px 14px; overflow: hidden; }
         #panel.collapsed .panel-head { align-items: center; }
-        #panel.collapsed h2 { margin-bottom: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #panel.collapsed h2 { margin-bottom: 0; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         #panel.collapsed .panel-toggle { margin: 0 -4px 0 0; }
         #panel.collapsed .panel-toggle svg { transform: rotate(180deg); }
-        #panel .subtitle { color: var(--text-muted); margin-bottom: 16px; font-size: 12px; }
-        .latest-compute-badge { display: inline-block; margin: -10px 0 14px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--summary-bg); border: 1px solid var(--summary-border); }
+        #panel .subtitle { color: var(--text-muted); margin-bottom: 16px; font-size: 0.75rem; }
+        .latest-compute-badge { display: inline-block; margin: -10px 0 14px; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--summary-bg); border: 1px solid var(--summary-border); }
         .latest-compute-badge[hidden] { display: none; }
         .stat-card { background: var(--panel-2); border-radius: 6px; padding: 12px; margin-bottom: 8px; }
         .stat-card.summary-card { background: var(--summary-bg); border-left: 3px solid var(--summary-border); }
-        .stat-card h3 { font-size: 14px; text-transform: capitalize; margin-bottom: 8px; }
+        .stat-card h3 { font-size: 0.875rem; text-transform: capitalize; margin-bottom: 8px; }
         .stat-row { display: flex; justify-content: space-between; padding: 2px 0; }
-        .stat-label { color: var(--text-muted); font-size: 13px; }
-        .stat-value { font-weight: 600; font-size: 13px; }
+        .stat-label { color: var(--text-muted); font-size: 0.8125rem; }
+        .stat-value { font-weight: 600; font-size: 0.8125rem; }
         .layer-toggle { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
-        .layer-toggle label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; font-size: 13px; }
+        .layer-toggle label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; font-size: 0.8125rem; }
         .legend-dot { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
         .legend-gradient { width: 100px; height: 12px; border-radius: 2px; display: inline-block; }
 
@@ -138,7 +143,7 @@
             border-radius: 6px;
             box-shadow: var(--shadow);
             z-index: 2;
-            font-size: 12px;
+            font-size: 0.75rem;
         }
         #legend .legend-title { font-weight: 600; margin-bottom: 4px; }
         #legend .legend-def { margin: 0 0 6px; max-width: 320px; color: var(--text-muted); line-height: 1.35; }
@@ -148,7 +153,7 @@
         #legend .legend-bar { min-width: 180px; height: 12px; border-radius: 3px; }
         #legend .legend-labels { display: flex; justify-content: space-between; margin-top: 2px; color: var(--text-muted); }
         /* Metric legend: one label centered under each color block. */
-        #legend .legend-labels.discrete { display: grid; text-align: center; font-size: 11px; gap: 2px; }
+        #legend .legend-labels.discrete { display: grid; text-align: center; font-size: 0.75rem; gap: 2px; }
         #legend .legend-labels.discrete span { white-space: nowrap; }
         /* A metric legend paints discrete bands; the bar background is set by
            renderLegend to hard color stops. */
@@ -168,7 +173,7 @@
             color: var(--tooltip-fg);
             padding: 8px 12px;
             border-radius: 6px;
-            font-size: 13px;
+            font-size: 0.8125rem;
             line-height: 1.5;
             display: none;
             white-space: nowrap;
@@ -190,14 +195,35 @@
             box-sizing: border-box; height: var(--map-ctrl-h);
             background: var(--panel); color: var(--text);
             border: 1px solid var(--map-ctrl-border); border-radius: 8px;
-            font: inherit; font-size: 14px; line-height: 1.2;
+            font: inherit; font-size: 0.875rem; line-height: 1.2;
             box-shadow: var(--shadow);
         }
         .color-by { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; }
         .color-by[hidden] { display: none; }
         .color-by label { font-weight: 600; }
-        .color-by select { box-sizing: border-box; height: calc(var(--map-ctrl-h) - 12px); background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; font-size: 14px; line-height: 1.2; cursor: pointer; }
-        #region-select-btn { display: inline-flex; align-items: center; padding: 0 14px; cursor: pointer; }
+        .color-by select { box-sizing: border-box; height: calc(var(--map-ctrl-h) - 12px); background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; font-size: 0.875rem; line-height: 1.2; cursor: pointer; }
+        #region-select-btn, #layers-btn { display: inline-flex; align-items: center; padding: 0 14px; cursor: pointer; }
+        /* Layers: which resources the map draws and the hexes total. The
+           list opens under its button. */
+        .layers-ctrl { position: relative; }
+        #layers-btn[aria-expanded="true"] { border-color: var(--accent); }
+        .layers-menu {
+            position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; padding: 8px 14px;
+            background: var(--panel); color: var(--text); border: 1px solid var(--map-ctrl-border);
+            border-radius: 8px; box-shadow: var(--shadow);
+        }
+        .layers-menu .layer-toggle { margin-top: 0; border-top: none; padding-top: 0; }
+        /* Whose pavement the figures count, in the bar beside the city: it
+           changes the figures on every page that shows it. */
+        .tab-bar #scope-toggle { align-self: center; flex-shrink: 0; margin-left: auto; margin-right: 8px; }
+        .tab-bar .filter-chip + #scope-toggle { margin-left: 8px; }
+        .tab-bar #scope-toggle:not([hidden]) ~ #city-select { margin-left: 0; }
+        .tab-bar #scope-toggle:not([hidden]) ~ .gear-toggle { margin-left: 0; }
+        .tab-bar #scope-toggle button { background: none; color: var(--header-muted); border-color: var(--header-muted); white-space: nowrap; }
+        .tab-bar #scope-toggle button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+        .scope-short { display: none; }
+        .tab-bar > .gear-toggle { margin-left: auto; }
+        .tab-bar > #city-select ~ .gear-toggle { margin-left: 0; }
         #region-select-btn[aria-pressed="true"] {
             background: var(--accent, #2563eb); color: #fff; border-color: var(--accent, #2563eb);
         }
@@ -214,13 +240,13 @@
         /* Region detail panel */
         .region-detail .summary-card h3 { display: flex; justify-content: space-between; align-items: center; }
         .region-detail .close-btn {
-            background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted); padding: 0 4px; line-height: 1;
+            background: none; border: none; font-size: 1.125rem; cursor: pointer; color: var(--text-muted); padding: 0 4px; line-height: 1;
         }
         .region-clear {
             display: block; width: 100%; margin-top: 10px; padding: 5px 10px;
             background: var(--panel); color: var(--text);
             border: 1px solid var(--border-strong); border-radius: 4px;
-            font-size: 13px; cursor: pointer;
+            font-size: 0.8125rem; cursor: pointer;
         }
         .region-clear:hover { border-color: var(--text); }
         .region-clear:focus-visible, .region-detail .close-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -247,13 +273,13 @@
         .hex-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--panel); }
         .hex-popup .maplibregl-popup-close-button {
             top: 4px; right: 4px; width: 24px; height: 24px;
-            font-size: 18px; line-height: 1; color: var(--text-muted);
+            font-size: 1.125rem; line-height: 1; color: var(--text-muted);
             background: none; border: none; border-radius: 4px; cursor: pointer;
         }
         .hex-popup .maplibregl-popup-close-button:hover { color: var(--text); background: var(--panel-2); }
         .hex-popup .maplibregl-popup-close-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-        .hex-detail { font-size: 12px; }
-        .hex-detail h3 { font-size: 13px; margin: 0 28px 2px 0; font-weight: 600; }
+        .hex-detail { font-size: 0.75rem; }
+        .hex-detail h3 { font-size: 0.8125rem; margin: 0 28px 2px 0; font-weight: 600; }
         .hex-detail table { width: 100%; border-collapse: collapse; }
         .hex-detail th, .hex-detail td { text-align: left; padding: 3px 5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
         .hex-detail td:first-child { text-transform: capitalize; }
@@ -263,11 +289,11 @@
         .hex-detail .hex-sub { color: var(--text-muted); margin: -2px 28px 6px 0; }
         .hex-detail .hex-group + .hex-group { margin-top: 8px; }
         .hex-detail .hex-group h4 {
-            font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+            font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
             color: var(--text-muted); margin: 0 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--border);
         }
         .hex-detail .hex-group .stat-row { margin-top: 0; gap: 12px; }
-        .hex-detail .stat-label, .hex-detail .stat-value { font-size: 12px; }
+        .hex-detail .stat-label, .hex-detail .stat-value { font-size: 0.75rem; }
         /* A long value (a time and the station's name) wraps on its own
            side; the label keeps one line. */
         .hex-detail .stat-label { white-space: nowrap; }
@@ -276,8 +302,6 @@
 
         /* Financials tab */
         .financials { padding: 24px; max-width: 1200px; margin: 0 auto; }
-        /* Lives inside the gear-menu popover (panel-colored surface), so
-           buttons use panel/border tokens rather than header tokens. */
         .jurisdiction-toggle {
             display: flex;
             gap: 4px;
@@ -288,7 +312,7 @@
             border-radius: 4px;
             background: var(--bg);
             cursor: pointer;
-            font-size: 13px;
+            font-size: 0.8125rem;
             color: var(--text);
             transition: all 0.15s;
         }
@@ -304,7 +328,7 @@
             background: none;
             border: 1px solid var(--header-muted);
             color: var(--header-fg);
-            font-size: 16px;
+            font-size: 1rem;
             width: 32px;
             height: 32px;
             border-radius: 6px;
@@ -335,12 +359,7 @@
         .gear-menu[hidden] { display: none; }
         .gear-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .gear-row[hidden] { display: none; }
-        .gear-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
-        /* Inside the gear menu, the layer toggles drop the stats panel's
-           edge spacing and stack the toggle list under its
-           label rather than beside it (the default .gear-row is a row). */
-        #gear-menu .layer-toggle { margin-top: 0; border-top: none; padding-top: 0; }
-        #gear-toggles-row { flex-direction: column; align-items: stretch; }
+        .gear-label { font-size: 0.8125rem; color: var(--text-muted); font-weight: 500; }
         /* The chip that says tag filters are on, beside the city selector. */
 {{template "filter_chip_styles" .}}        .tab-bar .filter-chip { margin-left: auto; align-self: center; }
         .tab-bar .filter-chip:not([hidden]) + #city-select { margin-left: 8px; }
@@ -350,7 +369,7 @@
            dashed, muted outline; its words say why, not the dashes. */
         .pill {
             display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
-            padding: 1px 8px; font: inherit; font-size: 11px; line-height: 18px; white-space: nowrap;
+            padding: 1px 8px; font: inherit; font-size: 0.75rem; line-height: 18px; white-space: nowrap;
             color: var(--text); background: var(--bg);
             border: 1px solid var(--text-muted); border-radius: 999px;
             text-decoration: none; cursor: pointer;
@@ -359,19 +378,19 @@
         .pill:focus-visible, .filter-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .pill-weak { color: var(--text-muted); background: none; border-style: dashed; }
         .pill.on { color: var(--accent-fg); background: var(--accent); border: 1px solid var(--accent); font-weight: 600; }
-        .pill-lead, .tag-facts { color: var(--text-muted); font-size: 12px; line-height: 20px; }
+        .pill-lead, .tag-facts { color: var(--text-muted); font-size: 0.75rem; line-height: 20px; }
         /* The filters in force and the list to add one (filter_control). */
         .filter-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .filter-pills:empty { display: none; }
-        .filter-pills .pill { font-size: 12px; line-height: 22px; }
+        .filter-pills .pill { font-size: 0.75rem; line-height: 22px; }
         .filter-add, #compare-add {
             background: var(--bg); color: var(--text); border: 1px solid var(--border-strong);
-            border-radius: 6px; padding: 5px 8px; font-size: 13px; cursor: pointer; max-width: 200px;
+            border-radius: 6px; padding: 5px 8px; font-size: 0.8125rem; cursor: pointer; max-width: 200px;
         }
         .filter-clear {
             background: none; border: none; padding: 0; color: var(--link);
-            font-size: 13px; font-weight: 600; cursor: pointer;
+            font-size: 0.8125rem; font-weight: 600; cursor: pointer;
         }
         .filter-clear:hover { text-decoration: underline; }
         .page-lead + .filter-control { margin: -12px 0 24px; }
@@ -383,7 +402,7 @@
             border: 1px solid var(--border);
             border-radius: 4px;
             padding: 4px 8px;
-            font-size: 13px;
+            font-size: 0.8125rem;
             cursor: pointer;
         }
         /* Every tab opens with one of these: a sentence naming what the
@@ -396,9 +415,9 @@
             padding: 20px 24px;
             margin-bottom: 24px;
         }
-        .solvency-headline .lead, .page-lead .lead { font-size: 20px; font-weight: 700; color: var(--text-strong); line-height: 1.4; }
+        .solvency-headline .lead, .page-lead .lead { font-size: 1.25rem; font-weight: 700; color: var(--text-strong); line-height: 1.4; }
         .solvency-headline .lead .num, .page-lead .lead .num { color: var(--accent); }
-        .solvency-headline .detail, .page-lead .detail { font-size: 14px; color: var(--text-muted); margin-top: 8px; }
+        .solvency-headline .detail, .page-lead .detail { font-size: 0.875rem; color: var(--text-muted); margin-top: 8px; }
         .solvency-headline a { color: var(--link); }
         .headline-sources summary { cursor: pointer; }
         .headline-sources ul { margin: 6px 0 0; padding-left: 20px; }
@@ -410,17 +429,17 @@
             border-radius: 8px;
             padding: 20px;
         }
-        .headline-card .label { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
-        .headline-card .value { font-size: 28px; font-weight: 700; color: var(--text-strong); }
-        .headline-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+        .headline-card .label { font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 4px; }
+        .headline-card .value { font-size: 1.75rem; font-weight: 700; color: var(--text-strong); }
+        .headline-card .sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
         .headlines[hidden] { display: none; }
         .financials-rule { border: none; border-top: 1px solid var(--border-strong); margin: 8px 0 24px; }
         .whatif-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
-        .whatif-head h2 { font-size: 20px; margin: 0; color: var(--text-strong); }
-        .whatif-head .whatif-what { font-size: 14px; color: var(--text-muted); flex: 1 1 240px; }
+        .whatif-head h2 { font-size: 1.25rem; margin: 0; color: var(--text-strong); }
+        .whatif-head .whatif-what { font-size: 0.875rem; color: var(--text-muted); flex: 1 1 240px; }
         .whatif-head button {
             height: var(--control-h, 30px); padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 6px;
-            background: var(--panel); color: var(--text); font-size: 13px; cursor: pointer; white-space: nowrap;
+            background: var(--panel); color: var(--text); font-size: 0.8125rem; cursor: pointer; white-space: nowrap;
         }
         .whatif-head button:hover { border-color: var(--accent); color: var(--accent); }
         .whatif-head button[hidden] { display: none; }
@@ -431,14 +450,14 @@
             border-radius: 8px;
             padding: 20px;
         }
-        .chart-card h3 { font-size: 15px; margin-bottom: 12px; color: var(--text); }
+        .chart-card h3 { font-size: 0.9375rem; margin-bottom: 12px; color: var(--text); }
         .chart-card canvas { width: 100% !important; }
         .no-data { text-align: center; padding: 60px; color: var(--text-muted); }
 
         /* Cohort breakdown */
         .cohort-section { margin-bottom: 32px; }
         /* The Materials note sits between the headline cards and the tier table. */
-        .materials-note { margin: 0 0 24px; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+        .materials-note { margin: 0 0 24px; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
         /* Data tab: the headline tiles, the sub-tabs under them, and the
            text of every section. */
         #data-header-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 20px; }
@@ -447,45 +466,45 @@
         .subtab-list::-webkit-scrollbar { display: none; }
         .subtab-btn {
             padding: 8px 14px; border: none; border-bottom: 3px solid transparent; margin-bottom: -1px;
-            background: none; color: var(--text-muted); font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+            background: none; color: var(--text-muted); font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap;
         }
         .subtab-btn:hover { color: var(--text); border-bottom-color: var(--border-strong); }
         .subtab-btn[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--accent); }
         .subtab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
         .subtab-btn[hidden], .subtab-panel[hidden] { display: none; }
-        .subtab-panel p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; max-width: 75ch; }
-        .subtab-panel h3 { font-size: 15px; margin: 28px 0 10px; color: var(--text); }
+        .subtab-panel p { margin: 0 0 12px; font-size: 0.875rem; line-height: 1.5; max-width: 75ch; }
+        .subtab-panel h3 { font-size: 0.9375rem; margin: 28px 0 10px; color: var(--text); }
         /* A panel's first heading sits the same distance below the sub-tab bar
            whether it opens the panel or opens the panel's first block (the
            roads table, a service's section). */
         .subtab-panel > :first-child, .subtab-panel > :first-child > h3:first-child { margin-top: 0; }
         #data-roads-types:empty + #data-city-widths > h3:first-child { margin-top: 0; }
-        .subtab-panel .widths-note { font-size: 13px; color: var(--text-muted); }
+        .subtab-panel .widths-note { font-size: 0.8125rem; color: var(--text-muted); }
         /* One measure for a section's tables, bars, strips and tiles. */
         .subtab-panel .table-scroll, .subtab-panel .headlines { max-width: 900px; }
         .subtab-panel .cohort-table th { cursor: default; }
-        .subtab-panel .cohort-table td small { display: block; font-size: 12px; color: var(--text-muted); }
+        .subtab-panel .cohort-table td small { display: block; font-size: 0.75rem; color: var(--text-muted); }
         /* A share of the city against a target: met, and the rest. */
         .share-good { background: var(--good); }
         .share-rest { background: var(--border-strong); }
-        #sources-gaps { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+        #sources-gaps { margin: 0 0 12px; padding-left: 20px; font-size: 0.875rem; line-height: 1.5; }
         #data-city-widths .headlines { margin-bottom: 20px; }
         /* One bar per row on a shared scale: a label, the bar, its value. */
         .data-bars { max-width: 900px; margin-bottom: 12px; }
         .data-bars .bar-row { display: grid; grid-template-columns: 210px 1fr 130px; gap: 12px; align-items: center; padding: 5px 0; }
-        .data-bars .bar-label { font-size: 13px; color: var(--text); }
-        .data-bars .bar-label small { display: block; font-size: 12px; color: var(--text-muted); }
+        .data-bars .bar-label { font-size: 0.8125rem; color: var(--text); }
+        .data-bars .bar-label small { display: block; font-size: 0.75rem; color: var(--text-muted); }
         .data-bars .bar-track { height: 16px; border-left: 1px solid var(--border-strong); }
         .data-bars .bar-fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series); }
-        .data-bars .bar-value { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
-        .data-bars .bar-value small { display: block; font-size: 12px; color: var(--text-muted); }
-        #data-city-widths #widths-lead { font-size: 15px; }
+        .data-bars .bar-value { font-size: 0.8125rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+        .data-bars .bar-value small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+        #data-city-widths #widths-lead { font-size: 0.9375rem; }
         /* Where each road's width comes from: one bar of the road length,
            split by source, strongest evidence first. */
         .width-sources { max-width: 900px; margin-bottom: 16px; }
         .width-sources .bar { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
         .width-sources .bar span { display: block; min-width: 2px; }
-        .width-sources ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 20px; font-size: 13px; }
+        .width-sources ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 20px; font-size: 0.8125rem; }
         .width-sources li { display: flex; align-items: baseline; gap: 8px; }
         .width-sources li .swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; align-self: center; }
         .width-sources li .pct { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-strong); font-weight: 600; }
@@ -503,11 +522,11 @@
         .width-dist .dist-row { padding: 5px 0; }
         .width-dist .dist-row.incidental { padding-top: 0; }
         .width-dist .dist-row.dist-head { padding: 0; }
-        .width-dist .dist-row.dist-head .dist-value { font-size: 12px; color: var(--text-muted); }
-        .width-dist .dist-label { font-size: 13px; color: var(--text); }
-        .width-dist .dist-label small { display: block; font-size: 12px; color: var(--text-muted); }
-        .width-dist .dist-row.incidental .dist-label { font-size: 12px; color: var(--text-muted); }
-        .width-dist .dist-value { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+        .width-dist .dist-row.dist-head .dist-value { font-size: 0.75rem; color: var(--text-muted); }
+        .width-dist .dist-label { font-size: 0.8125rem; color: var(--text); }
+        .width-dist .dist-label small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+        .width-dist .dist-row.incidental .dist-label { font-size: 0.75rem; color: var(--text-muted); }
+        .width-dist .dist-value { font-size: 0.8125rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
         .width-dist .dist-track { position: relative; height: 22px; }
         .width-dist .dist-row.incidental .dist-track { height: 12px; }
         .width-dist .dist-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border-strong); }
@@ -525,11 +544,11 @@
         .width-dist .dist-tags { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--text-muted); background: var(--bg); box-sizing: border-box; box-shadow: 0 0 0 1px var(--bg); }
         .width-dist .dist-axis { margin-top: 2px; }
         .width-dist .dist-ticks { position: relative; height: 20px; border-top: 1px solid var(--border-strong); }
-        .width-dist .dist-ticks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .width-dist .dist-ticks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
         /* The end labels stay inside the axis, so neither is cut off at a phone's edge. */
         .width-dist .dist-ticks span:first-child { transform: none; }
         .width-dist .dist-ticks span:last-child { transform: translateX(-100%); }
-        .width-dist-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-muted); max-width: 900px; }
+        .width-dist-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 0.75rem; color: var(--text-muted); max-width: 900px; }
         .width-dist-key li { display: flex; align-items: center; gap: 8px; }
         .width-dist-key .key-mark { position: relative; flex: none; width: 26px; height: 14px; }
         .width-dist-key .key-mark > span { position: absolute; top: 50%; }
@@ -538,7 +557,7 @@
         .width-dist-key .k-median { left: 12px; width: 2px; height: 12px; margin-top: -6px; background: var(--panel); }
         .width-dist-key .k-used { left: 7px; width: 12px; height: 12px; margin-top: -6px; transform: rotate(45deg); border: 2px solid var(--text-strong); box-sizing: border-box; }
         .width-dist-key .k-tags { left: 8px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--text-muted); box-sizing: border-box; }
-        .cohort-section > h3 { font-size: 15px; margin-bottom: 12px; color: var(--text); }
+        .cohort-section > h3 { font-size: 0.9375rem; margin-bottom: 12px; color: var(--text); }
         /* A table wider than the page scrolls on its own, not with the page. */
         .table-scroll {
             overflow-x: auto; container-type: inline-size;
@@ -547,10 +566,10 @@
             background: linear-gradient(to left, var(--bg) 30%, transparent) right / 40px 100% no-repeat local,
                 linear-gradient(to left, var(--border-strong), transparent) right / 14px 100% no-repeat scroll;
         }
-        .cohort-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px; }
+        .cohort-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.875rem; }
         .cohort-table th { text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--border); color: var(--text-muted); font-weight: 600; cursor: pointer; user-select: none; }
         .cohort-table th:hover { color: var(--text); }
-        .cohort-table th .sort-arrow { font-size: 11px; margin-left: 4px; color: var(--text-muted); }
+        .cohort-table th .sort-arrow { font-size: 0.75rem; margin-left: 4px; color: var(--text-muted); }
         .cohort-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
         .cohort-table tr:hover { background: var(--panel-2); }
         .cohort-table .total-row { font-weight: 600; border-top: 2px solid var(--border-strong); }
@@ -560,7 +579,7 @@
         .explore-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
         .explore-bar input[type="search"] {
             flex: 0 1 240px; min-width: 0; background: var(--panel); color: var(--text);
-            border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font-size: 14px;
+            border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font-size: 0.875rem;
         }
         .explore-bar .jurisdiction-toggle { margin-left: auto; }
         #explore-table td { vertical-align: top; }
@@ -574,14 +593,14 @@
         .row-pick { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
         .pick-bar {
             position: sticky; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px;
-            padding: 10px 16px; font-size: 13px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow-hover);
+            padding: 10px 16px; font-size: 0.8125rem; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow-hover);
         }
         .pick-bar[hidden] { display: none; }
         .pick-go { margin-left: auto; padding: 6px 16px; border: none; border-radius: 6px; background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer; }
         .pick-go:hover { background: var(--accent-hover); }
         .row-toggle {
             flex: none; width: 20px; height: 20px; padding: 0; border: none; background: none;
-            color: var(--text-muted); font-size: 11px; line-height: 20px; cursor: pointer;
+            color: var(--text-muted); font-size: 0.75rem; line-height: 20px; cursor: pointer;
         }
         .row-toggle::before { content: "▶"; }
         .row-toggle[aria-expanded="true"]::before { content: "▼"; }
@@ -595,18 +614,18 @@
            stays in view as the table scrolls sideways. */
         .table-detail td > div { contain: inline-size; position: sticky; left: 20px; max-width: calc(100cqi - 40px); }
         .row-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 32px; }
-        .row-figures h4 { font-size: 13px; margin: 0 0 6px; color: var(--text-strong); }
+        .row-figures h4 { font-size: 0.8125rem; margin: 0 0 6px; color: var(--text-strong); }
         .row-figures dl { margin: 0; }
-        .row-figures dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
+        .row-figures dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 0.8125rem; border-bottom: 1px solid var(--border); }
         .row-figures dt { color: var(--text-muted); }
         .row-figures dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-        .row-notes { margin: 12px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+        .row-notes { margin: 12px 0 0; padding-left: 18px; font-size: 0.8125rem; line-height: 1.5; }
         .row-notes li { overflow-wrap: anywhere; }
         .row-notes a { color: var(--link); }
         .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
         .row-actions button {
             background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
-            border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+            border-radius: 6px; padding: 5px 12px; font-size: 0.8125rem; cursor: pointer;
         }
         .row-actions button:hover { border-color: var(--accent); }
         /* A table.js table: its headers are sort buttons. */
@@ -622,13 +641,13 @@
         .data-table .table-empty { text-align: center; padding: 40px 12px; color: var(--text-muted); }
         .table-pager {
             display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
-            margin-bottom: 20px; font-size: 13px; color: var(--text-muted);
+            margin-bottom: 20px; font-size: 0.8125rem; color: var(--text-muted);
         }
         .table-pages { display: flex; align-items: center; gap: 10px; }
         .table-pages[hidden] { display: none; }
         .table-pager button {
             background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
-            border-radius: 6px; padding: 4px 12px; font-size: 13px; cursor: pointer;
+            border-radius: 6px; padding: 4px 12px; font-size: 0.8125rem; cursor: pointer;
         }
         .table-pager button:disabled { opacity: 0.45; cursor: default; }
         .cohort-table th.number { text-align: right; }
@@ -637,7 +656,7 @@
             padding: 2px 8px;
             border-radius: 4px;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 0.8125rem;
         }
         .pci-good { background: var(--good-bg); color: var(--good-fg); }
         .pci-fair { background: var(--fair-bg); color: var(--fair-fg); }
@@ -653,7 +672,7 @@
             display: none;
         }
         .forecast-controls.visible { display: block; }
-        .forecast-controls h3 { font-size: 15px; margin-bottom: 16px; color: var(--text); }
+        .forecast-controls h3 { font-size: 0.9375rem; margin-bottom: 16px; color: var(--text); }
         /* The budget is the main control: it gets a full-width row, and the
            settings that shape the forecast (Initial PCI, cost multiplier,
            strategy) share an even row beneath it. --control-h is the height
@@ -669,9 +688,9 @@
         .controls-grid .budget-group { grid-column: 1 / -1; }
         .budget-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
         .control-group { display: flex; flex-direction: column; gap: 4px; }
-        .control-group label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
-        .control-group .control-value { font-size: 13px; color: var(--text-strong); font-weight: 600; }
-        .control-group .control-sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+        .control-group label { font-size: 0.8125rem; color: var(--text-muted); font-weight: 500; }
+        .control-group .control-value { font-size: 0.8125rem; color: var(--text-strong); font-weight: 600; }
+        .control-group .control-sub { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; }
         /* Labels stay one line so every slider in the row sits at the same
            height; the budget's longer note lives under its slider. */
         .controls-grid .control-group label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -681,7 +700,7 @@
            thumb at each end (--thumb). */
         .budget-scale { --thumb: 16px; position: relative; height: 24px; margin-top: 2px; }
         .budget-scale[hidden] { display: none; }
-        .budget-notch { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--text-muted); line-height: 1.2; pointer-events: none; }
+        .budget-notch { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; color: var(--text-muted); line-height: 1.2; pointer-events: none; }
         .budget-notch::before { content: ""; width: 1px; height: 6px; background: var(--border); margin-bottom: 2px; }
         .budget-notch.first { transform: none; align-items: flex-start; }
         .budget-notch.first::before { margin-left: calc(var(--thumb) / 2); }
@@ -692,11 +711,11 @@
         .budget-notch.hold::before { background: var(--text-muted); height: 8px; }
         /* The 100% notch is labeled with the hold-steady dollars, and the
            label is the button that snaps the budget there. */
-        .budget-hold { position: absolute; top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; line-height: 1.2; font-weight: 600; padding: 0 2px; border: none; border-radius: 3px; background: transparent; color: var(--text-strong); cursor: pointer; }
+        .budget-hold { position: absolute; top: 8px; transform: translateX(-50%); white-space: nowrap; font-size: 0.75rem; line-height: 1.2; font-weight: 600; padding: 0 2px; border: none; border-radius: 3px; background: transparent; color: var(--text-strong); cursor: pointer; }
         .budget-hold:hover, .budget-hold:focus-visible { text-decoration: underline; }
         /* "(… today)" beside the budget: reads as part of the label, and
            resets the budget to the cited figure when clicked. */
-        .budget-today { font: inherit; font-size: 13px; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
+        .budget-today { font: inherit; font-size: 0.8125rem; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
         .budget-today:hover, .budget-today:focus-visible { color: var(--text-strong); text-decoration: underline; }
         .control-group input[type="range"] {
             width: 100%;
@@ -717,7 +736,7 @@
             border-radius: 6px;
             background: var(--panel);
             cursor: pointer;
-            font-size: 13px;
+            font-size: 0.8125rem;
             color: var(--text-muted);
             transition: all 0.15s;
         }
@@ -730,7 +749,7 @@
             background: none;
             border: none;
             color: var(--accent);
-            font-size: 13px;
+            font-size: 0.8125rem;
             cursor: pointer;
             padding: 4px 0;
             margin-top: 12px;
@@ -748,11 +767,11 @@
             gap: 8px;
             align-items: center;
             margin-bottom: 8px;
-            font-size: 13px;
+            font-size: 0.8125rem;
         }
         .tier-row.header { font-weight: 600; color: var(--text-muted); }
         .tier-row input[aria-invalid="true"] { outline: 2px solid #dc2626; }
-        .tier-errors { color: #dc2626; font-size: 12px; margin-top: 6px; }
+        .tier-errors { color: #dc2626; font-size: 0.75rem; margin-top: 6px; }
         /* The last valid forecast, kept on screen while the tier inputs are
            invalid (markForecastStale): dimmed so it does not read as current. */
         .forecast-stale { opacity: 0.35; transition: opacity 0.15s; }
@@ -761,12 +780,12 @@
             padding: 4px 6px;
             border: 1px solid var(--border);
             border-radius: 4px;
-            font-size: 13px;
+            font-size: 0.8125rem;
         }
 
         /* Compare tab */
         .compare { padding: 24px; max-width: 1200px; margin: 0 auto; }
-        .stat-card.missing-card .stat-label, .stat-row.stat-note { color: var(--text-muted); font-size: 12px; }
+        .stat-card.missing-card .stat-label, .stat-row.stat-note { color: var(--text-muted); font-size: 0.75rem; }
         .visually-hidden {
             position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
             overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -781,7 +800,7 @@
         .compare-table thead td { border-bottom: 2px solid var(--border); }
         .compare-table tbody th { font-weight: 400; vertical-align: top; color: var(--text-muted); border-bottom: 1px solid var(--border); }
         .compare-table tbody th[title] { cursor: help; }
-        .compare-table .compare-group td.number { vertical-align: bottom; font-size: 12px; color: var(--text-muted); border-bottom: 2px solid var(--border); }
+        .compare-table .compare-group td.number { vertical-align: bottom; font-size: 0.75rem; color: var(--text-muted); border-bottom: 2px solid var(--border); }
         @media (min-width: 900px) { .compare-table tbody th { min-width: 140px; } }
         /* The names stay in view as a wide table scrolls sideways. */
         .compare-table tr > :first-child, #explore-table thead th:first-child, #explore-table tr[data-key] > :first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
@@ -789,14 +808,14 @@
         .compare-table .compare-group th { padding-top: 20px; font-weight: 700; color: var(--text-strong); border-bottom: 2px solid var(--border); }
         .compare-table tr:hover, .compare-table .compare-group:hover { background: none; }
         .compare-table td.number { font-variant-numeric: tabular-nums; vertical-align: top; }
-        .compare-table small { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+        .compare-table small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
         .compare-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
         .compare-table .city-link { text-align: right; }
         .compare-table .city-pills { justify-content: flex-end; font-weight: 400; }
-        .compare-drop { border: none; background: none; color: var(--text-muted); font-size: 16px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+        .compare-drop { border: none; background: none; color: var(--text-muted); font-size: 1rem; line-height: 1; padding: 2px 4px; cursor: pointer; }
         .compare-drop:hover { color: var(--text); }
         .compare-drop:focus-visible, .row-pick:focus-visible, .pick-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-        #compare-full, #pick-full { font-size: 13px; color: var(--text-muted); }
+        #compare-full, #pick-full { font-size: 0.8125rem; color: var(--text-muted); }
         #compare-full:empty, #pick-full:empty { display: none; }
         .compare-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px; margin-bottom: 32px; }
         .compare-chart-card {
@@ -805,19 +824,19 @@
             border-radius: 8px;
             padding: 20px;
         }
-        .compare-chart-card h3 { font-size: 15px; margin-bottom: 4px; color: var(--text); }
-        .compare-chart-card .compare-chart-scope { font-size: 12px; color: var(--text-muted); margin: 0 0 12px; }
+        .compare-chart-card h3 { font-size: 0.9375rem; margin-bottom: 4px; color: var(--text); }
+        .compare-chart-card .compare-chart-scope { font-size: 0.75rem; color: var(--text-muted); margin: 0 0 12px; }
         .compare-chart-card canvas { width: 100% !important; }
         .compare-chart-card[hidden] { display: none; }
         /* A chart of every city wants the full row. */
         .compare-chart-wide { grid-column: 1 / -1; }
-        .compare-loading { text-align: center; padding: 80px; color: var(--text-muted); font-size: 16px; }
+        .compare-loading { text-align: center; padding: 80px; color: var(--text-muted); font-size: 1rem; }
         .compare-loading[hidden] { display: none; }
         /* Over the basemap, which is light in either theme: on a panel so
            it reads in both. */
         .map-loading {
             position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            color: var(--text-muted); font-size: 14px; pointer-events: none;
+            color: var(--text-muted); font-size: 0.875rem; pointer-events: none;
             background: var(--panel); padding: 8px 14px; border-radius: 8px;
         }
         .map-loading[hidden] { display: none; }
@@ -825,8 +844,8 @@
            act on the map, go, and the note sits clear of the stats panel. */
         #map-tab.no-map #map-toolbar, #map-tab.no-map #legend { display: none; }
         #map-tab .map-unavailable { padding: 24px 394px 24px 24px; }
-        .agg-note { background: var(--fair-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; color: var(--text); }
-        .agg-footnote { font-size: 12px; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
+        .agg-note { background: var(--fair-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 0.8125rem; color: var(--text); }
+        .agg-footnote { font-size: 0.75rem; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
 
         #about-tab { background: var(--bg-alt); }
         #about-tab .about-prose {
@@ -835,11 +854,11 @@
 
         /* Config tab */
         .config-tab { padding: 24px; max-width: 900px; margin: 0 auto; }
-        .config-tab h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
-        .config-tab h3 { font-size: 15px; margin-bottom: 8px; color: var(--text-muted); }
+        .config-tab h2 { font-size: 1.125rem; margin-bottom: 16px; color: var(--text); }
+        .config-tab h3 { font-size: 0.9375rem; margin-bottom: 8px; color: var(--text-muted); }
         .config-tab pre {
             background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-            padding: 20px; overflow-x: auto; font-size: 14px; line-height: 1.6; color: var(--text);
+            padding: 20px; overflow-x: auto; font-size: 0.875rem; line-height: 1.6; color: var(--text);
             margin-bottom: 24px;
         }
 
@@ -857,7 +876,7 @@
             background: var(--header-bg); color: var(--header-fg);
             border: 1px solid var(--header-muted); border-radius: 6px;
             box-sizing: border-box; height: 32px;
-            padding: 0 8px; font-size: 14px; cursor: pointer;
+            padding: 0 8px; font-size: 0.875rem; cursor: pointer;
         }
 
         /* Chart.js animation is disabled separately at chart-construction
@@ -880,18 +899,12 @@
         /* Fingers need bigger targets than a mouse. */
         @media (pointer: coarse) {
             .row-pick { width: 22px; height: 22px; margin: 0; }
-            .row-toggle { width: 32px; height: 22px; line-height: 22px; font-size: 14px; }
+            .row-toggle { width: 32px; height: 22px; line-height: 22px; font-size: 0.875rem; }
             .pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
             .city-pills { gap: 8px; }
             .jurisdiction-toggle button { min-height: 34px; }
             .filter-clear { min-height: 34px; }
             .compare-drop { padding: 8px; }
-        }
-
-        /* A phone on its side has no height to spare for the footer. */
-        @media (max-height: 480px) {
-            .site-footer { display: none; }
-            .tab-content { bottom: 0; }
         }
 
         /* Too narrow for the title, the pages, the filter chip and the city
@@ -909,7 +922,7 @@
                 display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;
                 height: 44px; margin: 0 12px 0 -8px; padding: 0 8px;
                 background: none; border: none; border-radius: 6px; cursor: pointer;
-                color: var(--header-fg); font: inherit; font-size: 15px; font-weight: 600;
+                color: var(--header-fg); font: inherit; font-size: 0.9375rem; font-weight: 600;
             }
             #city-select { min-width: 0; margin-right: 8px; }
             .gear-toggle { margin-right: 0; }
@@ -928,12 +941,12 @@
                 display: block; position: fixed; inset: calc(var(--tabbar-h) + var(--banner-h)) 0 0;
                 background: rgba(0,0,0,0.4);
             }
-            .nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 16px; font-weight: 700; }
-            .nav-heading { display: block; padding: 10px 20px 4px; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+            .nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 1rem; font-weight: 700; }
+            .nav-heading { display: block; padding: 10px 20px 4px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
             .nav-group { flex-direction: column; }
             .nav-group + .nav-group::before { content: none; }
             .site-nav .tab-btn, .site-nav .nav-link {
-                color: var(--text); text-align: left; font-size: 15px; line-height: 44px; padding: 0 20px 0 17px;
+                color: var(--text); text-align: left; font-size: 0.9375rem; line-height: 44px; padding: 0 20px 0 17px;
                 border-bottom: none; border-left: 3px solid transparent; border-radius: 0;
             }
             .site-nav .tab-btn:hover, .site-nav .nav-link:hover { color: var(--text); background: var(--panel-2); }
@@ -957,10 +970,15 @@
         @media (max-width: 640px) {
             /* The WIP banner wraps to two lines rather than truncating. */
             :root { --banner-h: 34px; }
+            /* The bar has no room for the scope's full names. */
+            .scope-long { display: none; }
+            .scope-short { display: inline; }
+            .tab-bar #scope-toggle { gap: 2px; margin-right: 6px; }
+            .tab-bar #city-select { flex: 1 1 0; }
             .tab-bar { padding: 0 8px; }
-            #city-select { font-size: 13px; }
+            #city-select { font-size: 0.8125rem; }
             .filter-chip-of { display: none; }
-            .jurisdiction-toggle button { padding: 4px 8px; font-size: 12px; }
+            .jurisdiction-toggle button { padding: 4px 8px; font-size: 0.75rem; }
 
             /* Map panel: stop covering the map; dock at the bottom with a
                capped height and let the user scroll the stat cards. */
@@ -973,9 +991,9 @@
                 max-width: none;
                 padding: 12px 14px;
                 max-height: 45%;
-                font-size: 13px;
+                font-size: 0.8125rem;
             }
-            #panel h2 { font-size: 16px; }
+            #panel h2 { font-size: 1rem; }
             #map-tab .map-unavailable { padding: 24px 24px 50%; }
             /* Docked at the bottom, the panel collapses downward to a tab
                at the bottom left, clear of the legend (top right). */
@@ -996,7 +1014,7 @@
             }
             /* The longest labels ("> 800K sq ft") otherwise widen it to the
                screen's edge. */
-            #legend .legend-labels.discrete { font-size: 10px; }
+            #legend .legend-labels.discrete { font-size: 0.75rem; }
 
             /* Financials / Compare layouts: collapse multi-column grids to
                single column by dropping minmax floors below the viewport. */
@@ -1007,7 +1025,7 @@
             .width-dist .dist-row .dist-label { grid-column: 1 / -1; }
             .width-dist .dist-axis .dist-label { display: none; }
             /* A Data table keeps its full-width rules on a phone. */
-            .subtab-panel .cohort-table { font-size: 13px; }
+            .subtab-panel .cohort-table { font-size: 0.8125rem; }
             .subtab-panel .cohort-table th, .subtab-panel .cohort-table td { padding: 6px 8px; }
             #widths-table { min-width: 620px; }
             .width-dist.no-value .dist-row, .width-dist.no-value .dist-axis { grid-template-columns: 1fr; }
@@ -1016,11 +1034,11 @@
             #data-header-tiles { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
             #data-header-tiles .headline-card { padding: 10px 12px; }
             #data-header-tiles .headline-card:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-            .subtab-btn { padding: 10px 9px; font-size: 13px; }
+            .subtab-btn { padding: 10px 9px; font-size: 0.8125rem; }
             .data-bars .bar-row { grid-template-columns: 1fr auto; gap: 2px 8px; }
             .data-bars .bar-row .bar-label { grid-column: 1 / -1; }
             .headline-card { padding: 14px; }
-            .headline-card .value { font-size: 22px; }
+            .headline-card .value { font-size: 1.375rem; }
             .chart-grid { grid-template-columns: 1fr; gap: 16px; }
             .chart-card { padding: 14px; }
             .controls-grid { grid-template-columns: 1fr; gap: 12px; --control-h: 24px; }
@@ -1056,9 +1074,9 @@
             .explore-bar input[type="search"] { flex: 1 1 100%; }
             .explore-bar .jurisdiction-toggle { margin-left: 0; }
             .table-detail td { padding: 12px 8px; }
-            .cohort-table { font-size: 12px; }
+            .cohort-table { font-size: 0.75rem; }
             .cohort-table th, .cohort-table td { padding: 6px 6px; }
-            .tier-row { grid-template-columns: 1fr 64px 64px 80px; gap: 6px; font-size: 12px; }
+            .tier-row { grid-template-columns: 1fr 64px 64px 80px; gap: 6px; font-size: 0.75rem; }
 
             /* About prose: tighten the desktop gutter. */
             #about-tab .about-prose { padding: 24px 16px 48px; }
@@ -1081,51 +1099,43 @@
             <div class="nav-title" aria-hidden="true">Solvent Streets</div>
             <div class="nav-group" role="group" aria-labelledby="nav-city-heading">
                 <span class="nav-heading" id="nav-city-heading">This city</span>
-                <button class="tab-btn active" data-tab="map-tab" id="map-tab-btn" aria-current="page">Map</button>
-                <button class="tab-btn" data-tab="financials-tab" id="financials-tab-btn">Financials</button>
-                <button class="tab-btn" data-tab="materials-tab" id="materials-tab-btn">Materials</button>
-                <button class="tab-btn" data-tab="data-tab" id="data-tab-btn">Data</button>
-                <button class="tab-btn" data-tab="config-tab" id="config-tab-btn">Config</button>
+                <a class="tab-btn active" href="?tab=map" data-tab="map-tab" id="map-tab-btn" aria-current="page">Map</a>
+                <a class="tab-btn" href="?tab=financials" data-tab="financials-tab" id="financials-tab-btn">Financials</a>
+                <a class="tab-btn" href="?tab=materials" data-tab="materials-tab" id="materials-tab-btn">Materials</a>
+                <a class="tab-btn" href="?tab=data" data-tab="data-tab" id="data-tab-btn">Data</a>
+                <a class="tab-btn" href="?tab=config" data-tab="config-tab" id="config-tab-btn">Config</a>
             </div>
             {{if .Cities}}
             <div class="nav-group" role="group" aria-labelledby="nav-cities-heading">
                 <span class="nav-heading" id="nav-cities-heading">All cities</span>
-                <button class="tab-btn" data-tab="explore-tab" id="explore-tab-btn">Explore</button>
-                <button class="tab-btn" data-tab="compare-tab" id="compare-tab-btn">Compare</button>
-                <button class="tab-btn" data-tab="aggregate-tab" id="aggregate-tab-btn">Aggregate</button>
+                <a class="tab-btn" href="?tab=explore" data-tab="explore-tab" id="explore-tab-btn">Explore</a>
+                <a class="tab-btn" href="?tab=compare" data-tab="compare-tab" id="compare-tab-btn">Compare</a>
+                <a class="tab-btn" href="?tab=aggregate" data-tab="aggregate-tab" id="aggregate-tab-btn">Aggregate</a>
             </div>
             {{end}}
             <div class="nav-group" role="group" aria-labelledby="nav-site-heading">
                 <span class="nav-heading" id="nav-site-heading">This site</span>
-                <button class="tab-btn" data-tab="about-tab" id="about-tab-btn">About</button>
+                <a class="tab-btn" href="?tab=about" data-tab="about-tab" id="about-tab-btn">About</a>
                 <a class="nav-link" href="{{if .IsLiveServer}}/play{{else}}play.html{{end}}" title="Play the Solvent Streets game">Play &#9656;</a>
             </div>
         </nav>
         <div class="nav-backdrop"></div>
         {{if .Cities}}
         {{template "filter_chip" .}}
+        {{end}}
+        <div class="jurisdiction-toggle" id="scope-toggle" role="group" aria-label="Whose pavement the figures count" hidden>
+            <button class="active" aria-pressed="true" data-scope="city" aria-label="City-maintained" title="Roads, parking and sidewalks the city itself maintains"><span class="scope-long" aria-hidden="true">City-maintained</span><span class="scope-short" aria-hidden="true">City</span></button>
+            <button aria-pressed="false" data-scope="all" aria-label="All owners" title="Every owner's roads, parking and sidewalks: the city's, the county's, the state's and private ones"><span class="scope-long" aria-hidden="true">All owners</span><span class="scope-short" aria-hidden="true">All</span></button>
+        </div>
+        {{if .Cities}}
         {{template "city_select" .}}
         {{end}}
         <button class="gear-toggle" id="gear-btn"
                 aria-label="Settings"
                 aria-expanded="false"
-                aria-controls="gear-menu"
-                {{if not .Cities}}style="margin-left:auto;"{{end}}>&#9881;</button>
+                aria-controls="gear-menu">&#9881;</button>
     </div>
     <div class="gear-menu" id="gear-menu" role="group" aria-label="Settings" hidden>
-        {{if .HasTagFilters}}
-        <div class="gear-row" id="gear-filter-row">
-            <span class="gear-label" title="Which cities the city selector, Explore and Aggregate show">Cities shown</span>
-            {{template "filter_control" .}}
-        </div>
-        {{end}}
-        <div class="gear-row" id="gear-scope-row" hidden>
-            <span class="gear-label" title="Which roads, parking and sidewalks the figures cover: those the city maintains, or every jurisdiction's">Jurisdiction</span>
-            <div class="jurisdiction-toggle" id="scope-toggle" role="group" aria-label="Jurisdiction">
-                <button class="active" aria-pressed="true" data-scope="city">City Only</button>
-                <button aria-pressed="false" data-scope="all">All</button>
-            </div>
-        </div>
         {{if .IsLiveServer}}
         <div class="gear-row">
             <span class="gear-label">Snapshot</span>
@@ -1148,12 +1158,9 @@
                 <button aria-pressed="false" data-units="metric">Metric</button>
             </div>
         </div>
-        <div class="gear-row" id="gear-toggles-row">
-            <span class="gear-label">Layers</span>
-            <div class="layer-toggle" id="toggles"></div>
-        </div>
     </div>
 
+    <main id="main">
     <div id="map-tab" class="tab-content active" role="region" tabindex="-1" aria-labelledby="map-tab-btn">
         <div id="map"></div>
         <div id="map-loading" class="map-loading" role="status" hidden>Loading map data&hellip;</div>
@@ -1171,6 +1178,12 @@
             </div>
             <button id="region-select-btn" class="map-ctrl" type="button" aria-pressed="false" disabled
                     title="Drag a rectangle on the map to total the hexes inside it">Select Region</button>
+            <div class="layers-ctrl">
+                <button id="layers-btn" class="map-ctrl" type="button" aria-expanded="false" aria-controls="layers-menu">Layers</button>
+                <div class="layers-menu" id="layers-menu" role="group" aria-label="Layers shown on the map" hidden>
+                    <div class="layer-toggle" id="toggles"></div>
+                </div>
+            </div>
         </div>
         <div id="region-rubberband" hidden></div>
         <div id="panel">
@@ -1209,9 +1222,9 @@
     <div id="financials-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="financials-tab-btn">
         <div class="financials">
             <div class="compare-loading" id="financials-loading" role="status" hidden>Loading the forecast&hellip;</div>
-            <div class="solvency-headline" id="solvency-headline" style="display:none"></div>
+            <div class="solvency-headline" id="solvency-headline" hidden></div>
             <div class="agg-note" id="financials-roads-note" hidden>Heads up: this tab covers streets and roads only. Parking lots and sidewalks are left out, since other owners maintain many of them and no city budget covers them.</div>
-            <div class="headlines" id="headlines" style="display:none">
+            <div class="headlines" id="headlines" hidden>
                 <div class="headline-card">
                     <div class="label">Pavement Condition Index (PCI)</div>
                     <div class="value"><span id="hl-start-pci">—</span> → <span id="hl-end-pci">—</span></div>
@@ -1298,7 +1311,7 @@
                 </div>
             </div>
 
-            <div class="cohort-section" id="cohort-section" style="display:none">
+            <div class="cohort-section" id="cohort-section" hidden>
                 <h3>Road Classification Breakdown</h3>
                 <table class="cohort-table" id="cohort-table">
                     <thead><tr>
@@ -1321,12 +1334,12 @@
     <div id="materials-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="materials-tab-btn">
         <div class="financials">
             <div class="compare-loading" id="materials-loading" role="status" hidden>Loading materials&hellip;</div>
-            <div class="page-lead" id="materials-lead" style="display:none">
+            <div class="page-lead" id="materials-lead" hidden>
                 <div class="lead" id="materials-lead-text"></div>
                 <div class="detail">The hot-mix asphalt and the binder in it that keeping the network in repair takes, averaged over the forecast.</div>
             </div>
             <div class="agg-note" id="materials-roads-note" hidden>Heads up: this tab covers streets and roads only, like Financials. Parking lots and sidewalks are left out.</div>
-            <div class="headlines" id="materials-headlines" style="display:none">
+            <div class="headlines" id="materials-headlines" hidden>
                 <div class="headline-card">
                     <div class="label">Annual Asphalt Mix</div>
                     <div class="value" id="hl-mix">—</div>
@@ -1344,9 +1357,9 @@
                 </div>
             </div>
 
-            <p class="materials-note" id="materials-note" style="display:none"></p>
+            <p class="materials-note" id="materials-note" hidden></p>
 
-            <div class="cohort-section" id="materials-tier-section" style="display:none">
+            <div class="cohort-section" id="materials-tier-section" hidden>
                 <h3>Material Intensity by Treatment Tier</h3>
                 <table class="cohort-table" id="materials-tier-table">
                     <thead><tr>
@@ -1397,6 +1410,7 @@
 
     <div id="about-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="about-tab-btn">
         {{template "about" .AboutHTML}}
+        {{template "site_footer" .}}
     </div>
 
     <div id="config-tab" class="tab-content" role="region" tabindex="-1" aria-labelledby="config-tab-btn">
@@ -1495,7 +1509,7 @@
             </div>
             {{if .HasTagFilters}}{{template "filter_control" .}}{{end}}
             <div class="compare-loading" id="aggregate-loading">Loading region data...</div>
-            <div id="aggregate-content" style="display:none;">
+            <div id="aggregate-content" hidden>
                 <div class="agg-note" id="aggregate-divergence-note" hidden></div>
                 <div class="headlines" id="aggregate-headlines"></div>
                 <div class="compare-charts">
@@ -1523,12 +1537,13 @@
     </div>
     {{end}}
 
+    </main>
+
     <script>window.PVMT_CONFIG = {{ .IndexConfigJSON }};</script>
     <script src="{{.AssetURL "common.js"}}"></script>
     <script src="{{.AssetURL "selectors.js"}}"></script>
     <script src="{{.AssetURL "table.js"}}"></script>
     <script src="{{.AssetURL "app.js"}}"></script>
-    {{template "site_footer" .}}
     {{template "theme_toggle" .}}
 </body>
 </html>

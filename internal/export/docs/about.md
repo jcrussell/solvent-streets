@@ -68,7 +68,7 @@ computed](../../../docs/methodology.md#solvency-metrics-streetsroads-only).
 
 The map's **Color by** menu shades each hexagon by one measure, and its legend
 says what that measure is. The pavement colorings follow the layers switched
-on under the gear menu. [How each is
+on in the map's Layers list. [How each is
 computed](../../../docs/methodology.md#color-by).
 
 ### Keep in mind

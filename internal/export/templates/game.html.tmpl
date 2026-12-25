@@ -31,10 +31,10 @@
             padding: 0 14px; background: var(--header-bg); color: var(--header-fg);
             border-bottom: 1px solid var(--header-border);
         }
-        #topbar .brand { font-size: 14px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
-        #topbar a.navlink { color: var(--header-muted); text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 6px; }
+        #topbar .brand { font-size: 0.875rem; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+        #topbar a.navlink { color: var(--header-muted); text-decoration: none; font-size: 0.8125rem; padding: 5px 10px; border-radius: 6px; }
         #topbar a.navlink:hover { color: var(--header-fg); background: var(--header-border); }
-        #topbar .city-label { font-size: 12px; color: var(--header-muted); }
+        #topbar .city-label { font-size: 0.75rem; color: var(--header-muted); }
         #topbar .spacer { flex: 1; }
 
         .panel {
@@ -49,29 +49,29 @@
 
         /* HUD — top left, below the bar */
         #hud { top: calc(var(--top-h) + 12px); left: 12px; padding: 14px 18px; min-width: 230px; }
-        #hud h1 { font-size: 15px; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.3px; }
+        #hud h1 { font-size: 0.9375rem; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.3px; }
         /* The data's date under the city, as the dashboard's panel shows it
            (game.js showDataDate fills it from the city's meta.json). */
-        .data-date { font-size: 12px; color: var(--text-muted); }
+        .data-date { font-size: 0.75rem; color: var(--text-muted); }
         .data-date[hidden] { display: none; }
         #hud .data-date { margin: -6px 0 8px; }
-        .hud-row { display: flex; justify-content: space-between; gap: 18px; padding: 3px 0; font-size: 13px; }
+        .hud-row { display: flex; justify-content: space-between; gap: 18px; padding: 3px 0; font-size: 0.8125rem; }
         .hud-row .k { color: var(--text-muted); }
         .hud-row .v { font-weight: 600; font-variant-numeric: tabular-nums; }
         /* Pregame budget-difficulty preview on the start overlay. */
         #start-projection {
-            margin: 12px 0 2px; font-size: 14px; font-weight: 700; line-height: 1.35;
+            margin: 12px 0 2px; font-size: 0.875rem; font-weight: 700; line-height: 1.35;
             min-height: 19px;
         }
         #start-projection.bad { color: var(--poor-fg); }
         #start-projection.ok  { color: var(--good-fg); }
-        #start-projection .num { font-size: 17px; }
+        #start-projection .num { font-size: 1.0625rem; }
         /* Live "out of funds" warning + red treasury readout. */
-        .funds-warn { display: none; margin-top: 8px; color: var(--poor-fg); font-size: 13px; font-weight: 700; }
+        .funds-warn { display: none; margin-top: 8px; color: var(--poor-fg); font-size: 0.8125rem; font-weight: 700; }
         .hud-row .v.broke { color: var(--poor-fg); }
         .onboard-hint {
             margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
-            max-width: 260px; font-size: 13px; line-height: 1.4; color: var(--text);
+            max-width: 260px; font-size: 0.8125rem; line-height: 1.4; color: var(--text);
         }
         .onboard-hint[hidden] { display: none; }
         .onboard-hint .btn { display: block; margin-top: 8px; padding: 4px 12px; }
@@ -80,13 +80,13 @@
            select colors */
         #city-select {
             background: var(--header-bg); color: var(--header-fg); border: 1px solid var(--header-muted);
-            border-radius: 6px; padding: 4px 8px; font-size: 13px; cursor: pointer;
+            border-radius: 6px; padding: 4px 8px; font-size: 0.8125rem; cursor: pointer;
         }
 {{template "filter_chip_styles" .}}        /* Phone width: drop the brand and the "City" label. */
         @media (max-width: 640px) {
             #topbar { gap: 6px; padding: 0 8px; }
             #topbar .brand, #topbar .city-label { display: none; }
-            #topbar #city-select { font-size: 12px; flex: 0 1 auto; min-width: 0; max-width: 55vw; }
+            #topbar #city-select { font-size: 0.75rem; flex: 0 1 auto; min-width: 0; max-width: 55vw; }
             #topbar a.navlink { white-space: nowrap; padding: 5px 4px; }
         }
 
@@ -107,13 +107,13 @@
         #controls label .hint { color: var(--text-muted); font-weight: 400; text-transform: none; }
         #controls .ctrl-block { margin-bottom: 14px; }
         #controls .ctrl-block:last-child { margin-bottom: 0; }
-        #controls label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        #controls label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; }
         #controls .ctrl-value { color: var(--text-strong); font-weight: 600; }
         input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
         .btn {
             background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong);
             border-radius: 6px;
-            padding: 7px 14px; font-size: 13px; cursor: pointer; transition: all .12s;
+            padding: 7px 14px; font-size: 0.8125rem; cursor: pointer; transition: all .12s;
         }
         .btn:hover { border-color: var(--accent); }
         .row-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -132,7 +132,7 @@
         }
 
         /* Color legend — bottom right */
-        #legend { padding: 10px 14px; font-size: 11px; }
+        #legend { padding: 10px 14px; font-size: 0.75rem; }
         #legend .legend-title { font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
         /* The bar's ramp and the gravel swatch's color are set by game.js
            (paintLegend) from the colors the map paints with. */
@@ -154,19 +154,19 @@
             }
             #hud h1, #hud .data-date { display: none; }
             #hud .hud-stats { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
-            .hud-row { font-size: 12px; gap: 8px; padding: 1px 0; }
-            .funds-warn { grid-column: 1 / -1; margin: 1px 0; font-size: 12px; }
-            .onboard-hint { margin-top: 6px; padding-top: 6px; max-width: none; font-size: 12px; line-height: 1.35; }
-            .onboard-hint .btn { display: inline-block; margin: 0 0 0 6px; padding: 2px 10px; font-size: 12px; }
+            .hud-row { font-size: 0.75rem; gap: 8px; padding: 1px 0; }
+            .funds-warn { grid-column: 1 / -1; margin: 1px 0; font-size: 0.75rem; }
+            .onboard-hint { margin-top: 6px; padding-top: 6px; max-width: none; font-size: 0.75rem; line-height: 1.35; }
+            .onboard-hint .btn { display: inline-block; margin: 0 0 0 6px; padding: 2px 10px; font-size: 0.75rem; }
 
             #bottom-dock { left: 8px; right: 8px; bottom: calc(var(--footer-h) + 8px); gap: 6px; }
             #controls { flex: 1 1 100%; min-width: 0; padding: 8px 10px; }
             #controls .ctrl-block { margin-bottom: 6px; }
-            #controls label { font-size: 11px; margin-bottom: 3px; }
+            #controls label { font-size: 0.75rem; margin-bottom: 3px; }
             #controls .speed-label { display: none; }
             #controls .speed-row { display: flex; gap: 6px; }
             #controls .speed-row .row-buttons { flex: 1; flex-wrap: nowrap; }
-            #controls .btn { padding: 5px 8px; font-size: 12px; }
+            #controls .btn { padding: 5px 8px; font-size: 0.75rem; }
             #controls #reset-btn { margin-top: 0; width: auto; }
 
             #legend { padding: 5px 8px; }
@@ -192,13 +192,13 @@
         }
         #banner.won  { background: var(--good-bg); border: 2px solid var(--good); display: block; }
         #banner.lost { background: var(--poor-bg); border: 2px solid var(--poor); display: block; }
-        #banner .headline { font-size: 26px; font-weight: 800; }
+        #banner .headline { font-size: 1.625rem; font-weight: 800; }
         #banner.won  .headline { color: var(--good-fg); }
         #banner.lost .headline { color: var(--poor-fg); }
-        #banner .sub { font-size: 14px; font-weight: 500; margin-top: 6px; }
+        #banner .sub { font-size: 0.875rem; font-weight: 500; margin-top: 6px; }
         #banner .banner-stats {
             display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px;
-            margin: 18px 0; text-align: left; font-size: 14px;
+            margin: 18px 0; text-align: left; font-size: 0.875rem;
         }
         #banner .banner-stats .row { display: flex; justify-content: space-between; gap: 16px; }
         #banner .banner-stats .k { color: var(--text); }
@@ -215,10 +215,10 @@
             background: var(--panel); border: 1px solid var(--border-strong);
             box-shadow: 0 10px 40px rgba(15, 23, 42, 0.4);
         }
-        #start-overlay .headline { font-size: 24px; font-weight: 800; }
-        #start-overlay .sub { font-size: 14px; font-weight: 500; margin: 6px 0 18px; }
+        #start-overlay .headline { font-size: 1.5rem; font-weight: 800; }
+        #start-overlay .sub { font-size: 0.875rem; font-weight: 500; margin: 6px 0 18px; }
         #start-overlay .data-date { margin: -12px 0 16px; }
-        #start-overlay label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; text-align: left; }
+        #start-overlay label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; text-align: left; }
         #start-overlay .ctrl-value { color: var(--text-strong); font-weight: 600; }
         #start-overlay #start-btn { width: 100%; margin-top: 18px; padding: 10px; font-weight: 700; }
 
@@ -229,7 +229,7 @@
            it reads in both. */
         #loading {
             position: absolute; z-index: 40; top: 50%; left: 50%; transform: translate(-50%,-50%);
-            color: var(--text-muted); font-size: 14px;
+            color: var(--text-muted); font-size: 0.875rem;
             background: var(--panel); padding: 8px 14px; border-radius: 8px;
         }
         @media (max-width: 640px) {

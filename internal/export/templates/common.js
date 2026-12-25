@@ -333,6 +333,28 @@ window.PvmtCommon = (function () {
         if (banner && dismiss) dismiss.addEventListener('click', () => { banner.hidden = true; });
     }
 
+    // The work-in-progress notice (the wip_banner partial) hides for the
+    // rest of the visit once dismissed, and gives its height back to the
+    // page: each page offsets its bar and panels by --banner-h.
+    {
+        const KEY = 'pvmtWipDismissed';
+        const banner = document.getElementById('wip-banner');
+        const dismiss = document.getElementById('wip-dismiss');
+        const hide = () => {
+            if (!banner) return;
+            banner.hidden = true;
+            document.documentElement.style.setProperty('--banner-h', '0px');
+            window.dispatchEvent(new Event('resize'));
+        };
+        let dismissed = false;
+        try { dismissed = sessionStorage.getItem(KEY) === '1'; } catch (e) { /* storage disabled */ }
+        if (dismissed) hide();
+        if (dismiss) dismiss.addEventListener('click', () => {
+            try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* storage disabled */ }
+            hide();
+        });
+    }
+
     /** @param {unknown} err */
     function errorText(err) {
         return (err && /** @type {any} */ (err).message) || String(err);

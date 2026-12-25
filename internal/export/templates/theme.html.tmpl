@@ -224,7 +224,7 @@
         .map-unavailable {
             position: absolute; inset: 0; z-index: 1;
             display: flex; align-items: center; justify-content: center;
-            padding: 24px; text-align: center; font-size: 15px; line-height: 1.5;
+            padding: 24px; text-align: center; font-size: 0.9375rem; line-height: 1.5;
             background: var(--bg); color: var(--text-muted);
         }
 {{end}}
@@ -233,6 +233,8 @@
 <script>
 function syncThemeToggle(){
     var cur = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    // Its own loop, not PvmtCommon.markPressed: the theme must switch even
+    // when the page's scripts fail to load.
     document.querySelectorAll('#theme-toggle button').forEach(function(btn){
         var on = btn.dataset.themeChoice === cur;
         btn.classList.toggle('active', on);
