@@ -1068,30 +1068,17 @@
         // type-toggle path (checkbox → updateHexGrid) share one call site.
         function buildBlendedHexFC() {
             const hexDataByType = hexDataByScope[currentScope] || {};
-            const costSummary = costSummaryByScope[currentScope] || {};
             /** @type {Record<string, BlendedHex>} */
             const byHex = {};
+            // The totals are hexFigures', the ones the popup and a selected
+            // region show, so the fill and the tooltip never disagree with
+            // them.
             for (const type of activeTypes) {
-                const features = hexDataByType[type] || [];
-                for (const f of features) {
+                for (const f of hexDataByType[type] || []) {
                     const hid = f.properties.hex_id;
-                    if (!byHex[hid]) {
-                        byHex[hid] = { geometry: f.geometry, area: 0, share: 0, year1_need: 0, spaces: 0 };
-                    }
-                    byHex[hid].area += f.properties.area || 0;
-                    byHex[hid].share += f.properties.share || 0;
-                    byHex[hid].spaces += f.properties.spaces || 0;
-                }
-            }
-
-            for (const type of activeTypes) {
-                const cs = costSummary[type];
-                if (!hasCost(cs)) continue;
-                const features = hexDataByType[type] || [];
-                for (const f of features) {
-                    const hid = f.properties.hex_id;
-                    if (!byHex[hid]) continue;
-                    byHex[hid].year1_need += typeCost(cs, f.properties.area || 0);
+                    if (byHex[hid]) continue;
+                    const t = hexFigures(hid).total;
+                    byHex[hid] = { geometry: f.geometry, area: t.area, share: t.share, year1_need: t.cost, spaces: t.spaces };
                 }
             }
 
@@ -1127,7 +1114,7 @@
                         spaces: data.spaces,
                         ...extra,
                         area: data.area,
-                        share: Math.min(data.share, 1),
+                        share: data.share,
                         year1_need: data.year1_need
                     }
                 });
@@ -4155,7 +4142,7 @@
         function yearlyLines(canvasId, yearLabels, axis, lines, named) {
             const lone = lines.length === 1;
             const ends = !!named && canvasById(canvasId).clientWidth >= LINE_NAMES_MIN_PX;
-            return new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById(canvasId).getContext('2d')), {
+            return drawChart(canvasById(canvasId), {
                 type: 'line',
                 data: { labels: yearLabels, datasets: lines.map(l => ({ label: l.label, data: l.data, borderColor: themed(l.token), backgroundColor: themed(l.token, lone ? '22' : undefined), fill: lone, tension: 0.3, borderWidth: 2.5, ...(named ? { pointRadius: 0, pointHoverRadius: 4 } : {}) })) },
                 options: {
@@ -4258,11 +4245,7 @@
             // addChart draws one chart in its own card, kept as chartRefs[key].
             /** @param {keyof ChartRefs} key @param {string} title @param {import('chart.js').ChartConfiguration<'line'> | import('chart.js').ChartConfiguration<'bar'>} config */
             const addChart = (key, title, config) => {
-                const card = makeChartCard(title, key);
-                chartsDiv.appendChild(card);
-                const chart = new Chart(/** @type {CanvasRenderingContext2D} */ (/** @type {HTMLCanvasElement} */ (card.querySelector('canvas')).getContext('2d')), /** @type {import('chart.js').ChartConfiguration} */ (config));
-                currentCharts.push(chart);
-                chartRefs[key] = chart;
+                chartRefs[key] = addChartCard(chartsDiv, currentCharts, title, key, config);
             };
 
             // The two bounds, one line each (boundScenarios). The interactive
@@ -4875,9 +4858,7 @@
         // title (keyed key) at the end of chartsDiv.
         /** @param {HTMLElement} chartsDiv @param {string} title @param {string} key @param {any} config */
         function addMaterialsChart(chartsDiv, title, key, config) {
-            const card = makeChartCard(title, key);
-            chartsDiv.appendChild(card);
-            materialsCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (/** @type {HTMLCanvasElement} */ (card.querySelector('canvas')).getContext('2d')), config));
+            addChartCard(chartsDiv, materialsCharts, title, key, config);
         }
 
         // renderMaterials draws the Materials tab from a scenario set carrying
@@ -5516,6 +5497,23 @@
             if (!btn || !menu) return;
             disclosure(btn, menu, () => !menu.hidden, (open) => { menu.hidden = !open; });
         })();
+
+        // drawChart draws config on canvas: the one place the page constructs
+        // a chart, so every chart gets the registered plugins and theme.
+        /** @template {'bar' | 'line'} T @param {HTMLCanvasElement} canvas @param {import('chart.js').ChartConfiguration<T>} config @returns {import('chart.js').Chart} */
+        function drawChart(canvas, config) {
+            return new Chart(/** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d')), /** @type {any} */ (config));
+        }
+        // addChartCard draws config in a new card titled title (keyed key) at
+        // the end of container, and keeps the chart in list for teardown.
+        /** @param {HTMLElement} container @param {import('chart.js').Chart[]} list @param {string} title @param {string} key @param {any} config */
+        function addChartCard(container, list, title, key, config) {
+            const card = makeChartCard(title, key);
+            container.appendChild(card);
+            const chart = drawChart(/** @type {HTMLCanvasElement} */ (card.querySelector('canvas')), config);
+            list.push(chart);
+            return chart;
+        }
 
         // makeChartCard is a chart's card: its title and canvas, the canvas
         // keyed data-chart=key when given, so a test can find the chart.
@@ -7707,7 +7705,7 @@
 
             // Two grays, now and later: the columns' colors and the road
             // classes' violet mean something else on this tab.
-            compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-need-chart').getContext('2d')), {
+            compareCharts.push(drawChart(canvasById('compare-need-chart'), {
                 type: 'bar',
                 data: {
                     labels: drawn.map(c => c.label),
@@ -7728,7 +7726,7 @@
             // its cities' shares, which still sum to 100.
             const mixed = cols.map(c => ({ label: c.label, shares: c.members.map(roadShares).filter(s => s !== null) })).filter(c => c.shares.length > 0);
             const kinds = ROAD_KINDS.filter(k => mixed.some(c => c.shares.some(s => s[k.label] > 0)));
-            compareCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('compare-mix-chart').getContext('2d')), {
+            compareCharts.push(drawChart(canvasById('compare-mix-chart'), {
                 type: 'bar',
                 data: {
                     labels: mixed.map(c => c.label),
@@ -7838,21 +7836,16 @@
             const horizon = hasFc ? horizonYears + '-Year ' : '';
 
             // Headline cards.
-            /** @param {string} label @param {string} value @param {string} sub */
-            function aggCard(label, value, sub) {
-                return '<div class="headline-card"><div class="label">' + label + '</div>' +
-                       '<div class="value">' + value + '</div><div class="sub">' + sub + '</div></div>';
-            }
             elementById('aggregate-headlines').innerHTML = [
-                aggCard('Maintained Area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
-                aggCard('Paved Share', totalCityArea > 0 ? pct1(totalPaved / totalCityArea) : '—', 'Paved (union) area, ' + scopeName() + ', vs. municipal area'),
+                headlineTile('Maintained Area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
+                headlineTile('Paved Share', totalCityArea > 0 ? pct1(totalPaved / totalCityArea) : '—', 'Paved (union) area, ' + scopeName() + ', vs. municipal area'),
                 // baselineYears[0] is year 1, after one year's decay from the
                 // configured starting PCI, so say so.
-                aggCard('Area-Weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
-                aggCard('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Financials'),
-                aggCard(horizon + 'Deferred Backlog', hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
-                aggCard('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
-                aggCard('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
+                headlineTile('Area-Weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
+                headlineTile('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Financials'),
+                headlineTile(horizon + 'Deferred Backlog', hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
+                headlineTile('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
+                headlineTile('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
 
             // Forecast divergence note: per-city [forecast] can override
@@ -7905,7 +7898,7 @@
                 yearlyLines('aggregate-cost-chart', yearLabels, 'Annual Need ($)', [{ label: 'Region Annual Need', data: costSeries, token: '--series' }]),
                 yearlyLines('aggregate-backlog-chart', yearLabels, 'Deferred Backlog ($)', [{ label: 'Region Deferred Backlog', data: backlogSeries, token: '--series' }]));
 
-            aggregateCharts.push(new Chart(/** @type {CanvasRenderingContext2D} */ (canvasById('aggregate-mix-chart').getContext('2d')), {
+            aggregateCharts.push(drawChart(canvasById('aggregate-mix-chart'), {
                 type: 'bar',
                 data: {
                     labels: RESOURCE_TYPES.map(t => RESOURCE_NAMES[t]),
