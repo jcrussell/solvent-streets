@@ -383,7 +383,7 @@ func TestDashboardFormLabelAssociations(t *testing.T) {
 	for page, want := range map[string][]string{
 		"index": {
 			`<label for="budget-slider">`,
-			`<label for="pci-slider">`,
+			`<label for="pci-slider"`,
 			`<select id="city-select" aria-label="City"`,
 		},
 		"play": {

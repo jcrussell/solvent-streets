@@ -210,8 +210,8 @@ test('the custom scenario, not the baseline, has the last word on the tiles', as
   win.renderFinancialsFromCache();
   await flush();
 
-  const spend = win.document.getElementById('wi-total-spend');
-  assert.ok(spend, '#wi-total-spend missing from the template');
+  const spend = win.document.getElementById('hl-total-spend');
+  assert.ok(spend, '#hl-total-spend missing from the template');
   assert.equal(spend.textContent, win.PvmtCommon.fmtMoney(99_000_000),
     'headline tiles were not written by the custom scenario');
 });

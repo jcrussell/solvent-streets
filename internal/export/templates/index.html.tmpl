@@ -432,6 +432,8 @@
         .headline-card .label { font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 4px; }
         .headline-card .value { font-size: 1.75rem; font-weight: 700; color: var(--text-strong); }
         .headline-card .sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+        /* What the same tile reads at today's budget, under a what-if. */
+        .headline-card .sub.today { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--text); }
         .headlines[hidden] { display: none; }
         .financials-rule { border: none; border-top: 1px solid var(--border-strong); margin: 8px 0 24px; }
         .whatif-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
@@ -717,6 +719,9 @@
            resets the budget to the cited figure when clicked. */
         .budget-today { font: inherit; font-size: 0.8125rem; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
         .budget-today:hover, .budget-today:focus-visible { color: var(--text-strong); text-decoration: underline; }
+        .budget-quick { font: inherit; font-size: 0.75rem; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
+        .budget-quick:hover, .budget-quick:focus-visible { border-color: var(--accent); color: var(--accent); }
+        .budget-quick[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
         .control-group input[type="range"] {
             width: 100%;
             /* One fixed height, so tracks in a row share a center line. */
@@ -745,22 +750,20 @@
             color: var(--accent-fg);
             border-color: var(--accent);
         }
-        .advanced-toggle {
-            background: none;
-            border: none;
+        /* Expert material stays collapsed until asked for: the settings that
+           describe the city (Advanced options) and the per-class table. */
+        .advanced-controls { margin-top: 12px; }
+        .advanced-controls > summary, .cohort-section > summary {
+            width: fit-content;
             color: var(--accent);
             font-size: 0.8125rem;
             cursor: pointer;
             padding: 4px 0;
-            margin-top: 12px;
         }
-        .advanced-controls {
-            display: none;
-            margin-top: 16px;
-            border-top: 1px solid var(--border);
-            padding-top: 16px;
-        }
-        .advanced-controls.visible { display: block; }
+        .cohort-section > summary { font-size: 0.9375rem; }
+        .advanced-controls[open] > summary { margin-bottom: 12px; }
+        .advanced-controls > .controls-grid { margin-bottom: 16px; }
+        .cohort-section[open] > summary { margin-bottom: 12px; }
         .tier-row {
             display: grid;
             grid-template-columns: 1fr 80px 80px 100px;
@@ -1224,24 +1227,6 @@
             </div>
             <div class="subtab-panel" id="forecast-view-money" role="tabpanel" aria-labelledby="forecast-view-money-btn">
             <div class="agg-note" id="financials-roads-note" hidden>Heads up: the forecast covers streets and roads only. Parking lots and sidewalks are left out, since other owners maintain many of them and no city budget covers them.</div>
-            <div class="headlines" id="headlines" hidden>
-                <div class="headline-card">
-                    <div class="label">Pavement Condition Index (PCI)</div>
-                    <div class="value"><span id="hl-start-pci">—</span> → <span id="hl-end-pci">—</span></div>
-                    <div class="sub" id="hl-pci-sub">Out of 100</div>
-                </div>
-                <div class="headline-card">
-                    <div class="label" id="hl-spend-label">{{.ForecastDefaults.HorizonYears}}-Year Spend</div>
-                    <div class="value" id="hl-total-spend">—</div>
-                    <div class="sub" id="hl-spend-sub">Spent on repairs</div>
-                </div>
-                <div class="headline-card">
-                    <div class="label" id="hl-deficit-label">{{.ForecastDefaults.HorizonYears}}-Year Deficit</div>
-                    <div class="value" id="hl-total-deficit">—</div>
-                    <div class="sub">Repairs put off</div>
-                </div>
-            </div>
-
             <div class="whatif-section" id="whatif-section" hidden>
                 <hr class="financials-rule">
                 <div class="whatif-head">
@@ -1257,31 +1242,35 @@
                         <div class="budget-head">
                             <label for="budget-slider">Annual budget: <span class="control-value" id="budget-value">—</span></label>
                             <button type="button" class="budget-today" id="budget-today" hidden title="Set the budget to this city's cited annual street budget">(<span class="num"></span>/yr today)</button>
+                            <button type="button" class="budget-quick" id="budget-double" hidden>Double it</button>
                             <span class="control-sub" id="budget-share"></span>
                         </div>
-                        <input type="range" id="budget-slider" min="0" max="1" value="0" step="1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-describedby="budget-share">
+                        <input type="range" id="budget-slider" min="0" max="1" value="0" step="1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-describedby="budget-share budget-scale-note">
                         <div class="budget-scale" id="budget-scale">
                             <button type="button" class="budget-hold" id="budget-hold" hidden title="Hold steady: the budget that holds this network's condition steady at these settings (worst-first)"><span class="num"></span></button>
                         </div>
+                        <span class="control-sub" id="budget-scale-note" hidden>The percentages compare the budget with <strong>hold steady</strong>, the yearly amount that keeps the streets from getting worse.</span>
                     </div>
                     <div class="control-group">
-                        <label for="pci-slider">Initial PCI: <span class="control-value" id="pci-value">{{.ForecastDefaults.PCISlider}}</span></label>
+                        <label>Strategy</label>
+                        <div class="strategy-buttons" id="strategy-buttons" role="group" aria-label="Strategy">
+                            <button class="active" aria-pressed="true" data-strategy="worst_first" title="Spend each year on the streets in the worst condition first">Worst streets first</button>
+                            <button aria-pressed="false" data-strategy="preventive_first" title="Spend each year on cheap upkeep of streets still in good shape first, then on the worst (preventive first)">Upkeep first</button>
+                        </div>
+                    </div>
+                </div>
+                <details class="advanced-controls" id="advanced-controls">
+                    <summary>Advanced options</summary>
+                    <div class="controls-grid">
+                    <div class="control-group">
+                        <label for="pci-slider" title="The Pavement Condition Index the forecast starts from, out of 100">Street condition today (Initial PCI): <span class="control-value" id="pci-value">{{.ForecastDefaults.PCISlider}}</span></label>
                         <input type="range" id="pci-slider" min="50" max="100" value="{{.ForecastDefaults.PCISlider}}" step="1" aria-valuemin="50" aria-valuemax="100" aria-valuenow="{{.ForecastDefaults.PCISlider}}">
                     </div>
                     <div class="control-group">
                         <label for="multiplier-slider" title="Scales every cost tier. The default 1.0 already lands on real municipal hold-steady spending (see the methodology, linked from About); raise it only if your local program costs run higher.">Cost multiplier: <span class="control-value" id="multiplier-value">1&times;</span></label>
                         <input type="range" id="multiplier-slider" min="1" max="2.5" value="1" step="0.05" aria-valuemin="1" aria-valuemax="2.5" aria-valuenow="1">
                     </div>
-                    <div class="control-group">
-                        <label>Strategy</label>
-                        <div class="strategy-buttons" id="strategy-buttons" role="group" aria-label="Strategy">
-                            <button class="active" aria-pressed="true" data-strategy="worst_first">Worst First</button>
-                            <button aria-pressed="false" data-strategy="preventive_first">Preventive First</button>
-                        </div>
                     </div>
-                </div>
-                <button class="advanced-toggle" id="advanced-toggle">Advanced options</button>
-                <div class="advanced-controls" id="advanced-controls">
                     <div class="tier-row header">
                         <span>Tier</span>
                         <span>Min PCI</span>
@@ -1290,42 +1279,47 @@
                     </div>
                     <div id="tier-inputs"></div>
                     <div id="tier-errors" class="tier-errors" role="alert" hidden></div>
+                </details>
+            </div>
+
+            <div class="headlines" id="headlines" hidden>
+                <div class="headline-card">
+                    <div class="label">Street condition (PCI)</div>
+                    <div class="value"><span id="hl-start-pci">—</span> → <span id="hl-end-pci">—</span></div>
+                    <div class="sub" id="hl-pci-sub">Out of 100</div>
+                    <div class="sub today" id="hl-pci-today" hidden></div>
+                </div>
+                <div class="headline-card">
+                    <div class="label" id="hl-spend-label">{{.ForecastDefaults.HorizonYears}}-Year Spend</div>
+                    <div class="value" id="hl-total-spend">—</div>
+                    <div class="sub" id="hl-spend-sub">Spent on repairs</div>
+                    <div class="sub today" id="hl-spend-today" hidden></div>
+                </div>
+                <div class="headline-card">
+                    <div class="label" id="hl-deficit-label">{{.ForecastDefaults.HorizonYears}}-Year Backlog</div>
+                    <div class="value" id="hl-total-deficit">—</div>
+                    <div class="sub">Repairs due but not paid for. Not a debt</div>
+                    <div class="sub today" id="hl-deficit-today" hidden></div>
                 </div>
             </div>
 
-            <div class="headlines" id="wi-tiles" hidden>
-                <div class="headline-card">
-                    <div class="label">Pavement Condition Index (PCI)</div>
-                    <div class="value"><span id="wi-start-pci">—</span> → <span id="wi-end-pci">—</span></div>
-                    <div class="sub" id="wi-pci-sub">Out of 100</div>
-                </div>
-                <div class="headline-card">
-                    <div class="label" id="wi-spend-label">{{.ForecastDefaults.HorizonYears}}-Year Spend</div>
-                    <div class="value" id="wi-total-spend">—</div>
-                    <div class="sub" id="wi-spend-sub">Spent on repairs</div>
-                </div>
-                <div class="headline-card">
-                    <div class="label" id="wi-deficit-label">{{.ForecastDefaults.HorizonYears}}-Year Deficit</div>
-                    <div class="value" id="wi-total-deficit">—</div>
-                    <div class="sub">Repairs put off</div>
-                </div>
-            </div>
-
-            <div class="cohort-section" id="cohort-section" hidden>
-                <h3>Road Classification Breakdown</h3>
+            <details class="cohort-section" id="cohort-section" hidden>
+                <summary>By type of street</summary>
+                <div class="table-scroll">
                 <table class="cohort-table" id="cohort-table">
                     <thead><tr>
-                        <th>Classification</th>
+                        <th>Type of street</th>
                         <th class="number" id="cohort-area-th">End Area</th>
-                        <th class="number">Area %</th>
-                        <th class="number">Decay Rate</th>
-                        <th class="number">End PCI</th>
+                        <th class="number">Share of area</th>
+                        <th class="number" title="The share of its condition a street loses each year with no repairs (the decay rate)">Wear per year</th>
+                        <th class="number" title="Pavement Condition Index, out of 100, at the end of the forecast">End PCI</th>
                         <th class="number" id="cohort-spend-th">{{.ForecastDefaults.HorizonYears}}yr Spend</th>
-                        <th class="number" id="cohort-deficit-th">{{.ForecastDefaults.HorizonYears}}yr Deficit</th>
+                        <th class="number" id="cohort-deficit-th">{{.ForecastDefaults.HorizonYears}}yr Backlog</th>
                     </tr></thead>
                     <tbody></tbody>
                 </table>
-            </div>
+                </div>
+            </details>
 
             <div class="chart-grid" id="charts"></div>
             </div>

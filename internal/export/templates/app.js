@@ -4392,6 +4392,16 @@
             ['deferred_backlog', 'number']
         ];
 
+        // streetTypeName is a road class in plain words: the kind of road it
+        // belongs to (ROAD_KINDS), with the map's own class name where the
+        // kind holds several.
+        /** @param {string} cls */
+        function streetTypeName(cls) {
+            const kind = ROAD_KINDS.find(k => k.classes.includes(cls));
+            if (!kind) return cls.charAt(0).toUpperCase() + cls.slice(1).replace(/_/g, ' ');
+            return kind.classes.length > 1 ? kind.label + ' (' + cls + ')' : kind.label;
+        }
+
         /** @param {PvmtCohortSummary[]} cohorts @param {boolean} [keepSort] */
         function renderCohortBreakdown(cohorts, keepSort) {
             lastCohorts = cohorts;
@@ -4438,10 +4448,10 @@
 
                 const tr = document.createElement('tr');
                 tr.innerHTML =
-                    '<td style="text-transform:capitalize">' + esc(c.classification) + '</td>' +
+                    '<td>' + esc(streetTypeName(c.classification)) + '</td>' +
                     '<td class="number">' + fmtNum1(areaLargeVal) + '</td>' +
                     '<td class="number">' + c.area_pct.toFixed(1) + '%</td>' +
-                    '<td class="number">' + c.decay_rate.toFixed(4) + '</td>' +
+                    '<td class="number">' + (100 * c.decay_rate).toFixed(1) + '%</td>' +
                     '<td class="number"><span class="pci-badge ' + cls + '">' + pci + '</span></td>' +
                     '<td class="number">' + fmtMoney(c.total_spend, { full: true }) + '</td>' +
                     '<td class="number">' + fmtMoney(c.deferred_backlog, { full: true }) + '</td>';
@@ -4505,12 +4515,10 @@
         // satisfy that today.
         function applyHorizonLabels() {
             const yrs = financialsHorizon();
-            for (const pre of ['hl', 'wi']) {
-                elementById(pre + '-spend-label').textContent = yrs + '-Year Spend';
-                elementById(pre + '-deficit-label').textContent = yrs + '-Year Deficit';
-            }
+            elementById('hl-spend-label').textContent = yrs + '-Year Spend';
+            elementById('hl-deficit-label').textContent = yrs + '-Year Backlog';
             elementById('cohort-spend-th').textContent = yrs + 'yr Spend';
-            elementById('cohort-deficit-th').textContent = yrs + 'yr Deficit';
+            elementById('cohort-deficit-th').textContent = yrs + 'yr Backlog';
             // "End Area", not "Area": CohortSummary.Area reports the FINAL-year
             // grown area, so at growth_rate > 0 it runs above the year-0 "Total
             // paved" / network-area figures elsewhere on this page. Named to
@@ -4623,7 +4631,6 @@
             // above: an early return below (no scenarios / failed fetch) must not
             // leave stale dollar tiles or a cohort table under the new city name.
             elementById('headlines').hidden = true;
-            elementById('wi-tiles').hidden = true;
             elementById('whatif-section').hidden = true;
             elementById('cohort-section').hidden = true;
             queryEl('#cohort-table tbody').innerHTML = '';
@@ -6101,6 +6108,11 @@
                     costEl.value = String(roundCents(costPerAreaToDisplay(t.cost_per_sqm)));
                 });
             }
+            // Linked settings that live under Advanced options open it, so
+            // what moved the figures is on screen.
+            if (m.pci != null || m.cost != null || m.tiers) {
+                /** @type {HTMLDetailsElement} */ (elementById('advanced-controls')).open = true;
+            }
         }
 
         // setStrategy selects a repair strategy and its button.
@@ -6322,6 +6334,12 @@
             todayBtn.hidden = !(today > 0);
             todayBtn.dataset.budget = String(today);
             queryEl('.num', todayBtn).textContent = fmtMoney(today);
+            // Twice today's budget is the question a resident asks first.
+            const doubleBtn = buttonById('budget-double');
+            doubleBtn.hidden = !(today > 0);
+            doubleBtn.dataset.budget = String(2 * today);
+            doubleBtn.title = 'Set the budget to ' + fmtMoney(2 * today) + ' a year, twice today’s';
+            elementById('budget-scale-note').hidden = !(hold > 0);
         }
 
         // drawnReference is the reference set the Financials charts were last
@@ -6370,12 +6388,9 @@
 
             customActive = true;
             updateCustomScenario(result, todayResult, whatIf);
-            // The status quo's tiles, under the headline, and the controls'
-            // own beneath them. Without a status quo only the controls' show.
-            if (todayResult) fillTiles('hl', todayResult, today, input.initial_pci);
-            elementById('headlines').hidden = !todayResult;
-            fillTiles('wi', result, budgetDollars, input.initial_pci);
-            elementById('wi-tiles').hidden = false;
+            // One row of tiles, the controls' run; under a what-if each
+            // also says what it reads at today's budget.
+            fillTiles(result, budgetDollars, input.initial_pci, whatIf ? todayResult : null);
             elementById('whatif-section').hidden = false;
             renderWhatIfHead(whatIf, !!todayResult);
 
@@ -6426,7 +6441,7 @@
                 }
             }
             what.textContent = whatIf
-                ? 'Showing ' + parts.join(', ') + ' against today’s budget above.'
+                ? 'Showing ' + parts.join(', ') + ' against today’s budget.'
                 : hasToday
                     ? 'Move the budget or the strategy to compare with today’s budget.'
                     : 'Move the budget to see where the streets go.';
@@ -6450,33 +6465,61 @@
             Router.replace();
         }
 
-        // fillTiles fills one set of headline tiles, by id prefix: 'hl' for
-        // the status quo under the headline, 'wi' for the controls' run. budget
-        // is the annual budget the result ran at (0 for the static baseline).
-        // The spend tile counts only spend that buys condition, which is below
-        // budget x years once a class has more money than it can use, so the
-        // sub-line names the budget too.
-        /** @param {string} pre @param {PvmtScenarioResult} result @param {number} budget @param {number} startPCI the Initial PCI the run started at */
-        function fillTiles(pre, result, budget, startPCI) {
-            // Read at the horizon the tiles are labeled with (applyHorizonLabels).
+        // tileFigures are the three figures a run's tiles show, read at the
+        // horizon the tiles are labeled with (applyHorizonLabels). spend
+        // counts only spend that buys condition.
+        /** @param {PvmtScenarioResult} result */
+        function tileFigures(result) {
             const horizon = financialsHorizon();
             const years = (result.years || []).slice(0, horizon);
             const at = yearAtHorizon(years, horizon);
-            const totalSpend = years.reduce((s, y) => s + y.annual_spend, 0);
+            return {
+                years: years.length,
+                endPCI: shownPCI(at ? at.pci : 0),
+                spend: years.reduce((s, y) => s + y.annual_spend, 0),
+                backlog: at ? at.deferred_backlog : 0,
+            };
+        }
+
+        // pciWord is the plain word for a PCI: good in the best cost tier,
+        // poor in the worst, fair in between, as the table's badges color it.
+        /** @param {number} pci */
+        function pciWord(pci) {
+            return pciBadgeClass(pci).replace('pci-', '');
+        }
+
+        // fillTiles fills the Forecast tiles from the controls' run. budget
+        // is the annual budget it ran at. The spend is below budget x years
+        // once a class has more money than it can use, so the sub-line names
+        // the budget too. todayResult, given under a what-if, adds a line
+        // under each figure with what today's budget comes to.
+        /** @param {PvmtScenarioResult} result @param {number} budget @param {number} startPCI the Initial PCI the run started at @param {PvmtScenarioResult | null} todayResult */
+        function fillTiles(result, budget, startPCI, todayResult) {
+            const f = tileFigures(result);
+            const start = shownPCI(startPCI);
             /** @param {string} id @param {string} text */
-            const set = (id, text) => { elementById(pre + id).textContent = text; };
-            // The condition tile runs from the PCI the run started at to the
-            // horizon's.
-            set('-start-pci', String(shownPCI(startPCI)));
-            set('-end-pci', String(shownPCI(at ? at.pci : 0)));
-            set('-pci-sub', 'Out of 100, today to ' + (forecastYearOne() + horizon - 1));
-            set('-total-spend', fmtMoney(totalSpend));
-            const budgeted = (budget || 0) * years.length;
-            set('-spend-sub', budgeted > 0 && totalSpend < budgeted * 0.995
+            const set = (id, text) => { elementById('hl-' + id).textContent = text; };
+            set('start-pci', String(start));
+            set('end-pci', String(f.endPCI));
+            const endYear = forecastYearOne() + financialsHorizon() - 1;
+            set('pci-sub', 'Out of 100: ' + pciWord(start) + ' today, ' + pciWord(f.endPCI) + ' in ' + endYear);
+            set('total-spend', fmtMoney(f.spend));
+            const budgeted = (budget || 0) * f.years;
+            set('spend-sub', budgeted > 0 && f.spend < budgeted * 0.995
                 ? 'Spent on repairs, of ' + fmtMoney(budgeted) + ' budgeted'
                 : 'Spent on repairs');
-            set('-total-deficit', fmtMoney(at ? at.deferred_backlog : 0));
-            if (pre === 'hl') elementById('headlines').hidden = false;
+            set('total-deficit', fmtMoney(f.backlog));
+            const t = todayResult ? tileFigures(todayResult) : null;
+            /** @param {string} id @param {string} text */
+            const today = (id, text) => {
+                const el = elementById('hl-' + id + '-today');
+                el.hidden = !t;
+                el.textContent = t ? 'At today’s budget: ' + text : '';
+            };
+            today('pci', t ? start + ' → ' + t.endPCI : '');
+            today('spend', t ? fmtMoney(t.spend) : '');
+            today('deficit', t ? fmtMoney(t.backlog) : '');
+            elementById('headlines').hidden = false;
         }
 
         // The interactive lines: the status quo, solid, and the what-if,
@@ -6554,7 +6597,7 @@
         }
         budgetSlider.addEventListener('input', () => setBudget(budgetFromSlider(parseFloat(budgetSlider.value) || 0), true));
         flushOnRelease(budgetSlider);
-        for (const id of ['budget-today', 'budget-hold']) {
+        for (const id of ['budget-today', 'budget-double', 'budget-hold']) {
             const btn = buttonById(id);
             btn.addEventListener('click', () => setBudget(parseFloat(btn.dataset.budget || '0') || 0));
         }
@@ -6584,12 +6627,6 @@
             });
         });
         elementById('whatif-reset').addEventListener('click', resetWhatIf);
-        elementById('advanced-toggle').addEventListener('click', () => {
-            const adv = elementById('advanced-controls');
-            adv.classList.toggle('visible');
-            elementById('advanced-toggle').textContent =
-                adv.classList.contains('visible') ? 'Hide advanced options' : 'Advanced options';
-        });
 
         // ── Every city's data ──
         // State vars (compareCharts/aggregateCharts/allCityDataPromise) are declared+initialized above the applyInitialState

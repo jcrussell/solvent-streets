@@ -232,9 +232,14 @@ between them the interactive lines:
 - **What-if** (dashed) appears once the budget slider or the Strategy control
   moves off the status quo.
 
+The tiles under the controls show the run the controls describe. Under a
+what-if each tile also gives its figure at today's budget. The Strategy
+control's "Worst streets first" is the worst-first program and "Upkeep first"
+the preventive-first one.
+
 Initial PCI, the cost multiplier and the cost tiers are assumptions about the
-city, not choices about its budget. Both lines follow them, and moving them
-alone makes no what-if.
+city, not choices about its budget. They sit under Advanced options. Both
+lines follow them, and moving them alone makes no what-if.
 
 A city with no cited budget has no status quo: its one interactive line is
 the what-if, at Hold steady until the slider moves. So is the

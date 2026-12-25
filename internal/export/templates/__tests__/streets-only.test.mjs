@@ -120,7 +120,7 @@ test('under ?scope=all the slider\'s hold-steady budget says it covers all juris
   // Wider streets than the headline's: the slider carries a note, which the
   // city scope does not (the next test).
   assert.notEqual($('#budget-share').textContent, '', 'the slider does not mark the wider streets');
-  assert.equal($('#budget-slider').getAttribute('aria-describedby'), 'budget-share');
+  assert.ok($('#budget-slider').getAttribute('aria-describedby').split(' ').includes('budget-share'), 'a screen reader does not hear the note');
 });
 
 test('under the city scope the headline and the slider price the same streets', async () => {

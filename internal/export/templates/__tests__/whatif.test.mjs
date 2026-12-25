@@ -1,7 +1,7 @@
-// The Financials status quo against the reader's what-if. The status quo
-// runs at the city's cited budget, worst-first, and fills the tiles under
-// the headline; the controls' run fills the tiles beneath them. A budget off
-// it or another strategy makes a what-if, drawn beside it and named above
+// The Forecast status quo against the reader's what-if. The status quo
+// runs at the city's cited budget, worst-first. A budget off it or another
+// strategy makes a what-if: the tiles show it with today's figure under
+// each, the charts draw it beside the status quo, and it is named above
 // the controls with the way back. Initial PCI and the cost multiplier are
 // assumptions about the city: both runs (and the headline) follow them, and
 // moving them alone is no what-if.
@@ -45,15 +45,21 @@ function pciLines(win) {
   return Object.fromEntries(chart.data.datasets.filter((d) => want.includes(d.label)).map((d) => [d.label, d.data[0]]));
 }
 
-const endPCI = ($, pre) => Number($('#' + pre + '-end-pci').textContent);
+/** The button a reader can see with this name, or null. */
+function button(win, name) {
+  return Array.from(win.document.querySelectorAll('button'))
+    .find((b) => !b.closest('[hidden]') && b.textContent.trim() === name) ?? null;
+}
+
+const endPCI = ($) => Number($('#hl-end-pci').textContent);
 
 test('at the status quo the charts draw today\'s budget alone and there is nothing to go back to', async () => {
   assert.ok(TODAY > 0, 'fixture must cite a current budget');
   const { win, $ } = await ready();
   assert.deepEqual(pciLines(win), { [win.eval('TODAY_LINE')]: pciOf(TODAY) });
   assert.equal($('#whatif-reset').hidden, true);
-  assert.equal(endPCI($, 'hl'), pciOf(TODAY), 'the status quo tiles do not show the status quo');
-  assert.equal(endPCI($, 'wi'), pciOf(TODAY), 'the controls\' tiles do not show the controls\' run');
+  assert.equal(endPCI($), pciOf(TODAY), 'the tiles do not show the status quo');
+  assert.equal($('#hl-pci-today').hidden, true, 'the status quo is compared with itself');
 });
 
 test('a budget off today\'s draws the what-if beside the status quo and compares the tiles', async () => {
@@ -66,9 +72,11 @@ test('a budget off today\'s draws the what-if beside the status quo and compares
   });
   assert.equal($('#whatif-reset').hidden, false, 'no way back from the what-if');
   assert.ok($('#whatif-what').textContent.includes(win.PvmtCommon.fmtMoney(what)), 'the what-if is not named');
-  // The status quo's tiles stay; the controls' tiles show the what-if.
-  assert.equal(endPCI($, 'hl'), pciOf(TODAY));
-  assert.equal(endPCI($, 'wi'), pciOf(what));
+  // One row of tiles shows the what-if, each with today's figure under it.
+  assert.equal(endPCI($), pciOf(what));
+  assert.equal($('#hl-pci-today').hidden, false, 'the what-if tile does not say what today\'s budget comes to');
+  assert.match($('#hl-pci-today').textContent, new RegExp('today.*\\b' + pciOf(TODAY) + '$'));
+  for (const id of ['hl-spend-today', 'hl-deficit-today']) assert.match($('#' + id).textContent, /today.*\$/);
   // The headline stays at today's budget.
   const probe = win.__simCalls.filter((c) => c.solvency && c.annual_budget > 0).at(-1);
   assert.equal(probe.annual_budget, TODAY);
@@ -106,7 +114,7 @@ test('Initial PCI alone is no what-if: the status quo follows it', async () => {
   drag(win, '#pci-slider', String(SEED_PCI - 5));
   assert.deepEqual(pciLines(win), { [win.eval('TODAY_LINE')]: pciOf(TODAY, 'worst_first', SEED_PCI - 5) });
   assert.equal($('#whatif-reset').hidden, true);
-  assert.equal(endPCI($, 'hl'), pciOf(TODAY, 'worst_first', SEED_PCI - 5), 'the status quo tiles ignored Initial PCI');
+  assert.equal(endPCI($), pciOf(TODAY, 'worst_first', SEED_PCI - 5), 'the tiles ignored Initial PCI');
 });
 
 test('without a cited budget there is no status quo: the controls\' run is the line', async () => {
@@ -116,8 +124,37 @@ test('without a cited budget there is no status quo: the controls\' run is the l
   const lines = pciLines(win);
   assert.deepEqual(Object.keys(lines), [win.eval('WHATIF_LINE')]);
   assert.equal($('#whatif-reset').hidden, true, 'a way back to a status quo that does not exist');
-  assert.equal($('#headlines').hidden, true, 'status quo tiles without a status quo');
-  assert.equal($('#wi-tiles').hidden, false);
+  assert.equal($('#headlines').hidden, false, 'the controls\' run has no tiles');
+  assert.equal($('#hl-pci-today').hidden, true, 'a comparison with a status quo that does not exist');
+  assert.equal(button(win, 'Double it'), null, 'nothing to double');
+});
+
+test('Double it sets twice today\'s budget, and the slider makes room', async () => {
+  const { win, $ } = await ready();
+  button(win, 'Double it').click();
+  assert.equal(new URLSearchParams(win.location.search).get('budget'), String(2 * TODAY));
+  assert.equal(endPCI($), pciOf(2 * TODAY));
+  const slider = $('#budget-slider');
+  assert.ok(Number(slider.value) <= Number(slider.max), 'the doubled budget is off the end of the slider');
+  assert.match(slider.getAttribute('aria-valuetext'), new RegExp(win.PvmtCommon.fmtMoney(2 * TODAY).replace(/[$.]/g, '\\$&')));
+});
+
+// The budget and the strategy are the questions a resident asks. The settings
+// that describe the city, and the table by class, wait until asked for.
+test('the expert settings and the table by street type start closed', async () => {
+  const { win, $ } = await ready();
+  const advanced = $('#pci-slider').closest('details');
+  assert.ok(advanced && $('#multiplier-slider').closest('details') === advanced && $('#tier-inputs').closest('details') === advanced);
+  assert.equal(advanced.open, false);
+  assert.equal($('#budget-slider').closest('details'), null, 'the budget is behind a disclosure');
+  assert.equal($('#strategy-buttons').closest('details'), null);
+  assert.equal($('#cohort-table').closest('details').open, false);
+  assert.ok(button(win, 'Worst streets first'));
+});
+
+test('a link that carries an expert setting opens them', async () => {
+  const { $ } = await ready({ url: 'https://example.test/index.html?tab=forecast&pci=' + (SEED_PCI - 5) });
+  assert.equal($('#pci-slider').closest('details').open, true);
 });
 
 // A city with no cited budget opens at hold steady: once the reader moves
