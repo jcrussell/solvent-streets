@@ -2180,11 +2180,11 @@
                 : 'Every owner\'s pavement';
             if (meta.city_area && meta.city_area > 0) {
                 statsHTML +=
-                    '<div class="stat-card summary-card"><h3>City Summary</h3>' +
+                    '<div class="stat-card summary-card"><h3>City summary</h3>' +
                     '<div class="stat-row stat-note" id="stats-scope-note">' + esc(whose) + '</div>' +
-                    statRow('City Area (' + areaVeryLargeUnit() + ')', toAreaVeryLarge(meta.city_area).toFixed(2)) +
-                    statRow('Paved Footprint (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sc.paved)), PAVED_FOOTPRINT_TIP) +
-                    statRow('Paved Share', pct1(sc.share)) +
+                    statRow('City area (' + areaVeryLargeUnit() + ')', toAreaVeryLarge(meta.city_area).toFixed(2)) +
+                    statRow('Paved footprint (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sc.paved)), PAVED_FOOTPRINT_TIP) +
+                    statRow('Paved share', pct1(sc.share)) +
                     (missing.length > 0 ? statNote('Excludes ' + missing.join(', ') + ' (no data)') : '') +
                     (partial.length > 0 ? statNote('Partial: ' + partial.join(', ') + ' (a source failed)') : '') +
                     '</div>';
@@ -3739,7 +3739,7 @@
                 statsEl.innerHTML =
                     '<div class="region-detail">' +
                     '<div class="stat-card summary-card">' +
-                    '<h3>Selected Region<button class="close-btn" id="close-region" type="button" aria-label="Close region selection">&times;</button></h3>' +
+                    '<h3>Selected region<button class="close-btn" id="close-region" type="button" aria-label="Close region selection">&times;</button></h3>' +
                     statRow('Hexes selected', fmtNum(selected.length), '', 'hexes') +
                     statRow('Land area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(land)), '', 'land') +
                     statRow('Maintained area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sumArea)), '', 'maintained') +
@@ -4452,7 +4452,7 @@
 
             // 1. PCI over time
             if (fundingScenarios.length > 0) {
-                addChart('pci', 'PCI Over Time', {
+                addChart('pci', 'PCI over time', {
                     type: 'line',
                     data: {
                         labels: fundingScenarios[0].years.map(y => 'Year ' + y.year),
@@ -4469,7 +4469,7 @@
 
             // 2. Deferred backlog growth
             if (fundingScenarios.length > 0) {
-                addChart('backlog', 'Deferred Maintenance Backlog', {
+                addChart('backlog', 'Backlog', {
                     type: 'line',
                     data: {
                         labels: fundingScenarios[0].years.map(y => 'Year ' + y.year),
@@ -4489,7 +4489,7 @@
             // 3. Cumulative cost (exclude baseline)
             const fundedScenarios = fundingScenarios.filter(s => s !== baseline);
             if (fundedScenarios.length > 0) {
-                addChart('spending', 'Cumulative Spending', {
+                addChart('spending', 'Spending so far', {
                     type: 'line',
                     data: {
                         labels: fundedScenarios[0].years.map(y => 'Year ' + y.year),
@@ -4510,12 +4510,12 @@
             // 4. Annual cost by tier (baseline)
             if (baseline) {
                 const bgColors = baseline.years.map(y => tierColor(y.cost_tier));
-                addChart('tier', 'Annual Treatment Need by Condition Tier', {
+                addChart('tier', 'Yearly need by condition tier', {
                     type: 'bar',
                     data: {
                         labels: baseline.years.map(y => 'Year ' + y.year),
                         datasets: [{
-                            label: 'Annual Need',
+                            label: 'Yearly need',
                             data: baseline.years.map(y => y.annual_need),
                             backgroundColor: bgColors
                         }]
@@ -4680,17 +4680,17 @@
         // satisfy that today.
         function applyHorizonLabels() {
             const yrs = financialsHorizon();
-            elementById('hl-spend-label').textContent = yrs + '-Year Spend';
-            elementById('hl-deficit-label').textContent = yrs + '-Year Backlog';
-            elementById('cohort-spend-th').textContent = yrs + 'yr Spend';
-            elementById('cohort-deficit-th').textContent = yrs + 'yr Backlog';
+            elementById('hl-spend-label').textContent = yrs + '-year spend';
+            elementById('hl-deficit-label').textContent = yrs + '-year backlog';
+            elementById('cohort-spend-th').textContent = yrs + '-year spend';
+            elementById('cohort-deficit-th').textContent = yrs + '-year backlog';
             // "End Area", not "Area": CohortSummary.Area reports the FINAL-year
             // grown area, so at growth_rate > 0 it runs above the year-0 "Total
             // paved" / network-area figures elsewhere on this page. Named to
             // match its sibling "End PCI" column. area_pct is self-normalizing,
             // so it still sums to 100 against this basis.
             const areaTh = elementById('cohort-area-th');
-            areaTh.textContent = 'End Area (' + areaLargeUnit() + ')';
+            areaTh.textContent = 'End area (' + areaLargeUnit() + ')';
             areaTh.title = 'Maintained area in year ' + yrs + ', after growth: '
                 + 'larger than today\'s at a growth rate above 0.';
         }
@@ -5139,7 +5139,7 @@
             elementById('hl-mix').textContent = fmtMass(avgMix) + '/yr';
             elementById('hl-binder').textContent = fmtMass(avgBinder) + '/yr';
             elementById('hl-oil').textContent = fmtBarrels(avgOil) + '/yr';
-            elementById('hl-mix-sub').textContent = 'Avg/yr to keep it in repair (' + best.scenario.label + ')';
+            elementById('hl-mix-sub').textContent = 'Average per year to keep it in repair (' + best.scenario.label + ')';
             elementById('hl-oil-sub').textContent = '~' + Number(perTonneToDisplay(barrelsPerTonBinder).toFixed(1)) +
                 ' bbl per ' + massUnitSingular() + ' binder';
             elementById('materials-headlines').hidden = false;
@@ -5183,7 +5183,7 @@
             };
 
             // 1. Annual asphalt mix by funding level.
-            addMaterialsChart(chartsDiv, 'Annual Asphalt Mix', 'mix', {
+            addMaterialsChart(chartsDiv, 'Yearly asphalt mix', 'mix', {
                 type: 'line',
                 data: {
                     labels: labels,
@@ -5193,7 +5193,7 @@
             });
 
             // 2. Annual binder / oil demand by funding level.
-            addMaterialsChart(chartsDiv, 'Annual Binder & Oil-Equivalent Demand', 'binder', {
+            addMaterialsChart(chartsDiv, 'Yearly binder and oil-equivalent demand', 'binder', {
                 type: 'line',
                 data: {
                     labels: labels,
@@ -5208,7 +5208,7 @@
             {
                 const series = todaySeries || bestSeries;
                 const ranked = rankedMaterialTiers(seed);
-                addMaterialsChart(chartsDiv, 'Annual Mix by Condition Tier (' + (todaySeries ? TODAY_LINE : best.scenario.label) + ')', 'tier-mix', {
+                addMaterialsChart(chartsDiv, 'Yearly mix by condition tier (' + (todaySeries ? TODAY_LINE : best.scenario.label) + ')', 'tier-mix', {
                     type: 'bar',
                     data: {
                         labels: series.map((r) => { return 'Year ' + r.year; }),
@@ -5946,7 +5946,7 @@
         // Config validation accepts initial_pci anywhere in 0-100 and
         // NormalizeForecast only replaces <=0 or >100, so a city configured at
         // 45 reaches the seed intact — while the markup's track floors at 50.
-        // Clamping it started the interactive line, and the End PCI / N-Year
+        // Clamping it started the interactive line, and the End PCI / N-year
         // Spend / N-Year Deficit tiles it overwrites, from a condition the city
         // never configured. Widen, don't clamp — the same call the multiplier
         // slider makes. Like the multiplier slider it always goes through
@@ -6588,7 +6588,7 @@
             mirror.max = slider.max;
             mirror.value = slider.value;
             for (const a of ['aria-valuemax', 'aria-valuenow', 'aria-valuetext']) mirror.setAttribute(a, slider.getAttribute(a) || '');
-            elementById('summary-budget-value').textContent = fmtMoney(budgetDollars) + ' a year';
+            elementById('summary-budget-value').textContent = fmtMoney(budgetDollars) + '/yr';
             queryAll('#summary-whatif [data-budget-from]').forEach(b => {
                 const from = buttonById(/** @type {string} */ (b.dataset.budgetFrom));
                 b.hidden = from.hidden;
@@ -6840,7 +6840,7 @@
                 /** @type {PvmtScenarioYear[]} */
                 const years = (showWhatIf ? result : todayResult).years || [];
                 chartRefs.tier.data.datasets = [{
-                    label: 'Annual Need',
+                    label: 'Yearly need',
                     data: years.map(y => y.annual_need),
                     backgroundColor: years.map(y => tierColor(y.cost_tier))
                 }];
@@ -8053,8 +8053,8 @@
         function drawCompareCharts(cols, horizon) {
             destroyCharts(compareCharts);
             const per = areaLargeUnitSingular();
-            elementById('compare-cost-title').textContent = horizon + '-Year Deferred Backlog per ' + capitalize(per);
-            elementById('compare-need-title').textContent = 'Year 1 vs Year ' + horizon + ' Need per ' + capitalize(per);
+            elementById('compare-cost-title').textContent = horizon + '-year backlog per ' + per;
+            elementById('compare-need-title').textContent = 'Year 1 vs year ' + horizon + ' need per ' + per;
             const drawn = cols.filter(c => priced(c).length > 0);
             const left = cols.filter(c => !drawn.includes(c)).map(c => c.label);
             queryAll('#compare-tab [data-left-out]').forEach((el) => {
@@ -8202,19 +8202,19 @@
             // before `forecast`) has no horizon; drop the "N-Year" prefix and
             // dash out the forecast-dependent figures rather than show "0-Year".
             const hasFc = fc.length > 0;
-            const horizon = hasFc ? horizonYears + '-Year ' : '';
+            const horizon = hasFc ? horizonYears + '-year ' : '';
 
             // Headline cards.
             elementById('aggregate-headlines').innerHTML = [
-                headlineTile('Maintained Area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
-                headlineTile('Paved Share', totalCityArea > 0 ? pct1(totalPaved / totalCityArea) : '—', 'Paved (union) area, ' + scopeName() + ', vs. municipal area'),
+                headlineTile('Maintained area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
+                headlineTile('Paved share', totalCityArea > 0 ? pct1(totalPaved / totalCityArea) : '—', 'Paved (union) area, ' + scopeName() + ', vs. municipal area'),
                 // baselineYears[0] is year 1, after one year's decay from the
                 // configured starting PCI, so say so.
-                headlineTile('Area-Weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
-                headlineTile('Year-1 Maintenance Need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any deferred backlog; the hold-steady budget is on Forecast'),
-                headlineTile(horizon + 'Deferred Backlog', hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
-                headlineTile('Year-1 Need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
-                headlineTile('Parking Spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
+                headlineTile('Area-weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
+                headlineTile('Year-1 need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any backlog; the hold-steady budget is on Forecast'),
+                headlineTile(capitalize(horizon + 'backlog'), hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
+                headlineTile('Year-1 need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
+                headlineTile('Parking spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
 
             // Forecast divergence note: per-city [forecast] can override
@@ -8242,8 +8242,8 @@
             }
 
             // Dynamic, horizon-derived chart titles (never hardcode the number).
-            elementById('agg-cost-title').textContent = 'Region ' + horizon + 'Annual Need';
-            elementById('agg-backlog-title').textContent = 'Region ' + horizon + 'Deferred Backlog';
+            elementById('agg-cost-title').textContent = 'Region ' + horizon + 'yearly need';
+            elementById('agg-backlog-title').textContent = 'Region ' + horizon + 'backlog';
 
             // Element-wise summed trajectories to the horizon. A city whose
             // forecast stops short carries its last year forward, the value
@@ -8264,8 +8264,8 @@
             destroyCharts(aggregateCharts);
 
             aggregateCharts.push(
-                yearlyLines('aggregate-cost-chart', yearLabels, 'Annual Need ($)', [{ label: 'Region Annual Need', data: costSeries, token: '--series' }]),
-                yearlyLines('aggregate-backlog-chart', yearLabels, 'Deferred Backlog ($)', [{ label: 'Region Deferred Backlog', data: backlogSeries, token: '--series' }]));
+                yearlyLines('aggregate-cost-chart', yearLabels, 'Yearly need ($)', [{ label: 'Region yearly need', data: costSeries, token: '--series' }]),
+                yearlyLines('aggregate-backlog-chart', yearLabels, 'Backlog ($)', [{ label: 'Region backlog', data: backlogSeries, token: '--series' }]));
 
             aggregateCharts.push(drawChart(canvasById('aggregate-mix-chart'), {
                 type: 'bar',
@@ -8294,12 +8294,12 @@
             const columns = [
                 { key: 'name', label: 'City', ascending: true, value: m => m.name,
                   html: m => esc(m.name) + (m.hasForecasts ? shortSeriesNote(m) : ' <span class="fig-note" title="No forecast data">(no forecast)</span>') },
-                { key: 'area', label: 'Maintained Area', cls: 'number', title: 'Roads + parking + sidewalks in the scope in view, summed as the forecast prices them',
+                { key: 'area', label: 'Maintained area', cls: 'number', title: 'Roads + parking + sidewalks in the scope in view, summed as the forecast prices them',
                   value: m => m.totalAreaLarge, html: m => fmtNum(m.totalAreaLarge) + ' ' + unit },
-                forecastCol('need', 'Year-1 Need', m => m.year1Need, fmtMoney),
-                forecastCol('need-share', 'Year-1 Share', m => m.year1Need, shareOf(regionYear1)),
-                forecastCol('backlog', hasFc ? horizonYears + '-Yr Backlog' : 'Backlog', m => m.horizonBacklog, fmtMoney),
-                forecastCol('backlog-share', 'Backlog Share', m => m.horizonBacklog, shareOf(regionBacklog)),
+                forecastCol('need', 'Year-1 need', m => m.year1Need, fmtMoney),
+                forecastCol('need-share', 'Year-1 share', m => m.year1Need, shareOf(regionYear1)),
+                forecastCol('backlog', hasFc ? horizonYears + '-year backlog' : 'Backlog', m => m.horizonBacklog, fmtMoney),
+                forecastCol('backlog-share', 'Backlog share', m => m.horizonBacklog, shareOf(regionBacklog)),
             ];
             if (!contribTable) {
                 contribTable = PvmtTable.create(/** @type {HTMLTableElement} */ (elementById('aggregate-contrib-table')), {

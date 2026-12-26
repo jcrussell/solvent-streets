@@ -166,7 +166,7 @@ func TestDashboardCompareChartLabels(t *testing.T) {
 	out := buf.String()
 
 	wantChartLabels := []string{
-		`id="compare-mix-chart" role="img" aria-label="Road Network Composition chart"`,
+		`id="compare-mix-chart" role="img" aria-label="Road network composition chart"`,
 		// Canvas aria-labels are static HTML (not updated by JS), so they are
 		// kept horizon-agnostic; the visible <h3> titles carry the dynamic
 		// "N-Year" label set in renderCompare().

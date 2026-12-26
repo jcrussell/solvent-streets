@@ -193,7 +193,7 @@
             max-width: calc(100% - 20px);
         }
         /* One height for every toolbar control (--map-ctrl-h), border
-           included, so Color by and Select Region line up with each other
+           included, so Color by and Select region line up with each other
            and with the collapsed city panel opposite: the same height,
            surface, corners and shadow. */
         .map-ctrl {
@@ -261,7 +261,7 @@
            surface in either theme. Above the stats panel and legend, below
            the map toolbar. */
         /* Above the map toolbar (11), so a popup opened near the top of the
-           map is not covered by Color by or Select Region. */
+           map is not covered by Color by or Select region. */
         .hex-popup { z-index: 12; }
         .hex-popup .maplibregl-popup-content {
             background: var(--panel); color: var(--text);
@@ -439,7 +439,7 @@
         .summary-page .solvency-headline .lead { font-size: 1.5rem; }
         .summary-page .solvency-headline .detail { font-size: 1rem; max-width: 70ch; }
         .summary-page .solvency-headline :is(.city-pills, .headline-sources, .cost-regime, .default-pci-detail) { display: none; }
-        .summary-page h3 { font-size: 1.125rem; margin: 28px 0 12px; color: var(--text-strong); }
+        .summary-page h3 { font-size: 1.25rem; margin: 28px 0 12px; color: var(--text-strong); }
         .summary-whatif .control-group { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
         .summary-whatif .control-group label { font-size: 0.9375rem; }
         .summary-whatif .control-group .control-value { font-size: 0.9375rem; }
@@ -468,7 +468,6 @@
         /* What the same tile reads at today's budget, under a what-if. */
         .headline-card .sub.today { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--text); }
         .headlines[hidden] { display: none; }
-        .financials-rule { border: none; border-top: 1px solid var(--border-strong); margin: 8px 0 24px; }
         .whatif-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
         .whatif-head h2 { font-size: 1.25rem; margin: 0; color: var(--text-strong); }
         .whatif-head .whatif-what { font-size: 0.875rem; color: var(--text-muted); flex: 1 1 240px; }
@@ -1040,7 +1039,7 @@
             #panel.collapsed .panel-toggle svg { transform: none; }
             /* Legend pinned above the now-bottom panel, below the map
                toolbar, which wraps to two rows of controls here (Color by,
-               then Select Region): 10px + 2 x 42px + 8px gap, and a margin. */
+               then Select region): 10px + 2 x 42px + 8px gap, and a margin. */
             #legend {
                 bottom: auto;
                 top: 110px;
@@ -1214,14 +1213,14 @@
                 <h3 id="summary-whatif-h">What would a different budget do?</h3>
                 <div class="control-group">
                     <div class="budget-head">
-                        <label for="summary-budget">Street budget: <span class="control-value" id="summary-budget-value">—</span></label>
+                        <label for="summary-budget">Yearly budget: <span class="control-value" id="summary-budget-value">—</span></label>
                         <button type="button" class="budget-quick" data-budget-from="budget-today" hidden>Today’s budget</button>
                         <button type="button" class="budget-quick" data-budget-from="budget-double" hidden>Double it</button>
                         <button type="button" class="budget-quick" data-budget-from="budget-hold" hidden>Hold steady</button>
                     </div>
                     <input type="range" id="summary-budget" min="0" max="1" value="0" step="1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
                 </div>
-                <div class="headlines" id="summary-tiles" aria-live="polite"></div>
+                <div class="headlines" id="summary-tiles"></div>
                 <p class="summary-more" id="summary-what"></p>
                 <p class="summary-more"><a href="?tab=forecast" data-page-link="forecast-tab">See the full forecast, year by year</a></p>
             </section>
@@ -1256,7 +1255,7 @@
                 </select>
             </div>
             <button id="region-select-btn" class="map-ctrl" type="button" aria-pressed="false" disabled
-                    title="Drag a rectangle on the map to total the hexes inside it">Select Region</button>
+                    title="Drag a rectangle on the map to total the hexes inside it">Select region</button>
             <div class="layers-ctrl">
                 <button id="layers-btn" class="map-ctrl" type="button" aria-expanded="false" aria-controls="layers-menu">Layers</button>
                 <div class="layers-menu" id="layers-menu" role="group" aria-label="Layers shown on the map" hidden>
@@ -1309,7 +1308,6 @@
             <div class="subtab-panel" id="forecast-view-money" role="tabpanel" aria-labelledby="forecast-view-money-btn">
             <div class="agg-note" id="financials-roads-note" hidden>Heads up: the forecast covers streets and roads only. Parking lots and sidewalks are left out, since other owners maintain many of them and no city budget covers them.</div>
             <div class="whatif-section" id="whatif-section" hidden>
-                <hr class="financials-rule">
                 <div class="whatif-head">
                     <h2>What if?</h2>
                     <span class="whatif-what" id="whatif-what" role="status"></span>
@@ -1321,7 +1319,7 @@
                 <div class="controls-grid">
                     <div class="control-group budget-group">
                         <div class="budget-head">
-                            <label for="budget-slider">Annual budget: <span class="control-value" id="budget-value">—</span></label>
+                            <label for="budget-slider">Yearly budget: <span class="control-value" id="budget-value">—</span></label>
                             <button type="button" class="budget-today" id="budget-today" hidden title="Set the budget to this city's cited annual street budget">(<span class="num"></span>/yr today)</button>
                             <button type="button" class="budget-quick" id="budget-double" hidden>Double it</button>
                             <span class="control-sub" id="budget-share"></span>
@@ -1354,8 +1352,8 @@
                     </div>
                     <div class="tier-row header">
                         <span>Tier</span>
-                        <span>Min PCI</span>
-                        <span>Max PCI</span>
+                        <span>Lowest PCI</span>
+                        <span>Highest PCI</span>
                         <span id="tier-cost-th">$/unit</span>
                     </div>
                     <div id="tier-inputs"></div>
@@ -1371,15 +1369,15 @@
                     <div class="sub today" id="hl-pci-today" hidden></div>
                 </div>
                 <div class="headline-card">
-                    <div class="label" id="hl-spend-label">{{.ForecastDefaults.HorizonYears}}-Year Spend</div>
+                    <div class="label" id="hl-spend-label">{{.ForecastDefaults.HorizonYears}}-year spend</div>
                     <div class="value" id="hl-total-spend">—</div>
                     <div class="sub" id="hl-spend-sub">Spent on repairs</div>
                     <div class="sub today" id="hl-spend-today" hidden></div>
                 </div>
                 <div class="headline-card">
-                    <div class="label" id="hl-deficit-label">{{.ForecastDefaults.HorizonYears}}-Year Backlog</div>
+                    <div class="label" id="hl-deficit-label">{{.ForecastDefaults.HorizonYears}}-year backlog</div>
                     <div class="value" id="hl-total-deficit">—</div>
-                    <div class="sub">Work the streets need that the budget did not cover</div>
+                    <div class="sub">Repairs put off: work the streets need that the budget did not cover</div>
                     <div class="sub today" id="hl-deficit-today" hidden></div>
                 </div>
             </div>
@@ -1390,12 +1388,12 @@
                 <table class="cohort-table" id="cohort-table">
                     <thead><tr>
                         <th>Type of street</th>
-                        <th class="number" id="cohort-area-th">End Area</th>
+                        <th class="number" id="cohort-area-th">End area</th>
                         <th class="number">Share of area</th>
                         <th class="number" title="The share of its condition a street loses each year with no repairs (the decay rate)">Wear per year</th>
                         <th class="number" title="Pavement Condition Index, out of 100, at the end of the forecast">End PCI</th>
-                        <th class="number" id="cohort-spend-th">{{.ForecastDefaults.HorizonYears}}yr Spend</th>
-                        <th class="number" id="cohort-deficit-th">{{.ForecastDefaults.HorizonYears}}yr Backlog</th>
+                        <th class="number" id="cohort-spend-th">{{.ForecastDefaults.HorizonYears}}-year spend</th>
+                        <th class="number" id="cohort-deficit-th">{{.ForecastDefaults.HorizonYears}}-year backlog</th>
                     </tr></thead>
                     <tbody></tbody>
                 </table>
@@ -1414,17 +1412,17 @@
             <div class="agg-note" id="materials-roads-note" hidden>Heads up: these figures cover streets and roads only, like the money ones. Parking lots and sidewalks are left out.</div>
             <div class="headlines" id="materials-headlines" hidden>
                 <div class="headline-card">
-                    <div class="label">Annual Asphalt Mix</div>
+                    <div class="label">Yearly asphalt mix</div>
                     <div class="value" id="hl-mix">—</div>
                     <div class="sub" id="hl-mix-sub">Hot-mix to keep the network in repair</div>
                 </div>
                 <div class="headline-card">
-                    <div class="label">Annual Binder (Oil)</div>
+                    <div class="label">Yearly binder (oil)</div>
                     <div class="value" id="hl-binder">—</div>
                     <div class="sub" id="hl-binder-sub">Asphalt cement / bitumen</div>
                 </div>
                 <div class="headline-card">
-                    <div class="label">Oil-Equivalent</div>
+                    <div class="label">Oil-equivalent</div>
                     <div class="value" id="hl-oil">—</div>
                     <div class="sub" id="hl-oil-sub">Crude-oil-equivalent barrels per year</div>
                 </div>
@@ -1433,7 +1431,7 @@
             <p class="materials-note" id="materials-note" hidden></p>
 
             <div class="cohort-section" id="materials-tier-section" hidden>
-                <h3>Material Intensity by Treatment Tier</h3>
+                <h3>Material intensity by treatment tier</h3>
                 <table class="cohort-table" id="materials-tier-table">
                     <thead><tr>
                         <th>Tier</th>
@@ -1491,7 +1489,7 @@
             <pre><code id="config-city-toml">Loading…</code></pre>
             {{else}}
             {{if .RawTOML}}
-            <h3>Input Configuration</h3>
+            <h3>Input configuration</h3>
             <pre><code>{{.RawTOML}}</code></pre>
             {{end}}
             <h3>Effective configuration (with defaults)</h3>
@@ -1552,19 +1550,19 @@
                 <div class="table-scroll"><table class="cohort-table compare-table" id="compare-table"></table></div>
                 <div class="compare-charts">
                     <div class="compare-chart-card compare-chart-wide">
-                        <h3 id="compare-cost-title">{{.ForecastDefaults.HorizonYears}}-Year Deferred Backlog</h3>
+                        <h3 id="compare-cost-title">{{.ForecastDefaults.HorizonYears}}-year backlog</h3>
                         <p class="compare-chart-scope">The repairs put off if nothing is spent, over the area they fall on. <span data-left-out></span></p>
                         <canvas id="compare-cost-chart" role="img" aria-label="Deferred backlog per unit of area by year, a line for each column"></canvas>
                     </div>
                     <div class="compare-chart-card">
-                        <h3 id="compare-need-title">Year 1 vs Year {{.ForecastDefaults.HorizonYears}} Need</h3>
+                        <h3 id="compare-need-title">Year 1 vs year {{.ForecastDefaults.HorizonYears}} need</h3>
                         <p class="compare-chart-scope">What the network needs in repairs that year, over its area. <span data-left-out></span></p>
                         <canvas id="compare-need-chart" role="img" aria-label="Year 1 and final-year need per unit of area, a pair of bars for each column"></canvas>
                     </div>
                     <div class="compare-chart-card">
-                        <h3>Road Network Composition</h3>
+                        <h3>Road network composition</h3>
                         <p class="compare-chart-scope">Road area by kind of road, whoever owns it. A tag's bar averages its cities.</p>
-                        <canvas id="compare-mix-chart" role="img" aria-label="Road Network Composition chart"></canvas>
+                        <canvas id="compare-mix-chart" role="img" aria-label="Road network composition chart"></canvas>
                     </div>
                 </div>
             </div>
@@ -1583,20 +1581,20 @@
                 <div class="headlines" id="aggregate-headlines"></div>
                 <div class="compare-charts">
                     <div class="compare-chart-card">
-                        <h3 id="agg-cost-title">Region Annual Need</h3>
+                        <h3 id="agg-cost-title">Region yearly need</h3>
                         <canvas id="aggregate-cost-chart" role="img" aria-label="Region maintenance cost trajectory chart"></canvas>
                     </div>
                     <div class="compare-chart-card">
-                        <h3 id="agg-backlog-title">Region Deferred Backlog</h3>
+                        <h3 id="agg-backlog-title">Region backlog</h3>
                         <canvas id="aggregate-backlog-chart" role="img" aria-label="Region deferred backlog growth chart"></canvas>
                     </div>
                     <div class="compare-chart-card">
-                        <h3>Infrastructure Mix</h3>
+                        <h3>Infrastructure mix</h3>
                         <canvas id="aggregate-mix-chart" role="img" aria-label="Region infrastructure mix by resource type chart"></canvas>
                     </div>
                 </div>
                 <div class="cohort-section">
-                    <h3>Per-City Contribution</h3>
+                    <h3>Per-city contribution</h3>
                     <div class="table-scroll"><table class="cohort-table data-table" id="aggregate-contrib-table"></table></div>
                     <div id="aggregate-contrib-pager"></div>
                 </div>

@@ -118,10 +118,10 @@ func TestStaticMarkupFollowsForecastDefaults(t *testing.T) {
 		play  []string
 	}{
 		{"go defaults", plain,
-			[]string{`id="hl-spend-label">30-Year Spend`, `id="cohort-deficit-th">30yr Backlog<`, `id="compare-need-title">Year 1 vs Year 30 Need<`, `id="pci-slider" min="50" max="100" value="70"`, `aria-valuenow="70"`, `id="pci-value">70<`},
+			[]string{`id="hl-spend-label">30-year spend`, `id="cohort-deficit-th">30-year backlog<`, `id="compare-need-title">Year 1 vs year 30 need<`, `id="pci-slider" min="50" max="100" value="70"`, `aria-valuenow="70"`, `id="pci-value">70<`},
 			[]string{`data-horizon="20">20y<`, `data-horizon="30">30y<`, `data-horizon="50">50y<`, `data-horizon="endless"`}},
 		{"seeded", seeded,
-			[]string{`id="hl-spend-label">25-Year Spend`, `id="cohort-spend-th">25yr Spend<`, `id="compare-cost-title">25-Year Deferred Backlog<`, `id="pci-slider" min="50" max="100" value="62"`, `id="pci-value">62<`},
+			[]string{`id="hl-spend-label">25-year spend`, `id="cohort-spend-th">25-year spend<`, `id="compare-cost-title">25-year backlog<`, `id="pci-slider" min="50" max="100" value="62"`, `id="pci-value">62<`},
 			[]string{`data-horizon="20">20y<`, `data-horizon="25">25y<`, `data-horizon="30">30y<`, `data-horizon="50">50y<`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

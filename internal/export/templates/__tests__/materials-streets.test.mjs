@@ -91,5 +91,5 @@ test('with the simulator the tab covers streets and draws Today\'s budget', asyn
   // it, what today's budget lays: the line the tier chart shows.
   const avg = (rows) => rows.reduce((s, r) => s + r.mixTonnes, 0) / rows.length;
   assert.equal(h.$('#materials-today-mix').textContent, h.win.fmtMass(avg(lines.at(-1).series)));
-  assert.match(h.$('#hl-mix-sub').textContent, /^Avg\/yr to keep it in repair/);
+  assert.match(h.$('#hl-mix-sub').textContent, /^Average per year to keep it in repair/);
 });
