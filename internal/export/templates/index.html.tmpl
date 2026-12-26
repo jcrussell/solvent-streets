@@ -225,7 +225,8 @@
         .tab-bar .filter-chip:not([hidden]) + #scope-toggle { margin-left: 8px; }
         .tab-bar #scope-toggle:not([hidden]) ~ #city-select { margin-left: 0; }
         .tab-bar #scope-toggle:not([hidden]) ~ .gear-toggle { margin-left: 0; }
-        .tab-bar #scope-toggle button { background: none; color: var(--header-muted); border-color: var(--header-muted); white-space: nowrap; }
+        /* As tall as the city selector and the gear beside it. */
+        .tab-bar #scope-toggle button { box-sizing: border-box; height: 32px; background: none; color: var(--header-muted); border-color: var(--header-muted); white-space: nowrap; }
         .tab-bar #scope-toggle button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
         .scope-short { display: none; }
         .tab-bar > .gear-toggle { margin-left: auto; }
@@ -937,6 +938,7 @@
             .pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
             .city-pills { gap: 8px; }
             .jurisdiction-toggle button { min-height: 34px; }
+            .tab-bar #city-select, .tab-bar .gear-toggle { height: 34px; }
             .filter-clear { min-height: 34px; }
             .compare-drop { padding: 8px; }
             /* The controls a reader taps first, at a finger's size. */
@@ -984,6 +986,7 @@
             .nav-heading { display: block; padding: 10px 20px 4px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
             .nav-group { flex-direction: column; }
             .nav-group + .nav-group::before { content: none; }
+            .nav-group + .nav-group { border-top: 1px solid var(--border-strong); margin-top: 8px; padding-top: 8px; }
             .site-nav .tab-btn, .site-nav .nav-link {
                 color: var(--text); text-align: left; font-size: 0.9375rem; line-height: 44px; padding: 0 20px 0 17px;
                 border-bottom: none; border-left: 3px solid transparent; border-radius: 0;
