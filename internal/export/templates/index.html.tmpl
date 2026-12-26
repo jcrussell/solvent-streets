@@ -430,10 +430,9 @@
         .solvency-headline .lead .num, .page-lead .lead .num { color: var(--accent); }
         .solvency-headline .detail, .page-lead .detail { font-size: 0.875rem; color: var(--text-muted); margin-top: 8px; }
         .solvency-headline a { color: var(--link); }
-        /* Summary: the answer first, in a column narrow enough to read. It
-           shows the headline's claim; where the claim comes from and the
-           city's tags stay with the full forecast. */
-        .summary-page { max-width: 900px; }
+        /* Summary: the answer first. It shows the headline's claim; where
+           the claim comes from and the city's tags stay with the full
+           forecast. */
         .summary-city { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 16px; }
         .summary-city h2 { font-size: 1.5rem; margin: 0; color: var(--text-strong); line-height: 1.25; }
         .summary-page .solvency-headline .lead { font-size: 1.5rem; }
@@ -515,7 +514,7 @@
         #data-roads-types:empty + #data-city-widths > h3:first-child { margin-top: 0; }
         .subtab-panel .widths-note { font-size: 0.8125rem; color: var(--text-muted); }
         /* One measure for a section's tables, bars, strips and tiles. */
-        .subtab-panel .table-scroll, .subtab-panel .headlines { max-width: 900px; }
+        #data-tab .subtab-panel .table-scroll, #data-tab .subtab-panel .headlines { max-width: 900px; }
         .subtab-panel .cohort-table th { cursor: default; }
         .subtab-panel .cohort-table td small { display: block; font-size: 0.75rem; color: var(--text-muted); }
         /* A share of the city against a target: met, and the rest. */
@@ -883,9 +882,12 @@
         .agg-footnote { font-size: 0.75rem; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
 
         #about-tab { background: var(--bg-alt); }
+        /* The page is as wide as the others and starts at their left edge;
+           its text keeps a readable measure inside it. */
         #about-tab .about-prose {
-            max-width: 720px; margin: 0 auto; padding: 40px 24px 64px;
+            max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px;
         }
+        #about-tab .about-prose > * { max-width: 720px; }
 
         /* Settings tab */
         .config-view pre {

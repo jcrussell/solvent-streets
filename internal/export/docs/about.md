@@ -24,7 +24,7 @@ the paving budget into a game.
   Department of Agriculture) where a city's streets have been measured.
   Otherwise its main and side streets take the mean measured width of their
   class across 30 cities, and other roads a width from their map tags. The
-  Data tab says which, under Roads, and how far off the result could be.
+  Data page says which, under Roads, and how far off the result could be.
 - **City boundaries:** OpenStreetMap's administrative boundaries, with open
   water removed.
 - **Fire stations:** OpenStreetMap, plus any a city's settings add.
