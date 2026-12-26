@@ -93,9 +93,11 @@
         /* Bottom dock: controls bottom left, legend bottom right. Where the
            two do not fit side by side (a phone), the legend wraps above the
            controls instead of covering them. The dock itself lets pointer
-           events through to the map between the panels. */
+           events through to the map between the panels. It stands clear of
+           the map's attribution line, which the map data's license requires
+           to stay in view. */
         #bottom-dock {
-            position: absolute; z-index: 10; left: 12px; right: 12px; bottom: calc(var(--footer-h) + 12px);
+            position: absolute; z-index: 10; left: 12px; right: 12px; bottom: calc(var(--footer-h) + 32px);
             display: flex; flex-wrap: wrap-reverse; justify-content: space-between;
             align-items: flex-start; gap: 8px; pointer-events: none;
         }
@@ -103,7 +105,7 @@
         #bottom-dock #legend { margin-left: auto; }
 
         /* Controls — bottom left */
-        #controls { padding: 14px 18px; min-width: 260px; max-height: calc(100vh - var(--top-h) - var(--footer-h) - 24px); overflow-y: auto; }
+        #controls { padding: 14px 18px; min-width: 260px; max-height: calc(100vh - var(--top-h) - var(--footer-h) - 44px); overflow-y: auto; }
         #controls label .hint { color: var(--text-muted); font-weight: 400; text-transform: none; }
         #controls .ctrl-block { margin-bottom: 14px; }
         #controls .ctrl-block:last-child { margin-bottom: 0; }
@@ -159,9 +161,9 @@
             .hud-row { font-size: 0.75rem; gap: 8px; padding: 1px 0; }
             .funds-warn { grid-column: 1 / -1; margin: 1px 0; font-size: 0.75rem; }
             .onboard-hint { margin-top: 6px; padding-top: 6px; max-width: none; font-size: 0.75rem; line-height: 1.35; }
-            .onboard-hint .btn { display: inline-block; margin: 0 0 0 6px; padding: 2px 10px; font-size: 0.75rem; }
+            .onboard-hint .btn { display: inline-block; margin: 0 0 0 6px; padding: 2px 10px; font-size: 0.75rem; vertical-align: middle; }
 
-            #bottom-dock { left: 8px; right: 8px; bottom: calc(var(--footer-h) + 8px); gap: 6px; }
+            #bottom-dock { left: 8px; right: 8px; bottom: calc(var(--footer-h) + 26px); gap: 6px; }
             #controls { flex: 1 1 100%; min-width: 0; padding: 8px 10px; }
             #controls .ctrl-block { margin-bottom: 6px; }
             #controls label { font-size: 0.75rem; margin-bottom: 3px; }
@@ -181,6 +183,11 @@
             #legend .legend-labels span:last-child { order: 3; }
             #legend .gravel-key { order: 4; margin: 0 0 0 4px; gap: 4px; }
             #legend .gravel-swatch { width: 10px; height: 10px; }
+        }
+
+        /* A finger's size for the buttons on a touch screen. */
+        @media (pointer: coarse) {
+            .btn, .onboard-hint .btn { min-height: 34px; }
         }
 
         /* Win/Lose summary overlay */

@@ -176,7 +176,9 @@
             container: 'map',
             style: PvmtCommon.osmStyle(),
             center: CENTER,
-            zoom: 13
+            zoom: 13,
+            // Always the full line: the panels sit above it (#bottom-dock).
+            attributionControl: { compact: false }
         }, 'This browser can\u2019t draw the map, so Play can\u2019t run here: it needs WebGL, which is turned off or unsupported.');
         const map = drawnMap || PvmtCommon.inertMap();
         if (drawnMap) map.addControl(new maplibregl.NavigationControl(), 'top-right');
