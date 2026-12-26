@@ -222,7 +222,7 @@
         /* Whose pavement the figures count, in the bar beside the city: it
            changes the figures on every page that shows it. */
         .tab-bar #scope-toggle { align-self: center; flex-shrink: 0; margin-left: auto; margin-right: 8px; }
-        .tab-bar .filter-chip + #scope-toggle { margin-left: 8px; }
+        .tab-bar .filter-chip:not([hidden]) + #scope-toggle { margin-left: 8px; }
         .tab-bar #scope-toggle:not([hidden]) ~ #city-select { margin-left: 0; }
         .tab-bar #scope-toggle:not([hidden]) ~ .gear-toggle { margin-left: 0; }
         .tab-bar #scope-toggle button { background: none; color: var(--header-muted); border-color: var(--header-muted); white-space: nowrap; }
@@ -368,7 +368,7 @@
         .gear-label { font-size: 0.8125rem; color: var(--text-muted); font-weight: 500; }
         /* The chip that says tag filters are on, beside the city selector. */
 {{template "filter_chip_styles" .}}        .tab-bar .filter-chip { margin-left: auto; align-self: center; }
-        .tab-bar .filter-chip:not([hidden]) + #city-select { margin-left: 8px; }
+        .tab-bar .filter-chip:not([hidden]) ~ #city-select { margin-left: 8px; }
         /* A pill is a city's tag that can filter: a toggle, or a link to
            Explore. Only what can be pressed is drawn as one; a tag that
            filters nothing is plain text (.tag-facts). Weaker data has a

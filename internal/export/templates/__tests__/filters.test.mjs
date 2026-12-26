@@ -30,6 +30,24 @@ test('the filters are on the pages they scope, not in the gear menu or the top b
   assert.equal(h.$('#filter-chip').parentElement, h.$('#city-select').parentElement);
 });
 
+// The first control showing after the page links takes the free space, so the
+// bar's controls end at its right edge. A hidden chip must not take that part.
+test('the bar\'s controls sit at its right edge, with or without the chip', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const left = (sel) => h.win.getComputedStyle(h.$(sel)).marginLeft;
+  h.$('#scope-toggle').hidden = false;
+  assert.equal(h.$('#filter-chip').hidden, true);
+  assert.equal(left('#scope-toggle'), 'auto', 'no chip');
+
+  h.$('#filter-chip').hidden = false;
+  assert.equal(left('#filter-chip'), 'auto', 'with the chip');
+  assert.equal(left('#scope-toggle'), '8px', 'the toggle does not follow the chip');
+
+  h.$('#scope-toggle').hidden = true;
+  assert.equal(left('#city-select'), '8px', 'the selector does not follow the chip');
+});
+
 test('a filter narrows the city selector and Aggregate, and every control shows it', async () => {
   const h = load({ data: fullData, url: 'https://example.test/index.html?tab=totals' });
   await h.flush(12);
