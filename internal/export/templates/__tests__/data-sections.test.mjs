@@ -32,6 +32,8 @@ test('each resource has its section: the overview, the roads with their widths, 
   // City-only parking is what the map marks as public or the city's, which
   // is not what the city owns, and the page says so.
   assert.match($('#parking-scope-note').textContent, /^Parking the map marks as public or as the city's: .*a city lot with no such tag is left out.*privately owned/);
+  // It sends the reader to the control by the name the page gives it.
+  assert.ok($('#parking-scope-note').textContent.includes('choose ' + $('button[data-scope="all"]').getAttribute('aria-label')));
   assert.equal(parking.firstElementChild.tagName, 'H3', 'the section opens with a note, not its heading');
 });
 

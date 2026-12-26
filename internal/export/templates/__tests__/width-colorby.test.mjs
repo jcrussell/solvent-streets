@@ -59,7 +59,7 @@ test('road width paints each hex its stored width, and the legend reads in the v
 test('the share measured nearby is a percentage, and a hex with none reads 0%', async () => {
   const { win, $$ } = await loadGrid(widths);
   win.selectHexMetric('width_local_share');
-  assert.deepEqual(legend($$), ['≤ 10%', '10%–25%', '25%–50%', '50%–75%', '75%–90%', '> 90%']);
+  assert.deepEqual(legend($$), ['≤ 10%', '10–25%', '25–50%', '50–75%', '75–90%', '> 90%']);
   assert.equal(win.fmtMetric(0, 'percent'), '0%');
 });
 

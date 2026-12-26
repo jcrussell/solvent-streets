@@ -207,7 +207,7 @@
         .color-by { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; }
         .color-by[hidden] { display: none; }
         .color-by label { font-weight: 600; }
-        .color-by select { box-sizing: border-box; height: calc(var(--map-ctrl-h) - 12px); background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; font-size: 0.875rem; line-height: 1.2; cursor: pointer; }
+        .color-by select { box-sizing: border-box; height: calc(var(--map-ctrl-h) - 12px); background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 8px; font-size: 0.875rem; line-height: 1.2; cursor: pointer; }
         #region-select-btn, #layers-btn { display: inline-flex; align-items: center; padding: 0 14px; cursor: pointer; }
         /* Layers: which resources the map draws and the hexes total. The
            list opens under its button. */
@@ -315,7 +315,7 @@
         }
         .jurisdiction-toggle button {
             padding: 4px 10px;
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
             border-radius: 4px;
             background: var(--bg);
             cursor: pointer;
@@ -484,7 +484,7 @@
             border-radius: 8px;
             padding: 20px;
         }
-        .chart-card h3 { font-size: 0.9375rem; margin-bottom: 12px; color: var(--text); }
+        .chart-card h3, .subtab-panel .chart-card h3 { font-size: 0.9375rem; margin: 0 0 12px; color: var(--text); }
         .chart-card canvas { width: 100% !important; }
         .no-data { text-align: center; padding: 60px; color: var(--text-muted); }
 
@@ -616,6 +616,9 @@
             border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font-size: 0.875rem;
         }
         .explore-bar .jurisdiction-toggle { margin-left: auto; }
+        /* One height for the bar's search box, menu and buttons. */
+        .explore-bar { --bar-control-h: 32px; }
+        .explore-bar :is(input[type="search"], .filter-add, .jurisdiction-toggle button) { height: var(--bar-control-h); }
         #explore-table td { vertical-align: top; }
         #explore-table td.number { white-space: nowrap; }
         #explore-table .city-cell { min-width: 250px; }
@@ -751,7 +754,7 @@
            resets the budget to the cited figure when clicked. */
         .budget-today { font: inherit; font-size: 0.8125rem; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
         .budget-today:hover, .budget-today:focus-visible { color: var(--text-strong); text-decoration: underline; }
-        .budget-quick { font: inherit; font-size: 0.75rem; min-height: 24px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
+        .budget-quick { font: inherit; font-size: 0.75rem; min-height: 24px; padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
         .budget-quick:hover, .budget-quick:focus-visible { border-color: var(--accent); color: var(--accent); }
         .budget-quick[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
         .control-group input[type="range"] {
@@ -769,7 +772,7 @@
             height: var(--control-h, auto);
             padding: 0 14px;
             white-space: nowrap;
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
             border-radius: 6px;
             background: var(--panel);
             cursor: pointer;
@@ -813,7 +816,7 @@
         .tier-row input {
             width: 100%;
             padding: 4px 6px;
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
             border-radius: 4px;
             font-size: 0.8125rem;
         }
@@ -825,7 +828,8 @@
             position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
             overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
         }
-        .fig-note { color: var(--text-muted); cursor: help; font-size: 0.85em; margin-left: 2px; }
+        .nowrap { white-space: nowrap; }
+        .fig-note { color: var(--text-muted); cursor: help; font-size: 0.75rem; margin-left: 2px; }
         .cat-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
         /* Compare's table: a column per city or tag, the figures' names fixed
            at the left as it scrolls sideways. */
@@ -937,7 +941,8 @@
             .row-toggle { width: 32px; height: 22px; line-height: 22px; font-size: 0.875rem; }
             .pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
             .city-pills { gap: 8px; }
-            .jurisdiction-toggle button { min-height: 34px; }
+            .jurisdiction-toggle button, .strategy-buttons button { min-height: 34px; }
+            .explore-bar { --bar-control-h: 34px; }
             .tab-bar #city-select, .tab-bar .gear-toggle { height: 34px; }
             .filter-clear { min-height: 34px; }
             .compare-drop { padding: 8px; }
@@ -1584,22 +1589,22 @@
                 <div class="detail">Every city's streets, parking and sidewalks summed into one network.</div>
             </div>
             {{if .HasTagFilters}}{{template "filter_control" .}}{{end}}
-            <div class="compare-loading" id="aggregate-loading">Loading region data...</div>
+            <div class="compare-loading" id="aggregate-loading">Loading the cities...</div>
             <div id="aggregate-content" hidden>
                 <div class="agg-note" id="aggregate-divergence-note" hidden></div>
                 <div class="headlines" id="aggregate-headlines"></div>
                 <div class="compare-charts">
                     <div class="compare-chart-card">
-                        <h3 id="agg-cost-title">Region yearly need</h3>
-                        <canvas id="aggregate-cost-chart" role="img" aria-label="Region maintenance cost trajectory chart"></canvas>
+                        <h3 id="agg-cost-title">Yearly need</h3>
+                        <canvas id="aggregate-cost-chart" role="img" aria-label="Yearly need chart, every city summed"></canvas>
                     </div>
                     <div class="compare-chart-card">
-                        <h3 id="agg-backlog-title">Region backlog</h3>
-                        <canvas id="aggregate-backlog-chart" role="img" aria-label="Region deferred backlog growth chart"></canvas>
+                        <h3 id="agg-backlog-title">Backlog</h3>
+                        <canvas id="aggregate-backlog-chart" role="img" aria-label="Backlog chart, every city summed"></canvas>
                     </div>
                     <div class="compare-chart-card">
                         <h3>Infrastructure mix</h3>
-                        <canvas id="aggregate-mix-chart" role="img" aria-label="Region infrastructure mix by resource type chart"></canvas>
+                        <canvas id="aggregate-mix-chart" role="img" aria-label="Infrastructure mix chart, every city summed"></canvas>
                     </div>
                 </div>
                 <div class="cohort-section">

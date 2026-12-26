@@ -1879,7 +1879,7 @@
                 '<p class="widths-note" id="parking-scope-note">' + (sc.fellBack ? 'This city maintains no pavement of its own in the data, so this is every owner\'s parking.'
                     : sc.city ? 'Parking the map marks as public or as the city\'s: curbside bays, lots open to the public and lots with a municipal owner. ' +
                         'The map rarely records who owns a lot, so a city lot with no such tag is left out, and some lots open to the public are privately owned. ' +
-                        'For all mapped parking, set Jurisdiction to All under the gear.'
+                        'For all mapped parking, choose All owners at the top of the page.'
                     : 'All mapped parking inside the city boundary, whoever owns it.') + '</p>';
             const p = s.parking;
             if (!p) {
@@ -2075,7 +2075,7 @@
                 html += dataTable('sources-layers', '<th>Data</th><th>Fetched from</th><th>Fetched on</th><th class="number">Records</th>',
                     layers.map((l) => {
                         return '<tr data-layer="' + esc(l.layer) + '"><td>' + esc(sourceLabel(SOURCE_LAYERS, l.layer)) + '</td><td>' + esc(sourceLabel(SOURCE_UPSTREAMS, l.source)) + '</td><td>' +
-                            (l.fetched_date ? esc(l.fetched_date) : 'Fetched again since *') + '</td><td class="number">' + (/** @type {number} */ (l.feature_count) > 0 ? fmtNum(/** @type {number} */ (l.feature_count)) : '–') + '</td></tr>';
+                            (l.fetched_date ? '<span class="nowrap">' + esc(l.fetched_date) + '</span>' : 'Fetched again since *') + '</td><td class="number">' + (/** @type {number} */ (l.feature_count) > 0 ? fmtNum(/** @type {number} */ (l.feature_count)) : '–') + '</td></tr>';
                     }).join('')) +
                     (stale ? '<p class="widths-note" id="sources-stale">* Fetched again after these figures were computed, so the newest fetch is not the one they came from, and its date and count are left out.</p>' : '') +
                     '<p class="widths-note" id="sources-records">A record is one item as the source holds it: a stretch of road, a lot, a census block. They are fetched for a rectangle around the city, ' +
@@ -3255,11 +3255,12 @@
             return fmtMetric(v, format);
         }
 
-        // rangeText joins two legend edges, naming a sign or a thousands suffix
-        // they share once ("$250–500K"): six ranges then fit a phone.
+        // rangeText joins two legend edges, naming a dollar or percent sign or
+        // a thousands suffix they share once ("$250–500K", "10–25%"): six
+        // ranges then fit a phone.
         /** @param {string} lo @param {string} hi */
         function rangeText(lo, hi) {
-            if (/[KMB]$/.test(lo) && lo.slice(-1) === hi.slice(-1)) lo = lo.slice(0, -1);
+            if (/[KMB%]$/.test(lo) && lo.slice(-1) === hi.slice(-1)) lo = lo.slice(0, -1);
             return lo + '–' + (lo[0] === '$' ? hi.replace('$', '') : hi);
         }
 
@@ -4999,9 +5000,9 @@
                 // Material tiers are chosen by condition,
                 // so the row names its PCI band; the top band's exclusive 101 reads 100.
                 const band = (typeof t.min_pci === 'number' && typeof t.max_pci === 'number')
-                    ? ' <span style="color:var(--text-muted)">PCI ' + t.min_pci + '–' + Math.min(100, t.max_pci) + '</span>' : '';
+                    ? ' <span class="nowrap" style="color:var(--text-muted)">PCI ' + t.min_pci + '–' + Math.min(100, t.max_pci) + '</span>' : '';
                 return '<tr>' +
-                    '<td>' + dot + esc(t.label) + band + '</td>' +
+                    '<td><span class="nowrap">' + dot + esc(capitalize(t.label)) + '</span>' + band + '</td>' +
                     '<td class="number">' + intensityToDisplay(t.mix_kg_per_sqm).toFixed(metric ? 0 : 1) + '</td>' +
                     '<td class="number">' + pct1(t.binder_share) + '</td>' +
                     '<td class="number">' + intensityToDisplay(binderKgSqM).toFixed(metric ? 1 : 2) + '</td>' +
@@ -5214,7 +5215,7 @@
                         labels: series.map((r) => { return 'Year ' + r.year; }),
                         datasets: ranked.slice().reverse().map((t) => {
                             return {
-                                label: t.label,
+                                label: capitalize(t.label),
                                 data: series.map((r) => {
                                     const m = r.byTier.find((b) => { return b.tier === t.label; });
                                     return massToDisplay(m ? m.mix_tonnes : 0);
@@ -6021,7 +6022,7 @@
             const ranges = [];
             queryAll('#tier-inputs input').forEach(el => el.removeAttribute('aria-invalid'));
             (FORECAST_SEED.cost_tiers || []).forEach((t, i) => {
-                const name = t.label || 'Tier ' + (i + 1);
+                const name = capitalize(t.label || 'Tier ' + (i + 1));
                 const get = (/** @type {string} */ field) => queryInput('[data-tier="' + i + '"][data-field="' + field + '"]');
                 const minEl = get('min_pci'), maxEl = get('max_pci'), costEl = get('cost_per_sqm');
                 if (!minEl || !maxEl || !costEl) return;
@@ -6088,7 +6089,7 @@
                 // 101, an internal sentinel so PCI 100 falls inside) shows as 100
                 // and reads back as the seed's own top.
                 const costDisplay = costPerAreaToDisplay(t.cost_per_sqm);
-                const name = esc(t.label || 'Tier ' + (i+1));
+                const name = esc(capitalize(t.label || 'Tier ' + (i+1)));
                 row.innerHTML =
                     '<span>' + name + '</span>' +
                     '<input type="number" data-tier="' + i + '" data-field="min_pci" value="' + t.min_pci + '" step="1" min="0" max="100" aria-label="' + name + ' minimum PCI">' +
@@ -8192,7 +8193,7 @@
             const unit = areaLargeUnit();
             // Growth, or a city without a forecast, sets the area divided by
             // apart from the Maintained Area card's, so say which it is.
-            const perAreaSub = fc.length === 0 ? 'No forecast data in this region' :
+            const perAreaSub = fc.length === 0 ? 'No forecast data for these cities' :
                 'Year-1 need ÷ ' + (fmtNum(fcYear1Area) === fmtNum(totalNetwork) ? 'the maintained area'
                     : fmtNum(fcYear1Area) + ' ' + unit + ', the maintained area' +
                         (fmtNum(fcYear1Area) !== fmtNum(fcArea) ? ' after a year of growth' : '') +
@@ -8212,7 +8213,7 @@
                 // configured starting PCI, so say so.
                 headlineTile('Area-weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
                 headlineTile('Year-1 need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any backlog; the hold-steady budget is on Forecast'),
-                headlineTile(capitalize(horizon + 'backlog'), hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data in this region'),
+                headlineTile(capitalize(horizon + 'backlog'), hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data for these cities'),
                 headlineTile('Year-1 need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
                 headlineTile('Parking spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
@@ -8242,8 +8243,8 @@
             }
 
             // Dynamic, horizon-derived chart titles (never hardcode the number).
-            elementById('agg-cost-title').textContent = 'Region ' + horizon + 'yearly need';
-            elementById('agg-backlog-title').textContent = 'Region ' + horizon + 'backlog';
+            elementById('agg-cost-title').textContent = capitalize('yearly need' + (hasFc ? ' over ' + horizonYears + ' years' : ''));
+            elementById('agg-backlog-title').textContent = capitalize(horizon + 'backlog');
 
             // Element-wise summed trajectories to the horizon. A city whose
             // forecast stops short carries its last year forward, the value
@@ -8264,8 +8265,8 @@
             destroyCharts(aggregateCharts);
 
             aggregateCharts.push(
-                yearlyLines('aggregate-cost-chart', yearLabels, 'Yearly need ($)', [{ label: 'Region yearly need', data: costSeries, token: '--series' }]),
-                yearlyLines('aggregate-backlog-chart', yearLabels, 'Backlog ($)', [{ label: 'Region backlog', data: backlogSeries, token: '--series' }]));
+                yearlyLines('aggregate-cost-chart', yearLabels, 'Yearly need ($)', [{ label: 'Yearly need', data: costSeries, token: '--series' }]),
+                yearlyLines('aggregate-backlog-chart', yearLabels, 'Backlog ($)', [{ label: 'Backlog', data: backlogSeries, token: '--series' }]));
 
             aggregateCharts.push(drawChart(canvasById('aggregate-mix-chart'), {
                 type: 'bar',
@@ -8312,10 +8313,10 @@
 
             const excluded = allMetrics.length - fc.length;
             elementById('aggregate-footnote').textContent =
-                'Area-weighted PCI is each city’s year-1 condition in its no-intervention scenario (scenarios.json, run over its per-class cohorts), weighted by the maintained area in the selected scope. ' +
-                'Trajectories sum the baseline (no-intervention) scenario across cities with forecast data' +
-                (excluded > 0 ? ' (' + excluded + ' without forecasts excluded)' : '') +
-                '. Dollars are nominal in the config’s cost basis.' +
+                'Area-weighted PCI is each city’s condition after a year with no spending, weighted by its maintained area. ' +
+                'The charts add up the cities’ forecasts with no spending' +
+                (excluded > 0 ? ' (' + excluded + ' without a forecast left out)' : '') +
+                '. Costs are in today’s dollars.' +
                 incompleteNote(allMetrics);
 
             elementById('aggregate-loading').hidden = true;

@@ -267,7 +267,7 @@ test('golden: % Paved paint bands, legend labels and definition', async () => {
   for (const f of plain(win.buildBlendedHexFC()).features) {
     assert.equal(f.properties.metric_v, f.properties.share, 'every pavement hex paints its own share');
   }
-  assert.deepEqual($$('#legend .legend-labels span').map((s) => s.textContent), ['≤ 5%', '5%–10%', '10%–20%', '20%–30%', '30%–50%', '> 50%']);
+  assert.deepEqual($$('#legend .legend-labels span').map((s) => s.textContent), ['≤ 5%', '5–10%', '10–20%', '20–30%', '30–50%', '> 50%']);
   assert.equal($('#legend-title').textContent, win.lookupMetric('maintained_share').label);
   // The legend defines the coloring in the registry's words (its source),
   // and the line follows the metric chosen.
