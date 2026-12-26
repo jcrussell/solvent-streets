@@ -64,17 +64,17 @@ func CityPageMetaAndSeed(ctx context.Context, cfg *config.Config, entry CityEntr
 // NewTemplateData assembles what index.html and play.html render against, for
 // the static export and the live server alike. cities is nil for a single-city
 // site. hexEdges (HexEdges) is each city's published hex edge, for a
-// single-city Config tab. The caller sets IsLiveServer and ActiveSlug, which only the live
+// single-city Settings tab. The caller sets IsLiveServer and ActiveSlug, which only the live
 // server uses.
 func NewTemplateData(cfg *config.Config, meta MetaJSON, seed template.JS, cities []CityInfo, unitSystem string, hexEdges map[string]float64) (TemplateData, error) {
 	about, err := AboutHTML()
 	if err != nil {
 		return TemplateData{}, fmt.Errorf("render about: %w", err)
 	}
-	// A single-city Config tab shows the file as written beside the resolved
+	// A single-city Settings tab shows the file as written beside the resolved
 	// settings; an unreadable or absent file leaves the raw view empty. A
 	// multi-city page shows neither: the combined file runs to hundreds of
-	// kilobytes, so its Config tab shows the city in view's own settings
+	// kilobytes, so its Settings tab shows the city in view's own settings
 	// (meta.json settings_toml) instead.
 	var rawTOML, resolvedTOML string
 	switch {
@@ -132,12 +132,12 @@ func RenderPage(parse func() (*template.Template, error), td TemplateData) ([]by
 	return buf.Bytes(), nil
 }
 
-// rawTOMLWithheld stands in for the config file in the Config tab when
+// rawTOMLWithheld stands in for the config file in the Settings tab when
 // publishableRawTOML cannot show it safely.
 const rawTOMLWithheld = "# The file as written is not shown: it carries a credential pvmt could not\n" +
 	"# redact with certainty. The resolved settings are what this site was built with.\n"
 
-// publishableRawTOML is the config file as the published Config tab shows
+// publishableRawTOML is the config file as the published Settings tab shows
 // it: redacted (redact.String), and only when that provably removed every
 // arcgis_url credential. TOML escapes can spell a token so a text-level
 // redaction misses it, so the redacted text is decoded again, and it is

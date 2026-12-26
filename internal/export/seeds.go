@@ -51,11 +51,11 @@ type ForecastSeedJSON struct {
 	CostMultiplier float64 `json:"cost_multiplier"`
 	// MaterialTiers ships the per-tier physical material intensities (asphalt
 	// mix mass + binder fraction per m^2) behind each scenario year's materials
-	// in scenarios.json, for the Materials tab's intensity table. Each tier
+	// in scenarios.json, for the Materials view's intensity table. Each tier
 	// carries its own PCI band; it need not match a CostTiers band or label.
 	MaterialTiers []MaterialTierSeed `json:"material_tiers,omitempty"`
 	// BarrelsPerTonBinder is the crude-oil-equivalent barrels per tonne of
-	// asphalt binder (forecast.BarrelsPerTonBinder), which the Materials tab
+	// asphalt binder (forecast.BarrelsPerTonBinder), which the Materials view
 	// quotes beside its oil figure.
 	BarrelsPerTonBinder float64      `json:"barrels_per_ton_binder,omitempty"`
 	Cohorts             []CohortSeed `json:"cohorts,omitempty"`
@@ -70,7 +70,7 @@ type ForecastSeedJSON struct {
 	// crude-oil-equivalent barrels to concrete sidewalk panels that consume
 	// zero bitumen, overstating the mix/binder/oil headlines by the sidewalk
 	// share (1.4% alameda-ca, 7.0% atlanta-ga, 8.9% austin-tx in a real
-	// 277-city export). The Materials tab reads the share to say how much of
+	// 277-city export). The Materials view reads the share to say how much of
 	// the network its figures cover.
 	//
 	// They are a SHARE and not an area because they apply to
@@ -82,7 +82,7 @@ type ForecastSeedJSON struct {
 	// concrete-only network resolves a legitimate 0: buildCohorts in
 	// pkg/cmd/compute emits a single cohort named after the resource where
 	// HasCohorts() is false, so a sidewalk-only store does produce cohort seeds
-	// and scenarios to draw, and the Materials tab renders 0 t mix, 0 bbl oil
+	// and scenarios to draw, and the Materials view renders 0 t mix, 0 bbl oil
 	// and three flat-zero charts, which is the right answer for a network that
 	// consumes no bitumen. omitempty would elide that real 0 and the tab's
 	// note would describe a concrete-only city as all asphalt.
@@ -138,7 +138,7 @@ func marshalForecastSeed(fc *config.ForecastConfig, areas scenarioAreas, cohorts
 }
 
 // MaterialTierSeed is a material tier with the quantities it takes to treat
-// 1000 m^2, as the Materials tab's intensity table shows them. They are not
+// 1000 m^2, as the Materials view's intensity table shows them. They are not
 // rounded: the table shows one decimal, and the preventive tier's binder sits
 // on a rounding boundary (1.95) that an earlier rounding would tip.
 type MaterialTierSeed struct {

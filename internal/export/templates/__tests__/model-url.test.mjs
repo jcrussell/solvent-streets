@@ -106,7 +106,7 @@ test('the tiers are metric in the URL whatever the display units', async () => {
   assert.equal(params(win).get('tiers'), tiers);
 });
 
-test('the settings are written on the Financials tab only', async () => {
+test('the settings are written on the Forecast page only', async () => {
   const { win } = await ready();
   setByHand(win);
   win.selectTab('map-tab');

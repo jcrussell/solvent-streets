@@ -1,5 +1,5 @@
-// Once the simulator is up, the Materials tab covers streets only, as the
-// Financials tab does: the funded streets-only reference bound plus the run
+// Once the simulator is up, the Materials view covers streets only, as the
+// Forecast page does: the funded streets-only reference bound plus the run
 // at the city's cited budget as Today's budget, each with the material the
 // simulator says its spending lays. Until then it shows the exported set.
 import { test } from 'node:test';

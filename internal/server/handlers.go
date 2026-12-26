@@ -248,7 +248,7 @@ func (s *Server) listedCities(ctx context.Context) ([]export.CityInfo, error) {
 }
 
 // templateData is export.NewTemplateData marked as a live-server render. The
-// Config tab shows each city's pinned snapshot's hex edge.
+// Settings tab shows each city's pinned snapshot's hex edge.
 func (s *Server) templateData(ctx context.Context, cfg *config.Config, meta export.MetaJSON, seed template.JS, cities []export.CityInfo, activeSlug string) (export.TemplateData, error) {
 	hexEdges, err := export.HexEdges(ctx, s.cities)
 	if err != nil {

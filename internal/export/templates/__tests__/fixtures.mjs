@@ -31,7 +31,7 @@ export const seedJSON = readFixture('forecast_seed.json');
 // hexes are the features carrying k.
 export const hexgridJSON = readFixture('hexgrid.geojson');
 
-// fullData is everything a city needs for the Financials tab to render.
+// fullData is everything a city needs for the Forecast page to render.
 export const fullData = {
   'meta.json': metaJSON,
   'scenarios.json': scenariosJSON,

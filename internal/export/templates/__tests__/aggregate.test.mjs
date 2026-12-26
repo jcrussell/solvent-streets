@@ -1,4 +1,4 @@
-// The Aggregate tab's region figures, rendered through the real
+// The Totals page's region figures, rendered through the real
 // extractMetrics -> renderAggregate path over the exporter's fixture files.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -100,6 +100,31 @@ test('the key facts say how much road, how many people, and what each would pay'
   assert.ok(tile(h, 'Needed per resident').startsWith(h.win.PvmtCommon.fmtMoney(HOLD / pop) + '/yr'));
 });
 
+// The facts are the city's own, so they read in the units and for the owners
+// in view whether or not the city has a forecast to redraw.
+test('the key facts follow the units and the owners in view, forecast or none', async () => {
+  const withLength = (stats, m) => stats.map((s) => (s.resource_type === 'roads' ? { ...s, length_m: m } : s));
+  const meta = { ...metaJSON, stats: withLength(metaJSON.stats, 150_000), city_stats: withLength(metaJSON.city_stats, 90_000) };
+  const h = await openCity({ data: { 'meta.json': meta } });
+  assert.match(tile(h, 'Road length'), / mi \| Streets the city maintains/);
+  h.win.selectUnits('metric');
+  assert.match(tile(h, 'Road length'), /^90(\.0)? km /);
+  h.win.selectScope('all');
+  assert.match(tile(h, 'Road length'), /^150(\.0)? km \| Every owner/);
+});
+
+// A boundary kept at full detail has more points than a function takes
+// arguments, and the outline is drawn before the map's own layers.
+test('a boundary of very many points still draws, outline and map', async () => {
+  const ring = [];
+  for (let i = 0; i < 200_000; i++) ring.push([-122.3 + 0.1 * Math.cos(i / 200_000 * 2 * Math.PI), 37.7 + 0.1 * Math.sin(i / 200_000 * 2 * Math.PI)]);
+  ring.push(ring[0]);
+  const boundary = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] };
+  const h = await openCity({ data: { ...fullData, 'boundary.geojson': boundary } });
+  assert.ok(visible(h.$('#summary-outline')), 'no outline');
+  assert.ok(h.win._map.getSource('boundary'), 'the outline kept the map from drawing the city');
+});
+
 test('Summary\'s links open their pages and carry the city', async () => {
   const h = await ready();
   const links = h.$$('#summary-tab a[data-page-link]').filter((a) => !a.closest('[hidden]'));

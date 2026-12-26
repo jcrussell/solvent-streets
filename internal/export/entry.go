@@ -423,7 +423,7 @@ func (entry CityEntry) HexEdge(ctx context.Context) (float64, error) {
 }
 
 // HexEdges returns HexEdge for every entry, keyed by slug: the edges the
-// Config tab shows (ResolvedTOMLWithEdges).
+// Settings tab shows (ResolvedTOMLWithEdges).
 func HexEdges(ctx context.Context, entries []CityEntry) (map[string]float64, error) {
 	edges := make(map[string]float64, len(entries))
 	for _, entry := range entries {

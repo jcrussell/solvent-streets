@@ -352,6 +352,10 @@ window.PvmtCommon = (function () {
         if (dismiss) dismiss.addEventListener('click', () => {
             try { sessionStorage.setItem(KEY, '1'); } catch (e) { /* storage disabled */ }
             hide();
+            // The button is gone with the notice: focus goes on to the
+            // page's first control, not back to the top of the document.
+            const next = Array.from(document.querySelectorAll('a[href], button')).find(el => !banner || !banner.contains(el));
+            if (next instanceof HTMLElement) next.focus();
         });
     }
 

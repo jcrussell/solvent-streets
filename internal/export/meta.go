@@ -571,7 +571,7 @@ type MetaJSON struct {
 	// Read from the city's ingest history at export time. Omitted when none.
 	EmptySources map[string][]string `json:"empty_sources,omitempty"`
 	// SettingsTOML is the settings the city's figures are computed under
-	// (CityResolvedTOML), which a multi-city page's Config tab shows for
+	// (CityResolvedTOML), which a multi-city page's Settings tab shows for
 	// the city in view. Omitted when the entry carries no config.
 	SettingsTOML string `json:"settings_toml,omitempty"`
 	// Widths says where the city's road widths come from (WidthsJSON).

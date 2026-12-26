@@ -360,7 +360,7 @@ func TestForecastJSON_Contract(t *testing.T) {
 }
 
 // TestResolvedTOML_StripsConfigID guards against config_id leaking into
-// the published static site. ResolvedTOML powers the Config tab visible
+// the published static site. ResolvedTOML powers the Settings tab visible
 // to anyone who loads the rendered index.html, so an auto-computed
 // host-path-derived ConfigID hash (or even a user-set value treated as
 // internal plumbing) must not appear there.
@@ -378,7 +378,7 @@ func TestResolvedTOML_StripsConfigID(t *testing.T) {
 	}
 }
 
-// TestResolvedTOML_RedactsArcGISToken: the published Config tab (ResolvedTOML,
+// TestResolvedTOML_RedactsArcGISToken: the published Settings tab (ResolvedTOML,
 // and each city's meta.json settings_toml from CityResolvedTOML) never
 // carries an arcgis_url's token, while the city's hash, which arcgis_url does
 // not feed, is unchanged by the redaction.
@@ -399,7 +399,7 @@ func TestResolvedTOML_RedactsArcGISToken(t *testing.T) {
 	}
 }
 
-// TestResolvedTOML_StripsZeroCurrentBudget guards the Config tab against a
+// TestResolvedTOML_StripsZeroCurrentBudget guards the Settings tab against a
 // fabricated `current_budget = 0.0` for uncalibrated cities. current_budget
 // uses 0 as a "not provided" sentinel and BurntSushi emits zero floats
 // (its isEmpty has no float case), so the encoded TOML must be stripped.
@@ -437,7 +437,7 @@ func TestResolvedTOML_ShowsPerCityMinHexArea(t *testing.T) {
 	}
 	out := ResolvedTOML(cfg)
 	if strings.Contains(out, "min_hex_area = 0.0") {
-		t.Errorf("Config tab published an unresolved min_hex_area = 0.0:\n%s", out)
+		t.Errorf("Settings tab published an unresolved min_hex_area = 0.0:\n%s", out)
 	}
 	// The inheriting city resolves to the top-level 40 (so 40 appears twice:
 	// top-level [display] plus that city), and the override keeps its 5.
@@ -445,7 +445,7 @@ func TestResolvedTOML_ShowsPerCityMinHexArea(t *testing.T) {
 		t.Errorf("expected top-level and inherited min_hex_area = 40.0 (2 occurrences), got %d:\n%s", got, out)
 	}
 	if !strings.Contains(out, "min_hex_area = 5.0") {
-		t.Errorf("per-city min_hex_area override (5) not shown in Config tab:\n%s", out)
+		t.Errorf("per-city min_hex_area override (5) not shown in Settings tab:\n%s", out)
 	}
 }
 
@@ -499,7 +499,7 @@ func TestResolvedTOML_PreservesBoundarySimplifyOptOut(t *testing.T) {
 }
 
 // TestResolvedTOML_ShowsPerCityResolvedCalibration:
-// the Config tab must reflect each city's effective, resolved calibration
+// the Settings tab must reflect each city's effective, resolved calibration
 // (the per-metro hex_edge/forecast an [[include]] flattens onto the city),
 // not a parent-only view that hides those overrides.
 func TestResolvedTOML_ShowsPerCityResolvedCalibration(t *testing.T) {
@@ -513,7 +513,7 @@ func TestResolvedTOML_ShowsPerCityResolvedCalibration(t *testing.T) {
 	}
 	out := ResolvedTOML(cfg)
 	if !strings.Contains(out, "250") {
-		t.Errorf("per-city hex_edge_m override (250) not shown in Config tab:\n%s", out)
+		t.Errorf("per-city hex_edge_m override (250) not shown in Settings tab:\n%s", out)
 	}
 	// Every city carries its resolved forecast, so decay_rate appears
 	// per-city (2 cities) on top of the top-level occurrence.
@@ -522,7 +522,7 @@ func TestResolvedTOML_ShowsPerCityResolvedCalibration(t *testing.T) {
 	}
 }
 
-// TestCityResolvedTOML_OneCity pins the multi-city Config tab:
+// TestCityResolvedTOML_OneCity pins the multi-city Settings tab:
 // one city's settings, with its resolved forecast
 // and the edge its snapshot is drawn at, and nothing of the other cities.
 func TestCityResolvedTOML_OneCity(t *testing.T) {
@@ -584,7 +584,7 @@ func TestNewTemplateData_MultiCityOmitsWholeConfig(t *testing.T) {
 	}
 }
 
-// TestCityResolvedTOML_ShowsEffectiveForecast pins the Config tab's "with
+// TestCityResolvedTOML_ShowsEffectiveForecast pins the Settings tab's "with
 // defaults filled in": a city that leaves the decay rate, treatment cycle
 // and cost tiers to the defaults shows the values the forecast runs on (as
 // the forecast seed resolves them), not decay_rate = 0.0,
@@ -625,7 +625,7 @@ func TestCityResolvedTOML_ShowsEffectiveForecast(t *testing.T) {
 		t.Errorf("tuned city shows %+v; want its configured decay 0.05, cycle 20 and one tier", tuned)
 	}
 	if cfg.Cities[0].Forecast != nil || cfg.Forecast.CostTiers != nil || cfg.Forecast.DecayRate != 0 {
-		t.Error("resolving the Config tab wrote defaults into the live config")
+		t.Error("resolving the Settings tab wrote defaults into the live config")
 	}
 }
 
@@ -728,7 +728,7 @@ overpass = true
 
 // TestExport_PublishesNoArcGISToken: a single-city export of a config whose
 // file carries an arcgis_url token writes it into no file of the site: not
-// the Config tab's raw file view, nor its resolved view, nor any data file.
+// the Settings tab's raw file view, nor its resolved view, nor any data file.
 func TestExport_PublishesNoArcGISToken(t *testing.T) {
 	const secret = "s3cr3t-tok"
 	arcgis := "https://gis.example/FeatureServer/0/query?token=" + secret
@@ -763,7 +763,7 @@ func TestExport_PublishesNoArcGISToken(t *testing.T) {
 	}
 	index, _ := os.ReadFile(filepath.Join(dir, IndexFileName))
 	if !strings.Contains(string(index), "token=REDACTED") {
-		t.Error("index.html's Config tab does not show the redacted arcgis_url")
+		t.Error("index.html's Settings tab does not show the redacted arcgis_url")
 	}
 }
 

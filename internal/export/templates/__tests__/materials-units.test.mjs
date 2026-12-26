@@ -1,4 +1,4 @@
-// The Materials tab under the unit toggle: every
+// The Materials view under the unit toggle: every
 // figure, header and rate follows the toggle, whether the tab is open when it
 // flips or is opened afterward, and a round trip lands back where it began.
 import { test } from 'node:test';
@@ -32,7 +32,7 @@ function inUnits({ win, $, $$ }, system) {
   assert.match($('#hl-oil-sub').textContent, word(u.per), system);
 }
 
-test('a unit toggle on the open Materials tab re-renders it, and back again', async () => {
+test('a unit toggle on the open Materials view re-renders it, and back again', async () => {
   const h = load({ data: fullData });
   const { win, $, $$, flush } = h;
   await flush();

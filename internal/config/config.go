@@ -101,7 +101,7 @@ const (
 	// by the cycle and the spread; applying it again double-counts it.
 	//
 	// The knob exists so the regime is EXPLICIT and adjustable — a city whose
-	// own numbers say otherwise sets it, and the Financials tab exposes it as a
+	// own numbers say otherwise sets it, and the Forecast page exposes it as a
 	// live slider — not because the shipped default needs it.
 	DefaultCostMultiplier = 1.0
 )
@@ -142,7 +142,7 @@ type Config struct {
 	// Whether each name is a registered service is checked where a command
 	// loads the config (the factory), since this package does not import the
 	// registry. An array of tables (not a map) so `config show` and the
-	// exported Config tab render it in a stable order.
+	// exported Settings tab render it in a stable order.
 	Services []ServiceOverride `toml:"services,omitempty"`
 
 	// ConfigID is the opaque identifier used as part of the cities

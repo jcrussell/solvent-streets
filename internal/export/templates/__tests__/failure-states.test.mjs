@@ -4,7 +4,7 @@
 //
 // The map is built at the top of app.js, before the tabs are wired, so a
 // throw there used to take Financials, Compare, Data and About down with it.
-// A browser with no WebAssembly used to get a Financials tab whose forecast
+// A browser with no WebAssembly used to get a Forecast page whose forecast
 // controls simply never appeared.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

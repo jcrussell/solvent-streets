@@ -139,9 +139,9 @@ func TestBuildMultiCityForecastSeed_CarriesTreatmentCycleYears(t *testing.T) {
 }
 
 // TestForecastSeeds_CarryMaterialTiers pins that both the per-city seed
-// (BuildForecastSeed, consumed by the Materials tab) and the region seed
+// (BuildForecastSeed, consumed by the Materials view) and the region seed
 // (BuildMultiCityForecastSeed) ship the default material tiers, label-aligned
-// with the cost tiers. Without them the Materials tab has no per-tier intensity
+// with the cost tiers. Without them the Materials view has no per-tier intensity
 // to multiply treated area by.
 func TestForecastSeeds_CarryMaterialTiers(t *testing.T) {
 	fc := &config.ForecastConfig{}
@@ -151,7 +151,7 @@ func TestForecastSeeds_CarryMaterialTiers(t *testing.T) {
 		if len(seed.MaterialTiers) == 0 {
 			t.Fatalf("MaterialTiers is empty; want the default asphalt tiers")
 		}
-		// The binder→oil factor must ship so the Materials tab shares the Go
+		// The binder→oil factor must ship so the Materials view shares the Go
 		// model's constant instead of its own duplicated literal.
 		if seed.BarrelsPerTonBinder != forecast.BarrelsPerTonBinder {
 			t.Errorf("BarrelsPerTonBinder = %v, want %v", seed.BarrelsPerTonBinder, forecast.BarrelsPerTonBinder)
@@ -235,7 +235,7 @@ func TestMergeCohortSeeds_CityScopeReadsCityLabels(t *testing.T) {
 // DefaultMaterialTiers describes flexible (asphalt) pavement — mix mass and
 // asphalt-cement binder per m² — and forecast/material.go says outright that
 // sidewalks are concrete. But the tiers were attached to the seed
-// unconditionally, and the areas the Materials tab multiplies them by
+// unconditionally, and the areas the Materials view multiplies them by
 // (scenario.years[].area) sum every resource in resource.All. So the mix,
 // binder and "Annual Binder (Oil)" headlines billed concrete sidewalk panels,
 // which consume zero bitumen, as hot-mix asphalt — overstated by the sidewalk

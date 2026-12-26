@@ -430,7 +430,7 @@ func ResolvedTOMLWithEdges(cfg *config.Config, hexEdges map[string]float64) stri
 // under: its [[cities]] entry as ResolvedTOMLWithEdges shows it (resolved hex
 // edge, sliver threshold and forecast), with hexEdge the edge its published
 // snapshot is drawn at, plus the display units and any service overrides. A
-// multi-city site's Config tab shows this for the city in view (meta.json
+// multi-city site's Settings tab shows this for the city in view (meta.json
 // settings_toml) instead of the whole combined file.
 func CityResolvedTOML(cfg *config.Config, city config.CityConfig, hexEdge float64) string {
 	one := *cfg
@@ -474,7 +474,7 @@ func serviceDefaultsComment(overrides []config.ServiceOverride) string {
 	return b.String()
 }
 
-// encodeResolvedTOML encodes a resolved config view for the Config tab.
+// encodeResolvedTOML encodes a resolved config view for the Settings tab.
 func encodeResolvedTOML(v any) string {
 	var buf bytes.Buffer
 	enc := toml.NewEncoder(&buf)
@@ -507,13 +507,13 @@ func plainFloats(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// resolvedConfig is cfg with every default filled in, as the Config tab shows
+// resolvedConfig is cfg with every default filled in, as the Settings tab shows
 // it (ResolvedTOMLWithEdges). cfg is not mutated.
 func resolvedConfig(cfg *config.Config, hexEdges map[string]float64) config.Config {
 	resolved := *cfg
 
 	// ConfigID is internal plumbing for cities-table keying — not a
-	// user-visible setting. Strip it so the published site's Config tab
+	// user-visible setting. Strip it so the published site's Settings tab
 	// doesn't expose either the user's explicit ID or the auto-computed
 	// host-path-derived hash.
 	resolved.ConfigID = ""
@@ -545,7 +545,7 @@ func resolvedConfig(cfg *config.Config, hexEdges map[string]float64) config.Conf
 	// Per-city calibration: with [[include]] the top-level grid/forecast are
 	// empty and each city carries its own flattened hex_edge/forecast/tags
 	// (from the include merge). Populate every city's effective, resolved
-	// values so the Config tab reflects what the pipeline actually used, not a
+	// values so the Settings tab reflects what the pipeline actually used, not a
 	// parent-only view that hides per-metro overrides. Copy the slice first so
 	// we never mutate the live config.
 	if len(resolved.Cities) > 0 {
@@ -569,7 +569,7 @@ func resolvedConfig(cfg *config.Config, hexEdges map[string]float64) config.Conf
 			cities[i].Forecast = &rf
 			census := cities[i].CensusEnabled()
 			cities[i].Census = &census
-			// The view is published (the site's Config tab, meta.json
+			// The view is published (the site's Settings tab, meta.json
 			// settings_toml) and printed by 'pvmt config show': never with an
 			// arcgis_url's token. arcgis_url is not hashed (Config.CityHash),
 			// and this copy is display only.
@@ -584,7 +584,7 @@ func resolvedConfig(cfg *config.Config, hexEdges map[string]float64) config.Conf
 // forecast package to default (applyForecastDefaults) with the values the
 // forecast runs on, as the forecast seed resolves them (marshalForecastSeed):
 // the default decay rate, treatment cycle and cost tiers when unset. Without
-// it the Config tab, which says it shows defaults filled in, published
+// it the Settings tab, which says it shows defaults filled in, published
 // `decay_rate = 0.0` and `treatment_cycle_years = 0.0` and no cost tiers for
 // every city that left them to the defaults. growth_rate needs nothing: an
 // unset growth rate is a growth of 0, which is what it shows. fc's cost tiers

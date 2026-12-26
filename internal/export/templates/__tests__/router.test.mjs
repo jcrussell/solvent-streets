@@ -312,7 +312,7 @@ test('a deep-linked ?scope=all survives the boot replace', async () => {
 test('a tab switch that reveals the scope row keeps the previous history entry', async () => {
   // A city with every-jurisdiction scenarios only, in a region whose other
   // cities have both: the row stays hidden on the Map tab, the scope in view
-  // is 'all', and the Aggregate tab shows the row.
+  // is 'all', and the Totals page shows the row.
   const data = { 'cities/beta-ca/data/scenarios.json': { all: scenariosJSON.all }, ...fullData };
   const { win, doc, get, flush } = load({ data, url: 'https://example.test/index.html?city=beta-ca&tab=map' });
   await flush();

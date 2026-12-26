@@ -306,7 +306,7 @@
         .hex-detail .stat-value { text-align: right; }
         .hex-detail .stat-ref { display: block; font-weight: 400; color: var(--text-muted); }
 
-        /* Financials tab */
+        /* Forecast page */
         .financials { padding: 24px; max-width: 1200px; margin: 0 auto; }
         .jurisdiction-toggle {
             display: flex;
@@ -888,14 +888,14 @@
             max-width: 720px; margin: 0 auto; padding: 40px 24px 64px;
         }
 
-        /* Config tab */
+        /* Settings tab */
         .config-view pre {
             background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
             padding: 20px; overflow-x: auto; font-size: 0.875rem; line-height: 1.6; color: var(--text);
             margin-bottom: 24px;
         }
 
-        /* Financials tab background */
+        /* Forecast page background */
         .financials { background: var(--bg); }
 
         {{template "map_ctrl_styles" .}}
@@ -1205,7 +1205,7 @@
                 {{if .Cities}}<button type="button" class="budget-quick" id="summary-change-city">Choose another city</button>{{end}}
             </div>
             <!-- The headline is one element, shown on the page in view that
-                 has a slot for it (placeHeadline). -->
+                 has a slot for it (showTab). -->
             <div class="headline-slot">
                 <div class="solvency-headline" id="solvency-headline" hidden></div>
             </div>

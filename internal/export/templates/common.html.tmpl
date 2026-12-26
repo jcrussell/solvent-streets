@@ -72,17 +72,18 @@ page's theme.
         }
         .wip-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
         @media (max-width: 640px) {
-            .wip-banner { padding-right: 44px; }
+            /* The text wraps here, and keeps clear of the dismiss button. */
             .wip-banner {
                 display: flex; align-items: center; justify-content: center;
-                line-height: 1.25; white-space: normal; font-size: 0.75rem; padding: 0 8px;
+                line-height: 1.25; white-space: normal; font-size: 0.75rem; padding: 0 44px 0 8px;
             }
         }
 {{end}}
 {{define "wip_banner"}}<div class="wip-banner" id="wip-banner" role="status"><span>⚠️ Work in progress — data and figures are preliminary.</span><button type="button" class="wip-dismiss" id="wip-dismiss" aria-label="Hide this notice">&times;</button></div>{{end}}
 
-{{/* site_footer is the build version line fixed along the bottom of both
-     pages, 28px tall. */}}
+{{/* site_footer is the build version line, 28px tall: fixed along the
+     bottom of Play, and at the end of the page on the dashboard, which
+     overrides its position. */}}
 {{define "site_footer_styles"}}
         .site-footer {
             position: fixed;

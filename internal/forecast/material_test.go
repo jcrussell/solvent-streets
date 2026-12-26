@@ -45,7 +45,7 @@ func TestMaterialsForAreaNegative(t *testing.T) {
 
 func TestDefaultMaterialTiersAlignWithCostTiers(t *testing.T) {
 	// The default material bands are the default cost bands, label for label,
-	// so the Materials tab names the treatment the cost model prices.
+	// so the Materials view names the treatment the cost model prices.
 	if len(DefaultMaterialTiers) != len(DefaultCostTiers) {
 		t.Fatalf("%d material tiers, %d cost tiers", len(DefaultMaterialTiers), len(DefaultCostTiers))
 	}

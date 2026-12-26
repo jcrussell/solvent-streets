@@ -86,7 +86,7 @@ func gridIDs(t *testing.T, fc map[string]any) (ids []string, covered int) {
 // TestSnapshot_RendersOnItsOwnEdgeAndBoundary: a snapshot renders on the
 // lattice it was computed on, its own hex edge clipped to the boundary it
 // froze, after the config's hex_edge_m and the city's boundary have both
-// changed; the Config tab shows that edge.
+// changed; the Settings tab shows that edge.
 func TestSnapshot_RendersOnItsOwnEdgeAndBoundary(t *testing.T) {
 	ctx := context.Background()
 	oldCfg := &config.Config{Cities: []config.CityConfig{{Name: "Edge City", HexEdgeM: 150}}}
@@ -144,7 +144,7 @@ func TestSnapshot_RendersOnItsOwnEdgeAndBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	if toml := ResolvedTOMLWithEdges(cfg, edges); !strings.Contains(toml, "hex_edge_m = 150.0") {
-		t.Errorf("Config tab does not show the snapshot's 150 m edge:\n%s", toml)
+		t.Errorf("Settings tab does not show the snapshot's 150 m edge:\n%s", toml)
 	}
 }
 

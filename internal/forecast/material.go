@@ -11,7 +11,7 @@ package forecast
 // (Good/Fair/Poor/Failed), but the treatment a road at PCI 55 gets, and so
 // the asphalt it takes, does not follow the name.
 type MaterialTier struct {
-	Label       string  `json:"label"`          // treatment name shown in the Materials tab
+	Label       string  `json:"label"`          // treatment name shown in the Materials view
 	MinPCI      float64 `json:"min_pci"`        // inclusive lower bound of the band
 	MaxPCI      float64 `json:"max_pci"`        // exclusive upper bound (MaxTierPCI for the top band)
 	MixKgPerSqM float64 `json:"mix_kg_per_sqm"` // applied hot-mix asphalt (or slurry) mass per m^2
@@ -33,7 +33,7 @@ type MaterialTier struct {
 // these tiers are attached to the seed unconditionally while the scenario areas
 // they multiply sum every resource, the export NETS the concrete area out
 // rather than pricing it as hot-mix: resource.Source.AsphaltSurfaced drives an
-// asphalt_area_share on the forecast seed, and the Materials tab scales each
+// asphalt_area_share on the forecast seed, and the Materials view scales each
 // year's treated area by it. A future DefaultSidewalkMaterialTiers
 // (cement/aggregate) would REPLACE that share with a real blend, not stack on
 // top of it — the way DefaultSidewalkCostTiers parallels DefaultCostTiers.

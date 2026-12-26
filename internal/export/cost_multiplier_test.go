@@ -259,7 +259,7 @@ func sortedCohorts(v any) any {
 	return out
 }
 
-// TestCostMultiplier_ResolvedTOMLReportsIt: the Config tab renders ResolvedTOML, so a
+// TestCostMultiplier_ResolvedTOMLReportsIt: the Settings tab renders ResolvedTOML, so a
 // reader can see which regime produced the dollars on the page. An unset
 // cost_multiplier must show the resolved default, at the top level and for the
 // city, not the raw 0.

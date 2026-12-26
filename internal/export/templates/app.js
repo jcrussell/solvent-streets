@@ -289,7 +289,7 @@
         // ?strategy=, ?pci= (Initial PCI), ?cost= (the cost multiplier) and
         // ?tiers= (the cost tiers as min-max:$/sq m, comma-separated, e.g.
         // 0-40:150,40-70:50,70-101:5; metric whatever the display units). Each
-        // is written only on the Financials tab and only when it differs from
+        // is written only on the Forecast page and only when it differs from
         // the city's seed, so a shared link reproduces the headline numbers.
         //
         // The controls are seeded from forecast_seed.json, which arrives after
@@ -378,7 +378,7 @@
         /** @type {{break_even_budget: number, current_budget: number, tipping_point_year: number | null} | null} */
         let headlineSolvency = null;
 
-        // Compare/Aggregate tab state. These MUST be initialized above the
+        // Compare/Totals page state. These MUST be initialized above the
         // applyInitialState IIFE: for a deep link (?tab=totals/compare)
         // the IIFE synchronously calls loadAggregateData()/loadCompareData(), which
         // create allCityDataPromise. If its `var ... =` initializer stayed
@@ -428,7 +428,7 @@
         var contribTable = null;
         /** @type {PvmtTableSort} */
         var contribSort = { key: 'need', dir: -1 };
-        // Materials tab chart handles + stale-load guard. Declared here (like the
+        // Materials view chart handles + stale-load guard. Declared here (like the
         // compare/aggregate arrays above) so a boot-time deep link ?tab=forecast&view=materials
         // — which calls loadMaterials() from the applyInitialState IIFE below,
         // before the Materials function block executes — sees an initialized
@@ -989,6 +989,14 @@
         /** @type {[[number, number], [number, number]] | null} */
         let hiddenFrame = null;
 
+        // frameMap fits the map to bounds. A map out of view has no size to
+        // frame in, so the frame is kept for selectTab to set when it shows.
+        /** @param {[[number, number], [number, number]]} bounds @param {boolean} [animate] */
+        function frameMap(bounds, animate) {
+            map.fitBounds(bounds, { padding: mapFitPadding(), animate: animate !== false });
+            hiddenFrame = activeTab() !== 'map-tab' ? bounds : null;
+        }
+
         // framingBounds is the [[west, south], [east, north]] box the map
         // fits a city's boundary to: the boundary's parts, largest first, up
         // to FRAME_AREA_SHARE of its area. San Francisco's boundary carries
@@ -1183,7 +1191,7 @@
             refreshCityStats();
         }
 
-        // renderCitySettings fills a multi-city page's Config tab with the
+        // renderCitySettings fills a multi-city page's Settings tab with the
         // settings the city in view is computed under (meta.json
         // settings_toml). A single-city page renders its whole config
         // server-side and has no #config-city-toml.
@@ -2094,7 +2102,7 @@
                 '<p class="widths-note">The roads, the parking and so on are each worked out separately from the data above, so their dates can differ.</p>' +
                 dataTable('sources-parts', '<th>Figures</th><th>Worked out on</th>',
                     src.parts.map((p) => { return '<tr data-part="' + esc(p.part) + '"><td>' + esc(sourceLabel(SOURCE_PARTS, p.part)) + '</td><td>' + esc(p.computed_date) + '</td></tr>'; }).join('')) +
-                '<p class="widths-note">Licenses and credits for every source are under About. The settings these figures were computed with are under Config.</p>';
+                '<p class="widths-note">Licenses and credits for every source are under About. The settings these figures were computed with are under Settings.</p>';
             el.innerHTML = html;
         }
 
@@ -2283,6 +2291,8 @@
             refreshHexPopup();
             const statsEl = document.getElementById('stats');
             if (lastCityMeta) renderDataTab(lastCityMeta);
+            // Summary's facts are in the units and scope in view too.
+            renderSummaryFacts();
             if (!statsEl || !lastCityMeta) return;
             if (!renderOpenDetail) {
                 renderCityStats(lastCityMeta);
@@ -2512,6 +2522,9 @@
             const prefix = DATA_PREFIX; // snapshot to avoid mid-await mutation
             closeHexPopup(); // its hex belongs to the city being replaced
             resetCityMap();
+            // Nor may the last city's facts stay under this one's name.
+            lastCityMeta = null;
+            renderSummaryFacts();
 
             // meta.json for the stats panel, and the stored per-hex metrics
             // (optional file: absent until a producer such as `pvmt services
@@ -2552,11 +2565,8 @@
                     const frame = framingBounds(data);
                     // The first city is framed at once: flying in from the
                     // middle of all of them takes seconds.
-                    if (frame) map.fitBounds(frame, { padding: mapFitPadding(), animate: mapFramed });
+                    if (frame) frameMap(frame, mapFramed);
                     mapFramed = true;
-                    // A map framed while another page is in view has no
-                    // size to frame in: selectTab frames it again when shown.
-                    hiddenFrame = frame && activeTab() !== 'map-tab' ? frame : null;
                 }
             }
 
@@ -2764,6 +2774,7 @@
                 openPointPopup(Number(idx), e.lngLat);
             });
             map.on('mouseenter', 'metric-points', () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', 'metric-points', () => { map.getCanvas().style.cursor = ''; });
             document.addEventListener('keydown', e => {
                 if (e.key === 'Escape' && popupOpen()) closeHexPopup();
             });
@@ -2862,8 +2873,10 @@
             popupBody.dataset.hex = popupHexId || '';
             // A station's popup outlines the hexes it counts.
             if (point && point.hexes.length > 0) {
-                const served = new Set(point.hexes);
-                setHighlight('served-highlight', buildBlendedHexFC().features.filter((/** @type {any} */ f) => served.has(f.properties.hex_id)));
+                // Every hex it counts, drawn on the map or not: a hex with
+                // none of the pavement in view is still one it is nearest to.
+                setHighlight('served-highlight', point.hexes.filter(h => hexGeomById[h])
+                    .map(h => ({ type: 'Feature', geometry: hexGeomById[h], properties: { hex_id: h } })));
             } else clearHighlight('served-highlight');
             const status = document.getElementById('hex-popup-status');
             if (status) status.textContent = d.summary;
@@ -3457,10 +3470,10 @@
                   statRow('Quickest to slowest', time(times[0]) + ' – ' + time(times[times.length - 1]))
                 : statNote('No hex of this city is nearest to it.');
             return {
-                html: '<h3 id="hex-popup-title">' + esc(name) + '</h3><div class="hex-sub">' + pointsLabel(pointsMetricKey()).replace(/s$/, '') + ' · ' + from + '</div>' +
+                html: '<h3 id="hex-popup-title">' + esc(name) + '</h3><div class="hex-sub">' + esc(pointsLabel(pointsMetricKey()).replace(/s$/, '')) + ' · ' + from + '</div>' +
                     '<div class="hex-group">' + reach + '</div>' +
                     (times.length > 0 ? '<div class="hex-sub">The outlined hexes are the ones it is nearest to.</div>' : ''),
-                summary: name + ': nearest station for ' + hexes.length + ' hexes' + (residents > 0 ? ', ' + fmtNum(residents) + ' residents' : '') +
+                summary: name + ': nearest station for ' + hexes.length + (hexes.length === 1 ? ' hex' : ' hexes') + (residents > 0 ? ', ' + fmtNum(residents) + ' residents' : '') +
                     (times.length > 0 ? ', typical ' + m.label.toLowerCase() + ' ' + time(typical) : ''),
                 hexes: hexes,
             };
@@ -3818,7 +3831,7 @@
             setStrategy(DEFAULT_STRATEGY);
             const bboxParts = /** @type {string} */ (opt.dataset.bbox).split(',').map(Number);
             // data-bbox is [west, south, east, north], fitBounds' own order.
-            map.fitBounds([[bboxParts[0], bboxParts[1]], [bboxParts[2], bboxParts[3]]], { padding: mapFitPadding() });
+            frameMap([[bboxParts[0], bboxParts[1]], [bboxParts[2], bboxParts[3]]]);
             setCityHeading(opt.textContent.trim());
             renderCityPills();
             // Each city has its own snapshot list. Reset the picker on city
@@ -3987,7 +4000,7 @@
             return rankedCostTiers().map(t => tierLegendItem(t.label, tierColor(t.label)));
         }
         // Material tiers are banded on their own, not by the city's cost
-        // tiers (forecast.MaterialTier), so the Materials tab colors and
+        // tiers (forecast.MaterialTier), so the Materials view colors and
         // lists them by their own rank, best condition first.
         // rankedMaterialTiers is seed.material_tiers in that order.
         /** @param {any} seed @returns {{label: string, min_pci: number}[]} */
@@ -4571,8 +4584,9 @@
             const key = cohortColumns[cohortSortCol][0];
             const isStr = cohortColumns[cohortSortCol][1] === 'string';
             const sorted = [...enriched].sort((a, b) => {
+                // A name sorts as it reads in the table, not by its class.
                 const av = a[key], bv = b[key];
-                const cmp = isStr ? String(av).localeCompare(String(bv)) : /** @type {number} */ (av) - /** @type {number} */ (bv);
+                const cmp = isStr ? streetTypeName(String(av)).localeCompare(streetTypeName(String(bv))) : /** @type {number} */ (av) - /** @type {number} */ (bv);
                 return cohortSortAsc ? cmp : -cmp;
             });
 
@@ -4639,7 +4653,7 @@
             });
         });
 
-        // financialsHorizon is the horizon the Financials tab labels and reads
+        // financialsHorizon is the horizon the Forecast page labels and reads
         // its headline tiles at: this city's (forecastHorizon over the seed
         // and the exported series of the active scope), or the default while
         // neither is loaded.
@@ -4681,7 +4695,7 @@
                 + 'larger than today\'s at a growth rate above 0.';
         }
 
-        // Render the Financials tab from data already in memory: scenarioData,
+        // Render the Forecast page from data already in memory: scenarioData,
         // FORECAST_SEED, and forecastData. Split out of loadFinancials so a
         // display-unit change can re-render in place. loadFinancials is a
         // teardown-and-refetch path — it nulls forecastData, hides the solvency
@@ -4751,7 +4765,7 @@
             const gen = financialsLoadGen;
             // Summary says so when the load leaves no forecast to show.
             return whileLoading('financials-loading', load.then(() => {
-                if (gen === financialsLoadGen) elementById('summary-none').hidden = !elementById('solvency-headline').hidden;
+                if (gen === financialsLoadGen) elementById('summary-none').hidden = !elementById('solvency-headline').hidden || !elementById('summary-whatif').hidden;
             }));
         }
 
@@ -4997,7 +5011,7 @@
             section.hidden = false;
         }
 
-        // showMaterialsEmpty is the Materials tab with nothing to chart: the
+        // showMaterialsEmpty is the Materials view with nothing to chart: the
         // headline tiles, tier table and note hidden, and msg in their place.
         /** @param {string} msg */
         function showMaterialsEmpty(msg) {
@@ -5060,7 +5074,7 @@
             addChartCard(chartsDiv, materialsCharts, title, key, config);
         }
 
-        // renderMaterials draws the Materials tab from a scenario set carrying
+        // renderMaterials draws the Materials view from a scenario set carrying
         // material quantities. todayRun, when given, is the run at the city's
         // cited budget, drawn as Today's budget beside the bounds. streetsOnly
         // marks a set over the streets alone (materialsStreets), which the
@@ -5154,7 +5168,7 @@
             const massAxis = function() { return { title: { display: true, text: UNIT_SYSTEM === 'metric' ? 'Metric tons' : 'Tons' }, ticks: { callback: function(/** @type {number} */ v) { return fmtDisplayMass(v); } } }; };
             // materialLines is the charts' lines, each carrying its series: the
             // bounds, then Today's budget when there is one, solid in the
-            // Financials tab's status-quo color.
+            // Forecast page's status-quo color.
             const todaySeries = todayRun ? materialSeries(todayRun) : null;
             /** @param {(r: MaterialRow) => number} pick */
             const materialLines = function(pick) {
@@ -5222,7 +5236,7 @@
             }
         }
 
-        // loadMaterials draws the Materials tab for the city, under its
+        // loadMaterials draws the Materials view for the city, under its
         // loading note.
         function loadMaterials() {
             return whileLoading('materials-loading', fetchMaterials());
@@ -5248,8 +5262,8 @@
             else renderMaterials(list, seed, scope, null, false);
         }
 
-        // materialsStreets is the Materials tab's streets-only set, as the
-        // Financials tab forecasts it: its reference bounds (financialScenarios)
+        // materialsStreets is the Materials view's streets-only set, as the
+        // Forecast page forecasts it: its reference bounds (financialScenarios)
         // and the run at the city's cited budget, each with the material its
         // retreated streets take. null until the simulator and this city's
         // seed are up; the tab shows the exported set (all asphalt) until then.
@@ -5272,7 +5286,7 @@
         // Reveal the scope toggle only when BOTH city and all-scope data are
         // detectable in at least one data source (hex grid or scenarios).
         // Idempotent — both loaders call this after their fetches settle.
-        // On the Aggregate tab the toggle is region-wide, so honor whether
+        // On the Totals page the toggle is region-wide, so honor whether
         // ANY city has both scopes rather than just the selected dropdown city.
         // urlFollows is set by a caller that writes the URL right after, so
         // the reveal leaves the history entry to it.
@@ -5469,18 +5483,18 @@
             const rings = [];
             PvmtCommon.eachPolygon(fc && fc.features, poly => { if (poly && poly[0] && poly[0].length > 2) rings.push(poly[0]); });
             // A sliver of a part would thin to a stray line: leave it out.
-            const largest = Math.max(0, ...rings.map(ringDegArea));
-            for (let i = rings.length - 1; i >= 0; i--) if (ringDegArea(rings[i]) < 0.02 * largest) rings.splice(i, 1);
-            el.hidden = rings.length === 0;
+            const areas = rings.map(ringDegArea);
+            const largest = areas.reduce((m, a) => Math.max(m, a), 0);
+            const kept = rings.filter((_, i) => areas[i] >= 0.02 * largest);
+            const box = PvmtCommon.ringsBounds(kept);
+            el.hidden = !box;
             showSummaryFacts();
-            if (rings.length === 0) { el.innerHTML = ''; return; }
-            const all = rings.flat();
-            const lons = all.map(p => p[0]), lats = all.map(p => p[1]);
-            const w = Math.min(...lons), n = Math.max(...lats);
-            const k = Math.cos((n + Math.min(...lats)) / 2 * Math.PI / 180);
-            const width = (Math.max(...lons) - w) * k, height = n - Math.min(...lats);
+            if (!box) { el.innerHTML = ''; return; }
+            const w = box[0][0], s = box[0][1], n = box[1][1];
+            const k = Math.cos((n + s) / 2 * Math.PI / 180);
+            const width = (box[1][0] - w) * k, height = n - s;
             const unit = 100 / Math.max(width, height, 1e-9);
-            const d = rings.map(ring => {
+            const d = kept.map(ring => {
                 const step = Math.max(1, Math.ceil(ring.length / 300));
                 return 'M' + ring.filter((_, i) => i % step === 0)
                     .map(p => ((p[0] - w) * k * unit).toFixed(1) + ' ' + ((n - p[1]) * unit).toFixed(1)).join('L') + 'Z';
@@ -6752,6 +6766,7 @@
                 headlineTile('Repairs put off by ' + endYear, fmtMoney(f.backlog),
                     'Work the streets need that the budget did not cover' + (t ? '. At today’s budget: ' + fmtMoney(t.backlog) : ''));
             elementById('summary-whatif').hidden = false;
+            elementById('summary-none').hidden = true;
         }
 
         // pciWord is the plain word for a PCI: good in the best cost tier,
@@ -6913,7 +6928,7 @@
         // State vars (compareCharts/aggregateCharts/allCityDataPromise) are declared+initialized above the applyInitialState
         // IIFE — see the note there — so a deep link does not get them wiped.
 
-        // Shared per-city fetch for the Compare and Aggregate tabs. Cache the
+        // Shared per-city fetch for the Compare and Totals pages. Cache the
         // in-flight Promise (not the resolved data) so two near-simultaneous
         // openings — e.g. a deep-link plus a click — dedupe to one fan-out
         // instead of both observing an undefined data var and re-fetching.

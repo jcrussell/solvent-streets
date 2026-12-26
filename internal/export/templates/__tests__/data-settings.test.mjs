@@ -15,7 +15,7 @@ test('the fixture meta.json carries the city settings the exporter resolved', ()
   assert.equal((metaJSON.settings_toml.match(/\[\[cities\]\]/g) || []).length, 1, 'one city, not the whole file');
 });
 
-test('the Config tab shows the city in view and switches with the city select', async () => {
+test('the Settings tab shows the city in view and switches with the city select', async () => {
   const beta = { ...metaJSON, name: 'Beta, CA', settings_toml: '[[cities]]\n  name = "Beta, CA"\n' };
   // Key order matters: the fetch stub takes the first key the path ends with.
   const data = { 'beta-ca/data/meta.json': beta, ...fullData };

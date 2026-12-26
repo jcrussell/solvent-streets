@@ -118,3 +118,21 @@ test('a city framed with the map out of view is framed again when the map opens'
   page.win.selectTab('map-tab');
   assert.equal(page.win.__fitBounds.length, framed + 1);
 });
+
+// A city with no boundary is framed by the box the city list gives it, and
+// that frame too is taken with the map out of view.
+test('a city with no boundary, chosen from another page, is framed by its own box when the map opens', async () => {
+  const data = { ...fullData, 'boundary.geojson': boundary([square(-122.3, 37.7, -122.2, 37.8)]) };
+  const page = load({ data });
+  await page.flush();
+  page.fireMap('style.load');
+  await page.flush(12);
+  delete data['boundary.geojson'];
+  const before = page.win.__fitBounds.length;
+  page.win.selectCity('beta-ca');
+  await page.flush(12);
+  const own = plain(page.win.__fitBounds[before]);
+  assert.notDeepEqual(own, [[-122.3, 37.7], [-122.2, 37.8]]);
+  page.win.selectTab('map-tab');
+  assert.deepEqual(plain(page.win.__fitBounds.at(-1)), own, 'the map opened on the city left behind');
+});

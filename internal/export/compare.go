@@ -12,7 +12,7 @@ import (
 )
 
 // CompareFileName is the site-level rollup a multi-city export writes beside
-// cities.json for the Compare and Aggregate tabs.
+// cities.json for the Compare and Totals pages.
 // Without it those tabs fetch meta.json, scenarios.json, forecast_seed.json and
 // forecast.json for every city before rendering anything: ~1,100 requests and
 // ~21 MB raw for a 277-city site, whatever the tag filter. They read a small
@@ -28,7 +28,7 @@ const CompareFileName = "compare.json"
 const CompareFileVersion = 2
 
 // CompareJSON is compare.json: one entry per exported city, each holding the
-// parts of its data files the Compare and Aggregate tabs read. Every field
+// parts of its data files the Compare and Totals pages read. Every field
 // keeps its per-city file's name and shape, so the client consumes an entry
 // exactly as it would the four files, and a value matches the file it came
 // from byte for byte (both are written from the same rounded emission).

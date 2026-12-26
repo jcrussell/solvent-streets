@@ -11,7 +11,7 @@ function ready(opts = {}) {
   return withSimulator({ data: fullData, ...opts });
 }
 
-// The whole Financials tab is four charts, and three of them are drawn from
+// The whole Forecast page is four charts, and three of them are drawn from
 // the scenarios scenarios.json describes. A set the page cannot read renders
 // ONE card while every other spec still passes, so assert the count and the
 // titles: this is the tripwire that drift trips.

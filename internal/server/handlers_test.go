@@ -1473,7 +1473,7 @@ func TestDataFiles_RouteEveryExportedFile(t *testing.T) {
 }
 
 // TestHandleIndex_PublishesNoArcGISToken: the live server's page, whose
-// Config tab shows the config file as written, never carries an arcgis_url
+// Settings tab shows the config file as written, never carries an arcgis_url
 // token.
 func TestHandleIndex_PublishesNoArcGISToken(t *testing.T) {
 	const secret = "s3cr3t-tok"
@@ -1501,6 +1501,6 @@ func TestHandleIndex_PublishesNoArcGISToken(t *testing.T) {
 		t.Error("the served page carries the arcgis_url token")
 	}
 	if !strings.Contains(w.Body.String(), "token=REDACTED") {
-		t.Error("the served page's Config tab does not show the redacted arcgis_url")
+		t.Error("the served page's Settings tab does not show the redacted arcgis_url")
 	}
 }

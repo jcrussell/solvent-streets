@@ -120,7 +120,7 @@ path = "metro/pvmt.toml"
 	}
 }
 
-// TestCostMultiplier_NormalizeResolvesIt: the Config tab renders ResolvedTOML,
+// TestCostMultiplier_NormalizeResolvesIt: the Settings tab renders ResolvedTOML,
 // which goes through NormalizeForecast rather than ResolvedForecast. If that
 // path did not resolve the default, the tab would show `cost_multiplier = 0`
 // while the forecast priced at DefaultCostMultiplier.
