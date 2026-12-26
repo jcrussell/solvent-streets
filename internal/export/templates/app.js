@@ -4000,6 +4000,19 @@
         function tierLegendLabels() {
             return rankedCostTiers().map(t => tierLegendItem(t.label, tierColor(t.label)));
         }
+        // needTierBars is the tier chart's stack, worst tier at the bottom:
+        // each year's need, split by the condition of the streets it is for.
+        /** @param {PvmtScenarioYear[]} years */
+        function needTierBars(years) {
+            return rankedCostTiers().reverse().map(t => ({
+                label: capitalize(String(t.label || '')),
+                data: years.map(y => {
+                    const part = (y.need_by_tier || []).find(b => b.tier === t.label);
+                    return part ? part.need : 0;
+                }),
+                backgroundColor: tierColor(t.label)
+            }));
+        }
         // Material tiers are banded on their own, not by the city's cost
         // tiers (forecast.MaterialTier), so the Materials view colors and
         // lists them by their own rank, best condition first.
@@ -4510,23 +4523,19 @@
 
             // 4. Annual cost by tier (baseline)
             if (baseline) {
-                const bgColors = baseline.years.map(y => tierColor(y.cost_tier));
                 addChart('tier', 'Yearly need by condition tier', {
                     type: 'bar',
                     data: {
                         labels: baseline.years.map(y => 'Year ' + y.year),
-                        datasets: [{
-                            label: 'Yearly need',
-                            data: baseline.years.map(y => y.annual_need),
-                            backgroundColor: bgColors
-                        }]
+                        datasets: needTierBars(baseline.years)
                     },
                     options: {
                         responsive: true,
                         animation: FINANCIAL_CHART_ANIMATION,
-                        scales: { y: moneyAxis('Dollars ($)') },
+                        scales: { x: { stacked: true }, y: { ...moneyAxis('Dollars ($)'), stacked: true } },
                         plugins: {
                             verticalCrosshair: false,
+                            tooltip: { callbacks: { label: (/** @type {import('chart.js').TooltipItem<'bar'>} */ ctx) => ctx.dataset.label + ': ' + fmtMoney(/** @type {number} */ (ctx.parsed.y)) } },
                             legend: {
                                 display: true,
                                 position: 'bottom',
@@ -5165,8 +5174,9 @@
 
             const labels = bestSeries.map((r) => { return 'Year ' + r.year; });
             // The series are plotted in display mass units (massToDisplay), so
-            // the axis ticks are round in tons as well as tonnes.
-            const massAxis = function() { return { title: { display: true, text: UNIT_SYSTEM === 'metric' ? 'Metric tons' : 'Tons' }, ticks: { callback: function(/** @type {number} */ v) { return fmtDisplayMass(v); } } }; };
+            // the axis ticks are round in tons as well as tonnes. It starts at
+            // zero, so a line's rise reads at its size.
+            const massAxis = function() { return { beginAtZero: true, title: { display: true, text: UNIT_SYSTEM === 'metric' ? 'Metric tons' : 'Tons' }, ticks: { callback: function(/** @type {number} */ v) { return fmtDisplayMass(v); } } }; };
             // materialLines is the charts' lines, each carrying its series: the
             // bounds, then Today's budget when there is one, solid in the
             // Forecast page's status-quo color.
@@ -6840,11 +6850,7 @@
             if (chartRefs.tier) {
                 /** @type {PvmtScenarioYear[]} */
                 const years = (showWhatIf ? result : todayResult).years || [];
-                chartRefs.tier.data.datasets = [{
-                    label: 'Yearly need',
-                    data: years.map(y => y.annual_need),
-                    backgroundColor: years.map(y => tierColor(y.cost_tier))
-                }];
+                chartRefs.tier.data.datasets = needTierBars(years);
                 chartRefs.tier.update('none');
             }
         }

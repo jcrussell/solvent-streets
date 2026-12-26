@@ -125,6 +125,14 @@ func checkYears(t *testing.T, s forecast.Scenario, a0, growth float64, p *foreca
 		if y.AnnualNeed <= 0 {
 			t.Errorf("year %d: AnnualNeed = %g, want > 0 for a network with area", y.Year, y.AnnualNeed)
 		}
+		// The tiers' shares are the whole need, however the cohorts spread.
+		var byTier float64
+		for _, tn := range y.NeedByTier {
+			byTier += tn.Need
+		}
+		if !near(byTier, y.AnnualNeed) {
+			t.Errorf("year %d: NeedByTier sums to %g, want AnnualNeed %g", y.Year, byTier, y.AnnualNeed)
+		}
 		checkSpend(t, s, y)
 
 		// The backlog accumulates each year's unmet need, and nothing else:

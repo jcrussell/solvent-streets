@@ -301,6 +301,7 @@ interface PvmtScenarioYear {
   deferred_backlog: number;
   cost_tier: string;
   materials?: PvmtMaterials;
+  need_by_tier?: Array<{ tier: string; need: number }>;
   materials_by_tier?: Array<{ tier: string; mix_tonnes: number }>;
 }
 

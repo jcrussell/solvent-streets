@@ -499,6 +499,14 @@ func roundScenarioResult(r forecast.ScenarioResult) forecast.ScenarioResult {
 		y.AnnualNeed = roundMoney(y.AnnualNeed)
 		y.AnnualSpend = roundMoney(y.AnnualSpend)
 		y.DeferredBacklog = roundMoney(y.DeferredBacklog)
+		if y.NeedByTier != nil {
+			byTier := make([]forecast.TierNeed, len(y.NeedByTier))
+			for k, tn := range y.NeedByTier {
+				tn.Need = roundMoney(tn.Need)
+				byTier[k] = tn
+			}
+			y.NeedByTier = byTier
+		}
 		if y.Materials != nil {
 			m := roundMaterials(*y.Materials)
 			y.Materials = &m

@@ -69,6 +69,8 @@ func seriesBindings(prefix string) []binding {
 		b = append(b, binding{prefix + ".years[]." + k, []string{"number"}})
 	}
 	b = append(b, binding{prefix + ".years[].cost_tier", []string{"string"}})
+	b = append(b, binding{prefix + ".years[].need_by_tier[].tier", []string{"string"}})
+	b = append(b, binding{prefix + ".years[].need_by_tier[].need", []string{"number"}})
 	b = append(b, binding{prefix + ".final_cohorts[]", []string{"object"}})
 	b = append(b, binding{prefix + ".final_cohorts[].classification", []string{"string"}})
 	for _, k := range []string{"area", "decay_rate", "end_pci", "deferred_backlog", "total_spend"} {

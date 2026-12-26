@@ -658,3 +658,22 @@ func TestShownPCI_RoundsTheEmittedValue(t *testing.T) {
 		t.Errorf("PCI 69.497: cost tier %q, want %q", got, want)
 	}
 }
+
+// Two cohorts either side of a tier edge average into one tier, yet each
+// one's need is in the tier of its own condition.
+func TestSimulate_NeedByTierFollowsEachCohort(t *testing.T) {
+	cohorts := []Cohort{
+		{Classification: "a", Area: 1000, InitialPCI: 95, DecayRate: 0.01},
+		{Classification: "b", Area: 1000, InitialPCI: 20, DecayRate: 0.01},
+	}
+	y := Simulate(BaselineScenario(), cohorts, 1, NewParams(0, nil, 1, 1)).Years[0]
+	if y.CostTier != TierRehab {
+		t.Fatalf("fixture: the average is in tier %q, want %q", y.CostTier, TierRehab)
+	}
+	if len(y.NeedByTier) != 2 || y.NeedByTier[0].Tier != TierPreventive || y.NeedByTier[1].Tier != TierReconstruction {
+		t.Fatalf("NeedByTier = %+v, want %q then %q", y.NeedByTier, TierPreventive, TierReconstruction)
+	}
+	if y.NeedByTier[1].Need <= y.NeedByTier[0].Need {
+		t.Errorf("NeedByTier = %+v, want the worn cohort's need the larger", y.NeedByTier)
+	}
+}

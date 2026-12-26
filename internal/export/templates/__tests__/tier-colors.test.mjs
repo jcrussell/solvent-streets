@@ -89,7 +89,10 @@ test('custom tier labels get their own legend entries and colors', async () => {
   const scenarios = readFixture('scenarios.json');
   for (const scope of ['city', 'all']) {
     for (const s of scenarios[scope]) {
-      for (const y of s.years) y.cost_tier = bandLabel(custom, y.pci);
+      // Each year's need, split between the best tier and the worst.
+      for (const y of s.years) {
+        y.need_by_tier = [{ tier: 'seal', need: y.annual_need / 4 }, { tier: 'rebuild', need: y.annual_need * 3 / 4 }];
+      }
     }
   }
   const { win } = await page(custom, scenarios);
@@ -106,17 +109,16 @@ test('custom tier labels get their own legend entries and colors', async () => {
   assert.equal(new Set(legend.map((l) => l.fillStyle)).size, 4, 'every tier has its own color');
 
   // The bars are drawn in the legend's colors, never the unknown-tier gray.
-  const byLabel = new Map(legend.map((l) => [l.text.toLowerCase(), l.fillStyle]));
-  const baseline = scenarios.city[0];
-  const bars = Array.from(chart.data.datasets[0].backgroundColor);
-  assert.deepEqual(bars, baseline.years.map((y) => byLabel.get(y.cost_tier)));
-  assert.ok(!bars.includes(GRAY));
+  // They stack to the year's need, each part under its own tier.
+  const stack = Array.from(chart.data.datasets);
+  assert.deepEqual(stack.map((d) => [d.label, d.backgroundColor]), legend.map((l) => [l.text, l.fillStyle]).reverse());
+  assert.ok(chart.options.scales.y.stacked && chart.options.scales.x.stacked);
+  const part = (label) => Array.from(stack.find((d) => d.label === label).data);
+  const need = scenarios.city[0].years.map((y) => y.annual_need);
+  assert.deepEqual(part('Seal'), need.map((n) => n / 4));
+  assert.deepEqual(part('Rebuild'), need.map((n) => n * 3 / 4));
+  assert.ok(part('Mill').every((v) => v === 0));
 });
-
-/** The label of the band holding pci, for building a scenario in a custom schedule. */
-function bandLabel(tiers, pci) {
-  return tiers.find((t) => pci >= t.min_pci && pci < t.max_pci).label;
-}
 
 test('a material tier keeps its default color under a custom cost schedule', async () => {
   const { win } = await page([tier(60, 101, 'light'), tier(0, 60, 'heavy')]);

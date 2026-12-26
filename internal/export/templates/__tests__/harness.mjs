@@ -246,6 +246,7 @@ export function defaultSimulate(input) {
       year: y, pci, area: input.area ?? 1e6,
       annual_need: need, annual_spend: spend,
       deferred_backlog: backlog, cost_tier: 'rehab',
+      need_by_tier: [{ tier: 'rehab', need }],
     });
   }
   return {

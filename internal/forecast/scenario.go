@@ -118,6 +118,11 @@ type ScenarioYear struct {
 	AnnualSpend     float64 `json:"annual_spend"`
 	DeferredBacklog float64 `json:"deferred_backlog"`
 	CostTier        string  `json:"cost_tier"`
+	// NeedByTier splits AnnualNeed by the cost tier of each cohort's own
+	// condition, in tier order, leaving out tiers with no need. CostTier is
+	// the tier of the network's average, which a spread of conditions
+	// straddles.
+	NeedByTier []TierNeed `json:"need_by_tier,omitempty"`
 	// Materials is the asphalt the year's spending lays. Set by
 	// WithMaterials; nil from Simulate.
 	Materials *MaterialQuantities `json:"materials,omitempty"`
@@ -130,6 +135,12 @@ type ScenarioYear struct {
 	// treated is the area the year's spending treated, per cohort, at the
 	// condition it was treated in: what WithMaterials prices.
 	treated []treatedSlice
+}
+
+// TierNeed is the part of a year's need that falls in one cost tier.
+type TierNeed struct {
+	Tier string  `json:"tier"`
+	Need float64 `json:"need"`
 }
 
 // treatedSlice is one cohort's area treated in a year and the PCI it was
@@ -452,6 +463,8 @@ func Simulate(s Scenario, cohorts []Cohort, years int, p *Params) ScenarioResult
 			totalNeed += need
 		}
 
+		needByTier := p.Cost.needByTier(sm.decayed, sm.need)
+
 		var totalSpend float64
 		// fullFund is derived here rather than read off s.FullFunding inside
 		// distribute: StrategyDoNothing forces totalSpend to 0 even when
@@ -485,8 +498,9 @@ func Simulate(s Scenario, cohorts []Cohort, years int, p *Params) ScenarioResult
 			DeferredBacklog: deferredBacklog,
 			// Label from the active tier set (custom/sidewalk), not the hardcoded
 			// defaults, at the PCI the site shows (ShownPCI).
-			CostTier: p.Cost.TierForPCI(ShownPCI(blended)),
-			treated:  sm.treated,
+			CostTier:   p.Cost.TierForPCI(ShownPCI(blended)),
+			NeedByTier: needByTier,
+			treated:    sm.treated,
 		}
 	}
 

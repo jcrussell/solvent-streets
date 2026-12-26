@@ -154,11 +154,7 @@ func (p *TieredCostProjector) resolvedMultiplier() float64 {
 // by construction rather than by remembering to multiply.
 func (p *TieredCostProjector) resolvedAnchors() []costAnchor {
 	p.anchorsOnce.Do(func() {
-		tiers := p.Tiers
-		if len(tiers) == 0 {
-			tiers = DefaultCostTiers
-		}
-		anchors := buildAnchors(tiers)
+		anchors := buildAnchors(p.resolvedTiers())
 		if mult := p.resolvedMultiplier(); mult != 1 {
 			for i := range anchors {
 				anchors[i].cost *= mult
@@ -212,12 +208,37 @@ func bandIndex(n int, band func(i int) (lo, hi float64), pci float64) int {
 // does). Simulate labels a year at its shown blended PCI (ShownPCI); the
 // year's dollars are priced per cohort at the model's unrounded PCI.
 func (p *TieredCostProjector) TierForPCI(pci float64) string {
-	tiers := p.Tiers
-	if len(tiers) == 0 {
-		tiers = DefaultCostTiers
-	}
+	tiers := p.resolvedTiers()
 	if i := TierIndexForPCI(tiers, pci); i >= 0 {
 		return tiers[i].Label
 	}
 	return ""
+}
+
+// needByTier sums need, one amount per cohort, by the cost tier of the
+// cohort's condition in pci, taken at the number the site shows (ShownPCI)
+// as material tiers are. Tiers with no need are left out.
+func (p *TieredCostProjector) needByTier(pci, need []float64) []TierNeed {
+	tiers := p.resolvedTiers()
+	sums := make([]float64, len(tiers))
+	for j, n := range need {
+		if i := TierIndexForPCI(tiers, ShownPCI(pci[j])); i >= 0 {
+			sums[i] += n
+		}
+	}
+	var out []TierNeed
+	for i, sum := range sums {
+		if sum > 0 {
+			out = append(out, TierNeed{Tier: tiers[i].Label, Need: sum})
+		}
+	}
+	return out
+}
+
+// resolvedTiers is the configured tiers, or DefaultCostTiers when none are.
+func (p *TieredCostProjector) resolvedTiers() []CostTier {
+	if len(p.Tiers) == 0 {
+		return DefaultCostTiers
+	}
+	return p.Tiers
 }
