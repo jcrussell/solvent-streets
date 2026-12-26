@@ -21,7 +21,7 @@ test('the stats panel shows the estimated spaces on the parking card only', asyn
   // parking adds its spaces.
   const cards = $$('#stats .stat-card:not(.summary-card):not(.metric-card)');
   const values = (c) => Array.from(c.querySelectorAll('.stat-row .stat-value'), (v) => v.textContent);
-  const parking = cards.find((c) => c.querySelector('h3').textContent === 'parking');
+  const parking = cards.find((c) => c.querySelector('h3').textContent === 'Parking');
   assert.ok(parking, 'no parking card rendered');
   assert.equal(values(parking).length, 2);
   assert.equal(values(parking).at(-1), fixtureSpaces.toLocaleString('en-US'));

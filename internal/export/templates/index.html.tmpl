@@ -124,7 +124,7 @@
         /* Muted text falls short of 4.5:1 on the card's tint. */
         .stat-card.summary-card :is(.stat-label, .stat-note) { color: var(--text); }
         .page-lead h2.lead { margin: 0; }
-        .stat-card h3 { font-size: 0.875rem; text-transform: capitalize; margin-bottom: 8px; }
+        .stat-card h3 { font-size: 0.875rem; margin-bottom: 8px; }
         .stat-row { display: flex; justify-content: space-between; padding: 2px 0; }
         /* A card's finer rows, shut until asked for. */
         .stat-more > summary { width: fit-content; padding: 2px 0; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; }
@@ -397,7 +397,7 @@
         .compare-drop { min-width: 24px; min-height: 24px; }
         .control-group input[type="range"] { --control-h: 24px; }
         .filter-add, #compare-add {
-            background: var(--bg); color: var(--text); border: 1px solid var(--border-strong);
+            height: 32px; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong);
             border-radius: 6px; padding: 5px 8px; font-size: 0.8125rem; cursor: pointer; max-width: 200px;
         }
         .filter-clear {
@@ -616,9 +616,8 @@
             border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font-size: 0.875rem;
         }
         .explore-bar .jurisdiction-toggle { margin-left: auto; }
-        /* One height for the bar's search box, menu and buttons. */
-        .explore-bar { --bar-control-h: 32px; }
-        .explore-bar :is(input[type="search"], .filter-add, .jurisdiction-toggle button) { height: var(--bar-control-h); }
+        /* The height of the filter menu they stand beside. */
+        .explore-bar :is(input[type="search"], .jurisdiction-toggle button) { height: 32px; }
         #explore-table td { vertical-align: top; }
         #explore-table td.number { white-space: nowrap; }
         #explore-table .city-cell { min-width: 250px; }
@@ -684,7 +683,7 @@
         .table-pages[hidden] { display: none; }
         .table-pager button {
             background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
-            border-radius: 6px; padding: 4px 12px; font-size: 0.8125rem; cursor: pointer;
+            border-radius: 6px; height: 32px; padding: 0 12px; font-size: 0.8125rem; cursor: pointer;
         }
         .table-pager button:disabled { opacity: 0.45; cursor: default; }
         .cohort-table th.number { text-align: right; }
@@ -942,7 +941,7 @@
             .pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
             .city-pills { gap: 8px; }
             .jurisdiction-toggle button, .strategy-buttons button { min-height: 34px; }
-            .explore-bar { --bar-control-h: 34px; }
+            .filter-add, #compare-add, .explore-bar input[type="search"], .table-pager button, .tier-row input { height: 34px; }
             .tab-bar #city-select, .tab-bar .gear-toggle { height: 34px; }
             .filter-clear { min-height: 34px; }
             .compare-drop { padding: 8px; }

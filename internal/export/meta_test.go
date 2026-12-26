@@ -20,6 +20,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
 	"github.com/jcrussell/solvent-streets/internal/logs"
+	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 )
@@ -665,5 +666,26 @@ func TestCompareMeta_KeepsMissingAndFailingLayers(t *testing.T) {
 		if !strings.Contains(string(out), key) {
 			t.Errorf("compare.json entry lacks %s: %s", key, out)
 		}
+	}
+}
+
+// TestCompareMeta_KeepsResidents: the rollup carries meta.json's count of
+// residents, so Compare shows the Data tab's.
+func TestCompareMeta_KeepsResidents(t *testing.T) {
+	total := 94829.12
+	raw, err := json.Marshal(MetaJSON{Metrics: map[string]MetricSummaryJSON{metric.Population: {Total: &total}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got compareMeta
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `"metrics":{"population":{"total":94829.12}}`; !strings.Contains(string(out), want) {
+		t.Errorf("compare.json meta lacks %s: %s", want, out)
 	}
 }

@@ -2144,7 +2144,7 @@
         // saying why; both strings are escaped.
         /** @param {string} type @param {string} why */
         function missingCard(type, why) {
-            return '<div class="stat-card missing-card"><h3>' + esc(type) + '</h3>' +
+            return '<div class="stat-card missing-card"><h3>' + esc(capitalize(type)) + '</h3>' +
                 '<div class="stat-row"><span class="stat-label">' + esc(why) + '</span></div></div>';
         }
 
@@ -2154,7 +2154,7 @@
         // caller's extra rows (trusted HTML).
         /** @param {string} type @param {number} area @param {number} spaces @param {string} extra */
         function typeCard(type, area, spaces, extra) {
-            return '<div class="stat-card"><h3>' + esc(type) + '</h3>' +
+            return '<div class="stat-card"><h3>' + esc(capitalize(type)) + '</h3>' +
                 statRow('Area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(area))) +
                 (spaces > 0 ? statRow(metricLabel('parking_spaces'), fmtNum(spaces)) : '') +
                 extra + '</div>';
@@ -5422,7 +5422,7 @@
                     + fmtMoney(breakEven) + ' a year it takes to hold its streets steady'
                     + (funded ? '.' : ': ' + (atLeast ? 'up to ' : '') + fmtMoney(breakEven - budget) + ' a year short.');
                 if (budget > MAX_SCORED_COVERAGE * breakEven) {
-                    lead = name + ' has no solvency score.';
+                    lead = name + ' has no Solvency Score.';
                     detail += ' Not scored: ' + MISMATCH_NOTE + '.';
                 }
                 if (roads.tipping_point_year) {
@@ -7361,7 +7361,8 @@
             /** @type {CityMetrics} */
             const m = { name: city.name, slug: city.slug };
             const listed = cityBySlug(city.slug);
-            m.population = (listed && listed.population) || 0;
+            // The Data tab's count; a site without it in the rollup lists one.
+            m.population = metaPopulation(city.meta) || (listed && listed.population) || 0;
             m.initialPCI = city.seed && city.seed.initial_pci > 0 ? city.seed.initial_pci : null;
             m.width = cityWidth(city.meta);
             m.missing = missingLayers(city.meta);
@@ -7565,7 +7566,7 @@
                   note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
 
                 { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
-                { key: 'population', label: 'Population', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'Residents, from the census.' },
+                { key: 'population', label: 'Residents', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'From the 2020 Census.' },
                 { key: 'city-area', label: 'City ' + areaLargeUnit(), group: 'streets', value: m => some(m.cityAreaLarge), fmt: fmtNum,
                   note: 'The OpenStreetMap city boundary with open water removed. What a boundary takes in varies (Nashville\u2019s is its whole county), so compare with care.' },
                 { key: 'paved', label: 'Paved share', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.pctPaved), fmt: v => v.toFixed(1) + '%',

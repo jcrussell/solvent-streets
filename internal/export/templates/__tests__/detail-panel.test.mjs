@@ -383,12 +383,12 @@ test('the region shows the city panel\'s cards: summary, each resource, each met
   // The summary first, then a card per resource in the layer order.
   const cards = h.$$('#stats .region-detail .stat-card');
   assert.ok(cards[0].classList.contains('summary-card'));
-  assert.deepEqual(cards.slice(1, 3).map((c) => c.querySelector('h3').textContent), ['parking', 'roads']);
+  assert.deepEqual(cards.slice(1, 3).map((c) => c.querySelector('h3').textContent), ['Parking', 'Roads']);
   // A resource card: its area, the spaces where it has any, the year-1 need.
-  const parking = cardValues(h, 'parking');
+  const parking = cardValues(h, 'Parking');
   assert.equal(parking.length, 3);
   assert.equal(parking[1], '120');
-  const roads = cardValues(h, 'roads');
+  const roads = cardValues(h, 'Roads');
   assert.equal(roads.length, 2, 'roads have no parking spaces to list');
   assert.equal(roads.at(-1), '$15.0K');
   // A metric card is titled as the city's card for the metric is, by the

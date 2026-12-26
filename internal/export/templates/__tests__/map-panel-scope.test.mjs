@@ -34,16 +34,16 @@ test('the Map panel shows the city\'s own pavement by default and every owner\'s
   let r = rows($$);
   assert.equal(r['City summary / Paved footprint (ha)'], '70.0');
   assert.equal(r['City summary / Paved share'], '7.0%');
-  assert.equal(r['roads / Area (ha)'], '60.0');
-  assert.equal(r['parking / Parking spaces'], '900');
+  assert.equal(r['Roads / Area (ha)'], '60.0');
+  assert.equal(r['Parking / Parking spaces'], '900');
   assert.match($('#stats-scope-note').textContent, /^City-maintained/);
   win.selectScope('all', { push: false });
   await flush();
   r = rows($$);
   assert.equal(r['City summary / Paved footprint (ha)'], '120.0');
   assert.equal(r['City summary / Paved share'], '12.0%');
-  assert.equal(r['roads / Area (ha)'], '100.0');
-  assert.equal(r['parking / Parking spaces'], '4,000');
+  assert.equal(r['Roads / Area (ha)'], '100.0');
+  assert.equal(r['Parking / Parking spaces'], '4,000');
   assert.match($('#stats-scope-note').textContent, /^Every owner's/);
 });
 

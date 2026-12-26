@@ -203,3 +203,12 @@ test('the Aggregate footnote renders and counts the cities without forecasts', a
   assert.match(some, /\b2\b/, 'two cities without forecasts were not counted: ' + some);
   assert.ok(some.length > all.length);
 });
+
+// The city list counts people in edge slivers the map leaves out; meta.json,
+// which the Data tab reads, does not.
+test('Compare shows the residents the Data tab does', async () => {
+  const withPeople = city('Alpha', (c) => { c.meta.metrics = { population: { total: 94829.12 } }; });
+  const h = await page([withPeople]);
+  compareCities(h, [withPeople]);
+  assert.equal(figure(h, 'population', 0).textContent.trim(), '94,829');
+});

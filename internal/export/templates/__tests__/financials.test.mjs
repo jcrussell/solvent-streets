@@ -46,8 +46,8 @@ test('the stats panel renders a card per resource from meta.city_stats[] / stats
   // Per-hex metric cards (fire response, …) are separate from the resource
   // cards the scope's stats produce. The panel opens on the city scope
   // (city_stats); the toggle switches it to every owner's (stats).
-  const cards = () => $$('#stats .stat-card:not(.metric-card):not(.summary-card) h3').map((h) => h.textContent.toLowerCase());
-  assert.deepEqual(cards(), metaJSON.city_stats.map((s) => s.resource_type),
+  const cards = () => $$('#stats .stat-card:not(.metric-card):not(.summary-card) h3').map((h) => h.textContent);
+  assert.deepEqual(cards(), metaJSON.city_stats.map((s) => win.capitalize(s.resource_type)),
     'meta.city_stats[] did not produce a card per resource');
   assert.equal(cards().length, 3, 'fixture: meta.city_stats[] should carry roads, parking and sidewalks');
 
@@ -65,7 +65,7 @@ test('the stats panel renders a card per resource from meta.city_stats[] / stats
   reads('city_total_paved');
   win.selectScope('all', { push: false });
   await flush();
-  assert.deepEqual(cards(), metaJSON.stats.map((s) => s.resource_type),
+  assert.deepEqual(cards(), metaJSON.stats.map((s) => win.capitalize(s.resource_type)),
     'meta.stats[] did not produce a card per resource');
   reads('total_paved');
 });

@@ -18,13 +18,13 @@ const city = (slug, name, meta) => ({
 });
 
 // panel loads a city with `meta` and returns its stats-panel cards for the
-// resource type rt (a card is titled with its type), plus the window.
+// resource type rt (a card is titled with its type, capitalized), plus the window.
 /** @param {any} meta @param {string} rt */
 async function panel(meta, rt) {
   const { win, $$ } = await openCity({ data: { ...fullData, 'meta.json': meta } });
   const cards = $$('#stats .stat-card').filter((c) => {
     const h = c.querySelector('h3');
-    return h && h.textContent === rt;
+    return h && h.textContent === win.capitalize(rt);
   });
   return { win, cards };
 }
