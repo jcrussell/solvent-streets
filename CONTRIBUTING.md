@@ -319,6 +319,11 @@ and arm64) and a `.deb`, and publishes them to GitHub Releases. `goreleaser
 release --snapshot --clean --skip=publish` checks the build locally, but not the
 changelog filters.
 
+To rehearse a release, run the Release workflow by hand (Actions, Release, Run
+workflow). It runs the same CI and smoke jobs, then builds every artifact
+without signing or publishing any. Like the local build, it does not check the
+changelog filters.
+
 The showcase at <https://joncrussell.com/solvent-streets/> is one `pvmt
 export` of [`examples/all/`](examples/all/pvmt.toml), which `[[include]]`s
 most of the other examples and stores no data of its own: an ingest or compute

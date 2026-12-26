@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - "v*"
+  # A dry run from the Actions tab (Run workflow): the same CI and smoke jobs,
+  # then every release artifact, built and thrown away.
+  workflow_dispatch:
 
 # Read-only by default: the CI and smoke jobs build and run untagged code and
 # need no token scope. Only the release job publishes and signs.
@@ -56,8 +59,43 @@ jobs:
       - name: Smoke-test binary
         run: go test -tags release -count=1 -run TestReleaseSmoke ./integration
 
+  # A manual run builds what the release job would (every platform, the .deb,
+  # the SBOMs) with a read-only token. It does not sign: cosign would write a
+  # permanent entry to Sigstore's public log for artifacts nobody ships.
+  dry-run:
+    name: Dry run (publishes nothing)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: [ci, smoke]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Install syft (SBOM)
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Run GoReleaser without publishing
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+        with:
+          version: v2.14.1 # pinned; bump deliberately and re-run goreleaser check
+          args: release --snapshot --clean --skip=publish,sign
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: List the artifacts
+        run: ls -l dist
+
+  # Only a pushed tag publishes: a manual run never gets here, even one
+  # started on a tag.
   release:
     name: Release
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     needs: [ci, smoke]
     permissions:
