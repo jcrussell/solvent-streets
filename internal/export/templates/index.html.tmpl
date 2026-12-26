@@ -42,7 +42,7 @@
            city select gives way first, down to its min-width; then the row
            scrolls sideways, so nothing is pushed off the bar's end. */
         .site-nav { flex-shrink: 1; min-width: 0; margin-right: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-        .nav-toggle, .nav-title, .nav-heading, .nav-backdrop { display: none; }
+        .nav-toggle, .nav-title, .nav-heading, .nav-version, .nav-backdrop { display: none; }
         /* Out of sight until the keyboard reaches it, before anything else. */
         .skip-link {
             position: fixed; top: calc(var(--banner-h) + 6px); left: 8px; z-index: 1101; padding: 8px 14px;
@@ -983,6 +983,9 @@
                 background: rgba(0,0,0,0.4);
             }
             .nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 1rem; font-weight: 700; }
+            /* At the foot of the sidebar; About shows it at every width. */
+            .nav-version { display: block; margin-top: auto; padding: 0 20px; color: var(--text-muted); font-size: 0.75rem; }
+            .nav-version a { color: inherit; }
             .nav-heading { display: block; padding: 10px 20px 4px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; }
             .nav-group { flex-direction: column; }
             .nav-group + .nav-group::before { content: none; }
@@ -1159,6 +1162,7 @@
                 <a class="tab-btn" href="?tab=about" data-tab="about-tab" id="about-tab-btn">About</a>
                 <a class="nav-link" href="{{if .IsLiveServer}}/play{{else}}play.html{{end}}" title="Play the Solvent Streets game">Play &#9656;</a>
             </div>
+            <div class="nav-version">{{template "build_line" .}}</div>
         </nav>
         <div class="nav-backdrop"></div>
         {{if .Cities}}

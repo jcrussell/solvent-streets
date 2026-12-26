@@ -81,6 +81,9 @@ page's theme.
 {{end}}
 {{define "wip_banner"}}<div class="wip-banner" id="wip-banner" role="status"><span>⚠️ Work in progress — data and figures are preliminary.</span><button type="button" class="wip-dismiss" id="wip-dismiss" aria-label="Hide this notice">&times;</button></div>{{end}}
 
+{{/* build_line is the version that built the site and a link to its source. */}}
+{{define "build_line"}}{{.BuildVersion}} · <a href="https://github.com/jcrussell/solvent-streets">solvent-streets</a>{{end}}
+
 {{/* site_footer is the build version line, 28px tall: fixed along the
      bottom of Play, and at the end of the page on the dashboard, which
      overrides its position. */}}
@@ -103,7 +106,7 @@ page's theme.
         .site-footer a:hover { text-decoration: underline; }
 {{end}}
 {{define "site_footer"}}<footer class="site-footer">
-        {{.BuildVersion}} · <a href="https://github.com/jcrussell/solvent-streets">solvent-streets</a>
+        {{template "build_line" .}}
     </footer>{{end}}
 
 {{/* reduced_motion_styles honors the reader's OS-level reduced-motion
