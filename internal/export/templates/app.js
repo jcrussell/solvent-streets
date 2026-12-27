@@ -9,7 +9,7 @@
         // Multi-city data prefix
         const { cityPrefix, slugOfPrefix } = PvmtCommon;
         const { storageGet, storageSet, cssVar } = PvmtCommon;
-        const { roadsForecast, citedBudget, fundedShareText, hexgridReadable, hexScope } = PvmtCommon;
+        const { roadsForecast, citedBudget, fundedShareText, inYearsText, hexgridReadable, hexScope } = PvmtCommon;
         // CITIES is the selector's city list: [] on a single-city page.
         var CITIES = PVMT_CONFIG.cities;
         var DATA_PREFIX = CITIES.length > 0 ? cityPrefix(CITIES[0].slug) : '';
@@ -5512,17 +5512,6 @@
         function gapText(pct) {
             const n = Math.round(pct);
             return n < 0 ? -n + '% to spare' : (n > 0 ? '+' : '') + Math.abs(n) + '%';
-        }
-
-        // inYearsText is a forecast year as a count of years from the city's
-        // snapshot ("In 13 yrs" for forecast year 14). Year 1 is the
-        // snapshot's own year, which the Financials headline dates as
-        // forecastYearOne(), so forecast year N falls N - 1 years on and the
-        // two pages name the same year.
-        /** @param {number} year */
-        function inYearsText(year) {
-            const n = year - 1;
-            return n <= 0 ? 'This year' : 'In ' + n + (n === 1 ? ' yr' : ' yrs');
         }
 
         // Render the roads-only solvency headline above the Financials charts

@@ -39,7 +39,7 @@
 
         // Typed DOM accessors (common.js), as in app.js.
         const { elementById, inputById, selectById, queryAll } = PvmtCommon;
-        const { roadsForecast, citedBudget, fundedShareText, hexgridReadable, hexScope } = PvmtCommon;
+        const { roadsForecast, citedBudget, fundedShareText, inYearsText, hexgridReadable, hexScope } = PvmtCommon;
 
         // City dropdown (multi-city only). PvmtSelectors.openOn settles the
         // ?tag= filters and the city as it does on the dashboard; this page
@@ -96,6 +96,9 @@
                 };
                 syncFilters();
                 sel.addEventListener('change', () => { navigateTo(urlFor(sel.value)); });
+                // Back to this page restores the menu as it was left, on the
+                // city navigated to; the board is still this one's.
+                window.addEventListener('pageshow', () => { if (slug) sel.value = slug; });
                 const chip = document.getElementById('filter-chip');
                 if (chip) chip.addEventListener('click', () => {
                     filters = {};
@@ -133,6 +136,10 @@
         // over-accrues backlog and can trip the loss ceiling — an instant,
         // spurious "game over" purely from tabbing away.
         const MAX_FRAME_MS = 250;
+        // How long a finger's first points wait for a second one (startTouch).
+        const PINCH_WAIT_MS = 80;
+        // How soon after a touch a mouse press is the browser's echo of it.
+        const TAP_CLICK_MS = 700;
         // The PCI ramp, band 0 (worst) … band N-1 (best): the dashboard's
         // map ramp (--metric-seq-*), darkest first. It runs one way in
         // lightness, so the bands read in order with a color vision
@@ -702,7 +709,7 @@
                         : 'No tipping point within the horizon at this budget') + share;
                 } else {
                     el.className = 'bad';
-                    el.innerHTML = 'Reaches its tipping point by <span class="num">yr ' + yr + '</span> at this budget' + share;
+                    el.innerHTML = 'Reaches its tipping point <span class="num">' + inYearsText(yr).toLowerCase() + '</span> at this budget' + share;
                 }
             }, 60);
         }
@@ -757,13 +764,16 @@
             return { id: props.id, roads_area: roads.area, decay_rate: props.k };
         }
 
+        // boot loads the city's board and shows the start screen. It resolves
+        // to false when there is no game to start, once the error banner says
+        // why.
         async function boot() {
             // Palette ↔ Go band-count guard (see BAND_COLORS): surface a loud
             // error instead of silently graying out out-of-range bands.
             if (BAND_COLORS.length !== BAND_COUNT) {
                 showError('band palette', 'BAND_COLORS has ' + BAND_COLORS.length +
                     ' entries but Go game.BandCount is ' + BAND_COUNT);
-                return;
+                return false;
             }
 
             // 1. Fetch the board (hexgrid.geojson: geometry, road area, k), the
@@ -780,14 +790,16 @@
             ]);
             if (!hexgrid || !hexgrid.features) {
                 showError('board data', 'missing hexgrid');
-                return;
+                return false;
             }
-            // loadJSON has already said which file failed; with no forecast
-            // inputs there is no game to start.
-            if (!seed) return;
+            // loadJSON has already said which file failed. Without the
+            // forecast inputs there is no game to start, and without the
+            // forecast there is no budget to start it on: $0 would read as
+            // the city's.
+            if (!seed || !forecast) return false;
             // Same format gate as the map (app.js): a hexgrid of another shape
             // would read as an empty or wrong board with no error anywhere.
-            if (!hexgridReadable(hexgrid, 'board data')) return;
+            if (!hexgridReadable(hexgrid, 'board data')) return false;
 
             // Whole hexes ship without geometry: rebuild them from the lattice.
             PvmtCommon.fillHexGeometry(hexgrid);
@@ -805,7 +817,7 @@
             }
             if (features.length === 0) {
                 showError('board data', 'no city road hexes in hexgrid');
-                return;
+                return false;
             }
 
             // 3. Add the board source (promoteId so feature ids == properties.id
@@ -849,21 +861,27 @@
             //    suppress the context menu so the right-drag doesn't pop one. Touch:
             //    one-finger paints, pinch zooms — one-finger touch-pan is dropped.
             map.dragPan.disable();
+            // Nor may two quick strokes, or one with Shift held, zoom.
+            map.doubleClickZoom.disable();
+            map.boxZoom.disable();
             map.getCanvas().addEventListener('contextmenu', e => e.preventDefault());
 
-            // startStroke routes by button: right (2) begins a pan, left (0)/touch
+            // startStroke routes by button: right (2) begins a pan, left (0)
             // begins a paint stroke (resetting the per-stroke dedupe Set). moveStroke
             // tracks the cursor ring and either pans by the pixel delta or paints.
-            /** @param {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} e */
+            /** @param {maplibregl.MapMouseEvent} e */
             const startStroke = e => {
-                // A touch event has no button: Partial reads it as absent.
-                const btn = (e.originalEvent && typeof /** @type {Partial<MouseEvent>} */ (e.originalEvent).button === 'number')
-                    ? /** @type {MouseEvent} */ (e.originalEvent).button : 0;
+                // A browser follows a tap with a mouse click of its own, which
+                // would treat, and charge for, the same hexes again.
+                if (Date.now() - lastTouch < TAP_CLICK_MS) return;
+                const btn = e.originalEvent.button;
                 if (btn === 2) { panning = true; panLast = e.point; return; }
                 if (btn !== 0) return; // ignore the middle button
-                painting = true; brushStroke = new Set(); brushPaint(e.point);
+                beginPaint(e.point);
             };
-            /** @param {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} e */
+            /** @param {maplibregl.Point} pt */
+            const beginPaint = pt => { painting = true; brushStroke = new Set(); brushPaint(pt); };
+            /** @param {maplibregl.MapMouseEvent} e */
             const moveStroke = e => {
                 brushCursorAt(e.point);
                 if (panning && panLast) {
@@ -874,16 +892,49 @@
                 if (painting) brushPaint(e.point);
             };
             const endStroke = () => { painting = false; panning = false; panLast = null; };
+
+            // A finger may be the first of a pinch, and what it treats cannot
+            // be undone: its points are held for PINCH_WAIT_MS, then painted
+            // if no other finger has joined it. A lift paints them at once (a
+            // tap); a second finger drops them and ends the stroke.
+            /** @type {maplibregl.Point[] | null} */
+            let held = null;
+            let lastTouch = 0;
+            /** @type {ReturnType<typeof setTimeout> | undefined} */
+            let heldTimer;
+            const dropHeld = () => { clearTimeout(heldTimer); held = null; };
+            const paintHeld = () => {
+                const pts = held;
+                dropHeld();
+                if (!pts) return;
+                beginPaint(pts[0]);
+                pts.slice(1).forEach(brushPaint);
+            };
+            /** @param {maplibregl.MapTouchEvent} e */
+            const startTouch = e => {
+                dropHeld();
+                if (e.originalEvent.touches.length > 1) { endStroke(); return; }
+                held = [e.point];
+                heldTimer = setTimeout(paintHeld, PINCH_WAIT_MS);
+            };
+            /** @param {maplibregl.MapTouchEvent} e */
+            const moveTouch = e => {
+                if (e.originalEvent.touches.length > 1) return;
+                if (!held && !painting) return; // the finger left of a pinch
+                brushCursorAt(e.point);
+                if (held) held.push(e.point);
+                else brushPaint(e.point);
+            };
             map.on('mousedown', startStroke);
             map.on('mousemove', moveStroke);
-            map.on('touchstart', startStroke);
-            map.on('touchmove', moveStroke);
+            map.on('touchstart', startTouch);
+            map.on('touchmove', moveTouch);
             // End the stroke on release ANYWHERE: map.on('mouseup') only fires over
             // the canvas, so releasing over a panel (HUD/controls overlap the map)
             // would otherwise leave the brush "stuck on" and keep painting/panning.
             window.addEventListener('mouseup', endStroke);
-            window.addEventListener('touchend', endStroke);
-            window.addEventListener('touchcancel', endStroke);
+            window.addEventListener('touchend', () => { lastTouch = Date.now(); paintHeld(); endStroke(); });
+            window.addEventListener('touchcancel', () => { dropHeld(); endStroke(); });
             map.getCanvas().addEventListener('mouseleave', () => { elementById('brush-cursor').style.display = 'none'; });
 
             // 5. Build the gameInit config from the city's seed fetched above, so
@@ -935,12 +986,18 @@
 
             elementById('loading').style.display = 'none';
             setInGameUI(false);
+            return true;
         }
 
         // ---- WASM boot, then board boot --------------------------------------
         function onWasmReady() {
             // Wait for the map style (not its tiles) before adding the board.
-            return styleReady.then(boot);
+            return styleReady.then(boot).then(ok => { if (!ok) startFailed(); });
+        }
+        // startFailed ends the wait: the loading note says there is no game,
+        // under the error banner that says why.
+        function startFailed() {
+            elementById('loading').textContent = 'Play couldn\u2019t start. Reload the page to try again.';
         }
 
         // Without WebAssembly there is no engine to play against: the
@@ -949,5 +1006,8 @@
             elementById('loading').textContent = 'Play can\u2019t run in this browser: it needs WebAssembly, which is turned off or unsupported here.';
         } else if (drawnMap) {
             PvmtCommon.loadWasm().then(onWasmReady)
-                .catch(err => showError('forecast WASM', PvmtCommon.errorText(err)));
+                .catch(err => {
+                    showError('forecast WASM', PvmtCommon.errorText(err));
+                    startFailed();
+                });
         }

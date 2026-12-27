@@ -256,8 +256,8 @@ test('a tipping point past the forecast names the horizon, explained in a toolti
   assert.match(never.querySelector('[title]').title, new RegExp('\\b' + horizon + '\\b'));
   // Forecast year 1 is this year, so year 12 is 11 years off.
   assert.equal(figure(h, 'tipping', 1).textContent, 'In 11 yrs');
-  assert.equal(h.win.inYearsText(2), 'In 1 yr');
-  assert.equal(h.win.inYearsText(1), 'This year');
+  assert.equal(h.win.PvmtCommon.inYearsText(2), 'In 1 yr');
+  assert.equal(h.win.PvmtCommon.inYearsText(1), 'This year');
 });
 
 test('the road width shows the range it probably lies in and what map tags give', async () => {

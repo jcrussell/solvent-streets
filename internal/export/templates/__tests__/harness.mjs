@@ -80,7 +80,7 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
       jumpTo() {}
       resize() {}
       remove() {}
-      getCanvas() { return { style: {}, addEventListener() {} }; }
+      getCanvas() { return { style: {}, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) }; }
       getContainer() { return win.document.createElement('div'); }
       unproject() { return { lng: 0, lat: 0 }; }
       project() { return { x: 0, y: 0 }; }
@@ -94,6 +94,7 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
       get keyboard() { return { disableRotation() {} }; }
       get scrollZoom() { return { enable() {}, disable() {} }; }
       get boxZoom() { return { enable() {}, disable() {} }; }
+      get doubleClickZoom() { return { enable() {}, disable() {} }; }
     },
     NavigationControl: class {},
     // Enough of MapLibre's Popup for the hex popup: addTo puts a

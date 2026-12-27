@@ -55,6 +55,27 @@ test('play: without the city seed the board does not boot', async () => {
   assert.match(doc.body.textContent, /forecast_seed\.json/);
 });
 
+// Without forecast.json the start screen offered a $0 budget as the city's.
+test('play: a start that fails says so in place of "Loading board"', async () => {
+  for (const file of ['forecast.json', 'forecast_seed.json', 'hexgrid.geojson']) {
+    const data = boardData(seedJSON);
+    delete data[file];
+    const { get, $ } = await bootBoard(data);
+    assert.equal(get('gameConfig'), null, 'the board booted without ' + file);
+    assert.doesNotMatch($('#loading').textContent, /Loading/, file);
+    assert.notEqual($('#loading').style.display, 'none');
+  }
+});
+
+// Forecast year 13 is twelve years after the snapshot's own, as Compare says.
+test('play: the tipping point is counted in years from now, as on the other pages', async () => {
+  const h = await bootBoard(boardData(seedJSON));
+  h.win.gameProjectInsolvency = () => JSON.stringify({ insolvency_year: 13 });
+  h.get('refreshProjection()');
+  await new Promise((r) => setTimeout(r, 100));
+  assert.match(h.$('#start-projection').textContent, /tipping point in 12 yrs at this budget/);
+});
+
 test('play: the map is fitted to the board, not left on the region', async () => {
   const { win } = await bootBoard(boardData(seedJSON));
 

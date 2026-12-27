@@ -255,3 +255,48 @@ test('play: a failed tick stops the clock and reports one error', async () => {
   assert.equal(lines.length, 1, 'want one banner line, got: ' + lines.join(' | '));
   assert.ok($('#pause-btn').classList.contains('active'), 'the speed control does not show the pause');
 });
+
+// --- touch ---
+
+// touchBoard is a started board on which a hex lies under every point, named
+// for it, and treated collects each batch painted.
+async function touchBoard() {
+  const treated = [];
+  const h = await startBoard({ coarse: true, before(win) {
+    win.gameTreatBatch = (ids) => { treated.push(...JSON.parse(ids)); return running(); };
+  } });
+  h.get('map').queryRenderedFeatures = (box) => [{ id: 'at' + (box[0][0] + 24) }];
+  const touch = (type, xs) => h.fireMap(type, { point: { x: xs[0], y: 0 }, originalEvent: { touches: xs } });
+  const lift = () => h.win.dispatchEvent(new h.win.Event('touchend'));
+  const wait = () => new Promise((r) => setTimeout(r, 120));
+  return { h, treated, touch, lift, wait };
+}
+
+test('play: a pinch treats nothing', async () => {
+  const { treated, touch, lift, wait } = await touchBoard();
+  touch('touchstart', [10]);
+  touch('touchmove', [11]);
+  touch('touchstart', [11, 200]);
+  touch('touchmove', [20, 190]);
+  await wait();
+  lift();
+  touch('touchmove', [40]); // the finger that stays down a moment longer
+  lift();
+  assert.deepEqual(treated, []);
+});
+
+test('play: a finger\'s stroke treats every point it passed, and so does a quick tap', async () => {
+  const { h, treated, touch, lift, wait } = await touchBoard();
+  touch('touchstart', [10]);
+  touch('touchmove', [30]);
+  assert.deepEqual(treated, [], 'painted before a second finger could land');
+  await wait();
+  assert.deepEqual(treated, ['at10', 'at30']);
+  touch('touchmove', [50]);
+  assert.deepEqual(treated, ['at10', 'at30', 'at50']);
+  lift();
+  touch('touchstart', [70]);
+  lift();
+  h.fireMap('mousedown', { point: { x: 70, y: 0 }, originalEvent: { button: 0 } }); // the browser's echo of the tap
+  assert.deepEqual(treated.slice(3), ['at70']);
+});

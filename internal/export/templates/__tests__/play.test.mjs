@@ -76,3 +76,13 @@ test('play (live server): filters no city passes keep the served city', async ()
   assert.equal($('#city-select').value, 'gamma-or');
   assert.deepEqual(gone, []);
 });
+
+test('play: Back to the page puts its city menu back on the board\'s city', async () => {
+  const { win, $, flush } = load({ page: 'play', data: {}, navigate: () => {},
+    url: 'https://example.test/play.html?city=beta-ca' });
+  await flush();
+  $('#city-select').value = 'gamma-or';
+  $('#city-select').dispatchEvent(new win.Event('change'));
+  win.dispatchEvent(new win.Event('pageshow'));
+  assert.equal($('#city-select').value, 'beta-ca');
+});

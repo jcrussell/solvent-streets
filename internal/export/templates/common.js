@@ -520,6 +520,18 @@ window.PvmtCommon = (function () {
     }
 
     /**
+     * inYearsText is a forecast year as a count of years from the city's
+     * snapshot ("In 13 yrs" for forecast year 14). Year 1 is the snapshot's
+     * own year, so forecast year N falls N - 1 years on, and every page names
+     * the same year.
+     * @param {number} year
+     */
+    function inYearsText(year) {
+        const n = year - 1;
+        return n <= 0 ? 'This year' : 'In ' + n + (n === 1 ? ' yr' : ' yrs');
+    }
+
+    /**
      * scopeCohorts is a forecast seed's cohorts for a scope. 'all' is every
      * jurisdiction's. 'city' is what the city maintains, which for a
      * resource the city has no city-scope cohorts of is none of it. A city
@@ -847,6 +859,7 @@ window.PvmtCommon = (function () {
         roadsForecast: roadsForecast,
         citedBudget: citedBudget,
         fundedShareText: fundedShareText,
+        inYearsText: inYearsText,
         scopeCohorts: scopeCohorts,
         hexgridReadable: hexgridReadable,
         hexScope: hexScope,
