@@ -90,3 +90,33 @@ test('a row opens from its button or itself, not from its links, and stays open 
   row('a').cells[1].click();
   assert.equal(detail('a'), null);
 });
+
+test('the focus stays in the pager at its last and first pages', () => {
+  const t = table(Array.from({ length: 30 }, (_, i) => ({ name: 'r' + i, n: i })));
+  t.step(1).focus();
+  t.step(1).click();
+  assert.equal(t.doc.activeElement, t.step(-1), 'the button pressed turned off and dropped the focus');
+  t.step(-1).click();
+  assert.equal(t.doc.activeElement, t.step(1));
+});
+
+test('without a pager every row shows, over a total row that does not sort', () => {
+  const withTotal = columns.map((c) => (c.key === 'n' ? { ...c, total: '435' } : c));
+  const t = table(Array.from({ length: 30 }, (_, i) => ({ name: 'r' + i, n: i })), { columns: withTotal, pager: undefined, noun: undefined });
+  assert.equal(t.names().length, 30);
+  const last = () => t.doc.querySelector('tbody').lastElementChild;
+  assert.ok(last().classList.contains('total-row'));
+  assert.deepEqual(Array.from(last().cells, (c) => c.textContent), ['', '435', '']);
+  t.head('n').click();
+  assert.equal(t.names()[0], 'r0');
+  assert.ok(last().classList.contains('total-row'));
+});
+
+test('a column with its own order sorts by it, both ways', () => {
+  const byLength = columns.map((c) => (c.key === 'name' ? { ...c, order: (a, b) => a.name.length - b.name.length } : c));
+  const t = table([{ name: 'aaa', n: 1 }, { name: 'c', n: 2 }, { name: 'bb', n: 3 }], { columns: byLength });
+  t.head('name').click();
+  assert.deepEqual(t.names(), ['c', 'bb', 'aaa']);
+  t.head('name').click();
+  assert.deepEqual(t.names(), ['aaa', 'bb', 'c']);
+});

@@ -4702,22 +4702,10 @@
 
         /** @type {PvmtForecastEntry[] | null} */
         var forecastData = null;
-        /** @type {PvmtCohortSummary[] | null} */
-        var lastCohorts = null;
-        var cohortSortCol = 1; // default: area descending
-        var cohortSortAsc = false;
-
-        // Column definitions for sorting: [key, type]
-        /** @type {[keyof PvmtCohortSummary | 'area_pct', string][]} */
-        var cohortColumns = [
-            ['classification', 'string'],
-            ['area', 'number'],
-            ['area_pct', 'number'],
-            ['decay_rate', 'number'],
-            ['end_pci', 'number'],
-            ['total_spend', 'number'],
-            ['deferred_backlog', 'number']
-        ];
+        /** @type {PvmtTableHandle<PvmtCohortSummary> | null} */
+        let cohortTable = null;
+        /** @type {PvmtTableSort} */
+        let cohortSort = { key: 'area', dir: -1 };
 
         // streetTypeName is a road class in plain words: the kind of road it
         // belongs to (ROAD_KINDS), with the map's own class name where the
@@ -4729,92 +4717,48 @@
             return kind.classes.length > 1 ? kind.label + ' (' + cls + ')' : kind.label;
         }
 
-        /** @param {PvmtCohortSummary[]} cohorts @param {boolean} [keepSort] */
-        function renderCohortBreakdown(cohorts, keepSort) {
-            lastCohorts = cohorts;
-            const totalArea = cohorts.reduce((s, c) => s + c.area, 0);
-
-            // Enrich with computed fields for sorting
-            const enriched = cohorts.map(c => ({
-                ...c,
-                area_pct: totalArea > 0 ? c.area / totalArea * 100 : 0,
-                total_spend: c.total_spend || 0,
-                deferred_backlog: c.deferred_backlog || 0
-            }));
-
-            // Sort
-            if (!keepSort) { cohortSortCol = 1; cohortSortAsc = false; }
-            const key = cohortColumns[cohortSortCol][0];
-            const isStr = cohortColumns[cohortSortCol][1] === 'string';
-            const sorted = [...enriched].sort((a, b) => {
+        // renderCohortBreakdown fills the "By type of street" table, over the
+        // horizon the tiles are labeled with. The sort is the reader's, kept
+        // as the budget moves. One type alone would repeat the tiles, and a
+        // type with no area says nothing: neither is shown.
+        /** @param {PvmtCohortSummary[] | null | undefined} cohorts */
+        function renderCohortBreakdown(cohorts) {
+            const rows = (cohorts || []).filter(c => c.area > 0);
+            elementById('cohort-section').hidden = rows.length < 2;
+            if (rows.length < 2) return;
+            const yrs = financialsHorizon();
+            const sum = (/** @type {(c: PvmtCohortSummary) => number} */ of) => rows.reduce((s, c) => s + (of(c) || 0), 0);
+            const total = sum(c => c.area);
+            const money = (/** @type {number} */ v) => fmtMoney(v || 0, { full: true });
+            /** @param {string} key @param {string} label @param {(c: PvmtCohortSummary) => number} value @param {(c: PvmtCohortSummary) => string} html @param {{title?: string, total?: string}} [more] @returns {PvmtTableColumn<PvmtCohortSummary>} */
+            const col = (key, label, value, html, more) => ({ key, label, cls: 'number', value, html, ...more });
+            /** @type {PvmtTableColumn<PvmtCohortSummary>[]} */
+            const columns = [
                 // A name sorts as it reads in the table, not by its class.
-                const av = a[key], bv = b[key];
-                const cmp = isStr ? streetTypeName(String(av)).localeCompare(streetTypeName(String(bv))) : /** @type {number} */ (av) - /** @type {number} */ (bv);
-                return cohortSortAsc ? cmp : -cmp;
-            });
-
-            // Update header sort arrows
-            queryAll('#cohort-table thead th').forEach((th, i) => {
-                let arrow = th.querySelector('.sort-arrow');
-                if (!arrow) { arrow = document.createElement('span'); arrow.className = 'sort-arrow'; th.appendChild(arrow); }
-                arrow.textContent = i === cohortSortCol ? (cohortSortAsc ? '\u25B2' : '\u25BC') : '';
-            });
-
-            const tbody = queryEl('#cohort-table tbody');
-            tbody.innerHTML = '';
-            let totalSpend = 0;
-            let totalDeficit = 0;
-
-            sorted.forEach(c => {
-                const areaLargeVal = toAreaLarge(c.area);
+                { key: 'type', label: 'Type of street', ascending: true, value: c => streetTypeName(c.classification),
+                  html: c => esc(streetTypeName(c.classification)), total: 'Total' },
+                // "End area": CohortSummary.Area is the final year's, grown
+                // one, so at a growth rate above 0 it runs over today's paved
+                // area elsewhere on the page.
+                col('area', 'End area (' + areaLargeUnit() + ')', c => c.area, c => fmtNum1(toAreaLarge(c.area)), { total: fmtNum1(toAreaLarge(total)),
+                    title: 'Maintained area in year ' + yrs + ', after growth: larger than today’s at a growth rate above 0.' }),
+                col('share', 'Share of area', c => c.area, c => (100 * c.area / total).toFixed(1) + '%', { total: '100%' }),
+                col('wear', 'Wear per year', c => c.decay_rate, c => (100 * c.decay_rate).toFixed(1) + '%',
+                    { title: 'The share of its condition a street loses each year with no repairs (the decay rate)' }),
                 // The badge follows the number it shows.
-                const pci = shownPCI(c.end_pci);
-                const cls = pciBadgeClass(pci);
-
-                totalSpend += c.total_spend;
-                totalDeficit += c.deferred_backlog;
-
-                const tr = document.createElement('tr');
-                tr.innerHTML =
-                    '<td>' + esc(streetTypeName(c.classification)) + '</td>' +
-                    '<td class="number">' + fmtNum1(areaLargeVal) + '</td>' +
-                    '<td class="number">' + c.area_pct.toFixed(1) + '%</td>' +
-                    '<td class="number">' + (100 * c.decay_rate).toFixed(1) + '%</td>' +
-                    '<td class="number"><span class="pci-badge ' + cls + '">' + pci + '</span></td>' +
-                    '<td class="number">' + fmtMoney(c.total_spend, { full: true }) + '</td>' +
-                    '<td class="number">' + fmtMoney(c.deferred_backlog, { full: true }) + '</td>';
-                tbody.appendChild(tr);
-            });
-
-            // Totals row
-            const totalAreaLarge = toAreaLarge(totalArea);
-            const totTr = document.createElement('tr');
-            totTr.className = 'total-row';
-            totTr.innerHTML =
-                '<td>Total</td>' +
-                '<td class="number">' + fmtNum1(totalAreaLarge) + '</td>' +
-                '<td class="number">100%</td>' +
-                '<td></td><td></td>' +
-                '<td class="number">' + fmtMoney(totalSpend, { full: true }) + '</td>' +
-                '<td class="number">' + fmtMoney(totalDeficit, { full: true }) + '</td>';
-            tbody.appendChild(totTr);
-
-            elementById('cohort-section').hidden = false;
+                col('pci', 'End PCI', c => c.end_pci, c => '<span class="pci-badge ' + pciBadgeClass(shownPCI(c.end_pci)) + '">' + shownPCI(c.end_pci) + '</span>',
+                    { title: 'Pavement Condition Index, out of 100, at the end of the forecast' }),
+                col('spend', yrs + '-year spend', c => c.total_spend || 0, c => money(c.total_spend), { total: money(sum(c => c.total_spend)) }),
+                col('backlog', yrs + '-year backlog', c => c.deferred_backlog || 0, c => money(c.deferred_backlog), { total: money(sum(c => c.deferred_backlog)) }),
+            ];
+            if (!cohortTable) {
+                cohortTable = PvmtTable.create(/** @type {HTMLTableElement} */ (elementById('cohort-table')), {
+                    columns, key: c => c.classification, sort: cohortSort, onSort: (s) => { cohortSort = s; },
+                });
+            }
+            cohortTable.set(columns, cohortSort);
+            cohortTable.setRows(rows);
         }
-
-        // Bind sort click handlers
-        queryAll('#cohort-table thead th').forEach((th, i) => {
-            th.addEventListener('click', () => {
-                if (!lastCohorts) return;
-                if (cohortSortCol === i) {
-                    cohortSortAsc = !cohortSortAsc;
-                } else {
-                    cohortSortCol = i;
-                    cohortSortAsc = cohortColumns[i][1] === 'string'; // strings default asc, numbers desc
-                }
-                renderCohortBreakdown(lastCohorts, true);
-            });
-        });
 
         // financialsHorizon is the horizon the Forecast page labels and reads
         // its headline tiles at: this city's (forecastHorizon over the seed
@@ -4827,35 +4771,14 @@
             return forecastHorizon(FORECAST_SEED, years) || DEFAULT_HORIZON_YEARS;
         }
 
-        // Horizon-derived labels (never hardcode the number). The headline
-        // and cohort values are read at financialsHorizon(), so the captions
-        // follow it too. The cohort Area
-        // cells convert to the live large-area unit (ha/acres), so that header
-        // carries the unit too — which is why the units toggle has to re-run
-        // this (via renderFinancialsFromCache) and not just the table body.
-        // Called twice per load: once before the fetches off the previous
-        // seed, once from the render pass after this city's seed has landed.
-        //
-        // ORDERING: these textContent writes blow away the .sort-arrow spans
-        // renderCohortBreakdown appends to the same <th>s, so this must run
-        // BEFORE the cohort render, never after. Both call paths
-        // (renderFinancialsFromCache, and the pre-fetch call in loadFinancials)
-        // satisfy that today.
+        // applyHorizonLabels names the horizon on the headline tiles, which are
+        // read at financialsHorizon(). Called twice per load: once before the
+        // fetches off the previous seed, once from the render pass after this
+        // city's seed has landed.
         function applyHorizonLabels() {
             const yrs = financialsHorizon();
             elementById('hl-spend-label').textContent = yrs + '-year spend';
             elementById('hl-deficit-label').textContent = yrs + '-year backlog';
-            elementById('cohort-spend-th').textContent = yrs + '-year spend';
-            elementById('cohort-deficit-th').textContent = yrs + '-year backlog';
-            // "End Area", not "Area": CohortSummary.Area reports the FINAL-year
-            // grown area, so at growth_rate > 0 it runs above the year-0 "Total
-            // paved" / network-area figures elsewhere on this page. Named to
-            // match its sibling "End PCI" column. area_pct is self-normalizing,
-            // so it still sums to 100 against this basis.
-            const areaTh = elementById('cohort-area-th');
-            areaTh.textContent = 'End area (' + areaLargeUnit() + ')';
-            areaTh.title = 'Maintained area in year ' + yrs + ', after growth: '
-                + 'larger than today\'s at a growth rate above 0.';
         }
 
         // Render the Forecast page from data already in memory: scenarioData,
@@ -4971,7 +4894,6 @@
             elementById('summary-whatif').hidden = true;
             elementById('whatif-section').hidden = true;
             elementById('cohort-section').hidden = true;
-            queryEl('#cohort-table tbody').innerHTML = '';
             elementById('forecast-controls').classList.remove('visible');
             // Label off the outgoing seed so the tiles aren't unlabeled while the
             // fetches are in flight; the render pass below relabels off this
@@ -5772,11 +5694,7 @@
             if (!forecastData) return;
             const roads = roadsForecast(forecastData);
             const src = roads && ((scope !== 'all' && roads.city_baseline) || roads.baseline);
-            if (src && src.final_cohorts && src.final_cohorts.length > 1) {
-                renderCohortBreakdown(src.final_cohorts);
-            } else {
-                elementById('cohort-section').hidden = true;
-            }
+            renderCohortBreakdown(src && src.final_cohorts);
         }
 
         // Single fan-out for a scope change. Updates currentScope, the
@@ -6810,11 +6728,7 @@
             renderWhatIfHead(whatIf, !!todayResult);
 
             // Update cohort breakdown from WASM result
-            if (result.final_cohorts && result.final_cohorts.length > 1) {
-                renderCohortBreakdown(result.final_cohorts);
-            } else {
-                elementById('cohort-section').hidden = true;
-            }
+            renderCohortBreakdown(result.final_cohorts);
         }
 
         // todayCache memoizes the status-quo run (todayRun) on its inputs, like
@@ -7844,7 +7758,7 @@
             const shown = all.filter(f => f.group === explore.cols || (explore.cols === 'upkeep' && f.key === 'pci'));
             /** @type {PvmtTableColumn<CityMetrics>[]} */
             const columns = [{
-                key: 'city', label: 'City', ascending: true, value: m => m.name, html: exploreCityHTML,
+                key: 'city', label: 'City', ascending: true, value: m => m.name, order: PvmtSelectors.byName, html: exploreCityHTML,
             }];
             shown.forEach((f, i) => {
                 columns.push({
@@ -8457,7 +8371,7 @@
             const shareOf = (total) => (/** @type {number} */ v) => total > 0 ? pct1(v / total) : '—';
             /** @type {PvmtTableColumn<CityMetrics>[]} */
             const columns = [
-                { key: 'name', label: 'City', ascending: true, value: m => m.name,
+                { key: 'name', label: 'City', ascending: true, value: m => m.name, order: PvmtSelectors.byName,
                   html: m => esc(m.name) + (m.hasForecasts ? shortSeriesNote(m) : ' <span class="fig-note" title="No forecast data">(no forecast)</span>') },
                 { key: 'area', label: 'Maintained area', cls: 'number', title: 'Roads + parking + sidewalks in the scope in view, summed as the forecast prices them',
                   value: m => m.totalAreaLarge, html: m => fmtNum(m.totalAreaLarge) + ' ' + unit },

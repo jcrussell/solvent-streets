@@ -516,7 +516,6 @@
         .subtab-panel .widths-note { font-size: 0.8125rem; color: var(--text-muted); }
         /* One measure for a section's tables, bars, strips and tiles. */
         #data-tab .subtab-panel .table-scroll, #data-tab .subtab-panel .headlines { max-width: 900px; }
-        .subtab-panel .cohort-table th { cursor: default; }
         .subtab-panel .cohort-table td small { display: block; font-size: 0.75rem; color: var(--text-muted); }
         /* A share of the city against a target: met, and the rest. */
         .share-good { background: var(--good); }
@@ -601,8 +600,7 @@
                 linear-gradient(to left, var(--border-strong), transparent) right / 14px 100% no-repeat scroll;
         }
         .cohort-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.875rem; }
-        .cohort-table th { text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--border); color: var(--text-muted); font-weight: 600; cursor: pointer; user-select: none; }
-        .cohort-table th:hover { color: var(--text); }
+        .cohort-table th { text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--border); color: var(--text-muted); font-weight: 600; }
         .cohort-table th .sort-arrow { font-size: 0.75rem; margin-left: 4px; color: var(--text-muted); }
         .cohort-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
         .cohort-table tr:hover { background: var(--panel-2); }
@@ -665,9 +663,9 @@
         .row-actions button:hover { border-color: var(--accent); }
         /* A table.js table: its headers are sort buttons. */
         .data-table { margin-bottom: 8px; }
-        .data-table th { cursor: default; white-space: nowrap; vertical-align: bottom; }
-        #explore-table th.number { white-space: normal; }
-        #explore-table th button { text-align: inherit; }
+        .data-table th { white-space: nowrap; vertical-align: bottom; }
+        :is(#explore-table, #cohort-table) th.number { white-space: normal; }
+        :is(#explore-table, #cohort-table) th button { text-align: inherit; }
         .data-table th button {
             background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
         }
@@ -1398,18 +1396,7 @@
             <details class="cohort-section" id="cohort-section" hidden>
                 <summary>By type of street</summary>
                 <div class="table-scroll">
-                <table class="cohort-table" id="cohort-table">
-                    <thead><tr>
-                        <th>Type of street</th>
-                        <th class="number" id="cohort-area-th">End area</th>
-                        <th class="number">Share of area</th>
-                        <th class="number" title="The share of its condition a street loses each year with no repairs (the decay rate)">Wear per year</th>
-                        <th class="number" title="Pavement Condition Index, out of 100, at the end of the forecast">End PCI</th>
-                        <th class="number" id="cohort-spend-th">{{.ForecastDefaults.HorizonYears}}-year spend</th>
-                        <th class="number" id="cohort-deficit-th">{{.ForecastDefaults.HorizonYears}}-year backlog</th>
-                    </tr></thead>
-                    <tbody></tbody>
-                </table>
+                <table class="cohort-table data-table" id="cohort-table"></table>
                 </div>
             </details>
 

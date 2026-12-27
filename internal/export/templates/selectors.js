@@ -235,7 +235,7 @@ window.PvmtSelectors = (function () {
      * case-insensitively by the place before the last ", ", then by the state
      * after it, so "Bell, CA" comes before "Bell Gardens, CA" (whole names
      * would not: ' ' sorts before ',').
-     * @param {PvmtCity} a @param {PvmtCity} b
+     * @param {Record<string, any>} a @param {Record<string, any>} b
      */
     function byName(a, b) {
         const x = splitCityName(a.name.toLowerCase()), y = splitCityName(b.name.toLowerCase());

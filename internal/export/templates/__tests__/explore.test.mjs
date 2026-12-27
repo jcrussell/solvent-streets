@@ -223,3 +223,12 @@ test('the page of rows survives a redraw and a visit to another tab, not a searc
   await h.flush(12);
   assert.match(page(), /^Page 1/);
 });
+
+test('cities sort by name as the city menu lists them', async () => {
+  const names = { 'alpha-ca': 'Bell Gardens, CA', 'beta-ca': 'Bell, CA', 'gamma-or': 'Bend, OR' };
+  const h = load({ data: files, url: 'https://example.test/index.html?tab=explore',
+    config: (cfg) => { for (const c of cfg.cities) c.name = names[c.slug]; } });
+  await h.flush(20);
+  await click(h, '#explore-table [data-sort="city"]');
+  assert.deepEqual(rows(h), ['beta-ca', 'alpha-ca', 'gamma-or']);
+});

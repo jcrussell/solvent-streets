@@ -192,3 +192,18 @@ test('under every owner\'s scope the way back shows only once the budget moved',
   assert.equal($('#whatif-reset').hidden, true, 'the reset did not go back');
   assert.equal(win.eval('budgetDollars'), TODAY);
 });
+
+test('the street-type table keeps the reader\'s sort as the budget moves, and leaves out a type with no area', async () => {
+  const cohort = (classification, area, end_pci) => ({ classification, area, end_pci, decay_rate: 0.04, total_spend: area, deferred_backlog: 1 });
+  const simulate = (input) => ({ ...sim(input), final_cohorts: [cohort('residential', 300, 50), cohort('primary', 100, 70), cohort('service', 200, 60), cohort('track', 0, 0)] });
+  const { win, $, $$ } = await ready({ simulate });
+  const rows = () => $$('#cohort-table tbody tr[data-key]').map((r) => r.dataset.key);
+  assert.deepEqual(rows(), ['residential', 'service', 'primary'], 'largest first');
+  const head = $('#cohort-table button[data-sort="pci"]');
+  assert.ok(head, 'a header is not a button a keyboard reaches');
+  head.click();
+  assert.deepEqual(rows(), ['primary', 'service', 'residential']);
+  drag(win, '#budget-slider', budgetAt(6_000_000));
+  assert.deepEqual(rows(), ['primary', 'service', 'residential'], 'moving the budget dropped the sort');
+  assert.equal($('#cohort-table th[aria-sort]').querySelector('button').dataset.sort, 'pci');
+});

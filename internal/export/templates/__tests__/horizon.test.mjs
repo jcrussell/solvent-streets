@@ -47,7 +47,7 @@ test('Financials: a seed without horizon_years is labeled with the series length
   delete seed.horizon_years;
   const { win, $ } = await financials(seed);
   assert.match($('#hl-deficit-label').textContent, namesNumber(HORIZON));
-  assert.match($('#cohort-deficit-th').textContent, namesNumber(HORIZON));
+  assert.match($('#cohort-table button[data-sort="backlog"]').textContent, namesNumber(HORIZON));
   win.fillTiles({ years: baselineYears }, 0, 80, null);
   assert.equal($('#hl-total-deficit').textContent, win.PvmtCommon.fmtMoney(baselineYears[HORIZON - 1].deferred_backlog));
 });

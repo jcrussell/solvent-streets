@@ -101,7 +101,7 @@ interface PvmtSelectorsAPI {
   rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, filters: PvmtFilters, inView?: string): string;
   openOn(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, params: URLSearchParams, fallback?: string): { slug: string; filters: PvmtFilters };
   syncFilterChip(doc: Document, cities: { tags?: string[] }[], filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): void;
-  byName(a: PvmtCity, b: PvmtCity): number;
+  byName(a: Record<string, any>, b: Record<string, any>): number;
   linkQuery(city: string | null, filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string;
 }
 declare const PvmtSelectors: PvmtSelectorsAPI;
@@ -114,16 +114,18 @@ interface PvmtTableColumn<T> {
   title?: string; // attribute-escaped
   cls?: string;
   value?: (row: T) => string | number | null; // what it sorts by; none: not sortable
+  order?: (a: T, b: T) => number; // sorts by this in place of comparing values
   html: (row: T) => string;
+  total?: string; // HTML of its cell in the total row
   ascending?: boolean; // the first click sorts smallest first
 }
 interface PvmtTableSort { key: string; dir: 1 | -1 }
 interface PvmtTableOptions<T> {
   columns: PvmtTableColumn<T>[];
   key: (row: T) => string;
-  noun: [string, string]; // one, many
+  noun?: [string, string]; // one, many: what the pager counts
   sort: PvmtTableSort;
-  pager: HTMLElement;
+  pager?: HTMLElement; // none: every row on one page
   empty?: string; // HTML shown in place of no rows
   onSort?: (sort: PvmtTableSort) => void;
   detail?: (row: T, into: HTMLElement) => void; // fills an opened row

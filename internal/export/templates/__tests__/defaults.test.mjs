@@ -33,8 +33,7 @@ const namesNumber = (n) => new RegExp('(^|[^\\d.])' + n + '([^\\d.]|$)');
 test('the static markup names the configured horizon and initial PCI before any script runs', () => {
   const doc = served('index.html');
   const text = (id) => doc.getElementById(id).textContent;
-  for (const id of ['hl-spend-label', 'hl-deficit-label', 'cohort-spend-th', 'cohort-deficit-th',
-    'compare-cost-title', 'compare-need-title']) {
+  for (const id of ['hl-spend-label', 'hl-deficit-label', 'compare-cost-title', 'compare-need-title']) {
     assert.match(text(id), namesNumber(seedJSON.horizon_years), id + ' does not name the horizon');
   }
 
@@ -52,7 +51,7 @@ test('a city with no forecast to read is labeled with the page horizon', async (
   });
   await flush();
   assert.match($('#hl-spend-label').textContent, namesNumber(17));
-  assert.match($('#cohort-deficit-th').textContent, namesNumber(17));
+  assert.match($('#hl-deficit-label').textContent, namesNumber(17));
   assert.doesNotMatch($('#hl-spend-label').textContent, namesNumber(seedJSON.horizon_years));
 });
 

@@ -21,9 +21,10 @@ window.PvmtTable = (function () {
     }
 
     /**
-     * create draws rows into table and its page buttons into opts.pager. Every
-     * string a column's or the detail's html returns is inserted as HTML, so
-     * the caller escapes it.
+     * create draws rows into table and its page buttons into opts.pager;
+     * without a pager it shows every row. Under the rows goes a total when
+     * the columns carry one. Every string a column gives or its html returns,
+     * and the detail's, is inserted as HTML, so the caller escapes it.
      * @template T
      * @param {HTMLTableElement} table
      * @param {PvmtTableOptions<T>} opts
@@ -42,20 +43,23 @@ window.PvmtTable = (function () {
         const tbody = table.tBodies[0] || table.createTBody();
 
         const pager = opts.pager;
-        pager.classList.add('table-pager');
-        pager.innerHTML = '<span class="table-count" role="status"></span>' +
-            '<span class="table-pages"><button type="button" data-step="-1">‹ Previous</button>' +
-            '<span class="table-page"></span><button type="button" data-step="1">Next ›</button></span>';
-        /** @param {string} sel */
-        const part = (sel) => { return /** @type {HTMLElement} */ (pager.querySelector(sel)); };
-        pager.addEventListener('click', (e) => {
-            const btn = e.target instanceof Element ? e.target.closest('button') : null;
-            if (!btn) return;
-            page += Number(btn.dataset.step);
-            draw();
-            // The new page is read from its top, which may be off screen.
-            if (table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: 'start' });
-        });
+        if (pager) {
+            pager.classList.add('table-pager');
+            pager.innerHTML = '<span class="table-count" role="status"></span>' +
+                '<span class="table-pages"><button type="button" data-step="-1">‹ Previous</button>' +
+                '<span class="table-page"></span><button type="button" data-step="1">Next ›</button></span>';
+            pager.addEventListener('click', (e) => {
+                const btn = e.target instanceof Element ? e.target.closest('button') : null;
+                if (!btn) return;
+                page += Number(btn.dataset.step);
+                draw();
+                // At the last page, or the first, the button pressed turns
+                // off, which would drop the focus: the other one takes it.
+                if (btn.disabled) /** @type {HTMLElement} */ (pager.querySelector('button:not(:disabled)')).focus();
+                // The new page is read from its top, which may be off screen.
+                if (table.getBoundingClientRect().top < 0) table.scrollIntoView({ block: 'start' });
+            });
+        }
 
         /** @param {PvmtTableColumn<T>} c */
         function firstDir(c) {
@@ -144,12 +148,15 @@ window.PvmtTable = (function () {
 
         function draw() {
             const col = columns.find((c) => { return c.key === sort.key; });
-            const value = col && col.value;
-            const sorted = value ? rows.slice().sort((a, b) => { return compare(value(a), value(b), sort.dir); }) : rows;
-            const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+            const value = col && col.value, order = col && col.order;
+            const sorted = value ? rows.slice().sort((a, b) => {
+                return order ? order(a, b) * sort.dir : compare(value(a), value(b), sort.dir);
+            }) : rows;
+            const size = pager ? PAGE_SIZE : Math.max(1, sorted.length);
+            const pages = Math.max(1, Math.ceil(sorted.length / size));
             page = Math.min(Math.max(page, 0), pages - 1);
-            const from = page * PAGE_SIZE;
-            const shown = sorted.slice(from, from + PAGE_SIZE);
+            const from = page * size;
+            const shown = sorted.slice(from, from + size);
 
             const refocus = keepFocus();
             thead.innerHTML = '<tr>' + columns.map(headerHTML).join('') + '</tr>';
@@ -169,15 +176,27 @@ window.PvmtTable = (function () {
                 tbody.innerHTML = '<tr><td class="table-empty" colspan="' + columns.length + '">' + (opts.empty || 'Nothing matches.') + '</td></tr>';
             }
 
-            refocus();
+            if (shown.length > 0 && columns.some((c) => { return c.total; })) {
+                const tr = tbody.insertRow();
+                tr.className = 'total-row';
+                tr.innerHTML = columns.map((c) => { return '<td class="' + (c.cls || '') + '">' + (c.total || '') + '</td>'; }).join('');
+            }
 
-            const [one, many] = opts.noun;
-            part('.table-count').textContent = sorted.length > PAGE_SIZE
-                ? (from + 1) + '–' + (from + shown.length) + ' of ' + sorted.length + ' ' + many
-                : sorted.length + ' ' + (sorted.length === 1 ? one : many);
+            refocus();
+            if (pager) drawPager(pager, from, shown.length, sorted.length, pages);
+        }
+
+        /** @param {HTMLElement} into @param {number} from @param {number} shown @param {number} all @param {number} pages */
+        function drawPager(into, from, shown, all, pages) {
+            /** @param {string} sel */
+            const part = (sel) => { return /** @type {HTMLElement} */ (into.querySelector(sel)); };
+            const [one, many] = opts.noun || ['row', 'rows'];
+            part('.table-count').textContent = all > PAGE_SIZE
+                ? (from + 1) + '–' + (from + shown) + ' of ' + all + ' ' + many
+                : all + ' ' + (all === 1 ? one : many);
             part('.table-pages').hidden = pages === 1;
             part('.table-page').textContent = 'Page ' + (page + 1) + ' of ' + pages;
-            pager.querySelectorAll('button').forEach((b) => {
+            into.querySelectorAll('button').forEach((b) => {
                 b.disabled = b.dataset.step === '1' ? page === pages - 1 : page === 0;
             });
         }
