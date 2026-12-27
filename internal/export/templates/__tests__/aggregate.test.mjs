@@ -212,3 +212,8 @@ test('Compare shows the residents the Data tab does', async () => {
   compareCities(h, [withPeople]);
   assert.equal(figure(h, 'population', 0).textContent.trim(), '94,829');
 });
+
+test('the backlog card says it is with nothing spent, and on what', async () => {
+  const { doc } = await page([city('Alpha')]);
+  assert.match(card(doc, CARD.backlog).querySelector('.sub').textContent, /if nothing is spent, on roads, parking and sidewalks$/);
+});

@@ -48,3 +48,27 @@ test('Compare shows the parking spaces, and a dash without the estimate', async 
   assert.equal(figure(h, 'spaces', 0).textContent, fixtureSpaces.toLocaleString('en-US'));
   assert.ok(figure(h, 'spaces', 1).querySelector('.no-figure'));
 });
+
+test('no parking is a zero that medians count; no data stays a dash', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const city = (areas, extra = {}) => ({ name: 'c', scenarios: null, seed: null, forecast: [],
+    meta: { ...metaJSON, ...extra, city_stats: metaJSON.city_stats.filter((s) => areas[s.resource_type] !== null)
+      .map((s) => (s.resource_type in areas ? { ...s, area: areas[s.resource_type], parking_spaces: undefined } : s)) } });
+  compareCities(h, [city({ parking: null, sidewalks: null }), city({ parking: 0, sidewalks: 0 }), city({ parking: null, sidewalks: null }, { missing_resources: ['parking', 'sidewalks'] })]);
+  for (const i of [0, 1]) {
+    assert.deepEqual(['parking', 'spaces', 'sidewalks'].map((k) => figure(h, k, i).textContent), ['0', '0', '0.0%'], 'column ' + i);
+  }
+  for (const k of ['parking', 'spaces', 'sidewalks']) assert.ok(figure(h, k, 2).querySelector('.no-figure'), k + ' of a city with no data');
+  // A city whose files did not load has no figure either.
+  compareCities(h, [{ name: 'c', meta: null, scenarios: null, seed: null, forecast: null }]);
+  for (const k of ['parking', 'spaces', 'sidewalks']) assert.ok(figure(h, k, 0).querySelector('.no-figure'), k + ' of a city with no meta.json');
+});
+
+test('a sliver of parking does not read as none', async () => {
+  const h = load({ data: fullData });
+  await h.flush();
+  const fmt = h.get("figures(30).find((f) => f.key === 'parking').fmt");
+  assert.equal(fmt(0.2, 30), 'under 1');
+  assert.equal(fmt(0, 30), '0');
+});

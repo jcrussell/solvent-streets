@@ -47,3 +47,13 @@ test('under every owner\'s scope the solvency headline says it is still the city
   await flush();
   assert.match(doc.getElementById('headline-scope-note').textContent, /maintains, which its budget pays for; the charts and tiles below cover every owner/);
 });
+
+test('with no budget on file, that note claims none pays for the streets', async () => {
+  const forecast = structuredClone(fullData['forecast.json']);
+  for (const fe of forecast) delete fe.current_budget;
+  const { win, doc, flush } = load({ data: { ...fullData, 'forecast.json': forecast } });
+  await flush();
+  win.selectScope('all', { push: false });
+  await flush();
+  assert.match(doc.getElementById('headline-scope-note').textContent, /maintains; the charts and tiles below cover every owner/);
+});

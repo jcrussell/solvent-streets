@@ -365,11 +365,11 @@ window.PvmtCommon = (function () {
     }
 
     /**
-     * loadJSON fetches and parses a JSON file. A network or HTTP failure is
-     * reported through showError and resolves to null, so callers fall back
-     * instead of leaving an empty chart that looks like "still loading".
-     * opts.silent404 resolves a 404 to null without reporting it, for files
-     * a site legitimately may not have.
+     * loadJSON fetches and parses a JSON file. A file the site does not have
+     * (404) resolves to null, and one that failed to load to undefined, so a
+     * caller that must can tell "none" from "could not be loaded". Both are
+     * reported through showError; opts.silent404 leaves out the 404, for
+     * files a site legitimately may not have.
      * @param {string} url
      * @param {{ silent404?: boolean }} [opts]
      * @returns {Promise<any>}
@@ -378,15 +378,14 @@ window.PvmtCommon = (function () {
         try {
             const resp = await fetch(url);
             if (!resp.ok) {
-                if (!(opts && opts.silent404 && resp.status === 404)) {
-                    showError(url, 'HTTP ' + resp.status);
-                }
-                return null;
+                const absent = resp.status === 404;
+                if (!(absent && opts && opts.silent404)) showError(url, 'HTTP ' + resp.status);
+                return absent ? null : undefined;
             }
             return await resp.json();
         } catch (err) {
             showError(url, errorText(err));
-            return null;
+            return undefined;
         }
     }
 

@@ -232,3 +232,28 @@ test('cities sort by name as the city menu lists them', async () => {
   await click(h, '#explore-table [data-sort="city"]');
   assert.deepEqual(rows(h), ['beta-ca', 'alpha-ca', 'gamma-or']);
 });
+
+test('search ignores accents and punctuation, on either side', async () => {
+  const h = await explore();
+  const finds = (name, q) => {
+    h.win.eval('explore.q = ' + JSON.stringify(q));
+    h.win.renderExplore({ list: [{ ...h.win.extractMetrics({ slug: 'alpha-ca', name, meta: null, scenarios: null, seed: null, forecast: null }) }], horizon: 30 });
+    return rows(h).length === 1;
+  };
+  for (const [name, q] of [['La Cañada Flintridge, CA', 'canada'], ['La Canada Flintridge, CA', 'cañada'], ['Coeur d’Alene, ID', "coeur d'alene"],
+    ['Coeur d\'Alene, ID', 'dalene'], ['St. Paul, MN', 'st paul'], ['Winston-Salem, NC', 'winston salem'], ['Boise, ID', 'boise,id']]) {
+    assert.ok(finds(name, q), `"${q}" does not find ${name}`);
+  }
+  assert.equal(finds('Boise, ID', 'salem'), false);
+});
+
+test('under every owner\'s scope, figures about the city\'s own streets say so', async () => {
+  const marked = (h) => h.$$('#explore-table thead th').filter((th) => /city streets only/.test(th.textContent)).map((th) => th.querySelector('[data-sort]').dataset.sort);
+  assert.deepEqual(marked(await explore('&scope=city')), []);
+  const h = await explore('&scope=all');
+  assert.deepEqual(marked(h), ['score', 'budget', 'hold', 'gap', 'tipping']);
+  h.win.selectTab('compare-tab');
+  await h.flush(12);
+  const lines = h.$$('#compare-table tr[data-figure]').filter((r) => /city streets only/.test(r.querySelector('th').textContent)).map((r) => r.dataset.figure);
+  assert.deepEqual(lines, ['score', 'budget', 'hold', 'gap', 'tipping', 'width']);
+});

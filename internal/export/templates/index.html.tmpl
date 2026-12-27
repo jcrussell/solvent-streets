@@ -844,7 +844,7 @@
         .compare-table .compare-group th { padding-top: 20px; font-weight: 700; color: var(--text-strong); border-bottom: 2px solid var(--border); }
         .compare-table tr:hover, .compare-table .compare-group:hover { background: none; }
         .compare-table td.number { font-variant-numeric: tabular-nums; vertical-align: top; }
-        .compare-table small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+        .compare-table small, #explore-table th small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
         .compare-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
         .compare-table .city-link { text-align: right; }
         .compare-table .city-pills { justify-content: flex-end; font-weight: 400; }
@@ -1219,7 +1219,7 @@
             <div class="headline-slot">
                 <div class="solvency-headline" id="solvency-headline" hidden></div>
             </div>
-            <div class="agg-note" id="summary-none" hidden role="status">There is no forecast for this city yet. Its streets, parking and sidewalks are on the <a href="?tab=map" data-page-link="map-tab">Map</a> and <a href="?tab=data" data-page-link="data-tab">Data</a> pages.</div>
+            <div class="agg-note" id="summary-none" hidden role="status"><span id="summary-none-why"></span> Its streets, parking and sidewalks are on the <a href="?tab=map" data-page-link="map-tab">Map</a> and <a href="?tab=data" data-page-link="data-tab">Data</a> pages.</div>
             <section class="summary-whatif" id="summary-whatif" aria-labelledby="summary-whatif-h" hidden>
                 <h3 id="summary-whatif-h">What would a different budget do?</h3>
                 <div class="control-group">

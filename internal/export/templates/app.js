@@ -391,6 +391,9 @@
         // seeded settings (runCustomScenario); null before the simulator runs.
         /** @type {{break_even_budget: number, current_budget: number, tipping_point_year: number | null} | null} */
         let headlineSolvency = null;
+        // financialsFailed marks a city whose forecast files did not load, as
+        // against one that has none.
+        let financialsFailed = false;
         // budgetAnchors are the two budgets the slider is read against:
         // today's cited one and hold steady (0 for one the city lacks).
         let budgetAnchors = { today: 0, hold: 0 };
@@ -1402,7 +1405,26 @@
         /** @param {number} m */
         function lengthText(m) {
             const v = toLengthLong(m);
-            return (v < 10 ? fmtNum1(v) : fmtNum(v)) + ' ' + lengthLongUnit();
+            return (v > 0 && v < 0.05 ? 'under 0.1' : v < 10 ? fmtNum1(v) : fmtNum(v)) + ' ' + lengthLongUnit();
+        }
+        // areaText is an area in the viewer's units, hectares or acres: a whole
+        // number, or with exact to one decimal. One that is not nothing never
+        // reads "0".
+        /** @param {number} sqm @param {boolean} [exact] */
+        function areaText(sqm, exact) {
+            const v = toAreaLarge(sqm);
+            const text = v > 0 && v < 0.05 ? 'under 0.1' : exact || (v > 0 && v < 0.95) ? fmtNum1(v) : fmtNum(v);
+            return text + ' ' + (text === '1' && UNIT_SYSTEM !== 'metric' ? areaLargeUnitSingular() : areaLargeUnit());
+        }
+        // counted is a count with its noun: "1 space", "4,321 spaces".
+        /** @param {number} n @param {string} one @param {string} many */
+        function counted(n, one, many) {
+            return fmtNum(n) + ' ' + (n === 1 ? one : many);
+        }
+        // listed joins names as a sentence does: "roads, parking and sidewalks".
+        /** @param {string[]} names */
+        function listed(names) {
+            return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
         }
         // headlineTile is one headline figure: what it is, the figure, and a
         // line of context. value and sub are trusted HTML written in this
@@ -1501,7 +1523,7 @@
                 html += '<p id="widths-change">Compared with guessing from map tags alone, ' + (w.measured ? 'the measured widths' : 'those averages') + ' ' +
                     (w.area_change >= 0 ? 'add' : 'remove') + ' ' + (toAreaLarge(Math.abs(w.area_change)) < 0.5
                         ? 'less than one ' + areaLargeUnitSingular()
-                        : 'roughly ' + fmtNum(toAreaLarge(Math.abs(w.area_change))) + ' ' + areaLargeUnit()) +
+                        : 'roughly ' + areaText(Math.abs(w.area_change))) +
                     ' of road area (a rough figure that counts junctions twice, so it runs a little high).</p>';
             }
             const dist = widthDistHTML(w);
@@ -1609,7 +1631,7 @@
         // for, whether meta has any. Pavement and Roads always show.
         /** @type {Object<string, (meta: any) => boolean>} */
         const DATA_VIEW_HAS = {
-            parking: meta => !!dataPavementStat(meta, 'parking'),
+            parking: meta => !!parkingStat(meta),
             people: meta => metaPopulation(meta) > 0,
             services: meta => serviceMetrics(meta).length > 0,
             sources: meta => !!(meta.sources && Array.isArray(meta.sources.parts) && meta.sources.parts.length > 0),
@@ -1653,6 +1675,25 @@
         /** @param {{stats: any[]}} sc @param {string} rt */
         function dataStat(sc, rt) {
             return sc.stats.find(s => s.resource_type === rt) || null;
+        }
+        // pavementStats is the stats of every layer the city has data for, in
+        // the scope the Data tab and Map panel describe. Under the city scope
+        // a layer other owners have and the city has no row for is a zero:
+        // one the city maintains none of (noneText), not one left out.
+        /** @param {PvmtMeta} meta @returns {any[]} */
+        function pavementStats(meta) {
+            const sc = dataScope(meta), missing = missingLayers(meta);
+            /** @type {PvmtStat[]} */
+            const every = sc.city ? meta.stats || [] : [];
+            return every.map(a => dataStat(sc, a.resource_type) || { resource_type: a.resource_type, area: 0 })
+                .concat(sc.stats.filter(s => !every.some(a => a.resource_type === s.resource_type)))
+                .filter(s => !missing.includes(s.resource_type));
+        }
+        // noneText says why a layer in the data has no area.
+        /** @param {PvmtMeta} meta @param {string} rt */
+        function noneText(meta, rt) {
+            const every = dataStat({ stats: meta.stats || [] }, rt);
+            return dataScope(meta).city && every && every.area > 0 ? 'none maintained by the city' : 'none mapped with any area';
         }
         // shareText is part over whole as a whole percentage; a share that
         // is not nothing never reads "0%".
@@ -1729,10 +1770,10 @@
             let html = '';
             if (meta.city_area > 0) {
                 html += headlineTile('City area', toAreaVeryLarge(meta.city_area).toFixed(1) + ' ' + areaVeryLargeUnit(),
-                    fmtNum(toAreaLarge(meta.city_area)) + ' ' + areaLargeUnit() + ' of land, open water left out');
+                    areaText(meta.city_area) + ' of land, open water left out');
             }
             if (sc.paved > 0) {
-                html += headlineTile('Paved area', fmtNum(toAreaLarge(sc.paved)) + ' ' + areaLargeUnit(),
+                html += headlineTile('Paved area', areaText(sc.paved),
                     (sc.share > 0 ? pct1(sc.share) + ' of the city\'s land. ' : '') + whose + ' pavement');
             }
             const roads = dataStat(sc, 'roads');
@@ -1789,7 +1830,7 @@
             const bare = function (v) { return lotAreaText(v).replace(' ' + areaUnit(), ''); };
             const spaces = Math.max(1, Math.round(q[2] / PARKING_SPACE_SQM));
             const says = 'Half of the surface lots are between ' + lotAreaText(q[1]) + ' and ' + lotAreaText(q[3]) + '. The middle lot is ' + lotAreaText(q[2]) +
-                ', room for about ' + fmtNum(spaces) + (spaces === 1 ? ' car' : ' cars') + '. A tenth are under ' + lotAreaText(q[0]) + ' and a tenth over ' + lotAreaText(q[4]) + '.';
+                ', room for about ' + counted(spaces, 'car', 'cars') + '. A tenth are under ' + lotAreaText(q[0]) + ' and a tenth over ' + lotAreaText(q[4]) + '.';
             return '<p id="lot-sizes-says">' + says + '</p>' +
                 '<div class="width-dist no-value" id="lot-sizes"><div class="dist-row" title="' + esc(says) + '"><div class="dist-label">Surface lots<small>size in ' + areaUnit() + '</small></div>' +
                 '<div class="dist-track" role="img" aria-label="' + esc(says) + '">' + quantileStrip(q, (v) => (Math.log(v) - lo) / (hi - lo)) + '</div></div>' +
@@ -1816,8 +1857,7 @@
             if (!meta) { el.innerHTML = ''; return; }
             const sc = dataScope(meta);
             const missing = missingLayers(meta);
-            /** @type {PvmtStat[]} */
-            const stats = sc.stats.filter((/** @type {PvmtStat} */ s) => !missing.includes(s.resource_type));
+            const stats = pavementStats(meta);
             if (!stats.length) {
                 el.innerHTML = '<p class="no-data" id="pavement-none">No pavement has been computed for this city yet.</p>';
                 return;
@@ -1830,12 +1870,14 @@
             html += barRows(stats.map((s) => {
                 return {
                     label: RESOURCE_NAMES[s.resource_type] || s.resource_type, value: s.area, color: layerColors[s.resource_type] || '',
-                    text: fmtNum(toAreaLarge(s.area)) + ' ' + areaLargeUnit(),
-                    sub: meta.city_area > 0 ? shareText(s.area, meta.city_area) + ' of the city\'s land' : '',
+                    text: areaText(s.area),
+                    sub: !(s.area > 0) ? noneText(meta, s.resource_type) : meta.city_area > 0 ? shareText(s.area, meta.city_area) + ' of the city\'s land' : '',
                 };
             }), 'pavement-areas', 'Paved area by kind of pavement');
-            if (stats.length > 1) {
-                html += '<p class="widths-note">The three overlap where a sidewalk runs beside a road or a lot\'s edge meets a street, so they add up to more than the paved area above, which counts shared ground once.</p>';
+            const paved = stats.filter(s => s.area > 0).map(s => s.resource_type);
+            const meets = [paved.includes('sidewalks') ? 'a sidewalk runs beside a road' : '', paved.includes('parking') ? 'a lot\'s edge meets a street' : ''].filter(Boolean);
+            if (paved.includes('roads') && meets.length > 0) {
+                html += '<p class="widths-note" id="pavement-overlap">The ' + (paved.length === 2 ? 'two' : 'three') + ' overlap where ' + meets.join(' or ') + ', so they add up to more than the paved area above, which counts shared ground once.</p>';
             }
             html += '<p class="widths-note" id="pavement-more">Roads and parking are broken down under their own tabs above. What the pavement costs to maintain is under Forecast.</p>';
             if (missing.length > 0) {
@@ -1843,8 +1885,8 @@
             }
             const roads = dataStat({ stats: stats }, 'roads');
             const sidewalks = dataStat({ stats: stats }, 'sidewalks');
-            if (sidewalks) {
-                const area = fmtNum1(toAreaLarge(sidewalks.area)) + ' ' + areaLargeUnit();
+            if (sidewalks && sidewalks.area > 0) {
+                const area = areaText(sidewalks.area, true);
                 const unit = UNIT_SYSTEM === 'metric' ? 'km' : 'mile';
                 html += '<h3>Sidewalks</h3>';
                 if (sidewalks.length_m > 0) {
@@ -1864,8 +1906,7 @@
         // describes, null when the city has no data for it.
         /** @param {PvmtMeta | null} meta @param {string} rt */
         function dataPavementStat(meta, rt) {
-            if (!meta || missingLayers(meta).includes(rt)) return null;
-            return dataStat(dataScope(meta), rt);
+            return meta ? dataStat({ stats: pavementStats(meta) }, rt) : null;
         }
 
         // renderDataRoads fills the top of the Roads sub-tab: the roads by
@@ -1881,11 +1922,11 @@
             const sc = dataScope(meta);
             const withLength = roads.length_m > 0;
             /** @type {PvmtStatClass[]} */
-            const classes = roads.classes.slice().sort((/** @type {PvmtStatClass} */ a, /** @type {PvmtStatClass} */ b) => { return b.area - a.area; });
+            const classes = roads.classes.filter((/** @type {PvmtStatClass} */ c) => c.area > 0).sort((/** @type {PvmtStatClass} */ a, /** @type {PvmtStatClass} */ b) => { return b.area - a.area; });
             /** @param {string} label @param {any} c a road class, or the roads total (length_m may be absent) @param {string} cls */
             const row = function (label, c, cls) {
                 return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(label) + '</td>' + (withLength ? '<td class="number">' + (c.length_m > 0 ? lengthText(c.length_m) : '–') + '</td>' : '') +
-                    '<td class="number">' + fmtNum1(toAreaLarge(c.area)) + ' ' + areaLargeUnit() + '</td><td class="number">' + shareText(c.area, roads.area) + '</td></tr>';
+                    '<td class="number">' + areaText(c.area, true) + '</td><td class="number">' + shareText(c.area, roads.area) + '</td></tr>';
             };
             el.innerHTML = '<h3>Roads by type</h3>' +
                 '<p class="widths-note" id="roads-scope-note">' + (sc.fellBack ? 'This city maintains no roads of its own in the data, so these are every owner\'s roads. '
@@ -1897,6 +1938,14 @@
                     row('All roads', { area: roads.area, length_m: roads.length_m }, 'total-row'));
         }
 
+        // parkingStat is the parking stat the Parking sub-tab describes, null
+        // when there is none to describe; Pavement says why there is none.
+        /** @param {PvmtMeta | null} meta */
+        function parkingStat(meta) {
+            const s = dataPavementStat(meta, 'parking');
+            return s && (s.area > 0 || (s.parking_spaces || 0) > 0) ? s : null;
+        }
+
         // renderDataParking fills the Parking sub-tab from the parking stat:
         // its spaces, how they were arrived at, the kinds of parking and the
         // surface lots' sizes (meta.json stats[].parking). Empty for a city
@@ -1905,7 +1954,7 @@
         function renderDataParking(meta) {
             const el = document.getElementById('data-view-parking');
             if (!el) return;
-            const s = dataPavementStat(meta, 'parking');
+            const s = parkingStat(meta);
             el.innerHTML = s ? parkingHTML(s, meta) : '';
         }
 
@@ -1921,16 +1970,16 @@
                         'The map rarely records who owns a lot, so a city lot with no such tag is left out, and some lots open to the public are privately owned. ' +
                         'For all mapped parking, choose All owners at the top of the page.'
                     : 'All mapped parking inside the city boundary, whoever owns it.') + '</p>';
-            const p = s.parking;
+            const p = s.parking, spaces = s.parking_spaces || 0;
             if (!p) {
-                return html + '<p id="parking-lead">Mapped parking covers ' + fmtNum1(toAreaLarge(s.area)) + ' ' + areaLargeUnit() +
-                    (s.parking_spaces > 0 ? ', room for an estimated ' + fmtNum(s.parking_spaces) + ' cars' : '') +
+                return html + '<p id="parking-lead">Mapped parking covers ' + areaText(s.area, true) +
+                    (spaces > 0 ? ', room for an estimated ' + counted(spaces, 'car', 'cars') : '') +
                     '. A breakdown by kind of parking ' + notStoredText(meta) + '.</p>';
             }
             const lots = p.parking_lot_count;
-            html += '<p id="parking-lead">' + fmtNum(lots) + ' mapped ' + (lots === 1 ? 'lot or garage holds' : 'lots and garages hold') + ' an estimated ' + fmtNum(s.parking_spaces || 0) + ' spaces. ' +
+            html += '<p id="parking-lead">' + fmtNum(lots) + ' mapped ' + (lots === 1 ? 'lot or garage holds' : 'lots and garages hold') + ' an estimated ' + counted(spaces, 'space', 'spaces') + '. ' +
                 (p.parking_spaces_tagged > 0
-                    ? shareText(p.parking_spaces_tagged, s.parking_spaces || 0) + ' of those spaces were counted by the volunteer mappers who drew the lots on OpenStreetMap. The rest are estimated from each lot\'s area'
+                    ? shareText(p.parking_spaces_tagged, spaces) + ' of those spaces were counted by the volunteer mappers who drew the lots on OpenStreetMap. The rest are estimated from each lot\'s area'
                     : 'None were counted by the volunteer mappers who drew the lots on OpenStreetMap: all are estimated from each lot\'s area') +
                 ', at one space for every ' + lotAreaText(PARKING_SPACE_SQM) + ' including aisles. Read the total as a rough figure.</p>';
             /** @type {{label: string, note: string, value: number, text: string, sub: string}[]} */
@@ -1945,8 +1994,8 @@
                 // A kind the city's features are all outside the boundary of.
                 if (n === 0 && sum('parking_spaces') === 0) return;
                 rows.push({
-                    label: g.label, note: fmtNum(n) + ' mapped' + (area > 0 ? ', ' + fmtNum1(toAreaLarge(area)) + ' ' + areaLargeUnit() + ' of ground' : ''),
-                    value: sum('parking_spaces'), text: fmtNum(sum('parking_spaces')) + ' spaces', sub: shareText(sum('parking_spaces'), s.parking_spaces || 0) + ' of spaces',
+                    label: g.label, note: fmtNum(n) + ' mapped' + (area > 0 ? ', ' + areaText(area, true) + ' of ground' : ''),
+                    value: sum('parking_spaces'), text: counted(sum('parking_spaces'), 'space', 'spaces'), sub: shareText(sum('parking_spaces'), spaces) + ' of spaces',
                 });
             });
             if (rows.length) {
@@ -1994,7 +2043,10 @@
             const perArea = function (sqm) { return fmtNum(toAreaBase(sqm / pop)) + ' ' + areaUnit(); };
             const mapped = 'Lots and garages on the map only: no home garages or driveways, and no unmarked parking along the street';
             const rows = [];
-            if (sc.paved > 0) rows.push(['Paved area for each resident', perArea(sc.paved), 'Roads, parking and sidewalks, shared ground counted once']);
+            if (sc.paved > 0) {
+                const kinds = pavementStats(meta).filter(s => s.area > 0).map(s => s.resource_type);
+                rows.push(['Paved area for each resident', perArea(sc.paved), capitalize(listed(kinds)) + (kinds.length > 1 ? ', shared ground counted once' : '')]);
+            }
             if (roads && roads.area > 0) rows.push(['Road area for each resident', perArea(roads.area), '']);
             if (roads && roads.length_m > 0) {
                 rows.push(['Road length for each resident', fmtNum1(toLengthShort(roads.length_m) / pop) + ' ' + lengthShortUnit(), '']);
@@ -2275,25 +2327,13 @@
                     : uncomputed ? 'not computed under the current settings' : 'not ingested for this city';
                 absent.push(missingRows(rt, 'data unavailable, ' + why));
             });
-            // Under the city scope a layer every owner has but the city has
-            // no row for is shown as none the city maintains, not dropped.
-            // Read loosely: a filled-in city row has no parking_spaces.
-            /** @type {any[]} */
-            const shown = sc.city
-                ? (meta.stats || []).map((/** @type {PvmtStat} */ a) => sc.stats.find(c => c.resource_type === a.resource_type) || { resource_type: a.resource_type, area: 0 })
-                    .concat(sc.stats.filter(c => !(meta.stats || []).some((/** @type {PvmtStat} */ a) => a.resource_type === c.resource_type)))
-                : sc.stats;
             /** @type {string[]} */
             const types = [];
-            shown.filter(s => !missing.includes(s.resource_type)).forEach(s => {
+            pavementStats(meta).forEach(s => {
                 // A layer with features but no area (every lot a point, say)
                 // reads like a missing one, not as "0.0".
                 if (!(s.area > 0)) {
-                    // Under the city scope a layer other owners have is one
-                    // the city maintains none of, not one nobody mapped.
-                    const any = (meta.stats || []).find((/** @type {PvmtStat} */ a) => a.resource_type === s.resource_type);
-                    const why = sc.city && any && any.area > 0 ? 'none maintained by the city' : 'none mapped with any area';
-                    absent.push(missingRows(s.resource_type, why));
+                    absent.push(missingRows(s.resource_type, noneText(meta, s.resource_type)));
                     return;
                 }
                 types.push(typeRows(s.resource_type, s.area, s.parking_spaces,
@@ -4853,7 +4893,9 @@
             const gen = financialsLoadGen;
             // Summary says so when the load leaves no forecast to show.
             return whileLoading('financials-loading', load.then(() => {
-                if (gen === financialsLoadGen) elementById('summary-none').hidden = !elementById('solvency-headline').hidden || !elementById('summary-whatif').hidden;
+                if (gen !== financialsLoadGen) return;
+                elementById('summary-none-why').textContent = financialsFailed ? 'The forecast for this city could not be loaded.' : 'There is no forecast for this city yet.';
+                elementById('summary-none').hidden = !elementById('solvency-headline').hidden || !elementById('summary-whatif').hidden;
             }));
         }
 
@@ -4909,9 +4951,10 @@
             ]);
             if (gen !== financialsLoadGen) return; // a newer load superseded us
             scenarioData = loadedScenarios;
+            financialsFailed = [loadedScenarios, seed, loadedForecast].includes(undefined);
             if (!scenarioData) {
                 destroyCharts(currentCharts);
-                showNoData('charts', 'No financial data available. Run <code>pvmt forecast</code> and <code>pvmt export</code> first.');
+                showNoData('charts', financialsFailed ? 'The forecast for this city could not be loaded.' : 'No financial data available. Run <code>pvmt forecast</code> and <code>pvmt export</code> first.');
                 return;
             }
 
@@ -5339,7 +5382,7 @@
             const seed = await loadJSON(dataURL(prefix, 'forecast_seed.json'));
             if (gen !== materialsLoadGen) return;
             if (!scenarios) {
-                showMaterialsEmpty('No material data available. Run <code>pvmt forecast</code> and <code>pvmt export</code> first.');
+                showMaterialsEmpty(scenarios === undefined ? 'The forecast for this city could not be loaded.' : 'No material data available. Run <code>pvmt forecast</code> and <code>pvmt export</code> first.');
                 return;
             }
             // Scope fallback mirrors loadFinancials: honor currentScope but fall
@@ -5497,7 +5540,7 @@
             // below do not, so say which is which.
             if (activeScopeName() === 'all' && FORECAST_SEED && (FORECAST_SEED.city_cohorts || []).length > 0) {
                 detail += ' <span id="headline-scope-note">These figures are for the streets ' + name +
-                    ' maintains, which its budget pays for; the charts and tiles below cover every owner’s roads.</span>';
+                    ' maintains' + (hasBudget ? ', which its budget pays for' : '') + '; the charts and tiles below cover every owner’s roads.</span>';
             }
             const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
             const defaultPCI = !!fe && fe.initial_pci_source === 'default';
@@ -7027,6 +7070,13 @@
                 allCityDataPromise = (async function() {
                     /** @type {PvmtCompareFile | null} */
                     const rollup = await loadJSON('compare.json', { silent404: true });
+                    if (rollup === undefined) {
+                        // Not a site without one: asking for four files a
+                        // city would only pile onto whatever failed. The
+                        // next page opened tries again.
+                        allCityDataPromise = null;
+                        throw new Error('compare.json could not be loaded');
+                    }
                     if (rollup && rollup.v === PVMT_CONFIG.compare_version && Array.isArray(rollup.cities)) {
                         /** @type {Map<string, any>} */
                         const bySlug = new Map(rollup.cities.map(c => [c.slug, c]));
@@ -7054,6 +7104,22 @@
                 })();
             }
             return allCityDataPromise;
+        }
+
+        // drawAllCities draws a page of every city's figures once draw has
+        // them, or says in its loading note that they could not be loaded.
+        /** @param {string} noteId @param {() => Promise<void>} draw */
+        async function drawAllCities(noteId, draw) {
+            if (CITIES.length === 0) return;
+            const note = elementById(noteId);
+            try {
+                await loadAllCityData();
+            } catch {
+                note.textContent = 'The cities’ figures could not be loaded. Reload the page to try again.';
+                return;
+            }
+            await draw();
+            note.hidden = true;
         }
 
         // ROLLUP_FALLBACK_CONCURRENCY is how many cities' files loadAllCityData
@@ -7105,9 +7171,8 @@
             });
         }
 
-        async function loadAggregateData() {
-            if (CITIES.length === 0) return;
-            renderAggregate(scopeCityData(await loadAllCityData()));
+        function loadAggregateData() {
+            return drawAllCities('aggregate-loading', async () => renderAggregate(scopeCityData(await loadAllCityData())));
         }
 
         // rerenderTagScopedTabs re-runs whichever of Explore, Compare and
@@ -7447,7 +7512,8 @@
             const sc = city.meta ? dataScope(city.meta) : null;
             /** @type {Record<string, PvmtStat>} */
             const statByType = {};
-            if (sc && sc.stats.length > 0) {
+            m.measured = !!sc && sc.stats.length > 0;
+            if (sc && m.measured) {
                 sc.stats.forEach((st) => { statByType[st.resource_type] = st; });
                 m.totalAreaLarge = sc.stats.reduce((s, st) => { return s + toAreaLarge(st.area || 0); }, 0);
                 m.totalSqM = sc.stats.reduce((s, st) => { return s + (st.area || 0); }, 0);
@@ -7455,6 +7521,8 @@
                 m.totalAreaLarge = 0; m.totalSqM = 0;
             }
             // roadsAreaLarge, roadsSqM and the like for each resource type.
+            // A layer without a row is none of it: one nobody has data for is
+            // in m.missing.
             for (const t of RESOURCE_TYPES) {
                 m[t + 'AreaLarge'] = toAreaLarge(statByType[t] ? statByType[t].area || 0 : 0);
                 m[t + 'SqM'] = statByType[t] ? statByType[t].area : 0;
@@ -7475,7 +7543,7 @@
             m.totalPavedSqM = sc && sc.paved ? sc.paved : m.totalSqM;
 
             // Ratios
-            m.sidewalkToRoadPct = m.roadsSqM > 0 ? (m.sidewalksSqM / m.roadsSqM * 100) : 0;
+            m.sidewalkToRoadPct = m.roadsSqM > 0 ? (m.sidewalksSqM / m.roadsSqM * 100) : null;
             m.cityPct = 0;
 
             // Road cohorts from seed
@@ -7584,6 +7652,7 @@
          * @property {string} label
          * @property {'money' | 'streets' | 'upkeep'} group
          * @property {string} [note] what the figure means
+         * @property {boolean} [cityOnly] it is about the streets the city maintains, whatever the scope
          * @property {string[]} [needs] the layers it reads: a city missing one has no figure
          * @property {(m: CityMetrics) => number | null} value
          * @property {(m: CityMetrics) => number | null} [sort] what it sorts by, when not value
@@ -7610,12 +7679,15 @@
             const some = (v) => v != null && v > 0 ? v : null;
             /** @param {number} v */
             const money = (v) => fmtMoney(v);
+            // An area too small to round to one is not the zero of a city
+            // that has none.
             /** @param {number} v */
+            const area = (v) => v > 0 && v < 0.5 ? 'under 1' : fmtNum(v);
             /** @param {CityMetrics} m */
             const noBudget = (m) => m.mismatched ? 'Not scored: ' + MISMATCH_NOTE : m.currentBudget > 0 ? 'No hold-steady budget for this city' : 'No street budget is on file';
             const per = areaLargeUnitSingular();
             return [
-                { key: 'score', label: 'Solvency Score (of 100)', group: 'money', needs: ['roads'],
+                { key: 'score', label: 'Solvency Score (of 100)', group: 'money', cityOnly: true, needs: ['roads'],
                   value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(Math.floor(v)), why: noBudget,
                   note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep the streets as they are; 50 needs about twice today\u2019s budget.' },
                 { key: 'pci', label: 'PCI', group: 'money', value: m => m.initialPCI, fmt: v => String(shownPCI(v)),
@@ -7624,14 +7696,14 @@
                       return assumed > 0 ? fmtNum(assumed) + ' of ' + fmtNum(ms.length) + ' assumed' : '';
                   },
                   note: 'Pavement Condition Index the forecast starts from, out of 100. Assumed for a city that cites no survey.' },
-                { key: 'budget', label: 'Budget', group: 'money', value: m => some(m.currentBudget), fmt: v => money(v) + '/yr', why: noBudget,
+                { key: 'budget', label: 'Budget', group: 'money', cityOnly: true, value: m => some(m.currentBudget), fmt: v => money(v) + '/yr', why: noBudget,
                   note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
-                { key: 'hold', label: 'Hold steady', group: 'money', needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
+                { key: 'hold', label: 'Hold steady', group: 'money', cityOnly: true, needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
                   note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
-                { key: 'gap', label: 'Funding gap (raise needed)', group: 'money', needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
+                { key: 'gap', label: 'Funding gap (raise needed)', group: 'money', cityOnly: true, needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
                   note: 'How much the budget would have to grow to hold the streets steady, or how much of it is to spare.' },
                 // Not within the forecast is an answer, later than any year.
-                { key: 'tipping', label: 'Tipping point', group: 'money', needs: ['roads'],
+                { key: 'tipping', label: 'Tipping point', group: 'money', cityOnly: true, needs: ['roads'],
                   value: m => m.currentBudget > 0 ? (m.tippingPointYear || Infinity) : null, why: noBudget,
                   fmt: v => v === Infinity ? noTippingHTML(horizon) : inYearsText(Math.round(v)),
                   note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
@@ -7642,14 +7714,14 @@
                   note: 'The OpenStreetMap city boundary with open water removed. What a boundary takes in varies (Nashville\u2019s is its whole county), so compare with care.' },
                 { key: 'paved', label: 'Paved share', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.pctPaved), fmt: v => v.toFixed(1) + '%',
                   note: 'The paved footprint over the city\u2019s land area. What a boundary takes in varies, so compare with care.' },
-                { key: 'width', label: 'Road width', group: 'streets', value: m => m.width ? toLengthShort(m.width.used) : null, fmt: v => v.toFixed(1) + ' ' + lengthShortUnit(),
+                { key: 'width', label: 'Road width', group: 'streets', cityOnly: true, value: m => m.width ? toLengthShort(m.width.used) : null, fmt: v => v.toFixed(1) + ' ' + lengthShortUnit(),
                   detail: m => m.width.range ? '<br><small>probably ' + m.width.range.map((/** @type {number} */ v) => toLengthShort(v).toFixed(1)).join('–') + '; map tags alone, ' + toLengthShort(m.width.tags).toFixed(1) + '</small>' : '',
                   note: 'How wide the city\u2019s roads are on average, curb to curb.' },
-                { key: 'sidewalks', label: 'Sidewalk to road', group: 'streets', needs: ['roads', 'sidewalks'], value: m => some(m.sidewalkToRoadPct), fmt: v => v.toFixed(1) + '%',
+                { key: 'sidewalks', label: 'Sidewalk to road', group: 'streets', needs: ['roads', 'sidewalks'], value: m => m.sidewalkToRoadPct, fmt: v => v.toFixed(1) + '%',
                   note: 'Sidewalk area as a share of road area.' },
-                { key: 'parking', label: 'Parking ' + areaLargeUnit(), group: 'streets', needs: ['parking'], value: m => some(m.parkingAreaLarge), fmt: fmtNum,
+                { key: 'parking', label: 'Parking ' + areaLargeUnit(), group: 'streets', needs: ['parking'], value: m => m.measured ? m.parkingAreaLarge : null, fmt: area,
                   note: 'The area of mapped parking lots and garages.' },
-                { key: 'spaces', label: 'Parking spaces', group: 'streets', needs: ['parking'], value: m => some(m.parkingSpaces), fmt: fmtNum,
+                { key: 'spaces', label: 'Parking spaces', group: 'streets', needs: ['parking'], value: m => m.parkingAreaLarge > 0 || !m.measured ? some(m.parkingSpaces) : m.parkingSpaces, fmt: fmtNum,
                   note: 'Estimated room in mapped lots and garages: the mapped capacity where there is one, else the footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + ' a space. Street parking is not counted.' },
                 { key: 'owned', label: 'City-owned', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.cityPct), fmt: v => v.toFixed(0) + '%',
                   note: 'The share of the roads, parking and sidewalks that the city itself maintains.' },
@@ -7673,6 +7745,13 @@
             if ((f.needs || []).some(rt => m.unranked.includes(rt))) return null;
             const v = sorting && f.sort ? f.sort(m) : f.value(m);
             return v == null || Number.isNaN(v) ? null : v;
+        }
+
+        // figureLabel is a figure's label (HTML), saying where it is not
+        // every owner's when the rest of the page is.
+        /** @param {Figure} f */
+        function figureLabel(f) {
+            return esc(f.label) + (f.cityOnly && currentScope === 'all' ? ' <small>city streets only</small>' : '');
         }
 
         // figureHTML is that value as text, or a dash that says why not.
@@ -7735,16 +7814,23 @@
             if (search instanceof HTMLInputElement) search.value = explore.q;
         }
 
-        async function loadExplore() {
-            if (CITIES.length === 0) return;
-            renderExplore(await loadCityMetrics());
+        function loadExplore() {
+            return drawAllCities('explore-loading', async () => renderExplore(await loadCityMetrics()));
+        }
+
+        // searchText is text as the search compares it: no case, accents or
+        // punctuation, so "canada flintridge" finds La Cañada Flintridge and
+        // "coeur dalene" Coeur d'Alene.
+        /** @param {string} s */
+        function searchText(s) {
+            return s.normalize('NFD').replace(/[\p{M}'’.]/gu, '').toLowerCase().replace(/\p{P}/gu, ' ');
         }
 
         // exploreMatches reports whether every word of the search is in the
         // city's name or one of its tags.
         /** @param {CityMetrics} m @param {string[]} words */
         function exploreMatches(m, words) {
-            const text = [m.name].concat(cityTagsForSlug(m.slug).map(t => PvmtSelectors.tagLabel(t, TAG_DIMS))).join('\n').toLowerCase();
+            const text = searchText([m.name].concat(cityTagsForSlug(m.slug).map(t => PvmtSelectors.tagLabel(t, TAG_DIMS))).join('\n'));
             return words.every(w => text.includes(w));
         }
 
@@ -7762,7 +7848,7 @@
             }];
             shown.forEach((f, i) => {
                 columns.push({
-                    key: f.key, label: esc(f.label), title: esc(f.note || ''),
+                    key: f.key, label: figureLabel(f), title: esc(f.note || ''),
                     cls: 'number' + (i >= 2 ? ' hide-sm' : ''),
                     value: m => figureOf(f, m, true), html: m => figureHTML(f, m, horizon),
                 });
@@ -7782,12 +7868,11 @@
                 });
             }
             markPressed(queryAll('#explore-cols button'), b => b.dataset.cols === explore.cols);
-            const words = explore.q.toLowerCase().split(/\s+/).filter(Boolean);
+            const words = searchText(explore.q).split(/\s+/).filter(Boolean);
             exploreTable.set(columns, exploreSort());
             const showing = JSON.stringify([explore.q, explore.cols, selectedTags]);
             exploreTable.setRows(metrics.list.filter(m => PvmtSelectors.matches(cityTagsForSlug(m.slug), selectedTags) && exploreMatches(m, words)), showing === exploreShown);
             exploreShown = showing;
-            elementById('explore-loading').hidden = true;
             elementById('explore-content').hidden = false;
         }
 
@@ -7813,7 +7898,7 @@
             const weak = cityTagsForSlug(m.slug).filter(t => PILL_NOTES[t] && PILL_NOTES[t].weak);
             into.innerHTML = '<div class="row-figures">' + FIGURE_GROUPS.map(g =>
                 '<div><h4>' + g.label + '</h4><dl>' + all.filter(f => f.group === g.key).map(f =>
-                    '<div><dt' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + esc(f.label) + '</dt><dd>' + figureHTML(f, m, horizon) +
+                    '<div><dt' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + figureLabel(f) + '</dt><dd>' + figureHTML(f, m, horizon) +
                     (f.detail && figureOf(f, m) !== null ? f.detail(m, horizon) : '') + '</dd></div>').join('') + '</dl></div>').join('') + '</div>' +
                 '<ul class="row-notes">' + weak.map(t => '<li>' + esc(PILL_NOTES[t].note) + '.</li>').join('') + '</ul>' +
                 '<div class="row-actions"><button type="button" data-open-city="' + esc(m.slug) + '">Open its finances</button>' +
@@ -8012,9 +8097,8 @@
             });
         }
 
-        async function loadCompareData() {
-            if (CITIES.length === 0) return;
-            renderCompare(await loadCityMetrics());
+        function loadCompareData() {
+            return drawAllCities('compare-loading', async () => renderCompare(await loadCityMetrics()));
         }
 
         // median is the middle of vals (the mean of the two middle ones when
@@ -8064,7 +8148,6 @@
             elementById('compare-reset').hidden = !chosen;
             renderCompareAdd(ids);
             elementById('compare-table').innerHTML = compareTableHTML(cols, metrics.horizon);
-            elementById('compare-loading').hidden = true;
             elementById('compare-content').hidden = false;
             drawCompareCharts(cols, metrics.horizon);
         }
@@ -8114,7 +8197,7 @@
                 // The names again, for a reader who has scrolled past them.
                 '<tbody><tr class="compare-group"><th scope="rowgroup">' + g.label + '</th>' +
                 cols.map(c => '<td class="number" aria-hidden="true">' + (i > 0 ? named(c) : '') + '</td>').join('') + '</tr>' +
-                all.filter(f => f.group === g.key).map(f => '<tr data-figure="' + f.key + '"><th scope="row"' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + esc(f.label) + '</th>' +
+                all.filter(f => f.group === g.key).map(f => '<tr data-figure="' + f.key + '"><th scope="row"' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + figureLabel(f) + '</th>' +
                     cols.map(c => '<td class="number">' + cell(f, c) + '</td>').join('') + '</tr>').join('') + '</tbody>').join('');
         }
 
@@ -8291,7 +8374,7 @@
                 // configured starting PCI, so say so.
                 headlineTile('Area-weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),
                 headlineTile('Year-1 need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any backlog; the hold-steady budget is on Forecast'),
-                headlineTile(capitalize(horizon + 'backlog'), hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Unfunded need accumulated by year ' + horizonYears : 'No forecast data for these cities'),
+                headlineTile(capitalize(horizon + 'backlog'), hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Repairs put off by year ' + horizonYears + ' if nothing is spent, on roads, parking and sidewalks' : 'No forecast data for these cities'),
                 headlineTile('Year-1 need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
                 headlineTile('Parking spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
@@ -8397,7 +8480,6 @@
                 '. Costs are in today’s dollars.' +
                 incompleteNote(allMetrics);
 
-            elementById('aggregate-loading').hidden = true;
             elementById('aggregate-content').hidden = false;
         }
 

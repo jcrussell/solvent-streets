@@ -123,7 +123,7 @@ window.PvmtTable = (function () {
             const on = sort.key === c.key;
             return '<th scope="col" class="' + (c.cls || '') + '"' + (on ? ' aria-sort="' + (sort.dir === 1 ? 'ascending' : 'descending') + '"' : '') + '>' +
                 (c.value
-                    ? '<button type="button" data-sort="' + c.key + '"' + (c.title ? ' title="' + c.title + '"' : '') + '>' + c.label +
+                    ? '<button type="button" data-sort="' + c.key + '"' + (c.title ? ' title="' + c.title + '"' : '') + '><span>' + c.label + '</span>' +
                         '<span class="sort-arrow" aria-hidden="true">' + (on ? (sort.dir === 1 ? '▲' : '▼') : '') + '</span></button>'
                     : c.label) + '</th>';
         }

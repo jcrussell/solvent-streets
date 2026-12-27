@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './harness.mjs';
-import { fullData } from './fixtures.mjs';
+import { fullData, readFixture } from './fixtures.mjs';
 
 // noWebGL makes every canvas refuse a WebGL context, as a browser with WebGL
 // turned off does, while 2d contexts (the charts) still work.
@@ -158,4 +158,43 @@ test('on Play, a browser with no WebAssembly is told so instead of left loading'
   const h = load({ page: 'play', data: fullData, before: noWasm });
   await h.flush();
   assert.match(h.$('#loading').textContent, /WebAssembly/);
+});
+
+// failing answers every request for a file ending in one of the names with a
+// server error, until it is emptied.
+const failing = (names) => (win) => {
+  const get = win.fetch;
+  win.fetch = async (url) => (names.some((n) => String(url).split('?')[0].endsWith(n)) ? { ok: false, status: 503 } : get(url));
+};
+
+test('a forecast that did not load is not called one the city does not have', async () => {
+  const files = ['scenarios.json', 'forecast_seed.json', 'forecast.json'];
+  const h = load({ data: fullData, before: failing(files) });
+  await h.flush();
+  assert.equal(h.$('#summary-none').hidden, false);
+  assert.match(h.$('#summary-none').textContent, /^The forecast for this city could not be loaded\. Its streets/);
+  h.win.selectTab('forecast-tab');
+  await h.flush();
+  assert.match(h.$('#charts .no-data').textContent, /could not be loaded/);
+  const none = load({ data: { 'meta.json': fullData['meta.json'] } });
+  await none.flush();
+  assert.match(none.$('#summary-none').textContent, /^There is no forecast for this city yet\./);
+});
+
+test('when compare.json fails, the pages of every city say so, and the next visit tries again', async () => {
+  const names = ['compare.json'];
+  const h = load({ data: { ...fullData, 'compare.json': readFixture('compare.json') }, before: failing(names) });
+  await h.flush();
+  for (const [tab, note, content] of [['explore-tab', '#explore-loading', '#explore-content'], ['compare-tab', '#compare-loading', '#compare-content'], ['totals-tab', '#aggregate-loading', '#aggregate-content']]) {
+    h.win.selectTab(tab);
+    await h.flush();
+    assert.match(h.$(note).textContent, /could not be loaded/, tab);
+    assert.equal(h.$(content).hidden, true, tab);
+  }
+  assert.ok(!h.fetches().some((f) => /beta-ca\/data\/meta\.json$/.test(f)), 'a failed rollup set off four files a city');
+  names.length = 0;
+  h.win.selectTab('explore-tab');
+  await h.flush();
+  assert.equal(h.$('#explore-loading').hidden, true);
+  assert.equal(h.$('#explore-content').hidden, false);
 });

@@ -190,6 +190,15 @@ test('loadJSON: parsed JSON on success; a failure is reported and resolves to nu
 
     assert.equal(await win.PvmtCommon.loadJSON('data/missing.json'), null, page);
     assert.deepEqual(lines(), ['data/missing.json (HTTP 404)'], page);
+
+    // A file that is there but did not load is told apart from an absent one.
+    const get = win.fetch;
+    win.fetch = async () => ({ ok: false, status: 503 });
+    assert.equal(await win.PvmtCommon.loadJSON('data/ok.json', { silent404: true }), undefined, page);
+    win.fetch = async () => { throw new Error('offline'); };
+    assert.equal(await win.PvmtCommon.loadJSON('data/ok.json'), undefined, page);
+    win.fetch = get;
+    assert.deepEqual(lines().slice(1), ['data/ok.json (HTTP 503)', 'data/ok.json (offline)'], page);
   }
 });
 

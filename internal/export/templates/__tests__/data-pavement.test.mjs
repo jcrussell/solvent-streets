@@ -151,3 +151,54 @@ test('a city whose data did not load has no tiles and an empty section', async (
   assert.equal($('#data-header-tiles').innerHTML, '');
   assert.equal($('#data-view-overview').innerHTML, '');
 });
+
+// cityHas is meta.json with the city's own stats edited: null drops the row,
+// a number is its area.
+const cityHas = (areas) => ({
+  ...withRoads(metaJSON),
+  metrics: { ...metaJSON.metrics, population: { total: 50000 } },
+  city_stats: withRoads(metaJSON).city_stats.filter((s) => areas[s.resource_type] !== null)
+    .map((s) => (areas[s.resource_type] === undefined ? s : { ...s, area: areas[s.resource_type], length_m: undefined, parking: undefined, parking_spaces: undefined })),
+});
+
+test('a layer the city maintains none of says so, with a row for it or without', async () => {
+  for (const areas of [{ parking: 0, sidewalks: 0 }, { parking: null, sidewalks: null }]) {
+    const { $, $$, win, flush } = await open(cityHas(areas));
+    const values = $$('#pavement-areas .bar-value').map((v) => v.textContent);
+    assert.deepEqual(values.slice(1), ['0 hanone maintained by the city', '0 hanone maintained by the city'], JSON.stringify(areas));
+    assert.equal($('#pavement-sidewalks'), null, 'a length and width account of no sidewalks');
+    assert.equal($('#pavement-overlap'), null, 'one kind of pavement overlaps nothing');
+    assert.equal($('#data-view-parking-btn').hidden, true, 'a Parking section about no parking');
+    assert.match($('#people-table').textContent, /Paved area for each residentRoads\d/);
+    win.selectScope('all', { push: false });
+    await flush();
+    assert.match($('#pavement-overlap').textContent, /^The three overlap where a sidewalk runs beside a road or a lot's edge meets a street/);
+    assert.match($('#people-table').textContent, /Roads, parking and sidewalks, shared ground counted once/);
+  }
+});
+
+test('the note on overlaps names only the kinds present', async () => {
+  const { $ } = await open(cityHas({ parking: 0 }));
+  assert.match($('#pavement-overlap').textContent, /^The two overlap where a sidewalk runs beside a road, so they add up/);
+});
+
+test('small figures keep their size and their noun', async () => {
+  const { win } = await open();
+  const areas = (sqm) => [win.areaText(sqm), win.areaText(sqm, true)];
+  assert.deepEqual(areas(100), ['under 0.1 ha', 'under 0.1 ha']);
+  assert.deepEqual(areas(4000), ['0.4 ha', '0.4 ha']);
+  assert.deepEqual(areas(0), ['0 ha', '0.0 ha']);
+  assert.equal(win.lengthText(10), 'under 0.1 km');
+  assert.equal(win.counted(1, 'space', 'spaces'), '1 space');
+  win.selectUnits('imperial');
+  assert.deepEqual(areas(4047), ['1 acre', '1.0 acres']);
+  assert.deepEqual(areas(8094), ['2 acres', '2.0 acres']);
+});
+
+test('a road type with no area is left out of the table', async () => {
+  const meta = withRoads(metaJSON);
+  const roads = meta.city_stats.find((s) => s.resource_type === 'roads');
+  roads.classes = roads.classes.concat({ class: 'motorway', area: 0 });
+  const { $ } = await open(meta);
+  assert.doesNotMatch($('#roads-types').textContent, /Motorway/);
+});
