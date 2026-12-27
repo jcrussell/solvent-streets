@@ -217,3 +217,10 @@ test('the backlog card says it is with nothing spent, and on what', async () => 
   const { doc } = await page([city('Alpha')]);
   assert.match(card(doc, CARD.backlog).querySelector('.sub').textContent, /if nothing is spent, on roads, parking and sidewalks$/);
 });
+
+test('cities with no parking have no spaces, not an unknown number', async () => {
+  const none = (m) => { for (const s of [...m.meta.stats, ...m.meta.city_stats]) if (s.resource_type === 'parking') { s.area = 0; delete s.parking_spaces; } };
+  assert.equal(headline((await page([city('Alpha', none)])).doc, CARD.spaces), '0');
+  const old = (m) => { for (const s of [...m.meta.stats, ...m.meta.city_stats]) delete s.parking_spaces; };
+  assert.equal(headline((await page([city('Alpha', old)])).doc, CARD.spaces), '—');
+});

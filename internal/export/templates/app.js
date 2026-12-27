@@ -1349,7 +1349,13 @@
         /** @param {number} m */
         function lengthText(m) {
             const v = toLengthLong(m);
-            return (v > 0 && v < 0.05 ? 'under 0.1' : v < 10 ? fmtNum1(v) : fmtNum(v)) + ' ' + lengthLongUnit();
+            return (v < 10 ? ratioText(v) : fmtNum(v)) + ' ' + lengthLongUnit();
+        }
+        // ratioText is a small number to one decimal. One that is not nothing
+        // never reads "0.0".
+        /** @param {number} v */
+        function ratioText(v) {
+            return v > 0 && v < 0.05 ? 'under 0.1' : fmtNum1(v);
         }
         // areaText is an area in the viewer's units, hectares or acres: a whole
         // number, or with exact to one decimal. One that is not nothing never
@@ -1656,7 +1662,9 @@
         // noneText says why a layer in the data has no area.
         /** @param {PvmtMeta} meta @param {string} rt */
         function noneText(meta, rt) {
-            const every = dataStat({ stats: meta.stats || [] }, rt);
+            const every = dataStat({ stats: meta.stats || [] }, rt), own = dataStat(dataScope(meta), rt);
+            // Spaces under the ground, or in a lot other pavement covers.
+            if (own && own.parking_spaces > 0) return 'mapped, but adds no area';
             return dataScope(meta).city && every && every.area > 0 ? 'none maintained by the city' : 'none mapped with any area';
         }
         // shareText is part over whole as a whole percentage; a share that
@@ -1842,7 +1850,8 @@
             if (paved.includes('roads') && meets.length > 0) {
                 html += '<p class="widths-note" id="pavement-overlap">The ' + (paved.length === 2 ? 'two' : 'three') + ' overlap where ' + meets.join(' or ') + ', so they add up to more than the paved area above, which counts shared ground once.</p>';
             }
-            html += '<p class="widths-note" id="pavement-more">Roads and parking are broken down under their own tabs above. What the pavement costs to maintain is under Forecast.</p>';
+            const tabs = parkingStat(meta) ? 'Roads and parking are broken down under their own tabs above. ' : 'Roads are broken down under their own tab above. ';
+            html += '<p class="widths-note" id="pavement-more">' + (paved.includes('roads') ? tabs : '') + 'What the pavement costs to maintain is under Forecast.</p>';
             if (missing.length > 0) {
                 html += '<p class="widths-note" id="pavement-missing">No data for ' + esc(missing.join(' or ')) + ' in this city, so ' + (missing.length > 1 ? 'they are' : 'it is') + ' left out.</p>';
             }
@@ -1854,7 +1863,7 @@
                 html += '<h3>Sidewalks</h3>';
                 if (sidewalks.length_m > 0) {
                     html += '<p id="pavement-sidewalks">' + lengthText(sidewalks.length_m) + ' of sidewalk is mapped' +
-                        (roads && roads.length_m > 0 ? ', ' + (sidewalks.length_m / roads.length_m).toFixed(1) + ' ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'mi') + ' for every ' + unit + ' of road' : '') +
+                        (roads && roads.length_m > 0 ? ', ' + ratioText(sidewalks.length_m / roads.length_m) + ' ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'mi') + ' for every ' + unit + ' of road' : '') +
                         ', covering ' + area + '. Few mapped sidewalks record a width, so most are drawn at a standard one: the area is an estimate, and the length is the reliable figure.</p>';
                 } else {
                     html += '<p id="pavement-sidewalks">Mapped sidewalks cover ' + area + '. Their length ' + notStoredText(meta) + '.</p>';
@@ -2291,7 +2300,7 @@
             pavementStats(meta).forEach(s => {
                 // A layer with features but no area (every lot a point, say)
                 // reads like a missing one, not as "0.0".
-                if (!(s.area > 0)) {
+                if (!(s.area > 0) && !(s.parking_spaces > 0)) {
                     absent.push(missingRows(s.resource_type, noneText(meta, s.resource_type)));
                     return;
                 }
@@ -2545,6 +2554,7 @@
                 renderDataTab(meta);
             } else {
                 lastCityMeta = null;
+                setCityHeading(currentCityName());
                 const statsEl = document.getElementById('stats');
                 if (statsEl) statsEl.innerHTML = '';
                 savedPanelHTML = '';
@@ -5877,6 +5887,13 @@
         // the page's own until fetchFinancials has the city's.
         /** @type {PvmtForecastSeed} */
         let FORECAST_SEED = PVMT_CONFIG.forecast_seed;
+        // seedIsCitys reports whether that seed is the city in view's. On a page
+        // of many cities the page's own seed adds them all up, so nothing may be
+        // simulated from it.
+        function seedIsCitys() {
+            return forecastSeedReady || CITIES.length === 0;
+        }
+
         let wasmReady = false;
         /** @typedef {{pci: Chart | null, backlog: Chart | null, spending: Chart | null, tier: Chart | null}} ChartRefs */
         /** @type {ChartRefs} */
@@ -6182,7 +6199,7 @@
 
         function onWasmReady() {
             wasmReady = true;
-            elementById('forecast-controls').classList.add('visible');
+            if (seedIsCitys()) elementById('forecast-controls').classList.add('visible');
             // Run initial simulation to populate cohort table. When the city
             // has parking or sidewalks, the reference lines drawn from
             // scenarios.json until now cover them too: redraw them over its
@@ -6687,7 +6704,7 @@
         }
 
         function runCustomScenario() {
-            if (!wasmReady) return;
+            if (!wasmReady || !seedIsCitys()) return;
             if (!validateTierInputs()) {
                 // Nothing is run, but the budget's label keeps up with its slider.
                 if (budgetUserSet) renderBudgetSlider(budgetAnchors.today, budgetAnchors.hold);
@@ -8345,6 +8362,10 @@
             const hasFc = fc.length > 0;
             const horizon = hasFc ? horizonYears + '-year ' : '';
 
+            // Cities with no parking at all have no spaces; ones with parking
+            // and no spaces were computed before the estimate.
+            const noParking = allMetrics.every(m => m.measured && !m.unranked.includes('parking') && !(m.parkingAreaLarge > 0));
+
             // Headline cards.
             elementById('aggregate-headlines').innerHTML = [
                 headlineTile('Maintained area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
@@ -8355,7 +8376,7 @@
                 headlineTile('Year-1 need', hasFc ? fmtMoney(regionYear1) : '—', 'Year 1\'s share of the treatment cycle, before any backlog; the hold-steady budget is on Forecast'),
                 headlineTile(capitalize(horizon + 'backlog'), hasFc ? fmtMoney(regionBacklog) : '—', hasFc ? 'Repairs put off by year ' + horizonYears + ' if nothing is spent, on roads, parking and sidewalks' : 'No forecast data for these cities'),
                 headlineTile('Year-1 need per ' + areaLargeUnitSingular(), perArea === null ? '—' : fmtMoney(perArea, { full: true }), perAreaSub),
-                headlineTile('Parking spaces', totalSpaces > 0 ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
+                headlineTile('Parking spaces', totalSpaces > 0 || noParking ? fmtNum(totalSpaces) : '—', 'Lots and garages, ' + scopeName() + ': OSM capacity, else footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + '/space')
             ].join('');
 
             // Forecast divergence note: per-city [forecast] can override

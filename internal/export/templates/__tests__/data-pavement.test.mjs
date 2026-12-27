@@ -202,3 +202,23 @@ test('a road type with no area is left out of the table', async () => {
   const { $ } = await open(meta);
   assert.doesNotMatch($('#roads-types').textContent, /Motorway/);
 });
+
+test('parking with spaces and no area is mapped, not missing', async () => {
+  const meta = withRoads(metaJSON);
+  Object.assign(meta.city_stats.find((s) => s.resource_type === 'parking'), { area: 0, parking_spaces: 28 });
+  const { $, $$ } = await open(meta);
+  assert.equal($$('#pavement-areas .bar-value')[1].textContent, '0 hamapped, but adds no area');
+  assert.equal($('#data-view-parking-btn').hidden, false);
+  assert.match($('#stats .type-rows[data-type="parking"]').textContent, /28$/);
+});
+
+test('Overview points only to the tabs on show', async () => {
+  assert.match((await open()).$('#pavement-more').textContent, /^Roads and parking are broken down under their own tabs/);
+  assert.match((await open(cityHas({ parking: 0 }))).$('#pavement-more').textContent, /^Roads are broken down under their own tab above/);
+});
+
+test('a little sidewalk for a lot of road is not none', async () => {
+  const meta = withRoads(metaJSON);
+  meta.city_stats.find((s) => s.resource_type === 'sidewalks').length_m = 1900;
+  assert.match((await open(meta)).$('#pavement-sidewalks').textContent, /under 0\.1 km for every km of road/);
+});

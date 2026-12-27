@@ -8,7 +8,7 @@
 // controls simply never appeared.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { load, openCity } from './harness.mjs';
 import { fullData, readFixture } from './fixtures.mjs';
 
 // noWebGL makes every canvas refuse a WebGL context, as a browser with WebGL
@@ -197,4 +197,41 @@ test('when compare.json fails, the pages of every city say so, and the next visi
   await h.flush();
   assert.equal(h.$('#explore-loading').hidden, true);
   assert.equal(h.$('#explore-content').hidden, false);
+});
+
+// The page's own seed adds up every city. Simulated for want of the city's,
+// it showed all of them as one city's budget.
+test('the simulator waits for the city\'s own seed, and never runs on the whole region\'s', async () => {
+  const names = ['scenarios.json', 'forecast_seed.json', 'forecast.json'];
+  const h = load({ data: fullData, before: failing(names) });
+  await h.flush(12);
+  h.win.onWasmReady();
+  assert.equal(h.simCalls(), 0);
+  assert.equal(h.$('#summary-whatif').hidden, true);
+  assert.equal(h.$('#forecast-controls').classList.contains('visible'), false);
+  assert.match(h.$('#summary-none').textContent, /could not be loaded/);
+
+  const slow = load({ data: fullData, hold: ['forecast_seed.json'] });
+  await slow.flush(12);
+  slow.win.onWasmReady();
+  assert.equal(slow.simCalls(), 0);
+  slow.release('forecast_seed.json');
+  await slow.flush(12);
+  assert.ok(slow.simCalls() > 0);
+  assert.equal(slow.$('#summary-whatif').hidden, false);
+  assert.ok(slow.$('#forecast-controls').classList.contains('visible'));
+});
+
+test('one forecast file failing is a failure too', async () => {
+  const h = load({ data: fullData, before: failing(['forecast.json']) });
+  await h.flush();
+  assert.match(h.$('#summary-none').textContent, /could not be loaded/);
+});
+
+test('without its meta.json the map panel still names the city in view', async () => {
+  const h = await openCity({ data: fullData, before: failing(['meta.json']), url: 'https://example.test/index.html?city=beta-ca&tab=map' });
+  const name = h.get('currentCityName()');
+  assert.match(name, /^Beta/);
+  assert.equal(h.$('#panel h2').textContent, name);
+  assert.ok(h.doc.title.endsWith(name));
 });
