@@ -6,7 +6,7 @@
 // metrics can paint hexes without pavement.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openCity, plain, hexFC, hexMetricsFile, pageConfig } from './harness.mjs';
+import { bandPaint, openCity, plain, hexFC, hexMetricsFile, pageConfig } from './harness.mjs';
 import { metaJSON } from './fixtures.mjs';
 
 const grid = hexFC([
@@ -57,8 +57,7 @@ test('the derived pavement colorings come from the registry and are all offered 
 test('a derived sum paints its registry bands from the blended toggled resources', async () => {
   const { win } = await loadGrid();
   win.selectHexMetric('maintained_area');
-  const paint = plain(win.hexFillColor());
-  assert.equal(paint[2][0], 'step');
+  assert.ok(bandPaint(win).edges.length > 0);
   const fc = byId(win.buildBlendedHexFC());
   assert.equal(fc['hex:0:0'].metric_v, 4000, 'area sums roads + parking');
   assert.equal(fc['hex:0:1'].metric_v, 500);
@@ -106,7 +105,7 @@ test('area legend edges are compact and name the unit once', async () => {
 });
 
 // edges is the values the map changes color at.
-const edges = (win) => plain(win.hexFillColor())[2].slice(3).filter((_, i) => i % 2 === 0);
+const edges = (win) => bandPaint(win).edges;
 const onLattice = (edge) => ({ ...grid, lattice: { hex_edge_m: edge, utm_zone: '10N', coordinate_decimals: 5 } });
 
 // A 200 m hex has four times the area of the 100 m one the edges are picked
@@ -134,7 +133,7 @@ test('the map paints at the round edges the legend names, in either unit system'
   for (const units of ['metric', 'imperial']) {
     win.selectUnits(units);
     // The layer itself, not only what a fresh one would be given.
-    const painted = plain(win._map.__layers.get('hex-fill').paint['fill-color'])[2].slice(3).filter((_, i) => i % 2 === 0);
+    const painted = bandPaint(win, win._map.__layers.get('hex-fill').paint['fill-color']).edges;
     assert.deepEqual(painted, edges(win), units);
     painted.forEach((v, i) => {
       const shown = win.toAreaBase(v);

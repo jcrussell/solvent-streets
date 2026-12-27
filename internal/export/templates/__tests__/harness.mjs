@@ -407,6 +407,32 @@ export async function openCity({ units, ...opts } = {}) {
   return h;
 }
 
+// bandPaint reads the hex layer's color expression: the edges it changes
+// color at, how many colors it has, and band(v), the index of the band a hex
+// of value v is painted in (null for a hex without a value). It checks the
+// shape as it goes, since MapLibre rejects a malformed expression whole.
+/** @param {any} win @param {any} [expr] the expression, when not a fresh one */
+export function bandPaint(win, expr = win.hexFillColor()) {
+  const [op, guard, , ...rest] = plain(expr);
+  if (op !== 'case' || JSON.stringify(guard) !== '["!",["has","metric_v"]]') {
+    throw new Error('a hex without a value must not reach the bands');
+  }
+  if (rest.length % 2 !== 1) throw new Error('the bands need a last color');
+  const edges = [];
+  for (let i = 0; i < rest.length - 1; i += 2) {
+    const [cmp, get, edge] = rest[i];
+    if (cmp !== '<=' || JSON.stringify(get) !== '["get","metric_v"]') throw new Error('unknown band test ' + JSON.stringify(rest[i]));
+    edges.push(edge);
+  }
+  /** @param {number | undefined} v */
+  const band = (v) => {
+    if (v === undefined) return null;
+    const i = edges.findIndex((e) => v <= e);
+    return i < 0 ? edges.length : i;
+  };
+  return { edges, colors: edges.length + 1, band };
+}
+
 // compareCities draws Compare over cities, objects as loadAllCityData gives
 // them, one column each, and returns the horizon they share. The page knows
 // only the fixture's cities, so each stands in for one of those, in order.

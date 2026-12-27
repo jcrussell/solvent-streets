@@ -5,8 +5,14 @@
 // city's response is held until after the incoming city's lands.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load } from './harness.mjs';
+import { hexFC, load, openCity } from './harness.mjs';
 import { fullData, metaJSON, scenariosJSON } from './fixtures.mjs';
+
+const mapData = {
+  ...fullData,
+  'meta.json': metaJSON,
+  'hexgrid.geojson': hexFC([{ all: { roads: { area: 1000, share: 0.4 } }, city_same: 1 }]),
+};
 
 // perCity gives alpha-ca and beta-ca their own copy of file, tagged so a spec
 // can tell whose data is on screen. Per-city keys come FIRST: the fetch stub
@@ -60,4 +66,37 @@ test('a slow financials load for the previous city cannot replace the new one', 
   release('cities/alpha-ca/data/scenarios.json');
   await flush(12);
   assert.equal(get('scenarioData && scenarioData.__city'), 'beta', 'a stale Alpha scenarios.json replaced Beta');
+});
+
+// While a city loads, the map's controls would act on the city that is gone:
+// a box unticked then came back ticked over a map still drawn without it.
+test('the map\'s controls act on nothing while a city loads', async () => {
+  const h = await openCity({ data: mapData });
+  assert.ok(h.$$('#toggles input').length > 0, 'fixture: the map has no layer boxes');
+  h.hold('cities/beta-ca/data/meta.json');
+  h.win.selectCity('beta-ca');
+  await h.flush();
+  assert.equal(h.$$('#toggles input').length, 0, 'the last city\'s boxes are still offered');
+  assert.equal(h.$('#region-select-btn').disabled, true);
+
+  h.release('cities/beta-ca/data/meta.json');
+  await h.flush(12);
+  assert.equal(h.$('#region-select-btn').disabled, false);
+  assert.ok(h.$$('#toggles input').every((box) => box.checked));
+});
+
+test('a Color by chosen while a city loads is drawn once its data is in', async () => {
+  const h = await openCity({ data: mapData });
+  h.win.selectTab('map-tab');
+  h.hold('cities/beta-ca/data/meta.json');
+  h.win.selectCity('beta-ca');
+  await h.flush();
+  h.win.selectHexMetric('maintained_area');
+  assert.equal(new URL(h.win.location.href).searchParams.get('metric'), 'maintained_area');
+
+  h.release('cities/beta-ca/data/meta.json');
+  await h.flush(12);
+  assert.equal(h.get('hexMetric'), 'maintained_area', 'the choice was dropped');
+  assert.equal(h.$('#hex-metric').value, 'maintained_area');
+  assert.equal(new URL(h.win.location.href).searchParams.get('metric'), 'maintained_area');
 });

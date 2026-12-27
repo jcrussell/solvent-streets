@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCity, hexFC, hexMetricsFile } from './harness.mjs';
-import { metaJSON } from './fixtures.mjs';
+import { fullData, metaJSON } from './fixtures.mjs';
 
 // hex:0:0 has parking only outside the city limits, so the scope switch
 // changes what its panel lists; hex:0:1 is identical in both scopes.
@@ -562,4 +562,25 @@ test('every panel card shows a figure, and names each once', async () => {
     const labels = Array.from(card.querySelectorAll('.stat-label'), (l) => l.textContent);
     assert.equal(new Set(labels).size, labels.length, 'two rows read alike: ' + labels.join(', '));
   }
+});
+
+test('a hex with no pavement listed says why', async () => {
+  const h = await openCity({ data: {
+    ...fullData,
+    'meta.json': metaJSON,
+    'hexgrid.geojson': hexFC([
+      { all: { roads: { area: 1000, share: 0.4 } } }, // another owner's road
+      { all: { roads: { area: 1000, share: 0.4 } }, city_same: 1 },
+      {},
+    ]),
+  } });
+  const lead = (id) => { clickHex(h, id); return h.$('#hex-popup-status').textContent; };
+  assert.match(lead('hex:0:0'), /no city-maintained pavement/);
+  assert.match(lead('hex:0:1'), /40% city-maintained pavement/);
+  assert.match(lead('hex:0:2'), /no mapped pavement/);
+  h.win.selectScope('all', { push: false });
+  assert.match(lead('hex:0:0'), /40% paved/);
+  const roads = h.$('#toggles input[data-type="roads"]');
+  roads.click();
+  assert.match(lead('hex:0:0'), /no pavement in the layers shown/);
 });

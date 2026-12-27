@@ -926,6 +926,10 @@
         // counters — the two are called as a pair, so a shared one would let one
         // abort the other.
         let cityLoadGen = 0;
+        // cityLoading is true from a city's load starting until its data is
+        // on the map. Until then no metric counts as available, and the map's
+        // controls act on nothing.
+        let cityLoading = true;
         let financialsLoadGen = 0;
 
         // whileLoading shows the loading note with id until load and every
@@ -2601,7 +2605,18 @@
         // loadCityData loads the city in view onto the map and its stats
         // panel, under the map's loading note.
         function loadCityData() {
-            return whileLoading('map-loading', fetchCityData());
+            cityLoading = true;
+            // The last city's Layers boxes act on layers that are gone.
+            elementById('toggles').innerHTML = '';
+            const region = buttonById('region-select-btn');
+            if (region) region.disabled = true;
+            const load = fetchCityData();
+            const gen = cityLoadGen;
+            return whileLoading('map-loading', load.finally(() => {
+                if (gen !== cityLoadGen) return;
+                cityLoading = false;
+                if (region) region.disabled = false;
+            }));
         }
 
         async function fetchCityData() {
@@ -3072,6 +3087,16 @@
             return groups;
         }
 
+        // noPavementText says why a hex lists no pavement: its layers are
+        // unticked, other owners maintain what it has, or none is mapped.
+        /** @param {string} hexId */
+        function noPavementText(hexId) {
+            const has = (/** @type {string} */ scope) => Object.values(hexDataByScope[scope] || {})
+                .some(list => ((hexFeature(list, hexId) || {}).properties || {}).area > 0);
+            if (has(currentScope)) return 'no pavement in the layers shown';
+            return has('all') ? 'no city-maintained pavement' : 'no mapped pavement';
+        }
+
         // hexDetail is one hex's breakdown, grouped Pavement / People /
         // Services: the popup's HTML and a plain-text summary of it. The
         // heading names the hex by its size and paving, not its grid id.
@@ -3094,7 +3119,8 @@
             const groups = hexMetricRows(hexId);
             /** @param {string} title @param {string} body */
             const section = (title, body) => body ? '<div class="hex-group"><h4>' + title + '</h4>' + body + '</div>' : '';
-            const sub = [landText, types.length > 0 ? paved + '% paved' : 'no mapped pavement'].filter(Boolean).join(' · ');
+            const sub = [landText, types.length === 0 ? noPavementText(hexId)
+                : paved + (currentScope === 'city' ? '% city-maintained pavement' : '% paved')].filter(Boolean).join(' · ');
             return {
                 html:
                     '<h3 id="hex-popup-title">Hex details</h3>' +
@@ -3259,20 +3285,13 @@
             if (!metric) return cssVar('--metric-none');
             const bands = metricBands(metric);
             const colors = metricBandColors(metric.scale);
-            /** @type {any[] | string} */
-            let expr;
-            if (bands.length === 0) {
-                // The style spec's `step` needs at least one stop; a bandless
-                // scale (rejected by the registry, but the file is data) is
-                // one flat color.
-                expr = colors[0];
-            } else {
-                /** @type {any[]} */
-                const step = ['step', ['get', 'metric_v'], colors[0]];
-                bands.forEach((edge, i) => { step.push(edge, colors[i + 1]); });
-                expr = step;
-            }
-            return ['case', ['has', 'metric_v'], expr, cssVar('--metric-none')];
+            // A value on an edge takes the band the legend ends there ("≤ 5:20",
+            // as hexmetric.Scale has it). A step would give it the next one.
+            /** @type {any[]} */
+            const expr = ['case', ['!', ['has', 'metric_v']], cssVar('--metric-none')];
+            bands.forEach((edge, i) => { expr.push(['<=', ['get', 'metric_v'], edge], colors[i]); });
+            expr.push(colors[bands.length]);
+            return expr;
         }
         document.addEventListener('pvmt:themechange', () => {
             if (map.getLayer('hex-fill')) {
@@ -3401,7 +3420,6 @@
             const keys = availableMetricKeys();
             sel.innerHTML = '';
             // One heading per group the city has a metric in.
-            /** @type {Record<string, HTMLOptGroupElement>} */
             /** @type {Record<string, HTMLOptGroupElement>} */
             const groups = {};
             keys.forEach(key => {
@@ -3572,8 +3590,15 @@
         // records the choice in the URL (counterpart of selectCity/selectScope).
         /** @param {string} key @param {{push?: boolean}} [opts] */
         function selectHexMetric(key, opts) {
-            hexMetric = (key && metricAvailable(key)) ? key : DEFAULT_METRIC;
             closeHexPopup();
+            if (cityLoading) {
+                // Whether the city has it shows once its data is in:
+                // fetchCityData then draws it, or falls back.
+                hexMetric = key;
+                if (!opts || opts.push !== false) Router.push();
+                return;
+            }
+            hexMetric = (key && metricAvailable(key)) ? key : DEFAULT_METRIC;
             populateMetricSelect();
             const src = /** @type {maplibregl.GeoJSONSource | undefined} */ (map.getSource('hexgrid'));
             if (src) src.setData(buildBlendedHexFC());
@@ -3712,7 +3737,7 @@
             // alone, and is followed on the window, so it goes on and ends
             // over the panels too. A second finger is a pinch, not a region.
             const start = (/** @type {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} */ e) => {
-                if (!selecting) return;
+                if (!selecting || btn.disabled) return;
                 const touch = /** @type {Partial<TouchEvent>} */ (e.originalEvent);
                 if (touch.touches && touch.touches.length > 1) { cancelDrag(); return; }
                 startPt = relPoint(e.originalEvent);

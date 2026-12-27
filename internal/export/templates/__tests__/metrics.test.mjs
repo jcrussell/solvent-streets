@@ -5,7 +5,7 @@
 // the Map tab, and falls back to coverage when the city lacks the metric.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openCity, plain, params, hexFC, hexMetricsFile } from './harness.mjs';
+import { bandPaint, openCity, plain, params, hexFC, hexMetricsFile } from './harness.mjs';
 import { metaJSON, fullData, readFixture } from './fixtures.mjs';
 
 // REAL exporter output (BuildHexMetrics / BuildMeta over the harness fixture,
@@ -129,14 +129,11 @@ test('an unreachable hex has no value on the map but counts against the within-t
 
 test('selecting a metric paints discrete bands guarded for missing values, redraws the legend, and shows points', async () => {
   const { win, $, $$, get } = await loadWithMetrics();
-  assert.equal(plain(win.hexFillColor())[2][0], 'step', '% Paved paints discrete bands');
+  assert.ok(bandPaint(win).edges.length > 0, '% Paved paints discrete bands');
 
   win.selectHexMetric('fire_response_s');
-  const paint = plain(win.hexFillColor());
-  assert.equal(paint[0], 'case');
-  assert.deepEqual(paint[1], ['has', 'metric_v'], 'a hex without a value must not hit the step expression');
-  assert.equal(paint[2][0], 'step');
-  assert.equal(paint[2].length, 3 + 2 * fire.scale.bands.length, 'one color per band');
+  const paint = bandPaint(win); // which checks that a hex without a value is guarded
+  assert.equal(paint.colors, fire.scale.bands.length + 1, 'one color per band');
 
   const fc = plain(win.buildBlendedHexFC());
   const byId = Object.fromEntries(fc.features.map((f) => [f.properties.hex_id, f.properties]));
@@ -161,7 +158,7 @@ test('selecting a metric paints discrete bands guarded for missing values, redra
   assert.ok(get('map').__layers.has('metric-points'));
 
   win.selectHexMetric('maintained_share');
-  assert.equal(plain(win.hexFillColor())[2][0], 'step');
+  assert.notDeepEqual(bandPaint(win).edges, fire.scale.bands);
   assert.equal(get('map').__sources.has('metric-points'), false, 'switching back to % Paved drops the points layer');
   assert.equal($$('#legend .legend-labels span')[0].textContent, '≤ 5%');
 });
@@ -228,7 +225,7 @@ test('an unknown hex-metrics.json version is refused with the error banner', asy
 test('a prototype key in ?metric= does not resolve to a metric', async () => {
   const h = await loadWithMetrics('https://example.test/index.html?metric=constructor');
   assert.equal(h.get('hexMetric'), 'maintained_share');
-  assert.equal(plain(h.win.hexFillColor())[2][0], 'step');
+  assert.ok(bandPaint(h.win).edges.length > 0);
 });
 
 test('Back across a city change restores the metric for the returned-to city', async () => {
@@ -255,11 +252,7 @@ test('Back across a city change restores the metric for the returned-to city', a
 // share, so the has-value guard never fires for % Paved.
 test('golden: % Paved paint bands, legend labels and definition', async () => {
   const { win, $, $$ } = await loadWithMetrics();
-  const paint = plain(win.hexFillColor());
-  assert.deepEqual(paint.slice(0, 2), ['case', ['has', 'metric_v']]);
-  const step = paint[2];
-  assert.deepEqual(step.slice(0, 2), ['step', ['get', 'metric_v']]);
-  assert.deepEqual(step.slice(3).filter((_, i) => i % 2 === 0), [0.05, 0.1, 0.2, 0.3, 0.5]);
+  assert.deepEqual(bandPaint(win).edges, [0.05, 0.1, 0.2, 0.3, 0.5]);
   for (const f of plain(win.buildBlendedHexFC()).features) {
     assert.equal(f.properties.metric_v, f.properties.share, 'every pavement hex paints its own share');
   }
@@ -283,10 +276,11 @@ test('golden: % Paved paint bands, legend labels and definition', async () => {
 test('golden: fire paint bands and legend labels', async () => {
   const { win, $$ } = await loadWithMetrics();
   win.selectHexMetric('fire_response_s');
-  const paint = plain(win.hexFillColor());
-  const step = paint[2];
-  assert.deepEqual(step.slice(0, 2), ['step', ['get', 'metric_v']]);
-  assert.deepEqual(step.slice(3).filter((_, i) => i % 2 === 0), fire.scale.bands);
+  const paint = bandPaint(win);
+  assert.deepEqual(paint.edges, fire.scale.bands);
+  // The legend's "≤ 5:20" holds a drive of exactly 5:20.
+  assert.equal(paint.band(fire.scale.bands[0]), 0, 'a value on an edge takes the band the legend ends there');
+  assert.equal(paint.band(fire.scale.bands[0] + 0.01), 1);
   const labels = $$('#legend .legend-labels span').map((s) => s.textContent);
   assert.deepEqual(labels, goldenBandLabels(fire.scale.bands, (v) => win.fmtMetric(v, 'minutes')));
 });
