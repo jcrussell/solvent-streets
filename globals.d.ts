@@ -178,6 +178,7 @@ interface PvmtCommonAPI {
   loadWasm(): Promise<void>;
   roadsForecast(forecast: any): any;
   citedBudget(forecast: any): number;
+  fundedShareText(budget: number, holdSteady: number): string;
   scopeCohorts(seed: any, scope: string): any[];
   hexgridReadable(hexgrid: any, label: string): boolean;
   hexScope(props: any, scope: string): any;

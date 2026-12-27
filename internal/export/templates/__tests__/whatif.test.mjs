@@ -181,3 +181,14 @@ test('without a cited budget, the reset goes back to hold steady once the contro
   assert.equal(win.eval('currentStrategy'), 'worst_first');
   assert.equal(reset.hidden, true);
 });
+
+test('under every owner\'s scope the way back shows only once the budget moved', async () => {
+  const { win, $ } = await ready({ url: 'https://example.test/index.html?tab=forecast&scope=all' });
+  assert.equal($('#whatif-reset').hidden, true, 'a way back to where the page already is');
+  drag(win, '#budget-slider', budgetAt(6_000_000));
+  assert.equal($('#whatif-reset').hidden, false);
+  assert.equal($('#whatif-reset').textContent, 'Back to today’s budget');
+  $('#whatif-reset').click();
+  assert.equal($('#whatif-reset').hidden, true, 'the reset did not go back');
+  assert.equal(win.eval('budgetDollars'), TODAY);
+});

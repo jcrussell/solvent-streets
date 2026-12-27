@@ -39,7 +39,7 @@
 
         // Typed DOM accessors (common.js), as in app.js.
         const { elementById, inputById, selectById, queryAll } = PvmtCommon;
-        const { roadsForecast, citedBudget, hexgridReadable, hexScope } = PvmtCommon;
+        const { roadsForecast, citedBudget, fundedShareText, hexgridReadable, hexScope } = PvmtCommon;
 
         // City dropdown (multi-city only). PvmtSelectors.openOn settles the
         // ?tag= filters and the city as it does on the dashboard; this page
@@ -690,7 +690,7 @@
                 // dashboard's measure of solvent.
                 const budget = gameConfig.annual_budget;
                 const share = startHoldSteady > 0 && budget < startHoldSteady
-                    ? ', which funds ' + Math.floor(100 * budget / startHoldSteady) + '% of what holding the streets steady takes'
+                    ? ', which funds ' + fundedShareText(budget, startHoldSteady) + ' of what holding the streets steady takes'
                     : '';
                 if (yr == null) {
                     el.className = share ? '' : 'ok';

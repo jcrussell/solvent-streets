@@ -44,7 +44,7 @@ test('the slider starts at today\'s cited budget, in dollars', async () => {
   assert.ok($('#budget-value').textContent.includes(money));
   const spoken = $('#budget-slider').getAttribute('aria-valuetext');
   assert.ok(spoken.includes(money), spoken);
-  assert.match(spoken, /\b67%/);
+  assert.match(spoken, /\b66%/); // as the headline has it: short of need rounds down
   assert.equal($('#budget-today .num').textContent, money);
 });
 
@@ -100,7 +100,7 @@ test('the solvency headline stays on the city\'s data and a line follows the cos
   assert.match(headline(), /\$30\.0M/, 'the headline is not the live figure');
   assert.equal(doc.getElementById('headline-your-settings'), null, 'at the city\'s settings there is no "your settings" line');
   // It leads with the share of the hold-steady budget today's funds: $20M of $30M.
-  assert.equal(win.fundedShareText(TODAY, HOLD), '66%');
+  assert.equal(win.PvmtCommon.fundedShareText(TODAY, HOLD), '66%');
   assert.equal(doc.querySelector('#solvency-headline .lead .num').textContent, '66%', 'the headline leads with the share funded');
   // The headline leaves the condition path to the first tile, which runs
   // from Initial PCI to the PCI of the run the tiles show, at the horizon.
@@ -148,9 +148,15 @@ test('the tipping point links to the About tab', async () => {
 // reads as fully funded.
 test('fundedShareText rounds down short of need', async () => {
   const { win } = await ready();
-  assert.equal(win.fundedShareText(999, 1000), '99%');
-  assert.equal(win.fundedShareText(1000, 1000), '100%');
-  assert.equal(win.fundedShareText(1256, 1000), '126%');
+  assert.equal(win.PvmtCommon.fundedShareText(999, 1000), '99%');
+  assert.equal(win.PvmtCommon.fundedShareText(1000, 1000), '100%');
+  assert.equal(win.PvmtCommon.fundedShareText(1256, 1000), '126%');
+  // Durham's hold-steady budget over itself comes to 99.99999999999999, and a
+  // linked budget is rounded to the dollar.
+  for (const hold of [29_402_317.13, 1_234_567.89, 57.29]) {
+    assert.equal(win.PvmtCommon.fundedShareText(hold, hold), '100%');
+  }
+  assert.equal(win.PvmtCommon.fundedShareText(29_402_317, 29_402_317.4), '100%');
 });
 
 // Forecast year 1 is the snapshot's year, not the viewer's: the insolvency
@@ -316,4 +322,51 @@ test('the reference lines follow Initial PCI and the multiplier', async () => {
   drag(win, '#multiplier-slider', '2');
   assert.equal(refs().at(-1).cost_multiplier, 2);
   assert.equal(refs().at(-1).initial_pci, 100);
+});
+
+// press sends an arrow key as a browser does: the slider moves by its own
+// step only when the page leaves the key alone.
+function press(win, sel, key) {
+  const el = win.document.querySelector(sel);
+  const e = new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  if (el.dispatchEvent(e)) {
+    el.value = String(Number(el.value) + (key === 'ArrowRight' ? 1 : -1));
+    el.dispatchEvent(new win.Event('input', { bubbles: true }));
+  }
+}
+
+test('a budget set at a whole percent of hold steady reads as that percent', async () => {
+  const hold = 31_876_543;
+  const simulate = (input) => (input.solvency ? { ...solvencySim(input), break_even_budget: hold } : solvencySim(input));
+  const { win, $ } = await ready({ simulate });
+  for (const pct of [10, 25, 33, 50, 90, 125]) {
+    drag(win, '#budget-slider', String(10 * pct));
+    assert.ok($('#budget-slider').getAttribute('aria-valuetext').includes(' ' + pct + '% '), $('#budget-slider').getAttribute('aria-valuetext'));
+  }
+});
+
+test('arrow keys move the budget by whole percents of hold steady, past today\'s and hold steady', async () => {
+  for (const sel of ['#budget-slider', '#summary-budget']) {
+    const { win, $ } = await ready();
+    const share = () => Number($(sel).value) / 10;
+    assert.equal(share(), 66.7, 'fixture: today\'s budget is between two percents');
+    press(win, sel, 'ArrowRight');
+    assert.equal(share(), 67, sel);
+    press(win, sel, 'ArrowRight');
+    assert.equal(share(), 68, sel);
+    press(win, sel, 'ArrowLeft');
+    press(win, sel, 'ArrowLeft');
+    assert.equal(share(), 66, 'a key press was pulled back to today\'s budget');
+
+    $('#budget-hold').click();
+    press(win, sel, 'ArrowLeft');
+    assert.equal(share(), 99, 'a key press was pulled back to hold steady');
+    press(win, sel, 'ArrowRight');
+    assert.equal(lastScenario(win).annual_budget, HOLD, '100% is hold steady itself');
+
+    // A drag still lands on the anchors.
+    $(sel).dispatchEvent(new win.Event('pointerdown'));
+    drag(win, sel, '1010');
+    assert.equal(lastScenario(win).annual_budget, HOLD);
+  }
 });

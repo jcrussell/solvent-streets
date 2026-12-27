@@ -9,7 +9,7 @@
         // Multi-city data prefix
         const { cityPrefix, slugOfPrefix } = PvmtCommon;
         const { storageGet, storageSet, cssVar } = PvmtCommon;
-        const { roadsForecast, citedBudget, hexgridReadable, hexScope } = PvmtCommon;
+        const { roadsForecast, citedBudget, fundedShareText, hexgridReadable, hexScope } = PvmtCommon;
         // CITIES is the selector's city list: [] on a single-city page.
         var CITIES = PVMT_CONFIG.cities;
         var DATA_PREFIX = CITIES.length > 0 ? cityPrefix(CITIES[0].slug) : '';
@@ -377,6 +377,9 @@
         // seeded settings (runCustomScenario); null before the simulator runs.
         /** @type {{break_even_budget: number, current_budget: number, tipping_point_year: number | null} | null} */
         let headlineSolvency = null;
+        // budgetAnchors are the two budgets the slider is read against:
+        // today's cited one and hold steady (0 for one the city lacks).
+        let budgetAnchors = { today: 0, hold: 0 };
 
         // Compare/Totals page state. These MUST be initialized above the
         // applyInitialState IIFE: for a deep link (?tab=totals/compare)
@@ -633,7 +636,8 @@
             // still in flight) applies them when its seed lands; otherwise they
             // go onto the seeded controls here.
             const inPlace = !cityChanged && !snapshotChanged && pendingModel === null && forecastSeedReady;
-            const modelBefore = inPlace ? JSON.stringify(currentModel()) : '';
+            // Tiers that do not validate are in no entry: always put back.
+            const modelBefore = inPlace && validateTierInputs() ? JSON.stringify(currentModel()) : '';
             pendingModel = parseModel(s);
             let modelChanged = false;
             if (inPlace) {
@@ -2302,7 +2306,7 @@
             if (key === 'mean_width') {
                 const w = cityWidth(meta);
                 if (!w) return '';
-                return statRow(widthsNarrower(meta) ? 'Average width, city-maintained roads' : 'Average road width', widthText(w.used));
+                return statRow(widthsOf(meta) ? 'Average width, ' + widthsOf(meta) : 'Average road width', widthText(w.used));
             }
             if (key === 'population_density') {
                 const d = residentDensity(meta).value;
@@ -2311,12 +2315,13 @@
             return '';
         }
 
-        // widthsNarrower reports whether the widths cover only the roads the
-        // city maintains while the panel counts every owner's pavement: a
-        // width row then says whose roads it is for.
+        // widthsOf names whose roads the widths cover where that is not whose
+        // pavement the panel counts, '' where it is: a width row then says so.
         /** @param {any} meta */
-        function widthsNarrower(meta) {
-            return !!(meta && meta.widths) && meta.widths.scope !== 'all' && !dataScope(meta).city;
+        function widthsOf(meta) {
+            if (!(meta && meta.widths)) return '';
+            const every = meta.widths.scope === 'all';
+            return every !== dataScope(meta).city ? '' : every ? 'every owner’s roads' : 'city-maintained roads';
         }
 
         // medianHexRow is a region's row for a metric whose hexes add up to
@@ -2327,7 +2332,7 @@
         function medianHexRow(m, v) {
             switch (m.format) {
                 case 'density': return densityInUnit(v) >= 0.5 ? statRow(densityLabel() + ' (median hex)', fmtNum(densityInUnit(v))) : '';
-                case 'meters': return statRow(widthsNarrower(lastCityMeta) ? 'Median width, city-maintained roads' : esc(m.label) + ' (median hex)', fmtMetric(v, m.format));
+                case 'meters': return statRow(widthsOf(lastCityMeta) ? 'Median width, ' + widthsOf(lastCityMeta) : esc(m.label) + ' (median hex)', fmtMetric(v, m.format));
                 case 'minutes': return statRow('Median response time', fmtMetric(v, m.format));
                 default: return '';
             }
@@ -4848,8 +4853,10 @@
                 deferCustomScenario = false;
             }
 
-            // The heads-up matters only where the city has parking or sidewalks.
-            elementById('financials-roads-note').hidden = !(forecastSeedReady && seedHasOtherTypes());
+            // The heads-up matters only where the city has parking or
+            // sidewalks, and only the simulator leaves them out: the exported
+            // set, shown without it, covers them.
+            elementById('financials-roads-note').hidden = !(wasmReady && forecastSeedReady && seedHasOtherTypes());
             // The tiles wait for the simulator (runCustomScenario): the status
             // quo is a run at the city's budget, which the export does not
             // ship, and the baseline's figures would be doing nothing's.
@@ -4907,6 +4914,7 @@
             forecastData = null;
             liveSolvency = null;
             headlineSolvency = null;
+            budgetAnchors = { today: 0, hold: 0 };
             // A tier error dimmed the previous city's figures; they are being
             // replaced, and a city without a seed never re-validates.
             markForecastStale(false);
@@ -5401,8 +5409,10 @@
             const refs = financialScenarios(scope);
             if (!refs || refs.length === 0 || !hasMaterials(refs)) return null;
             const today = sliderRoadsAreWider() ? 0 : todayBudget();
+            // At the settings the bounds ran at, so tiers that do not
+            // validate are not run here either.
             const input = today > 0 ? getControlValues() : null;
-            const run = input ? todayRun(input, today) : null;
+            const run = input ? todayRun(Object.assign(input, referenceSettings().settings), today) : null;
             return { scenarios: refs, today: run && hasMaterials([run]) ? run : null };
         }
 
@@ -5484,15 +5494,6 @@
         function inYearsText(year) {
             const n = year - 1;
             return n <= 0 ? 'This year' : 'In ' + n + (n === 1 ? ' yr' : ' yrs');
-        }
-
-        // fundedShareText is the share of the hold-steady budget a city's
-        // budget covers, as a whole percent. Under 100% it rounds down, so a
-        // city short of need never reads as fully funded.
-        /** @param {number} budget @param {number} holdSteady */
-        function fundedShareText(budget, holdSteady) {
-            const pct = 100 * budget / holdSteady;
-            return (pct < 100 ? Math.floor(pct) : Math.round(pct)) + '%';
         }
 
         // Render the roads-only solvency headline above the Financials charts
@@ -5585,10 +5586,15 @@
                 }
                 if (pop > 0) html += headlineTile('Residents', fmtNum(pop), 'From the 2020 Census');
             }
+            // Under every owner's scope the tiles above are about every
+            // owner's streets, which the city's own budget does not pay for.
+            const wider = sliderRoadsAreWider();
             const roads = headlineSolvency || roadsForecast(forecastData);
-            if (pop > 0 && roads && roads.break_even_budget > 0) {
-                html += headlineTile('Needed per resident', fmtMoney(roads.break_even_budget / pop) + '/yr',
-                    'To hold the streets steady' + (roads.current_budget > 0 ? '. The city spends ' + fmtMoney(roads.current_budget / pop) + ' per resident now' : ''));
+            const hold = wider ? budgetAnchors.hold : roads ? roads.break_even_budget : 0;
+            if (pop > 0 && hold > 0) {
+                html += headlineTile('Needed per resident', fmtMoney(hold / pop) + '/yr',
+                    'To hold ' + (wider ? 'every owner’s streets' : 'the streets') + ' steady' +
+                    (!wider && roads && roads.current_budget > 0 ? '. The city spends ' + fmtMoney(roads.current_budget / pop) + ' per resident now' : ''));
             }
             elementById('summary-facts').innerHTML = html;
             showSummaryFacts();
@@ -5776,28 +5782,7 @@
             if (map.getSource('hexgrid')) updateHexGrid();
             else refreshCityStats();
 
-            if (scenarioData) {
-                const scenarios = financialScenarios(scope);
-                if (scenarios) {
-                    deferCustomScenario = true;
-                    try {
-                        renderFinancials(scenarios, scope);
-                    } finally {
-                        deferCustomScenario = false;
-                    }
-                }
-                // forecastSeedReady mirrors renderFinancialsFromCache: without
-                // this city's seed, FORECAST_SEED and the controls still hold the
-                // PREVIOUS city's parameters, so the sim would draw a custom line
-                // from the wrong city. Fall back to this city's static baseline.
-                if (wasmReady && forecastSeedReady) {
-                    runCustomScenario();
-                } else {
-                    renderCohortFromForecast(scope);
-                }
-                // Its scope note follows the toggle with or without WASM.
-                renderSolvencyHeadline();
-            }
+            renderFinancialsFromCache();
 
             // Compare and Aggregate read currentScope through extractMetrics,
             // so they follow the toggle as they follow units and tag filters.
@@ -6181,14 +6166,16 @@
             return errs.length === 0;
         }
 
-        // markForecastStale dims the Financials figures the interactive
-        // forecast draws. While the tier inputs are invalid it is not run, so
-        // they still show the last valid run: dim them, and say why. The list
+        // markForecastStale dims the figures the interactive forecast draws on
+        // Forecast and Summary. While the tier inputs are invalid it is not
+        // run, so they still show the last valid run: dim them, and say why,
+        // on Summary in a line of its own, since the inputs are not there. The list
         // is inline, not a const: loadFinancials calls this during boot,
         // before a const declared here would be initialized.
         /** @param {boolean} stale */
         function markForecastStale(stale) {
-            ['solvency-headline', 'headlines', 'cohort-section', 'charts'].forEach(id => {
+            elementById('summary-stale').hidden = !stale;
+            ['solvency-headline', 'headlines', 'cohort-section', 'charts', 'summary-tiles'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.toggle('forecast-stale', stale);
@@ -6429,7 +6416,8 @@
         }
 
         // currentModel is the model settings on the controls, each null where
-        // it is the seed's (see pendingModel).
+        // it is the seed's (see pendingModel). Tiers that do not validate are
+        // not a setting to keep or link to.
         /** @returns {ModelSettings} */
         function currentModel() {
             const pci = parseFloat(inputById('pci-slider').value);
@@ -6442,7 +6430,7 @@
                 strategy: currentStrategy !== DEFAULT_STRATEGY ? currentStrategy : null,
                 pci: pci !== seededPCI() ? pci : null,
                 cost: Math.abs(cost - seededMultiplier()) > 1e-9 ? cost : null,
-                tiers: tiersSeeded ? null : tiers,
+                tiers: tiersSeeded || !validateTierInputs() ? null : tiers,
             };
         }
 
@@ -6489,6 +6477,9 @@
             markPressed(queryAll('#strategy-buttons button'), b => b.dataset.strategy === strategy);
         }
 
+        // getControlValues is the simulator input the controls describe, null
+        // for a scope with pavement but no streets, which has no forecast.
+        /** @returns {PvmtSimInput | null} */
         function getControlValues() {
             const initialPCI = parseFloat(inputById('pci-slider').value);
 
@@ -6504,7 +6495,9 @@
             // Simulate the streets only (the cohort filter computeLiveSolvency
             // applies for the headline). The bridge reads `area` only when
             // there are no cohorts (a fresh DB).
-            const seedCohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
+            const every = scopeSeedCohorts();
+            const seedCohorts = every.filter(c => FORECAST_TYPES.includes(c.resource_type));
+            if (every.length > 0 && seedCohorts.length === 0) return null;
 
             return {
                 area: area,
@@ -6579,6 +6572,11 @@
             };
         }
 
+        // defaultBudget is where the budget control starts, and what its reset
+        // goes back to: the city's cited budget, else hold steady.
+        /** @param {number} today @param {number} hold */
+        function defaultBudget(today, hold) { return today > 0 ? today : hold; }
+
         // applyBudget settles the interactive budget for this run: follows the
         // default until the reader sets one (slider, anchor or ?budget=), then
         // re-ranges the slider and its anchors around it. Returns the dollars to
@@ -6589,7 +6587,7 @@
             const today = todayBudget();
             const hold = holdSteadyBudget(input);
             if (budgetCity !== DATA_PREFIX) resetBudget(null);
-            if (!budgetUserSet) budgetDollars = today > 0 ? today : hold;
+            if (!budgetUserSet) budgetDollars = defaultBudget(today, hold);
             const cap = BUDGET_MAX_ANCHOR_MULT * Math.max(today, hold);
             if (budgetUserSet && cap > 0 && budgetDollars > cap) {
                 // Clamp a linked budget, and say so in the address bar.
@@ -6619,21 +6617,23 @@
         // notches and Firefox/Safari don't snap at all.)
         /** @type {number[]} */
         let budgetSnaps = [];
-        // budgetAnchors are the two budgets the slider is read against:
-        // today's cited one and hold steady (0 for one the city lacks).
-        let budgetAnchors = { today: 0, hold: 0 };
         const BUDGET_SNAP = 0.015;
+        // Under the keyboard only the position that stands for an anchor is
+        // it, or a key press next to one would be pulled back.
+        const BUDGET_KEY_SNAP = 0.0005;
+        let budgetSnap = BUDGET_SNAP;
 
         // budgetFromSlider is the dollars at a slider position, rounded to a
-        // tidy step four significant figures below the hold-steady budget.
+        // tidy step four significant figures below the hold-steady budget: up,
+        // so 25% along the track is never read out as 24% (fundedShareText).
         /** @param {number} permille */
         function budgetFromSlider(permille) {
             const dollars = budgetScale.base * permille / 1000;
             for (const v of budgetSnaps) {
-                if (Math.abs(dollars - v) <= BUDGET_SNAP * budgetScale.base) return v;
+                if (Math.abs(dollars - v) <= budgetSnap * budgetScale.base) return v;
             }
             const step = Math.pow(10, Math.floor(Math.log10(budgetScale.base)) - 3);
-            return step > 0 && Number.isFinite(step) ? Math.round(dollars / step) * step : dollars;
+            return step > 0 && Number.isFinite(step) ? Math.ceil(dollars / step - 1e-6) * step : dollars;
         }
 
         /** @param {number} today @param {number} hold */
@@ -6654,7 +6654,7 @@
             // The thumb against the % notches shows the share of hold steady;
             // a screen reader hears it with the dollars.
             slider.setAttribute('aria-valuetext', fmtMoney(budgetDollars) + ' a year' +
-                (hold > 0 ? ', ' + Math.round(100 * budgetDollars / hold) + '% of hold-steady' : ''));
+                (hold > 0 ? ', ' + fundedShareText(budgetDollars, hold) + ' of hold-steady' : ''));
             elementById('budget-value').textContent = fmtMoney(budgetDollars) + '/yr';
             // Name the network when it isn't the headline's (city-maintained
             // streets), so this hold-steady budget can't be read as the one
@@ -6743,9 +6743,16 @@
 
         function runCustomScenario() {
             if (!wasmReady) return;
-            if (!validateTierInputs()) return;
+            if (!validateTierInputs()) {
+                // Nothing is run, but the budget's label keeps up with its slider.
+                if (budgetUserSet) renderBudgetSlider(budgetAnchors.today, budgetAnchors.hold);
+                return;
+            }
             const input = getControlValues();
-            if (!input) return;
+            if (!input) {
+                for (const id of ['headlines', 'summary-whatif', 'whatif-section', 'cohort-section']) elementById(id).hidden = true;
+                return;
+            }
             input.annual_budget = applyBudget(input);
             // The headline is priced at the city's own settings, whatever the
             // controls say; the "with your settings" line at the controls',
@@ -6805,10 +6812,10 @@
         }
 
         // isWhatIf reports whether the controls describe something other than
-        // the status quo: a budget off the cited one, or another strategy.
-        /** @param {number} today */
-        function isWhatIf(today) {
-            return Math.abs(budgetDollars - today) >= 1 || currentStrategy !== DEFAULT_STRATEGY;
+        // the default strategy at budget, the status quo's or the default.
+        /** @param {number} budget */
+        function isWhatIf(budget) {
+            return Math.abs(budgetDollars - budget) >= 1 || currentStrategy !== DEFAULT_STRATEGY;
         }
 
         // renderWhatIfHead says, above the controls, what the what-if changes
@@ -6833,13 +6840,12 @@
             // would otherwise move them unseen, as would every owner's roads.
             elementById('summary-what').textContent = (whatIf ? 'Showing ' + parts.join(', ') + '. ' : 'Move the budget to see where the streets go. ') +
                 (sliderRoadsAreWider() ? 'The budget here covers streets under all jurisdictions.' : '');
-            // A city with no cited budget opens at hold steady, the default
-            // strategy: once the controls leave either, the reset goes back.
+            // The reset goes back to where the controls start, once they have
+            // left it.
             const reset = buttonById('whatif-reset');
-            const hold = parseFloat(buttonById('budget-hold').dataset.budget || '0') || 0;
-            const moved = Math.abs(budgetDollars - hold) >= 1 || currentStrategy !== DEFAULT_STRATEGY;
-            reset.hidden = hasToday ? !whatIf : !moved;
-            reset.textContent = hasToday ? 'Back to today’s budget' : 'Back to hold steady';
+            const { today, hold } = budgetAnchors;
+            reset.hidden = !isWhatIf(defaultBudget(today, hold));
+            reset.textContent = today > 0 ? 'Back to today’s budget' : 'Back to hold steady';
         }
 
         // resetWhatIf returns the controls to the status quo: the cited budget
@@ -6877,13 +6883,15 @@
             const f = tileFigures(result);
             const t = todayResult ? tileFigures(todayResult) : null;
             const start = shownPCI(startPCI);
+            const fe = roadsForecast(forecastData);
+            const assumed = !!fe && fe.initial_pci_source === 'default' && startPCI === seededPCI();
             const hold = budgetAnchors.hold;
             const endYear = forecastYearOne() + financialsHorizon() - 1;
             // Under a what-if each figure that moved says where today's
             // budget leaves it, since the headline above stays at today's.
             elementById('summary-tiles').innerHTML =
                 headlineTile('Street condition <abbr title="Pavement Condition Index">(PCI)</abbr>', start + ' → ' + f.endPCI,
-                    'Out of 100: ' + pciWord(start) + ' today, ' + pciWord(f.endPCI) + ' in ' + endYear +
+                    'Out of 100: ' + pciWord(start) + ' today' + (assumed ? ' (assumed, as no survey is on file)' : '') + ', ' + pciWord(f.endPCI) + ' in ' + endYear +
                     (t ? '. At today’s budget: ' + t.endPCI : '')) +
                 headlineTile('Yearly budget', fmtMoney(budgetDollars),
                     (hold > 0 ? fundedShareText(budgetDollars, hold) + ' of what holding steady takes' : 'Spent on street repairs') +
@@ -7007,6 +7015,18 @@
             else Router.replace();
         }
         for (const el of [budgetSlider, inputById('summary-budget')]) {
+            el.addEventListener('pointerdown', () => { budgetSnap = BUDGET_SNAP; });
+            // An arrow key moves to the next whole percent of hold steady;
+            // the slider's own step, a tenth of one, is too fine to use.
+            el.addEventListener('keydown', (e) => {
+                budgetSnap = BUDGET_KEY_SNAP;
+                const up = e.key === 'ArrowRight' || e.key === 'ArrowUp';
+                if (!(up || e.key === 'ArrowLeft' || e.key === 'ArrowDown') || e.altKey || e.ctrlKey || e.metaKey) return;
+                e.preventDefault();
+                const pct = Number(el.value) / 10;
+                const to = 10 * (up ? Math.floor(pct + 1) : Math.ceil(pct - 1));
+                setBudget(budgetFromSlider(Math.max(0, Math.min(Number(el.max), to))), true);
+            });
             el.addEventListener('input', () => setBudget(budgetFromSlider(parseFloat(el.value) || 0), true));
             flushOnRelease(el);
         }
@@ -7368,14 +7388,14 @@
         function syncTierCostInputsToUnits() {
             queryAll('#tier-inputs input[data-field="cost_per_sqm"]').forEach((el) => {
                 const inp = /** @type {HTMLInputElement} */ (el);
+                const label = inp.getAttribute('aria-label');
+                if (label) inp.setAttribute('aria-label', label.replace(/cost per .*$/, 'cost per ' + areaUnit()));
                 // A cleared or unparsable box stays as the user left it —
                 // getControlValues falls back to the seed for it.
                 if (!Number.isFinite(parseFloat(inp.value))) return;
                 const sqm = parseFloat(/** @type {string} */ (inp.dataset.sqm));
                 if (!Number.isFinite(sqm)) return;
                 inp.value = String(roundCents(costPerAreaToDisplay(sqm)));
-                const label = inp.getAttribute('aria-label');
-                if (label) inp.setAttribute('aria-label', label.replace(/cost per .*$/, 'cost per ' + areaUnit()));
             });
             // Header follows the values (rebuildTierInputs sets it the same way).
             elementById('tier-cost-th').textContent = '$/' + areaUnit();

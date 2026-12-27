@@ -808,6 +808,7 @@
         .tier-row.header { font-weight: 600; color: var(--text-muted); }
         .tier-row input[aria-invalid="true"] { outline: 2px solid #dc2626; }
         .tier-errors { color: #dc2626; font-size: 0.75rem; margin-top: 6px; }
+        .tier-errors a { color: inherit; }
         /* The last valid forecast, kept on screen while the tier inputs are
            invalid (markForecastStale): dimmed so it does not read as current. */
         .forecast-stale { opacity: 0.35; transition: opacity 0.15s; }
@@ -1232,6 +1233,7 @@
                     </div>
                     <input type="range" id="summary-budget" min="0" max="1" value="0" step="1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0">
                 </div>
+                <p class="tier-errors" id="summary-stale" role="status" hidden>These figures are out of date: a cost tier under Advanced options on the <a href="?tab=forecast" data-page-link="forecast-tab">Forecast</a> page needs fixing.</p>
                 <div class="headlines" id="summary-tiles"></div>
                 <p class="summary-more" id="summary-what"></p>
                 <p class="summary-more"><a href="?tab=forecast" data-page-link="forecast-tab">See the full forecast, year by year</a></p>

@@ -3,7 +3,7 @@
 // sidewalks in the seed stay out of every figure the tab draws.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withSimulator, defaultSimulate, params } from './harness.mjs';
+import { load, withSimulator, defaultSimulate, params } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 const types = (cohorts) => [...new Set(Array.from(cohorts ?? [], (c) => c.resource_type))].sort();
@@ -91,13 +91,16 @@ test('a city that maintains no roads has no roads in its city view', async () =>
   const seed = structuredClone(seedJSON);
   seed.city_cohorts = seed.city_cohorts.filter((c) => c.resource_type !== 'roads');
   assert.ok(seed.city_cohorts.length > 0 && roadsOf(seed.cohorts).length > 0, 'fixture cannot build the case');
-  const { win } = await ready('', { ...fullData, 'forecast_seed.json': seed });
+  const { win, $ } = await ready('', { ...fullData, 'forecast_seed.json': seed });
 
   // Every jurisdiction's roads are not borrowed for the headline or the slider.
   assert.equal(headlineProbe(win), undefined, 'the roads headline was priced with no city-maintained roads');
   for (const call of win.__simCalls) {
     assert.ok(!types(call.cohorts).includes('roads'), 'a simulation priced roads the city does not maintain');
   }
+  // Nor is it given a forecast of no streets at all.
+  assert.equal(custom(win), undefined, 'a streets forecast was run with no streets');
+  assert.equal($('#whatif-section').hidden, true);
 });
 
 test('a city with no city-scope cohorts at all uses every jurisdiction\'s', async () => {
@@ -127,4 +130,13 @@ test('under the city scope the headline and the slider price the same streets', 
   const { win, $ } = await ready();
   assert.deepEqual(Array.from(headlineProbe(win).cohorts), Array.from(holdProbe(win).cohorts));
   assert.equal($('#budget-share').textContent, '');
+});
+
+test('the heads-up that parking is left out waits for the simulator, which leaves it out', async () => {
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=forecast' });
+  await h.flush();
+  assert.equal(h.$('#financials-roads-note').hidden, true, 'the exported set covers parking and sidewalks');
+  h.win.onWasmReady();
+  await h.flush();
+  assert.equal(h.$('#financials-roads-note').hidden, false);
 });

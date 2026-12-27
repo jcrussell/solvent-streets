@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withSimulator, defaultSimulate, drag, load, openCity, params } from './harness.mjs';
-import { fullData, forecastJSON, metaJSON } from './fixtures.mjs';
+import { fullData, forecastJSON, metaJSON, seedJSON } from './fixtures.mjs';
 
 const TODAY = forecastJSON.find((f) => f.resource_type === 'roads').current_budget;
 const HOLD = 30_000_000;
@@ -159,4 +159,37 @@ test('the city\'s outline is drawn from its boundary and leads to the map', asyn
 
   const none = await openCity({ data: fullData });
   assert.equal(none.$('#summary-outline').hidden, true, 'an outline with no boundary to draw');
+});
+
+test('under every owner\'s scope the need per resident is every owner\'s, without the city\'s spending', async () => {
+  const pop = 10_000;
+  const meta = { ...metaJSON, metrics: { ...metaJSON.metrics, population: { total: pop } } };
+  // Hold steady costs $1 a square meter, so it follows the streets in view.
+  const areaOf = (cohorts) => cohorts.reduce((sum, c) => sum + c.area, 0);
+  const perArea = (input) => {
+    const out = sim(input);
+    if (input.solvency) out.break_even_budget = areaOf(input.cohorts);
+    return out;
+  };
+  const h = await openCity({ data: { ...fullData, 'meta.json': meta }, simulate: perArea });
+  h.win.onWasmReady();
+  await h.flush();
+  const need = () => tile(h, 'Needed per resident');
+  const roads = (cohorts) => areaOf(cohorts.filter((c) => c.resource_type === 'roads'));
+  const money = h.win.PvmtCommon.fmtMoney;
+  assert.ok(need().startsWith(money(roads(seedJSON.city_cohorts) / pop) + '/yr'), need());
+  assert.match(need(), /The city spends/);
+  h.win.selectScope('all');
+  assert.ok(need().startsWith(money(roads(seedJSON.cohorts) / pop) + '/yr'), need());
+  assert.doesNotMatch(need(), /The city spends/, 'the city\'s budget is set against streets it does not pay for');
+});
+
+test('Summary says when the starting condition is assumed', async () => {
+  const forecast = forecastJSON.map((f) => (f.resource_type === 'roads' ? { ...f, initial_pci_source: 'default' } : f));
+  const h = await ready({ data: { ...fullData, 'forecast.json': forecast } });
+  assert.match(tile(h, 'Street condition'), /today \(assumed/);
+  // A condition the reader set is theirs, not an assumption about the city.
+  drag(h.win, '#pci-slider', '60');
+  assert.doesNotMatch(tile(h, 'Street condition'), /assumed/);
+  assert.doesNotMatch(tile(await ready(), 'Street condition'), /assumed/);
 });

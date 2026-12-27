@@ -93,3 +93,14 @@ test('with the simulator the tab covers streets and draws Today\'s budget', asyn
   assert.equal(h.$('#materials-today-mix').textContent, h.win.fmtMass(avg(lines.at(-1).series)));
   assert.match(h.$('#hl-mix-sub').textContent, /^Average per year to keep it in repair/);
 });
+
+test('invalid tiers reach neither the simulator nor the error banner from Materials', async () => {
+  const h = await ready();
+  const box = h.$('#tier-inputs input[data-tier="0"][data-field="cost_per_sqm"]');
+  box.value = '-5';
+  box.dispatchEvent(new h.win.Event('input'));
+  await h.win.loadMaterials();
+  await h.flush();
+  assert.ok(h.win.__simCalls.every((c) => c.cost_tiers.every((t) => t.cost_per_sqm > 0)), 'a refused tier was simulated');
+  assert.equal(h.$('#error-banner').hidden, true);
+});

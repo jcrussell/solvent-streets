@@ -4,7 +4,7 @@
 // labeled inputs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withSimulator } from './harness.mjs';
+import { drag, params, withSimulator } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 function ready() {
@@ -48,7 +48,7 @@ test('a negative cost is flagged inline and never reaches the simulator', async 
 // the last valid run: they are dimmed until the inputs are fixed.
 test('the forecast figures dim while the tier inputs are invalid', async () => {
   const { win, $, flush } = await ready();
-  const ids = ['solvency-headline', 'headlines', 'cohort-section', 'charts'];
+  const ids = ['solvency-headline', 'headlines', 'cohort-section', 'charts', 'summary-tiles'];
   const stale = () => ids.filter((id) => $('#' + id).classList.contains('forecast-stale'));
   assert.deepEqual(stale(), [], 'valid inputs: nothing dimmed');
 
@@ -56,11 +56,13 @@ test('the forecast figures dim while the tier inputs are invalid', async () => {
   await flush();
   assert.deepEqual(stale(), ids, 'every forecast figure is dimmed while the run is refused');
   assert.ok(($('#headlines').getAttribute('title') || '').trim().length > 0, 'the dimmed figures do not say why');
+  assert.equal($('#summary-stale').hidden, false, 'Summary, which has no tier inputs, does not say why');
 
   type(win, input($, 0, 'cost_per_sqm'), 1);
   await flush();
   assert.deepEqual(stale(), [], 'a corrected value runs again and undims');
   assert.equal($('#headlines').getAttribute('title'), null);
+  assert.equal($('#summary-stale').hidden, true);
 });
 
 test('an inverted or overlapping range is flagged', async () => {
@@ -104,4 +106,29 @@ test('rounding the display does not move the simulated costs', async () => {
   const sent = Array.from(win.__simCalls.at(-1).cost_tiers, (t) => [t.cost_per_sqm, t.max_pci]);
   assert.deepEqual(sent, seedJSON.cost_tiers.map((t) => [t.cost_per_sqm, t.max_pci]),
     'the sim must get the exact seeded $/sq m and the 101 sentinel back');
+});
+
+test('invalid tiers are not linked to, and the budget label keeps up with its slider', async () => {
+  const { win, $, flush } = await ready();
+  win.selectTab('forecast-tab');
+  type(win, input($, 0, 'cost_per_sqm'), 3);
+  win.eval('Router.flushSoon()');
+  assert.notEqual(params(win).get('tiers'), null, 'fixture: a valid tier is linked to');
+  type(win, input($, 0, 'cost_per_sqm'), -5);
+  win.eval('Router.flushSoon()');
+  await flush();
+  assert.equal(params(win).get('tiers'), null, 'the address carries tiers the page refuses');
+
+  const label = $('#budget-value').textContent;
+  drag(win, '#budget-slider', '300');
+  assert.notEqual($('#budget-value').textContent, label, 'the label stayed behind the slider');
+  assert.equal($('#budget-value').textContent, $('#summary-budget-value').textContent);
+});
+
+test('a cleared cost box takes the new unit in its name', async () => {
+  const { win, $ } = await ready();
+  const box = input($, 0, 'cost_per_sqm');
+  type(win, box, '');
+  win.selectUnits('metric');
+  assert.match(box.getAttribute('aria-label'), /cost per sq m$/);
 });

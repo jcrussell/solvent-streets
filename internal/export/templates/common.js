@@ -507,6 +507,19 @@ window.PvmtCommon = (function () {
     }
 
     /**
+     * fundedShareText is the share of the hold-steady budget a budget covers,
+     * as a whole percent. A budget short of it rounds down, so a city short
+     * of need never reads as fully funded; one within a dollar of it holds
+     * the streets steady, since a link carries whole dollars.
+     * @param {number} budget
+     * @param {number} holdSteady
+     */
+    function fundedShareText(budget, holdSteady) {
+        const pct = 100 * budget / holdSteady;
+        return (budget > holdSteady - 1 ? Math.round(pct) : Math.min(99, Math.floor(pct))) + '%';
+    }
+
+    /**
      * scopeCohorts is a forecast seed's cohorts for a scope. 'all' is every
      * jurisdiction's. 'city' is what the city maintains, which for a
      * resource the city has no city-scope cohorts of is none of it. A city
@@ -833,6 +846,7 @@ window.PvmtCommon = (function () {
         loadWasm: loadWasm,
         roadsForecast: roadsForecast,
         citedBudget: citedBudget,
+        fundedShareText: fundedShareText,
         scopeCohorts: scopeCohorts,
         hexgridReadable: hexgridReadable,
         hexScope: hexScope,
