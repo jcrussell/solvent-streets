@@ -1939,8 +1939,10 @@
                 '<p class="widths-note">' + fmtNum(pop) + ' residents' + (homes > 0 ? ' in ' + fmtNum(homes) + ' homes' : '') +
                 ', from the 2020 Census. It counts people block by block, and each block\'s count is shared among the map\'s hexagons by area, so the total can differ by a percent or so from the published figure.</p>' +
                 '<div class="headlines" id="people-tiles">';
-            if (residentDensity(meta) > 0) {
-                html += headlineTile(densityLabel(), fmtNum(residentDensity(meta)), 'Over all the city\'s land, to the nearest hundred');
+            const density = residentDensity(meta);
+            if (density.value > 0) {
+                html += headlineTile(densityLabel(), fmtNum(density.value), 'Over all the city\'s land' +
+                    (density.step === 100 ? ', to the nearest hundred' : density.step === 10 ? ', to the nearest ten' : ''));
             }
             if (homes > 0) html += headlineTile('Residents for each home', (pop / homes).toFixed(1), 'Homes of every kind, occupied or not');
             if (roadUnits > 0) {
@@ -2081,7 +2083,7 @@
                     '<p class="widths-note" id="sources-records">A record is one item as the source holds it: a stretch of road, a lot, a census block. They are fetched for a rectangle around the city, ' +
                     'so there are more of them than the city has, and more than the counts on the other tabs.</p>';
             }
-            // What is missing or partial, in the Map card's words.
+            // What is missing or partial.
             const missing = missingLayers(meta), failures = ingestFailures(meta), empty = emptyLayers(meta);
             const gaps = missing.map((rt) => {
                 return sourceLabel(SOURCE_LAYERS, rt) + ': no data, ' + (failures[rt] ? 'the last fetch from ' + sourceNames(failures[rt]) + ' failed'
@@ -2140,28 +2142,58 @@
             return '<div class="stat-row stat-note">' + esc(text) + '</div>';
         }
 
-        // missingCard is the card for a resource with nothing to show,
-        // saying why; both strings are escaped.
+        // missingRows stand for a resource with nothing to show in the
+        // Pavement card, saying why; both strings are escaped.
         /** @param {string} type @param {string} why */
-        function missingCard(type, why) {
-            return '<div class="stat-card missing-card"><h3>' + esc(capitalize(type)) + '</h3>' +
-                '<div class="stat-row"><span class="stat-label">' + esc(why) + '</span></div></div>';
+        function missingRows(type, why) {
+            return '<div class="type-rows missing" data-type="' + esc(type) + '">' + statNote(capitalize(type) + ': ' + why) + '</div>';
         }
 
-        // typeCard is a resource's stats card, shared by the city and region
-        // panels: its area and its parking spaces when
+        // typeRows are a resource's rows in the Pavement card, shared by the
+        // city and region panels: its area and its parking spaces when
         // it has any (a unitless count, so no units conversion), then the
         // caller's extra rows (trusted HTML).
         /** @param {string} type @param {number} area @param {number} spaces @param {string} extra */
-        function typeCard(type, area, spaces, extra) {
-            return '<div class="stat-card"><h3>' + esc(capitalize(type)) + '</h3>' +
-                statRow('Area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(area))) +
+        function typeRows(type, area, spaces, extra) {
+            return '<div class="type-rows" data-type="' + esc(type) + '">' +
+                statRow(esc(capitalize(type)) + ' (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(area))) +
                 (spaces > 0 ? statRow(metricLabel('parking_spaces'), fmtNum(spaces)) : '') +
                 extra + '</div>';
         }
 
+        // figureCards are the panel's cards below its summary, for the city
+        // or a selected region: Pavement (each resource's rows, then the
+        // stored pavement metrics', the roads' width), People and homes, and
+        // a card for each service, whose rows need its name above them.
+        // types are typeRows and missingRows; metrics maps a stored metric's
+        // key to its rows, and one with nothing to say of the area as a
+        // whole has none.
+        /** @param {string[]} types @param {{key: string, rows: string}[]} metrics @returns {string} */
+        function figureCards(types, metrics) {
+            let pavement = types.join(''), people = '', services = '';
+            for (const { key, rows } of metrics) {
+                // Without its registry entry (hex-metrics.json did not load)
+                // a metric has no name to show.
+                const m = lookupMetric(key);
+                if (!rows || !m) continue;
+                const html = '<div class="metric-rows" data-metric="' + esc(key) + '">' + rows + '</div>';
+                const group = metricGroup(m);
+                if (group === 'Pavement') pavement += html;
+                else if (group === 'People') people += html;
+                else services += statCard(m.label, html);
+            }
+            return statCard('Pavement', pavement) + statCard('People and homes', people) + services;
+        }
+
+        // statCard is a titled card of rows (trusted HTML), or nothing when
+        // it has none.
+        /** @param {string} title @param {string} rows @returns {string} */
+        function statCard(title, rows) {
+            return rows ? '<div class="stat-card"><h3>' + esc(title) + '</h3>' + rows + '</div>' : '';
+        }
+
         // cityStatsHTML renders the stat cards for one city's meta in the
-        // current units, with the per-resident card over the toggled resources
+        // current units, with the per-resident figures over the toggled resources
         // in the current scope.
         // meta is read loosely (PvmtMeta): its omitempty counts are compared
         // and passed on as if an absent one were 0.
@@ -2189,6 +2221,8 @@
                     (partial.length > 0 ? statNote('Partial: ' + partial.join(', ') + ' (a source failed)') : '') +
                     '</div>';
             }
+            /** @type {string[]} */
+            const absent = [];
             missing.forEach(rt => {
                 // An empty latest compute (a settings change before the
                 // recompute) has every layer missing: it is not computed,
@@ -2199,7 +2233,7 @@
                 const why = failures[rt] ? 'the last ingest from ' + sourceNames(failures[rt]) + ' failed'
                     : empty[rt] ? 'none mapped in ' + sourceNames(empty[rt])
                     : uncomputed ? 'not computed under the current settings' : 'not ingested for this city';
-                statsHTML += missingCard(rt, 'Data unavailable: ' + why);
+                absent.push(missingRows(rt, 'data unavailable, ' + why));
             });
             // Under the city scope a layer every owner has but the city has
             // no row for is shown as none the city maintains, not dropped.
@@ -2209,6 +2243,8 @@
                 ? (meta.stats || []).map((/** @type {PvmtStat} */ a) => sc.stats.find(c => c.resource_type === a.resource_type) || { resource_type: a.resource_type, area: 0 })
                     .concat(sc.stats.filter(c => !(meta.stats || []).some((/** @type {PvmtStat} */ a) => a.resource_type === c.resource_type)))
                 : sc.stats;
+            /** @type {string[]} */
+            const types = [];
             shown.filter(s => !missing.includes(s.resource_type)).forEach(s => {
                 // A layer with features but no area (every lot a point, say)
                 // reads like a missing one, not as "0.0".
@@ -2216,44 +2252,36 @@
                     // Under the city scope a layer other owners have is one
                     // the city maintains none of, not one nobody mapped.
                     const any = (meta.stats || []).find((/** @type {PvmtStat} */ a) => a.resource_type === s.resource_type);
-                    const why = sc.city && any && any.area > 0 ? 'None maintained by the city' : 'None mapped with any area';
-                    statsHTML += missingCard(s.resource_type, why);
+                    const why = sc.city && any && any.area > 0 ? 'none maintained by the city' : 'none mapped with any area';
+                    absent.push(missingRows(s.resource_type, why));
                     return;
                 }
-                statsHTML += typeCard(s.resource_type, s.area, s.parking_spaces,
-                    partial.includes(s.resource_type) ? statNote('Partial: no ' + sourceNames(failures[s.resource_type]) + ' data (its last ingest failed)') : '');
+                types.push(typeRows(s.resource_type, s.area, s.parking_spaces,
+                    partial.includes(s.resource_type) ? statNote(capitalize(s.resource_type) + ' partial: no ' + sourceNames(failures[s.resource_type]) + ' data (its last ingest failed)') : ''));
             });
-            // One card per per-hex metric with a figure for the whole city
+            // The rows of each per-hex metric with a figure for the whole city
             // (meta.metrics, over the painted hexes, so it describes what the
             // map shows). How the hexes spread is the map legend's to show.
-            byMetricOrder(Object.keys(meta.metrics || {}), lookupMetric).forEach(key => {
+            const metrics = byMetricOrder(Object.keys(meta.metrics || {}), lookupMetric).map(key => {
                 const s = meta.metrics[key];
-                statsHTML += metricCard(metricLabel(key),
-                    metricTotalRows(metricFormat(key), { total: s.total, threshold: s.threshold_s, within: s.within_threshold_share || 0 }) +
+                return { key, rows:
+                    metricTotalRows(metricLabel(key), metricFormat(key), { total: s.total, threshold: s.threshold_s, within: s.within_threshold_share || 0 }) +
                     cityAverageRow(key, meta) +
                     // Hexes on the road network no point of service reaches:
                     // left blank on the map (they have no time), but counted
                     // against the share within.
-                    (s.unreachable_count > 0 ? statRow('Unreachable hexes', fmtNum(s.unreachable_count)) : '') + pointsRows(s));
+                    (s.unreachable_count > 0 ? statRow('Unreachable hexes', fmtNum(s.unreachable_count)) : '') + pointsRows(s) };
             });
-            statsHTML += ratioCardsHTML(null, blendedTotal, '');
+            statsHTML += figureCards(types.concat(absent), metrics) + ratioCardHTML(null, blendedTotal, '');
             return statsHTML;
         }
 
-        // metricCard is a stored metric's stat card, for the city or a
-        // selected region, from its rows (trusted HTML). A metric with
-        // nothing to say of the area as a whole has no card.
-        /** @param {string} label @param {string} rows @returns {string} */
-        function metricCard(label, rows) {
-            return rows ? '<div class="stat-card metric-card"><h3>' + esc(label) + '</h3>' + rows + '</div>' : '';
-        }
-
-        // metricTotalRows are the rows a metric's card leads with: the total
-        // of a count (a time, rate or density has no meaningful sum, so its
+        // metricTotalRows are the rows a metric leads with: its label and
+        // total for a count (a time, rate or density has no meaningful sum, so its
         // total is null), and the share within a threshold.
-        /** @param {string} format @param {{total?: number | null, threshold?: number, within?: number | null}} st */
-        function metricTotalRows(format, st) {
-            return (st.total != null ? statRow('Total', fmtMetric(st.total, format)) : '') +
+        /** @param {string} label @param {string} format @param {{total?: number | null, threshold?: number, within?: number | null}} st */
+        function metricTotalRows(label, format, st) {
+            return (st.total != null ? statRow(esc(label), fmtMetric(st.total, format)) : '') +
                 (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), pct1(st.within)) : '');
         }
 
@@ -2264,21 +2292,49 @@
         function cityAverageRow(key, meta) {
             if (key === 'mean_width') {
                 const w = cityWidth(meta);
-                return w ? statRow('Average', widthText(w.used)) : '';
+                if (!w) return '';
+                return statRow(widthsNarrower(meta) ? 'Average width, city-maintained roads' : 'Average road width', widthText(w.used));
             }
             if (key === 'population_density') {
-                const d = residentDensity(meta);
+                const d = residentDensity(meta).value;
                 return d > 0 ? statRow(densityLabel(), fmtNum(d)) : '';
             }
             return '';
         }
 
-        // residentDensity is the city's residents per square kilometer or
-        // mile of all its land, to the nearest hundred; 0 when unknown.
+        // widthsNarrower reports whether the widths cover only the roads the
+        // city maintains while the panel counts every owner's pavement: a
+        // width row then says whose roads it is for.
         /** @param {any} meta */
+        function widthsNarrower(meta) {
+            return !!(meta && meta.widths) && meta.widths.scope !== 'all' && !dataScope(meta).city;
+        }
+
+        // medianHexRow is a region's row for a metric whose hexes add up to
+        // no total: the median of their values, labeled so. A metric that says
+        // nothing of an area as a whole (width_local_share) has none, and nor
+        // has a density of nobody, where most of the region's hexes are empty.
+        /** @param {PvmtHexMetric} m @param {number} v @returns {string} */
+        function medianHexRow(m, v) {
+            switch (m.format) {
+                case 'density': return densityInUnit(v) >= 0.5 ? statRow(densityLabel() + ' (median hex)', fmtNum(densityInUnit(v))) : '';
+                case 'meters': return statRow(widthsNarrower(lastCityMeta) ? 'Median width, city-maintained roads' : esc(m.label) + ' (median hex)', fmtMetric(v, m.format));
+                case 'minutes': return statRow('Median response time', fmtMetric(v, m.format));
+                default: return '';
+            }
+        }
+
+        // residentDensity is the city's residents per square kilometer or
+        // mile of all its land, 0 when unknown, and what it is rounded to: a
+        // hundred, or less for a sparse city, whose figure a hundred would
+        // swamp.
+        /** @param {any} meta @returns {{value: number, step: number}} */
         function residentDensity(meta) {
             const pop = metaPopulation(meta);
-            return pop > 0 && meta.city_area > 0 ? Math.round(pop / toAreaVeryLarge(meta.city_area) / 100) * 100 : 0;
+            if (!(pop > 0 && meta.city_area > 0)) return { value: 0, step: 1 };
+            const exact = pop / toAreaVeryLarge(meta.city_area);
+            const step = exact >= 1000 ? 100 : exact >= 100 ? 10 : 1;
+            return { value: Math.round(exact / step) * step, step: step };
         }
         function densityLabel() {
             return 'Residents per ' + areaVeryLargeUnit();
@@ -2364,36 +2420,43 @@
             return total;
         }
 
-        // RATIO_CARDS are the cards that divide a pavement total by the people
-        // or the homes in the same hexes, for the city and for a region, and
+        // RATIO_COUNTS are the people and the homes that the ratio card divides
+        // a pavement total by, for the city and for a region, and
         // RATIO_FIGURES the totals each divides. Whole-area totals, never a
         // per-hex ratio, which a hex of a few residents turns into noise.
-        /** @type {{over: string, title: string, each: string}[]} */
-        const RATIO_CARDS = [
-            { over: 'population', title: 'Per resident', each: 'resident' },
-            { over: 'housing_units', title: 'Per home', each: 'home' },
+        /** @type {{over: string, each: string}[]} */
+        const RATIO_COUNTS = [
+            { over: 'population', each: 'resident' },
+            { over: 'housing_units', each: 'home' },
         ];
         /** @type {{label: string, prop: PvmtDeriveProp, format: string}[]} */
         const RATIO_FIGURES = [
             { label: 'Maintained area', prop: 'area', format: 'area' },
             { label: 'Year-1 need', prop: 'year1_need', format: 'usd' },
         ];
-        // ratioCardsHTML draws RATIO_CARDS over the hexes inArea accepts
-        // (every hex when it is null). total is a figure's sum over the same
-        // hexes; suffix ends each title. A card nobody lives in is left out.
+        // ratioCardHTML is the per-resident and per-home card over the hexes
+        // inArea accepts (every hex when it is null). total is a figure's sum
+        // over the same hexes; suffix ends the title. A count of nobody is
+        // left out of the rows and the title.
         /** @param {((hid: string) => boolean) | null} inArea @param {(prop: PvmtDeriveProp) => number} total @param {string} suffix */
-        function ratioCardsHTML(inArea, total, suffix) {
-            return RATIO_CARDS.map(card => {
-                const metric = hexMetrics[card.over];
+        function ratioCardHTML(inArea, total, suffix) {
+            const figures = RATIO_FIGURES.filter(r => derivedInputPresent(r.prop));
+            if (figures.length === 0) return '';
+            /** @type {string[]} */
+            const each = [];
+            let rows = '';
+            for (const { over, each: one } of RATIO_COUNTS) {
+                const metric = hexMetrics[over];
                 let count = 0;
                 for (const [hid, v] of Object.entries((metric && metric.values) || {})) {
                     if (!inArea || inArea(hid)) count += v;
                 }
-                if (count <= 0) return '';
-                const rows = RATIO_FIGURES.filter(r => derivedInputPresent(r.prop))
-                    .map(r => statRow(esc(r.label + ' per ' + card.each), fmtMetric(total(r.prop) / count, r.format))).join('');
-                return rows ? '<div class="stat-card metric-card ratio-card" data-over="' + card.over + '"><h3>' + card.title + suffix + '</h3>' + rows + '</div>' : '';
-            }).join('');
+                if (count <= 0) continue;
+                each.push('per ' + one);
+                rows += '<div class="ratio-rows" data-over="' + over + '">' +
+                    figures.map(r => statRow(esc(r.label + ' per ' + one), fmtMetric(total(r.prop) / count, r.format))).join('') + '</div>';
+            }
+            return statCard(capitalize(each.join(' and ')) + suffix, rows);
         }
 
         // resetCityMap drops the previous city's map layers, sources and
@@ -2549,8 +2612,8 @@
             // compute` has run for the city), which title the panel's metric
             // cards, so they are in before it is shown. An unknown version is
             // refused with the banner, as hexgrid's is, but the map still
-            // draws: only the stored Color-by options are lost, and the cards
-            // fall back to the metrics' keys. The fallback for a requested
+            // draws: only the stored Color-by options and the panel's metric
+            // rows are lost. The fallback for a requested
             // metric the city lacks runs once the hex grid is in (see
             // metricAvailable).
             {
@@ -3671,16 +3734,18 @@
                 return !!c && c[0] >= bbox[0] && c[0] <= bbox[2] && c[1] >= bbox[1] && c[1] <= bbox[3];
             }
 
-            // regionMetricCards are the city panel's metric cards over the
-            // region: for each stored metric with a card there, the total, the
-            // share within its threshold, or for a width or a density the
-            // median hex, over every hex in the box the metric covers
-            // (pavement or not). Then the per-resident and per-home cards, each
-            // ratio as the region's Σ numerator / Σ denominator.
-            /** @param {number[]} bbox @param {Record<string, any>} paved */
-            function regionMetricCards(bbox, paved) {
+            // regionFigureCards are the city panel's cards over the region:
+            // the resources' rows (types), and for each stored metric with a
+            // figure there, the total, the share within its threshold, and for
+            // a time, a width or a density the median hex, over every hex in the box
+            // the metric covers (pavement or not). Then the per-resident and
+            // per-home card, each ratio as the region's Σ numerator / Σ
+            // denominator.
+            /** @param {number[]} bbox @param {Record<string, any>} paved @param {string[]} types */
+            function regionFigureCards(bbox, paved, types) {
                 const metas = (lastCityMeta && lastCityMeta.metrics) || {};
-                let html = '';
+                /** @type {{key: string, rows: string}[]} */
+                const metrics = [];
                 for (const key of byMetricOrder(Object.keys(hexMetrics), k => hexMetrics[k])) {
                     const m = hexMetrics[key];
                     // Read loosely: threshold_s is absent for most metrics.
@@ -3694,14 +3759,12 @@
                     if (vals.length === 0) continue;
                     const total = vals.reduce((a, b) => a + b, 0);
                     const within = s.threshold_s > 0 ? vals.filter(v => v <= s.threshold_s).length / vals.length : null;
-                    const rows = metricTotalRows(m.format, { total: s.total != null ? total : null, threshold: s.threshold_s, within: within });
-                    html += metricCard(m.label, rows ||
-                        (cityAverageRow(key, lastCityMeta) ? statRow('Median per hex', fmtMetric(median(vals) || 0, m.format)) : ''));
+                    const rows = metricTotalRows(m.label, m.format, { total: s.total != null ? total : null, threshold: s.threshold_s, within: within });
+                    metrics.push({ key, rows: rows + medianHexRow(m, median(vals) || 0) });
                 }
                 /** @param {string} hid */
                 const inRegion = hid => centroidIn({ geometry: hexGeomById[hid] }, bbox);
-                html += ratioCardsHTML(inRegion, prop => Object.values(paved).reduce((sum, d) => sum + (d[prop] || 0), 0), ' (region)');
-                return html;
+                return figureCards(types, metrics) + ratioCardHTML(inRegion, prop => Object.values(paved).reduce((sum, d) => sum + (d[prop] || 0), 0), ' (region)');
             }
 
             // renderRegionDetail totals the hexes with toggled pavement whose
@@ -3709,7 +3772,7 @@
             // the region into #stats with the city panel's cards: a summary
             // (hex count, land and paved area, the share paved — paved over
             // land, so a dense hex counts by its land, not its paving — and
-            // est. year-1 cost), a card per resource, and the metric cards.
+            // est. year-1 cost), then regionFigureCards.
             // An empty selection shows zeros, not an error.
             /** @param {number[]} bbox */
             function renderRegionDetail(bbox) {
@@ -3745,10 +3808,12 @@
                 }
                 setRegionHighlight(selected);
                 const pct = land > 0 ? (sumArea / land) * 100 : 0;
-                const typeCards = Object.keys(layerColors).filter(t => byType[t]).map(t => {
+                // In the city panel's order.
+                const order = ((lastCityMeta && lastCityMeta.stats) || []).map((/** @type {PvmtStat} */ s) => s.resource_type);
+                const types = Object.keys(byType).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => {
                     const b = byType[t];
-                    return typeCard(t, b.area, b.spaces, hasCost ? statRow(metricLabel('year1_need'), fmtMoney(b.cost)) : '');
-                }).join('');
+                    return typeRows(t, b.area, b.spaces, hasCost ? statRow(esc(capitalize(t) + ' ' + metricLabel('year1_need').toLowerCase()), fmtMoney(b.cost)) : '');
+                });
 
                 const statsEl = document.getElementById('stats');
                 if (!statsEl) return;
@@ -3763,8 +3828,7 @@
                     (hasCost ? statRow(metricLabel('year1_need'), fmtMoney(sumCost), '', 'need') : '') +
                     '<button type="button" class="region-clear" id="clear-region">Clear selection</button>' +
                     '</div>' +
-                    typeCards +
-                    regionMetricCards(bbox, paved) +
+                    regionFigureCards(bbox, paved, types) +
                     '</div>';
             }
         })();

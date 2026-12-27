@@ -17,40 +17,40 @@ const city = (slug, name, meta) => ({
   scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'],
 });
 
-// panel loads a city with `meta` and returns its stats-panel cards for the
-// resource type rt (a card is titled with its type, capitalized), plus the window.
+// panel loads a city with `meta` and returns its stats-panel row groups for
+// the resource type rt, plus the window.
 /** @param {any} meta @param {string} rt */
 async function panel(meta, rt) {
   const { win, $$ } = await openCity({ data: { ...fullData, 'meta.json': meta } });
-  const cards = $$('#stats .stat-card').filter((c) => {
-    const h = c.querySelector('h3');
-    return h && h.textContent === win.capitalize(rt);
-  });
-  return { win, cards };
+  const groups = $$('#stats .type-rows[data-type="' + rt + '"]');
+  return { win, groups };
 }
 
-// whyMissing is the reason a city's card gives for having no data for rt:
-// the one line of its missing-layer card.
+// whyMissing is the reason a city's panel gives for having no data for rt:
+// the one line it has for the layer.
 /** @param {any} meta @param {string} rt */
 async function whyMissing(meta, rt) {
-  const { win, cards } = await panel(meta, rt);
-  assert.equal(cards.length, 1, 'one ' + rt + ' card');
-  assert.ok(cards[0].classList.contains('missing-card'), rt + ' is not shown as missing');
-  assert.equal(cards[0].querySelector('.stat-value'), null, 'no figures for a layer with no data');
-  const rows = cards[0].querySelectorAll('.stat-row');
+  const { win, groups } = await panel(meta, rt);
+  assert.equal(groups.length, 1, 'one group of ' + rt + ' rows');
+  assert.ok(groups[0].classList.contains('missing'), rt + ' is not shown as missing');
+  assert.equal(groups[0].querySelector('.stat-value'), null, 'no figures for a layer with no data');
+  const rows = groups[0].querySelectorAll('.stat-row');
   assert.equal(rows.length, 1);
-  assert.ok(rows[0].textContent.trim().length > 0, 'the missing card gives no reason');
-  return { win, why: rows[0].textContent };
+  assert.ok(rows[0].textContent.trim().length > 0, 'the missing layer gives no reason');
+  // The line names the layer, then the reason.
+  const [name, why] = rows[0].textContent.split(': ');
+  assert.equal(name, win.capitalize(rt));
+  return { win, why };
 }
 
 test('the stats panel says a missing layer is unavailable instead of showing 0', async () => {
-  // whyMissing asserts the card: marked missing, one reason, no figures.
+  // whyMissing asserts the line: marked missing, one reason, no figures.
   await whyMissing(noSidewalks, 'sidewalks');
   // A layer with data has figures and is not marked.
-  const { cards } = await panel(noSidewalks, 'roads');
-  assert.equal(cards.length, 1);
-  assert.ok(!cards[0].classList.contains('missing-card'));
-  assert.ok(cards[0].querySelectorAll('.stat-value').length > 0);
+  const { groups } = await panel(noSidewalks, 'roads');
+  assert.equal(groups.length, 1);
+  assert.ok(!groups[0].classList.contains('missing'));
+  assert.ok(groups[0].querySelectorAll('.stat-value').length > 0);
 });
 
 // withheld checks that Compare shows cities[0] a dash for the figure key, for
@@ -90,9 +90,9 @@ const failedSidewalks = {
 };
 
 test('a partial layer keeps its data and says which source failed', async () => {
-  const { win, cards: roads } = await panel(partialRoads, 'roads');
-  assert.equal(roads.length, 1, 'one roads card');
-  assert.ok(!roads[0].classList.contains('missing-card'));
+  const { win, groups: roads } = await panel(partialRoads, 'roads');
+  assert.equal(roads.length, 1, 'one group of roads rows');
+  assert.ok(!roads[0].classList.contains('missing'));
   assert.ok(roads[0].querySelectorAll('.stat-value').length > 0, 'the data that did arrive is shown');
   // The note names the failed source as the page names sources.
   const note = roads[0].querySelector('.stat-note');
@@ -100,7 +100,7 @@ test('a partial layer keeps its data and says which source failed', async () => 
   assert.equal(win.sourceNames(['overpass', 'arcgis']), 'OpenStreetMap, ArcGIS');
   assert.ok(note.textContent.includes(win.sourceNames(['overpass'])), note.textContent);
   // A complete layer carries none.
-  assert.equal((await panel(metaJSON, 'roads')).cards[0].querySelector('.stat-note'), null);
+  assert.equal((await panel(metaJSON, 'roads')).groups[0].querySelector('.stat-note'), null);
 });
 
 // A missing layer says why, and each cause reads differently: never
@@ -109,7 +109,7 @@ test('a partial layer keeps its data and says which source failed', async () => 
 const neverIngested = async () => (await whyMissing(noSidewalks, 'sidewalks')).why;
 
 // Serve's Latest compute view after a settings change
-// has nothing computed; its cards say that, not that nothing was ingested.
+// has nothing computed; its panel says that, not that nothing was ingested.
 test('an empty latest compute says not computed, not not ingested', async () => {
   const empty = { ...metaJSON, latest_compute: true, stats: [], missing_resources: ['roads', 'parking', 'sidewalks'] };
   const { why } = await whyMissing(empty, 'roads');
@@ -151,20 +151,20 @@ test('Compare treats partial roads as missing ones, and says which it is', async
 // does, not as a card of zeros.
 test('a layer with no area is shown as none mapped, not 0.0', async () => {
   const zero = (stats) => stats.map((s) => (s.resource_type === 'parking' ? { ...s, area: 0, parking_spaces: 0 } : s));
-  const { cards } = await panel({ ...metaJSON, stats: zero(metaJSON.stats), city_stats: zero(metaJSON.city_stats) }, 'parking');
-  assert.equal(cards.length, 1);
-  assert.ok(cards[0].classList.contains('missing-card'));
-  assert.match(cards[0].textContent, /None mapped with any area/);
+  const { groups } = await panel({ ...metaJSON, stats: zero(metaJSON.stats), city_stats: zero(metaJSON.city_stats) }, 'parking');
+  assert.equal(groups.length, 1);
+  assert.ok(groups[0].classList.contains('missing'));
+  assert.match(groups[0].textContent, /none mapped with any area/);
 });
 
 test('under the city scope a layer only other owners have reads as none the city maintains', async () => {
   const zero = (stats) => stats.map((s) => (s.resource_type === 'parking' ? { ...s, area: 0, parking_spaces: 0 } : s));
   assert.ok(metaJSON.stats.find((s) => s.resource_type === 'parking').area > 0, 'fixture: every owner has parking');
-  const { cards } = await panel({ ...metaJSON, city_stats: zero(metaJSON.city_stats) }, 'parking');
-  assert.equal(cards.length, 1);
-  assert.match(cards[0].textContent, /None maintained by the city/);
+  const { groups } = await panel({ ...metaJSON, city_stats: zero(metaJSON.city_stats) }, 'parking');
+  assert.equal(groups.length, 1);
+  assert.match(groups[0].textContent, /none maintained by the city/);
   // A layer the city has no row for at all is not dropped from the panel.
   const noRow = await panel({ ...metaJSON, city_stats: metaJSON.city_stats.filter((s) => s.resource_type !== 'parking') }, 'parking');
-  assert.equal(noRow.cards.length, 1);
-  assert.match(noRow.cards[0].textContent, /None maintained by the city/);
+  assert.equal(noRow.groups.length, 1);
+  assert.match(noRow.groups[0].textContent, /none maintained by the city/);
 });

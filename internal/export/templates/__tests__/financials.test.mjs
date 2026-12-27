@@ -37,19 +37,18 @@ test('all four Financials charts render from real exporter data', async () => {
 
 // The other half of the same drift: meta.json's per-resource numbers live in
 // stats[], and a fixture that put them at the top level rendered a stats panel
-// with zero resource cards and Paved Footprint reading 0.0.
-test('the stats panel renders a card per resource from meta.city_stats[] / stats[]', async () => {
+// with no resource figures and Paved Footprint reading 0.0.
+test('the stats panel gives a figure per resource from meta.city_stats[] / stats[]', async () => {
   const { win, $$, flush } = await ready();
   await win.loadCityData();   // renderCityStats runs off the meta.json fetch
   await flush();
 
-  // Per-hex metric cards (fire response, …) are separate from the resource
-  // cards the scope's stats produce. The panel opens on the city scope
+  // The panel opens on the city scope
   // (city_stats); the toggle switches it to every owner's (stats).
-  const cards = () => $$('#stats .stat-card:not(.metric-card):not(.summary-card) h3').map((h) => h.textContent);
-  assert.deepEqual(cards(), metaJSON.city_stats.map((s) => win.capitalize(s.resource_type)),
-    'meta.city_stats[] did not produce a card per resource');
-  assert.equal(cards().length, 3, 'fixture: meta.city_stats[] should carry roads, parking and sidewalks');
+  const shown = () => $$('#stats .type-rows').filter((r) => r.querySelector('.stat-value')).map((r) => r.dataset.type);
+  assert.deepEqual(shown(), metaJSON.city_stats.map((s) => s.resource_type),
+    'meta.city_stats[] did not produce a figure per resource');
+  assert.equal(shown().length, 3, 'fixture: meta.city_stats[] should carry roads, parking and sidewalks');
 
   // Read the number, do not pattern-match around it: the drift this guards
   // showed up as Paved Footprint rendering 0.0 off a missing total_paved key, and
@@ -65,8 +64,8 @@ test('the stats panel renders a card per resource from meta.city_stats[] / stats
   reads('city_total_paved');
   win.selectScope('all', { push: false });
   await flush();
-  assert.deepEqual(cards(), metaJSON.stats.map((s) => win.capitalize(s.resource_type)),
-    'meta.stats[] did not produce a card per resource');
+  assert.deepEqual(shown(), metaJSON.stats.map((s) => s.resource_type),
+    'meta.stats[] did not produce a figure per resource');
   reads('total_paved');
 });
 

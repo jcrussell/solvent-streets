@@ -77,10 +77,28 @@ test('the hex popup lists the road widths with the pavement, not under People', 
   assert.equal(win.metricGroup(win.lookupMetric('mean_width')), 'Pavement');
 });
 
-test('the panel gives the average road width the Data tab does, and no card without a figure', async () => {
+test('the panel gives the average road width the Data tab does, and no row without a figure', async () => {
   const total = { length_m: 1000, mean_width_m: 9.7, mean_tag_width_m: 6.2, length_m_by_width_source: { read: 500 } };
   const meta = { ...metaJSON, widths: { scope: 'city', measured: true, total, classes: [] }, metrics: { mean_width: { min: 6, median: 9, max: 12 }, width_local_share: { min: 0, median: 0.5, max: 1 } } };
   const { win, $$ } = await openCity({ data: { 'meta.json': meta, 'hexgrid.geojson': grid, 'hex-metrics.json': hexMetricsFile(widths) } });
-  const cards = $$('#stats .metric-card').map((c) => [c.querySelector('h3').textContent, c.querySelector('.stat-value').textContent]);
-  assert.deepEqual(cards, [['Road width', win.widthText(9.7)]]);
+  const rows = $$('#stats .metric-rows').map((r) => [r.dataset.metric, r.closest('.stat-card').querySelector('h3').textContent, r.querySelector('.stat-value').textContent]);
+  assert.deepEqual(rows, [['mean_width', 'Pavement', win.widthText(9.7)]]);
+});
+
+test('beside every owner\'s pavement the average width says it is the city\'s roads', async () => {
+  const total = { length_m: 1000, mean_width_m: 9.7, mean_tag_width_m: 6.2, length_m_by_width_source: { read: 500 } };
+  const open = (scope) => openCity({ data: {
+    'meta.json': { ...metaJSON, widths: { scope, measured: true, total, classes: [] }, metrics: { mean_width: { min: 6, median: 9, max: 12 } } },
+    'hexgrid.geojson': grid, 'hex-metrics.json': hexMetricsFile(widths),
+  } });
+  const label = (h) => h.$('#stats [data-metric="mean_width"] .stat-label').textContent;
+  const h = await open('city');
+  const own = label(h);
+  assert.doesNotMatch(own, /city-maintained/);
+  h.win.selectScope('all', { push: false });
+  assert.match(label(h), /city-maintained/);
+  // Widths over every owner's roads need no such label.
+  const every = await open('all');
+  every.win.selectScope('all', { push: false });
+  assert.equal(label(every), own);
 });

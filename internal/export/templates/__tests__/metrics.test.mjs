@@ -35,11 +35,11 @@ const data = {
 };
 
 // fireRows reads the fire metric's stats card as its [label, value] rows, in
-// order, and its caveat. A metric card carries no key: it is the one titled
-// with the label hex-metrics.json gives the metric.
+// order, and its caveat. The card is titled with the label hex-metrics.json gives
+// the metric.
 /** @param {any} h */
 function fireRows(h) {
-  const card = h.$$('#stats .metric-card').find((c) => c.querySelector('h3').textContent === fire.label);
+  const card = h.$$('#stats .stat-card').find((c) => c.querySelector('h3').textContent === fire.label);
   assert.ok(card, 'no metric card rendered from meta.metrics');
   return {
     rows: Array.from(card.querySelectorAll('.stat-row:not(.stat-note)'), (r) => ({

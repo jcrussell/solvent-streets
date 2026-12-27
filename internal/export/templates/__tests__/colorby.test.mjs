@@ -31,13 +31,13 @@ function loadGrid(extra = {}) {
   return openCity({ data });
 }
 
-// ratioRows reads the per-resident card, or the per-home one, as {pavement
+// ratioRows reads the per-resident rows, or the per-home ones, as {pavement
 // figure: value text}. A row shows only its label, so each is matched to the
 // entry of the page's RATIO_FIGURES its label starts with, and keyed by the
 // figure (prop) that entry divides.
 function ratioRows(h, over = 'population') {
   const figures = h.get('RATIO_FIGURES');
-  return Object.fromEntries(h.$$('#stats .ratio-card[data-over="' + over + '"] .stat-row').map((r) => {
+  return Object.fromEntries(h.$$('#stats .ratio-rows[data-over="' + over + '"] .stat-row').map((r) => {
     const label = r.querySelector('.stat-label').textContent;
     const figure = figures.find((f) => label.startsWith(f.label));
     assert.ok(figure, `the ratio row "${label}" is not on the RATIO_FIGURES list`);
@@ -181,11 +181,7 @@ test('a metric card gives the city one figure: a count\'s total, a density over 
   };
   const specs = { population, population_density: densitySpec };
   const h = await loadGrid({ 'meta.json': meta, 'hex-metrics.json': hexMetricsFile(specs) });
-  // A metric card carries no key: it is found by the label hex-metrics.json
-  // gives its metric.
-  const values = (key) => Array.from(h.$$('#stats .metric-card')
-    .find((c) => c.querySelector('h3').textContent === specs[key].label)
-    .querySelectorAll('.stat-row .stat-value'), (v) => v.textContent);
+  const values = (key) => h.$$('#stats .metric-rows[data-metric="' + key + '"] .stat-value').map((v) => v.textContent);
   assert.deepEqual(values('population'), ['132']);
   // Residents over the city's land, not a median hex, as the Data tab has it.
   const perUnit = Math.round(132 / h.win.toAreaVeryLarge(10_000) / 100) * 100;
@@ -193,9 +189,40 @@ test('a metric card gives the city one figure: a count\'s total, a density over 
   assert.ok(h.$('#people-tiles').textContent.includes(perUnit.toLocaleString('en-US')));
 });
 
-test('there is no per-resident card without population', async () => {
+test('a sparse city\'s density is rounded less, and never to nothing', async () => {
   const h = await loadGrid();
-  assert.equal(h.$('#stats .ratio-card'), null);
+  // The same thousand residents over ever more land.
+  const density = (perUnit) => plain(h.win.residentDensity({
+    metrics: { population: { total: 1000 } }, city_area: 1000 / perUnit / h.win.toAreaVeryLarge(1),
+  }));
+  assert.deepEqual(density(4251), { value: 4300, step: 100 });
+  assert.deepEqual(density(346), { value: 350, step: 10 });
+  assert.deepEqual(density(44.4), { value: 44, step: 1 });
+  assert.equal(h.win.residentDensity({ metrics: {}, city_area: 1000 }).value, 0);
+});
+
+test('the Data page says how far its density is rounded', async () => {
+  const note = async (residents) => {
+    const h = await loadGrid({ 'meta.json': { ...metaJSON, city_area: 1e7, metrics: { population: { min: 1, median: 2, max: 3, total: residents } } },
+      'hex-metrics.json': hexMetricsFile({ population }) });
+    return h.$$('#people-tiles .headline-card').find((c) => c.textContent.includes(h.win.densityLabel())).textContent;
+  };
+  // 10 sq km is 3.86 sq mi.
+  assert.match(await note(40_000), /nearest hundred/);
+  assert.match(await note(2000), /nearest ten/);
+  assert.doesNotMatch(await note(200), /nearest/);
+});
+
+test('without hex-metrics.json the panel shows no metric by its key', async () => {
+  const h = await loadGrid({ 'meta.json': { ...metaJSON, metrics: { housing_units: { min: 1, median: 2, max: 3, total: 6 } } } });
+  assert.ok(h.$('#stats .type-rows'), 'fixture: the panel is empty');
+  assert.equal(h.$('#stats .metric-rows'), null);
+  assert.ok(!h.$('#stats').textContent.includes('housing_units'));
+});
+
+test('there are no per-resident figures without population', async () => {
+  const h = await loadGrid();
+  assert.equal(h.$('#stats .ratio-rows'), null);
 });
 
 test('per-resident figures are cards only, never a Color by choice', async () => {
@@ -226,13 +253,14 @@ test('the per-home card divides the same totals by the homes', async () => {
   // 4500 m² paved / 50 homes (90 m², shown in sq ft); $21,000 / 50 homes.
   assert.deepEqual(ratioRows(h, 'housing_units'), { area: '969 sq ft', year1_need: '$420' });
   assert.deepEqual(ratioRows(h), { area: '367 sq ft', year1_need: '$159' }, 'homes changed the per-resident card');
-  const labels = h.$$('#stats .ratio-card .stat-label').map((l) => l.textContent);
+  const labels = h.$$('#stats .ratio-rows .stat-label').map((l) => l.textContent);
   assert.equal(new Set(labels).size, labels.length, 'two rows read alike: ' + labels.join(', '));
 });
 
-test('a city with residents but no home counts has no per-home card', async () => {
+test('a city with residents but no home counts has no per-home figures', async () => {
   const h = await loadGrid({ 'hex-metrics.json': hexMetricsFile({ population }) });
-  assert.equal(h.$('#stats .ratio-card[data-over="housing_units"]'), null);
+  assert.equal(h.$('#stats .ratio-rows[data-over="housing_units"]'), null);
+  assert.equal(h.$('#stats .ratio-rows').closest('.stat-card').querySelector('h3').textContent, 'Per resident');
 });
 
 // Untoggling the resource the Color-by metric needs falls back to the default

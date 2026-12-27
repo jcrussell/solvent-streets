@@ -43,12 +43,12 @@ const fire = {
   ],
 };
 
-function loadGrid() {
+function loadGrid(metrics = {}) {
   return openCity({ data: {
     'meta.json': { ...metaJSON, metrics: { ...metaJSON.metrics, population: { min: 2, median: 50, max: 80, total: 132 } } },
     'hexgrid.geojson': grid,
     'hex-cost-summary.json': costSummary,
-    'hex-metrics.json': hexMetricsFile({ population, fire_response_s: fire }),
+    'hex-metrics.json': hexMetricsFile({ population, fire_response_s: fire, ...metrics }),
   } });
 }
 
@@ -89,11 +89,11 @@ const metricKey = (h, label) => {
   return key;
 };
 
-// A ratio card divides the page's RATIO_FIGURES, in order, by the residents or
+// The ratio rows divide the page's RATIO_FIGURES, in order, by the residents or
 // the homes; the maintained area is the figure that divides `area`.
 const ratioArea = (h, over) => {
   const i = h.get('RATIO_FIGURES').findIndex((f) => f.prop === 'area');
-  const values = h.$$('#stats .ratio-card[data-over="' + over + '"] .stat-value');
+  const values = h.$$('#stats .ratio-rows[data-over="' + over + '"] .stat-value');
   return values[i] && values[i].textContent;
 };
 const perResidentArea = (h) => ratioArea(h, 'population');
@@ -358,12 +358,12 @@ const highlighted = (h) => {
   return src && h.win._map.getLayer('region-highlight') ? Array.from(src.data.features, (f) => f.properties.hex_id).sort() : null;
 };
 
-// cardValues are the stat values, in order, of the region card titled
-// `title`: a resource type, or a stored metric's label.
-const cardValues = (h, title) => {
-  const card = h.$$('#stats .region-detail .stat-card').find((c) => c.querySelector('h3').firstChild.textContent === title);
-  assert.ok(card, `no region card is titled "${title}"`);
-  return Array.from(card.querySelectorAll('.stat-row .stat-value'), (v) => v.textContent);
+// regionValues are the region's stat values, in order, for a resource type
+// or a stored metric's key.
+const regionValues = (h, of) => {
+  const rows = h.$(`#stats .region-detail :is([data-type="${of}"], [data-metric="${of}"])`);
+  assert.ok(rows, `the region has no rows for ${of}`);
+  return Array.from(rows.querySelectorAll('.stat-value'), (v) => v.textContent);
 };
 
 test('the region shows the city panel\'s cards: summary, each resource, each metric', async () => {
@@ -380,22 +380,58 @@ test('the region shows the city panel\'s cards: summary, each resource, each met
   // The two areas are in the large unit, and say so.
   assert.equal(h.win.areaLargeUnit(), 'acres');
   for (const at of [1, 2]) assert.ok(summary.labels[at].includes('acres'), summary.labels[at]);
-  // The summary first, then a card per resource in the layer order.
+  // The summary first, then the pavement with the resources in the city
+  // panel's order.
   const cards = h.$$('#stats .region-detail .stat-card');
   assert.ok(cards[0].classList.contains('summary-card'));
-  assert.deepEqual(cards.slice(1, 3).map((c) => c.querySelector('h3').textContent), ['Parking', 'Roads']);
-  // A resource card: its area, the spaces where it has any, the year-1 need.
-  const parking = cardValues(h, 'Parking');
+  assert.equal(cards[1].querySelector('h3').textContent, 'Pavement');
+  assert.deepEqual(Array.from(cards[1].querySelectorAll('.type-rows'), (r) => r.dataset.type), ['roads', 'parking']);
+  // A resource's rows: its area, the spaces where it has any, the year-1 need.
+  const parking = regionValues(h, 'parking');
   assert.equal(parking.length, 3);
   assert.equal(parking[1], '120');
-  const roads = cardValues(h, 'Roads');
+  const roads = regionValues(h, 'roads');
   assert.equal(roads.length, 2, 'roads have no parking spaces to list');
   assert.equal(roads.at(-1), '$15.0K');
-  // A metric card is titled as the city's card for the metric is, by the
-  // metric's own label: here the share of its hexes within the threshold,
-  // and the residents in them.
-  assert.deepEqual(cardValues(h, fire.label), ['100.0%']);
-  assert.deepEqual(cardValues(h, population.label), ['132']);
+  // The metrics: the share of the hexes within the threshold and their
+  // median time, and the residents in them.
+  assert.deepEqual(regionValues(h, 'fire_response_s'), ['100.0%', '4:13']);
+  assert.deepEqual(regionValues(h, 'population'), ['132']);
+});
+
+test('a region gives the median hex of a width or a density, and says so', async () => {
+  const spec = (label, format, group, a, b) => ({ ...population, label, format, group, values: { 'hex:0:0': a, 'hex:0:1': b } });
+  const h = await loadGrid({
+    mean_width: spec('Road width', 'meters', 'pavement', 9, 11),
+    width_local_share: spec('Width measured nearby', 'percent', 'pavement', 0, 1),
+    population_density: spec('Population density', 'density', 'people', 0.00001, 0.00003),
+  });
+  selectAll(h);
+  const row = (key) => {
+    const r = h.$(`#stats .region-detail [data-metric="${key}"]`);
+    return [r.querySelector('.stat-label').textContent, r.querySelector('.stat-value').textContent];
+  };
+  assert.deepEqual(row('mean_width'), ['Road width (median hex)', h.win.widthText(10)]);
+  // meta.json has no density for the city: the region's own hexes do.
+  assert.deepEqual(row('population_density'), [h.win.densityLabel() + ' (median hex)', '52']);
+  // A share of a hex's roads says nothing of the region as a whole.
+  assert.equal(h.$('#stats .region-detail [data-metric="width_local_share"]'), null);
+});
+
+test('a region says when its width is for the city\'s roads only, and gives no density of nobody', async () => {
+  const spec = (label, format, a, b) => ({ ...population, label, format, values: { 'hex:0:0': a, 'hex:0:1': b } });
+  const h = await openCity({ data: {
+    'meta.json': { ...metaJSON, widths: { scope: 'city', measured: true, total: { length_m: 1000, mean_width_m: 9.7, mean_tag_width_m: 6.2, length_m_by_width_source: { read: 500 } }, classes: [] } },
+    'hexgrid.geojson': grid, 'hex-cost-summary.json': costSummary,
+    'hex-metrics.json': hexMetricsFile({ mean_width: spec('Road width', 'meters', 9, 11), population_density: spec('Population density', 'density', 0, 1e-8) }),
+  } });
+  h.win.selectScope('all', { push: false });
+  selectAll(h);
+  const label = () => h.$('#stats .region-detail [data-metric="mean_width"] .stat-label').textContent;
+  assert.match(label(), /city-maintained/);
+  assert.equal(h.$('#stats .region-detail [data-metric="population_density"]'), null);
+  h.win.selectScope('city', { push: false });
+  assert.doesNotMatch(label(), /city-maintained/);
 });
 
 test('the region\'s hexes are highlighted until the selection is cleared or the city changes', async () => {
@@ -482,12 +518,13 @@ test('a station click opens its popup, over the hex under it, and outlines the h
   assert.equal(h.win._map.getSource('served-highlight'), undefined);
 });
 
-test('every panel card shows a figure, and gives its area once', async () => {
+test('every panel card shows a figure, and names each once', async () => {
   const h = await loadGrid();
   assert.equal(h.$('#stats details'), null, 'a card hides rows');
-  for (const card of h.$$('#stats .metric-card')) assert.ok(card.querySelector('.stat-value'), card.textContent + ' has no figure');
   for (const card of h.$$('#stats .stat-card')) {
-    const areas = Array.from(card.querySelectorAll('.stat-label'), (l) => l.textContent).filter((t) => /^(City )?Area \(/.test(t));
-    assert.ok(areas.length <= 1, card.querySelector('h3').textContent + ' gives its area in ' + areas.join(' and '));
+    assert.ok(card.querySelector('.stat-value'), card.textContent + ' has no figure');
+    // Resources and metrics share a card, so a row must say whose it is.
+    const labels = Array.from(card.querySelectorAll('.stat-label'), (l) => l.textContent);
+    assert.equal(new Set(labels).size, labels.length, 'two rows read alike: ' + labels.join(', '));
   }
 });
