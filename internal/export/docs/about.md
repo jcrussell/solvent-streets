@@ -30,8 +30,10 @@ the paving budget into a game.
 - **Fire stations:** OpenStreetMap, plus any a city's settings add.
 - **Population and housing:** the 2020 U.S. Census, block by block.
 - **Budgets and pavement condition:** each city's own published figures,
-  where it has them. Each figure's source is cited beside it in the
-  project's [example configs](../../../examples).
+  where it has them. For most California cities no budget was found, and the
+  figure is the average the city reported to the State Controller as spent
+  on its streets, which can be well off. Each figure's source is cited beside
+  it in the project's [example configs](../../../examples).
 
 ### How the forecast works
 

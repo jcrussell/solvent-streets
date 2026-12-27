@@ -568,7 +568,8 @@ beyond the legend:
   the total at 100%, so where a sidewalk overlaps a road the hex reads a
   little high. The city's Paved Share uses the paved area instead
   ([Area figures](#area-figures)).
-- **Year-1 need** includes backlog and is shared among hexes by area.
+- **Year-1 need** is one year's share of the treatment cycle, before any
+  backlog, shared among hexes by area.
 - **Road width** is the width the road area is computed from, each road
   counted by its length in the hex.
 - **Width measured nearby** is the share of the hex's road length whose width
@@ -604,7 +605,7 @@ so an empty home counts as one.
 
 - They are not offered per hex. A hex holds a few dozen residents, so
   shopping, industrial and park hexes would read blank or enormous.
-- The year-1 need is the do-nothing first-year need including backlog, not a
+- The year-1 need is the first year's work, before any backlog, not a
   recurring upkeep cost.
 - The figures set 2020 counts against today's roads, so fast-growing areas
   read high.

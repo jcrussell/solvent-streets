@@ -61,7 +61,7 @@ func init() {
 		Label:  "Year-1 need",
 		Group:  GroupPavement,
 		Order:  4,
-		Source: "First-year repair need of the toggled resources, backlog included, shared among hexes by area.",
+		Source: "First-year repair need of the toggled resources, before any backlog, shared among hexes by area.",
 		Format: FormatUSD,
 		Scale: Scale{
 			Kind: KindSequential, Transform: TransformLinear,

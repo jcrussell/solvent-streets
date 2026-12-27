@@ -42,3 +42,13 @@ func TestAppJS_StrategiesMatchForecast(t *testing.T) {
 		}
 	}
 }
+
+// TestAppJS_TierLabelsMatchForecast pins the tier names the page colors by to
+// the default schedules' labels: a renamed tier would lose its color.
+func TestAppJS_TierLabelsMatchForecast(t *testing.T) {
+	labels := []string{forecast.TierPreventive, forecast.TierRehab, forecast.TierReconstruction}
+	decl := "const DEFAULT_TIER_LABELS = ['" + strings.Join(labels, "', '") + "'];"
+	if !strings.Contains(string(appJS), decl) {
+		t.Errorf("app.js lacks %q", decl)
+	}
+}
