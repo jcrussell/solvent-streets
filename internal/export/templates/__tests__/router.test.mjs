@@ -2,7 +2,7 @@
 // back/forward.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, params, plain, cityOptions } from './harness.mjs';
+import { load, openCity, params, plain, cityOptions } from './harness.mjs';
 import { fullData, hexgridJSON, scenariosJSON } from './fixtures.mjs';
 
 test('selecting a city writes it to the URL', async () => {
@@ -385,4 +385,27 @@ test('an unknown ?tag= is reported once per load', async () => {
   const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Nowhere', before: collectWarnings(warnings) });
   await h.flush();
   assert.equal(warnings.filter((w) => w.includes('?tag=group:Nowhere')).length, 1, JSON.stringify(warnings));
+});
+
+test('a link to a section of About opens at that section', async () => {
+  const scrolled = [];
+  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=about#how-the-forecast-works',
+    beforeParse(win) { win.Element.prototype.scrollIntoView = function () { scrolled.push(this.id); }; } });
+  await h.flush();
+  assert.deepEqual(scrolled, ['how-the-forecast-works']);
+});
+
+test('Back points the links to other pages at what it returns to', async () => {
+  const h = await openCity({ data: fullData, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
+  h.$('#scope-toggle').hidden = false;
+  const linked = (key) => ['#map-tab-btn', '#summary-outline'].map((sel) =>
+    new URL(h.$(sel).getAttribute('href'), h.win.location.href).searchParams.get(key));
+  h.win.selectScope('all');
+  await h.flush();
+  assert.deepEqual(linked('scope'), ['all', 'all']);
+  h.win.history.back();
+  await h.flush();
+  assert.equal(params(h.win).get('scope'), null);
+  assert.deepEqual(linked('scope'), [null, null], 'the links still carry the scope left');
+  assert.deepEqual(linked('city'), ['alpha-ca', 'alpha-ca']);
 });

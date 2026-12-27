@@ -135,13 +135,22 @@ const detailFigures = (doc) => Array.from(doc.querySelectorAll('#solvency-headli
 // The tipping point links to its definition on the About tab, and following
 // the link opens that tab at that heading.
 test('the tipping point links to the About tab', async () => {
-  const { doc } = await ready();
-  const link = doc.querySelector('#solvency-headline a[data-about-link]');
+  const { doc, win } = await ready();
+  const link = doc.querySelector('#solvency-headline a[data-page-link="about-tab"]');
   assert.ok(link, 'the fixture crosses within the forecast, yet no link');
-  const id = link.getAttribute('href').slice(1);
-  assert.ok(doc.querySelector('#about-tab #' + id), 'the link names no heading on the About tab: ' + id);
+  // The address opens the same place in a new tab: page, city and heading.
+  const to = new URL(link.getAttribute('href'), win.location.href);
+  assert.equal(to.searchParams.get('tab'), 'about');
+  assert.equal(to.searchParams.get('city'), params(win).get('city'));
+  const heading = doc.querySelector('#about-tab ' + to.hash);
+  assert.ok(heading, 'the link names no heading on the About tab: ' + to.hash);
+  const scrolled = [];
+  win.Element.prototype.scrollIntoView = function () { scrolled.push(this); };
+  link.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+  assert.ok(!doc.getElementById('about-tab').classList.contains('active'), 'a click for a new tab also moved this one');
   link.click();
   assert.ok(doc.getElementById('about-tab').classList.contains('active'), 'the link did not open the About tab');
+  assert.deepEqual(scrolled, [heading]);
 });
 
 // The share funded rounds down under 100%, so a city short of need never

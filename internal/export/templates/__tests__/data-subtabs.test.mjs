@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openCity, params } from './harness.mjs';
-import { fullData } from './fixtures.mjs';
+import { fullData, metaJSON } from './fixtures.mjs';
 
 function open(query = '?city=alpha-ca&tab=data') {
   return openCity({ data: fullData, url: 'https://example.test/index.html' + query });
@@ -106,4 +106,42 @@ test('arrow keys move between the sections on show', async () => {
   const last = $$('#data-tab .subtab-btn').filter(b => !b.hidden).pop();
   assert.equal(shown($$), last.dataset.view);
   assert.equal($('.tab-btn.active').dataset.tab, 'data-tab', 'a sub-tab key moved the page\'s tab');
+});
+
+// noParking is meta.json for a city whose parking other owners maintain, and
+// with every, for one with no parking at all.
+const noParking = (every) => {
+  const without = (stats) => stats.filter((s) => s.resource_type !== 'parking');
+  return { ...metaJSON, city_stats: without(metaJSON.city_stats), stats: every ? without(metaJSON.stats) : metaJSON.stats };
+};
+
+test('a scope with no such section leaves the entry before it whole for Back', async () => {
+  const { $, $$, win, flush } = await openCity({ data: { ...fullData, 'meta.json': noParking(false) },
+    url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=parking&scope=all' });
+  assert.equal(shown($$), 'parking', 'fixture: every owner has parking');
+  const entries = win.history.length;
+  win.selectScope('city');
+  await flush();
+  assert.equal(win.history.length, entries + 1);
+  assert.equal($('#data-view-parking-btn').hidden, true, 'fixture: the city has parking');
+  assert.equal(shown($$), 'overview');
+  win.history.back();
+  await flush();
+  assert.equal(params(win).get('scope'), 'all', 'the entry left was written over');
+  assert.equal(params(win).get('view'), 'parking');
+});
+
+test('Back to a city restores a section the city between has none of', async () => {
+  const { $$, win, flush } = await openCity({
+    data: { 'cities/beta-ca/data/meta.json': noParking(true), ...fullData },
+    url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=parking' });
+  assert.equal(shown($$), 'parking');
+  win.selectCity('beta-ca');
+  await flush(12);
+  assert.equal(shown($$), 'overview', 'fixture: Beta has parking');
+  win.history.back();
+  await flush(12);
+  assert.equal(params(win).get('city'), 'alpha-ca');
+  assert.equal(shown($$), 'parking');
+  assert.equal(params(win).get('view'), 'parking');
 });

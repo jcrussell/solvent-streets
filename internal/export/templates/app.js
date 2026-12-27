@@ -172,17 +172,32 @@
                 this.flushSoon();
                 const s = this.current();
                 history.pushState(s, '', this.url(s));
-                syncPlayLink(s);
-                syncTabLinks(s);
+                this.syncLinks(s);
             },
             // replace records the current DOM state without a history entry —
             // used at boot so the address bar reflects what was actually
             // applied (e.g. an unknown ?tag= dropped), not the raw link that
             // was followed.
             replace() {
+                if (this.pushFollows) return;
                 this.cancelSoon();
                 const s = this.current();
                 history.replaceState(s, '', this.url(s));
+                this.syncLinks(s);
+            },
+            // beforePush runs step, whose changes the caller's own push then
+            // records: a replace inside it would write them over the entry
+            // being left, which Back returns to.
+            pushFollows: false,
+            /** @param {() => void} step */
+            beforePush(step) {
+                this.pushFollows = true;
+                try { step(); } finally { this.pushFollows = false; }
+            },
+            // syncLinks points the links to Play and to the other pages at
+            // the city, filters and scope of s, a state just made current.
+            /** @param {RouterState} s */
+            syncLinks(s) {
                 syncPlayLink(s);
                 syncTabLinks(s);
             },
@@ -201,8 +216,7 @@
             replaceSoon() {
                 const s = this.current();
                 this.pending = s;
-                syncPlayLink(s);
-                syncTabLinks(s);
+                this.syncLinks(s);
                 clearTimeout(this.timer);
                 this.timer = setTimeout(() => this.flushSoon(), REPLACE_DEBOUNCE_MS);
             },
@@ -540,7 +554,11 @@
             const fin = FORECAST_TABS.includes(activeTab()) ? init : {};
             resetBudget(fin.budget);
             pendingModel = parseModel(fin);
+            // A link to a section of a page (aboutLink) opens at it. The
+            // address the Router writes has no fragment, so it is read first.
+            const section = document.getElementById(location.hash.slice(1));
             Router.replace();
+            if (section && section.closest('.tab-content.active')) section.scrollIntoView();
         })();
 
         window.addEventListener('popstate', (e) => {
@@ -591,12 +609,11 @@
             // Only an entry for a page with sub-tabs carries one; another
             // page's entry leaves the ones in view alone.
             const shown = activeTab() || '';
-            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false });
+            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false, loading: cityChanged || snapshotChanged });
             // A hand-edited URL can carry ?tag= with no ?tab=, so selectTab
             // never fired and nothing re-rendered. Router.push always writes
             // both, so this only guards that case.
             if (tagChanged && !s.tab) rerenderTagScopedTabs();
-            if (tagChanged) syncPlayLink(Router.current());
             // Snapshot-only change (no city change) needs an explicit reload —
             // selectCity didn't fire so loadCityData/loadFinancials weren't called.
             if (!cityChanged && snapshotChanged) {
@@ -618,6 +635,7 @@
             const targetMetric = s.metric || DEFAULT_METRIC;
             if (cityChanged || snapshotChanged) hexMetric = targetMetric;
             else if (targetMetric !== hexMetric) selectHexMetric(targetMetric, { push: false });
+            Router.syncLinks(Router.current());
             // Only a Financials entry carries the budget
             // and model settings (Router.current), so another tab's entry for
             // the same city says nothing about them: keep the ones in force,
@@ -681,17 +699,29 @@
                 elementById('nav-here').textContent = b.textContent;
             });
         }
-        // syncTabLinks points each page's link at that page for the city,
-        // filters, scope and snapshot in view (s, a Router state).
+        // pageURL is the address of a page for the city, filters, scope and
+        // snapshot in s, at a section's heading when one is named.
+        /** @param {RouterState} s @param {string | null} tab @param {string} [section] */
+        function pageURL(s, tab, section) {
+            return Router.url({
+                city: s.city, tab: tab, tags: s.tags, scope: s.scope, snapshot: s.snapshot,
+                metric: null, view: null, budget: null, strategy: null, pci: null, cost: null, tiers: null,
+                vs: [], q: null, sort: null, cols: null,
+            }) + (section ? '#' + section : '');
+        }
+        // syncTabLinks points each page's link at that page for what is in
+        // view (s, a Router state).
         /** @param {RouterState} s */
         function syncTabLinks(s) {
             queryAll('.tab-btn, a[data-page-link]').forEach(b => {
-                b.setAttribute('href', Router.url({
-                    city: s.city, tab: b.dataset.tab || b.dataset.pageLink || null, tags: s.tags, scope: s.scope, snapshot: s.snapshot,
-                    metric: null, view: null, budget: null, strategy: null, pci: null, cost: null, tiers: null,
-                    vs: [], q: null, sort: null, cols: null,
-                }));
+                b.setAttribute('href', pageURL(s, b.dataset.tab || b.dataset.pageLink || null, b.dataset.section));
             });
+        }
+        // aboutLink is a link to a section of the About page, by its
+        // heading's id.
+        /** @param {string} section @param {string} text */
+        function aboutLink(section, text) {
+            return '<a href="' + esc(pageURL(Router.current(), 'about-tab', section)) + '" data-page-link="about-tab" data-section="' + section + '">' + text + '</a>';
         }
         /** The tab button for tabId, matched by value so a hostile ?tab= cannot break a selector. @param {string|null} tabId */
         function tabButton(tabId) {
@@ -755,31 +785,31 @@
             if (tabId === 'totals-tab') loadAggregateData();
             if (materialsShown()) loadMaterials();
             // The aggregate honors the region-wide scope, so re-evaluate the
-            // scope-toggle reveal whenever the active tab changes. A push
-            // follows, which writes the revealed scope itself.
-            const push = !opts || opts.push !== false;
-            maybeRevealScopeToggle(push);
-            if (push) Router.push();
+            // scope-toggle reveal whenever the active tab changes.
+            if (opts && opts.push === false) {
+                maybeRevealScopeToggle();
+            } else {
+                Router.beforePush(maybeRevealScopeToggle);
+                Router.push();
+            }
+        }
+        // isPlainClick reports a click meant for this page, not for a new tab
+        // or window, which is the browser's to open.
+        /** @param {MouseEvent} e */
+        function isPlainClick(e) {
+            return e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
         }
         // Each page's entry is a link to it, so it can be opened in a new
-        // tab or copied; a plain click switches pages in place.
-        // A data-page-link link in a page's text does the same.
+        // tab or copied; a plain click switches pages in place. A
+        // data-page-link link in a page's text does the same, and scrolls to
+        // the section it names.
         document.addEventListener('click', (e) => {
             const a = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest('.tab-btn, a[data-page-link]')) : null;
-            if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (!a || !isPlainClick(e)) return;
             e.preventDefault();
             selectTab(/** @type {string} */ (a.dataset.tab || a.dataset.pageLink));
             if (!a.classList.contains('tab-btn')) elementById(/** @type {string} */ (a.dataset.pageLink)).focus({ preventScroll: true });
-        });
-        // A data-about-link link names a heading in the About tab: it opens
-        // the tab and scrolls to that heading.
-        document.addEventListener('click', (e) => {
-            const a = e.target instanceof Element ? e.target.closest('a[data-about-link]') : null;
-            if (!a) return;
-            e.preventDefault();
-            selectTab('about-tab');
-            const target = document.getElementById((a.getAttribute('href') || '').slice(1));
-            if (target) target.scrollIntoView();
+            if (a.dataset.section) elementById(a.dataset.section).scrollIntoView();
         });
         // Map
         const CENTER = PVMT_CONFIG.center;
@@ -1545,10 +1575,12 @@
         }
         // selectSubtab opens a sub-tab of the page tabId. One the city in
         // view has no data for is hidden and cannot be opened: the page's
-        // first, which every city has, opens instead.
-        /** @param {string} tabId @param {string} view @param {{push?: boolean, focus?: boolean}} [opts] */
+        // first, which every city has, opens instead. While another city loads
+        // (loading) the hidden ones are still the last city's: syncDataViews
+        // settles it once the data is in.
+        /** @param {string} tabId @param {string} view @param {{push?: boolean, focus?: boolean, loading?: boolean}} [opts] */
         function selectSubtab(tabId, view, opts) {
-            const btn = subtabButtons(tabId).find(b => b.dataset.view === view && !b.hidden);
+            const btn = subtabButtons(tabId).find(b => b.dataset.view === view && (!b.hidden || !!(opts && opts.loading)));
             subView[tabId] = btn ? view : SUBTABS[tabId];
             showSubtab(tabId);
             if (materialsShown()) loadMaterials();
@@ -5425,10 +5457,7 @@
         // Idempotent — both loaders call this after their fetches settle.
         // On the Totals page the toggle is region-wide, so honor whether
         // ANY city has both scopes rather than just the selected dropdown city.
-        // urlFollows is set by a caller that writes the URL right after, so
-        // the reveal leaves the history entry to it.
-        /** @param {boolean} [urlFollows] */
-        function maybeRevealScopeToggle(urlFollows) {
+        function maybeRevealScopeToggle() {
             const haveCity = hasHexes('city') || !!(scenarioData && scenarioData.city);
             const haveAll = hasHexes('all') || !!(scenarioData && scenarioData.all);
             const aggActive = activeTab() === 'totals-tab';
@@ -5439,7 +5468,7 @@
             // Router.current writes ?scope= only while the row shows, and the
             // boot replace runs before any data reveals it, so a deep-linked
             // ?scope=all is rewritten into the address bar once it does.
-            if (revealed && currentScope !== 'city' && !urlFollows) Router.replace();
+            if (revealed && currentScope !== 'city') Router.replace();
         }
 
         // Resolve the display name of the city currently in view from
@@ -5546,7 +5575,7 @@
                     const cycle = Math.round((FORECAST_SEED && FORECAST_SEED.treatment_cycle_years) || FORECAST_DEFAULTS.treatment_cycle_years);
                     detail += (atLeast ? ' If that is all it spends, by' : ' By') + ' <span class="num">' + (forecastYearOne() + roads.tipping_point_year - 1)
                         + '</span> the repairs it has put off add up to ' + cycle + ' years’ worth of upkeep: its '
-                        + '<a href="#what-solvent-means-here" data-about-link>tipping point</a>.';
+                        + aboutLink('what-solvent-means-here', 'tipping point') + '.';
                 }
             } else {
                 lead = 'Holding ' + name + '’s streets steady would take <span class="num">' + fmtMoney(breakEven) + '/yr</span>.';
@@ -5727,7 +5756,7 @@
         // the model's.
         /** @param {boolean} hasBudget */
         function costRegimeText(hasBudget) {
-            const how = '<a href="#how-the-forecast-works" data-about-link>How the forecast works</a>.';
+            const how = aboutLink('how-the-forecast-works', 'How the forecast works') + '.';
             const mult = FORECAST_SEED && Number(FORECAST_SEED.cost_multiplier);
             if (!Number.isFinite(mult) || mult <= 1) {
                 return (hasBudget ? 'Calibrated against real city pavement budgets. ' : 'Costs are the model\u2019s defaults, calibrated against other cities\u2019 budgets. ') + how;
@@ -5773,6 +5802,14 @@
         function selectScope(scope, opts) {
             const btn = document.querySelector('#scope-toggle button[data-scope="' + scope + '"]');
             if (!btn) return;
+            const push = !opts || opts.push !== false;
+            if (push) Router.beforePush(() => applyScope(scope));
+            else applyScope(scope);
+            if (push) Router.push();
+        }
+        // applyScope redraws every page for the scope.
+        /** @param {string} scope */
+        function applyScope(scope) {
             currentScope = scope;
             syncScopeToggle();
 
@@ -5792,8 +5829,6 @@
             // toggle too — but only when it's the active tab (it re-fetches, unlike
             // the in-memory renderFinancials re-render above).
             reloadMaterialsIfActive();
-
-            if (!opts || opts.push !== false) Router.push();
         }
         queryAll('#scope-toggle button').forEach(btn => {
             btn.addEventListener('click', () => selectScope(/** @type {string} */ (btn.dataset.scope)));
@@ -7220,8 +7255,7 @@
             if (!pill) return;
             const tag = pill.dataset.tag || '';
             if (pill instanceof HTMLAnchorElement) {
-                // A click meant for a new tab or window is the browser's.
-                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                if (!isPlainClick(e)) return;
                 e.preventDefault();
                 // applyFilters records both changes, as one step of history.
                 selectTab('explore-tab', { push: false });
