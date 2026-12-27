@@ -383,8 +383,7 @@
         }
         // The roads solvency headline recomputed at the live settings
         // (computeLiveSolvency); null until the forecast simulator has run for
-        // this city. Declared up here because renderSolvencyHeadline reads it
-        // from the first financials load.
+        // this city.
         /** @type {{break_even_budget: number, current_budget: number, tipping_point_year: number | null} | null} */
         let liveSolvency = null;
         // headlineSolvency is the solvency headline's figures at the city's
@@ -398,13 +397,6 @@
         // today's cited one and hold steady (0 for one the city lacks).
         let budgetAnchors = { today: 0, hold: 0 };
 
-        // Compare/Totals page state. These MUST be initialized above the
-        // applyInitialState IIFE: for a deep link (?tab=totals/compare)
-        // the IIFE synchronously calls loadAggregateData()/loadCompareData(), which
-        // create allCityDataPromise. If its `var ... =` initializer stayed
-        // further down in the script, evaluation would re-run it in place and
-        // discard the in-flight promise cache (var hoists the declaration but
-        // runs the initializer in place), defeating the dedupe.
         // Compare's columns as picked (see the Compare tab below), none for the
         // city in view against its tags, and the --cat-* slot each column in
         // view has.
@@ -412,78 +404,34 @@
         const COMPARE_ALL = 'all';
         const COMPARE_FULL_NOTE = 'Compare holds ' + COMPARE_MAX + ' columns: remove one to add another.';
         /** @type {string[]} */
-        var comparePicks = [];
+        let comparePicks = [];
         /** @type {Map<string, number>} */
         const compareSlots = new Map();
-        // The kinds of road Road Network Composition stacks, minor to major,
-        // and the map's road classes in each. Seven classes were too many
-        // shades of one color to tell apart.
-        /** @type {{label: string, classes: string[], token: string}[]} */
-        const ROAD_KINDS = [
-            { label: 'Service roads', classes: ['service'], token: '--ord-1' },
-            { label: 'Residential', classes: ['residential'], token: '--ord-2' },
-            { label: 'Connecting streets', classes: ['tertiary', 'secondary'], token: '--ord-3' },
-            { label: 'Main roads and highways', classes: ['primary', 'trunk', 'motorway'], token: '--ord-4' },
-            { label: 'Other', classes: [], token: '--series-muted' },
-        ];
-        /** @type {Chart[]} */
-        var compareCharts = [];
-        /** @type {Chart[]} */
-        var aggregateCharts = [];
         // Explore's search text, column set and sort (null: the set's own),
         // which the URL carries on that tab.
         /** @type {{q: string, cols: string, sort: PvmtTableSort | null}} */
-        var explore = { q: '', cols: 'money', sort: null };
-        // exploreShown is the search, columns and filters last drawn: while
-        // they stand, a redraw keeps the page of rows in view.
-        var exploreShown = '';
-        /** @type {PvmtTableHandle<Record<string, any>> | null} */
-        var exploreTable = null;
-        // cityMetricsCache is every city's figures as last worked out, for
-        // the scope and units named by its key (loadCityMetrics).
-        /** @type {{key: string, list: Record<string, any>[], horizon: number} | null} */
-        var cityMetricsCache = null;
-        // Aggregate's contribution table and the sort it keeps as it redraws.
-        /** @type {PvmtTableHandle<Record<string, any>> | null} */
-        var contribTable = null;
-        /** @type {PvmtTableSort} */
-        var contribSort = { key: 'need', dir: -1 };
-        // Materials view chart handles + stale-load guard. Declared here (like the
-        // compare/aggregate arrays above) so a boot-time deep link ?tab=forecast&view=materials
-        // — which calls loadMaterials() from the applyInitialState IIFE below,
-        // before the Materials function block executes — sees an initialized
-        // generation counter rather than a hoisted-undefined `var` (++undefined is
-        // NaN, which would make the load bail its own stale-guard).
-        /** @type {Chart[]} */
-        var materialsCharts = [];
-        var materialsLoadGen = 0;
-        /** @type {Promise<PvmtCityData[]> | null} */
-        var allCityDataPromise = null;
+        let explore = { q: '', cols: 'money', sort: null };
         // "Color by" state. Every hex coloring is a registry metric
         // (internal/hexmetric): DERIVED ones (coverage, area, spaces, est.
         // cost) arrive once in PVMT_CONFIG.hex_metrics and are computed here
         // from hexgrid.geojson over the toggled resources; STORED ones arrive
         // per city in hex-metrics.json (hexMetrics). hexMetric is the selected
-        // key. Declared here (like the tab guards) so a ?metric= deep link
-        // survives the init IIFE and the per-city load can honor it once the
-        // city's files are in.
+        // key.
         const DEFAULT_METRIC = 'maintained_share';
         /** @type {Record<string, PvmtHexMetric>} */
         const derivedMetrics = {};
         for (const spec of (PVMT_CONFIG.hex_metrics || [])) derivedMetrics[spec.key] = spec;
-        var hexMetric = DEFAULT_METRIC;
+        let hexMetric = DEFAULT_METRIC;
         /** @type {Record<string, PvmtHexMetric>} */
-        var hexMetrics = {};
+        let hexMetrics = {};
         // The hex edge of the city in view, in meters; 0 without a hex grid.
-        var cityHexEdgeM = 0;
+        let cityHexEdgeM = 0;
         // hexGeomById holds every grid hex's geometry (hexgrid emits hexes
         // without pavement rows too) so a stored metric can paint them.
         /** @type {Record<string, any>} */
-        var hexGeomById = {};
+        let hexGeomById = {};
         // The tag filters in force; {} means all cities. They narrow the city
-        // selector on every tab and scope Compare / Aggregate. Declared here
-        // (alongside the other tab guards) so a deep link does not re-run the
-        // initializer and reset it.
+        // selector on every tab and scope Compare / Aggregate.
         /** @type {PvmtFilters} */
         var selectedTags = {};
 
@@ -492,14 +440,13 @@
         const bootSnapshot = Router.read().snapshot;
 
         // Apply URL state synchronously, before first render, to avoid flicker.
+        // It loads nothing: that starts at the end of this file, once every
+        // declaration has run.
         // currentScope is set here (default 'city') and is the sole source of
         // truth thereafter — selectScope is the only function that changes it.
         (function applyInitialState() {
             const init = Router.read();
             const sel = selectById('city-select');
-            // The filters and the city FIRST, before anything reads the
-            // selector: the tab block below calls loadCompareData()/
-            // loadAggregateData(), which read selectedTags via scopeCityData.
             // The data prefix follows the selector's city, not CITIES[0]: with
             // no ?city= the page is served with export.default_city selected,
             // or the first option, which follows the tag groups.
@@ -523,12 +470,6 @@
                     ': no such tab; the tabs are ' + queryAll('.tab-btn').map(b => (b.dataset.tab || '').replace(/-tab$/, '')).join(', '));
             } else if (initTabBtn && initTab) {
                 showTab(initTabBtn, initTab);
-                // Toggling classes does NOT trigger the per-tab data load that
-                // a selectTab() click would, so a deep-linked ?tab= for a
-                // lazy-loaded tab would otherwise hang on its loading spinner.
-                if (init.tab === 'totals-tab') loadAggregateData();
-                else if (init.tab === 'explore-tab') loadExplore();
-                else if (init.tab === 'compare-tab') loadCompareData();
             }
             if (init.scope === 'city' || init.scope === 'all') {
                 currentScope = init.scope;
@@ -545,7 +486,6 @@
                 subView[bootTab] = init.view;
                 showSubtab(bootTab);
             }
-            if (materialsShown()) loadMaterials();
             // Settle the budget and the model settings
             // before the replaceState below, or it would serialize the defaults
             // and drop a shared ?budget= / ?pci= ... from the
@@ -618,11 +558,9 @@
             // both, so this only guards that case.
             if (tagChanged && !s.tab) rerenderTagScopedTabs();
             // Snapshot-only change (no city change) needs an explicit reload —
-            // selectCity didn't fire so loadCityData/loadFinancials weren't called.
+            // selectCity didn't fire.
             if (!cityChanged && snapshotChanged) {
-                loadCityData();
-                loadFinancials();
-                reloadMaterialsIfActive();
+                reloadCity();
             }
             // No city or snapshot change → the underlying data didn't reload,
             // but currentScope did change. Repaint via selectScope.
@@ -751,9 +689,19 @@
             });
         }
 
+        // loadTab loads what the page tabId shows and the others do not: the
+        // first time it opens, or again from what is already here.
+        /** @param {string | undefined} tabId */
+        function loadTab(tabId) {
+            if (tabId && WASM_TABS.includes(tabId)) bootWasm();
+            if (tabId === 'explore-tab') loadExplore();
+            if (tabId === 'compare-tab') loadCompareData();
+            if (tabId === 'totals-tab') loadAggregateData();
+            reloadMaterialsIfActive();
+        }
+
         // showTab marks btn and its panel content as the page in view. It
-        // loads nothing: selectTab does that, and the deep-link boot calls
-        // the loaders itself.
+        // loads nothing (loadTab).
         /** @param {HTMLElement} btn @param {HTMLElement} content */
         function showTab(btn, content) {
             queryAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
@@ -782,11 +730,7 @@
                 hiddenFrame = null;
             }
             if (SUBTABS[tabId]) showSubtab(tabId);
-            if (WASM_TABS.includes(tabId)) bootWasm();
-            if (tabId === 'explore-tab') loadExplore();
-            if (tabId === 'compare-tab') loadCompareData();
-            if (tabId === 'totals-tab') loadAggregateData();
-            if (materialsShown()) loadMaterials();
+            loadTab(tabId);
             // The aggregate honors the region-wide scope, so re-evaluate the
             // scope-toggle reveal whenever the active tab changes.
             if (opts && opts.push === false) {
@@ -1605,7 +1549,7 @@
             const btn = subtabButtons(tabId).find(b => b.dataset.view === view && (!b.hidden || !!(opts && opts.loading)));
             subView[tabId] = btn ? view : SUBTABS[tabId];
             showSubtab(tabId);
-            if (materialsShown()) loadMaterials();
+            reloadMaterialsIfActive();
             if (btn && opts && opts.focus) btn.focus();
             if (!opts || opts.push !== false) Router.push();
         }
@@ -2563,10 +2507,10 @@
         // resetCityMap drops the previous city's map layers, sources and
         // per-hex state before loadCityData draws the next.
         function resetCityMap() {
-            ['region-highlight', 'served-highlight', 'hex-outline', 'hex-fill', 'boundary-line', 'metric-points'].concat(Object.keys(layerColors).map(t => t + '-fill')).forEach(id => {
+            ['region-highlight', 'served-highlight', 'hex-outline', 'hex-fill', 'boundary-line', 'metric-points'].forEach(id => {
                 if (map.getLayer(id)) map.removeLayer(id);
             });
-            ['region-highlight', 'served-highlight', 'hexgrid', 'boundary', 'metric-points'].concat(Object.keys(layerColors)).forEach(id => {
+            ['region-highlight', 'served-highlight', 'hexgrid', 'boundary', 'metric-points'].forEach(id => {
                 if (map.getSource(id)) map.removeSource(id);
             });
             hexDataByScope = { city: {}, all: {} };
@@ -2842,38 +2786,34 @@
             renderLegend();
             refreshCityStats();
 
-            {
-                if (hasHexes('city') || hasHexes('all')) {
-                    {
-                        const blended = buildBlendedHexFC();
-                        if (!map.getSource('hexgrid')) {
-                            map.addSource('hexgrid', { type: 'geojson', data: blended });
-                            map.addLayer({
-                                id: 'hex-fill', type: 'fill', source: 'hexgrid',
-                                paint: {
-                                    'fill-color': /** @type {maplibregl.DataDrivenPropertyValueSpecification<string>} */ (hexFillColor()),
-                                    'fill-opacity': 0.6
-                                }
-                            });
-                            map.addLayer({
-                                id: 'hex-outline', type: 'line', source: 'hexgrid',
-                                paint: { 'line-color': cssVar('--map-outline'), 'line-width': 0.5, 'line-opacity': 0.3 }
-                            });
+            if (hasHexes('city') || hasHexes('all')) {
+                const blended = buildBlendedHexFC();
+                if (!map.getSource('hexgrid')) {
+                    map.addSource('hexgrid', { type: 'geojson', data: blended });
+                    map.addLayer({
+                        id: 'hex-fill', type: 'fill', source: 'hexgrid',
+                        paint: {
+                            'fill-color': /** @type {maplibregl.DataDrivenPropertyValueSpecification<string>} */ (hexFillColor()),
+                            'fill-opacity': 0.6
                         }
-                        updateMetricPoints();
-                        if (pointsMetricKey()) {
-                            toggles += '<label><input type="checkbox" data-points data-layers=""' + (pointsShown() ? ' checked' : '') +
-                                '><span class="legend-dot" style="background:var(--metric-seq-6)"></span>' + esc(pointsLabel(pointsMetricKey())) + '</label>';
-                        }
-                        toggles += '<label><input type="checkbox" checked data-layers="hex-fill,hex-outline"><span class="legend-gradient" style="background:linear-gradient(90deg,var(--metric-seq-2),var(--metric-seq-6))"></span>hex grid</label>';
-                        // Hover/click handlers for the hex-fill layer are registered
-                        // ONCE at startup (registerHexHandlers), not here. MapLibre
-                        // layer-scoped listeners are keyed by layer id and survive
-                        // removeLayer/addLayer, so registering them inside loadCityData
-                        // (which re-runs on every city/snapshot switch) stacked one set
-                        // per switch. The registered handlers read live module state.
-                    }
+                    });
+                    map.addLayer({
+                        id: 'hex-outline', type: 'line', source: 'hexgrid',
+                        paint: { 'line-color': cssVar('--map-outline'), 'line-width': 0.5, 'line-opacity': 0.3 }
+                    });
                 }
+                updateMetricPoints();
+                if (pointsMetricKey()) {
+                    toggles += '<label><input type="checkbox" data-points data-layers=""' + (pointsShown() ? ' checked' : '') +
+                        '><span class="legend-dot" style="background:var(--metric-seq-6)"></span>' + esc(pointsLabel(pointsMetricKey())) + '</label>';
+                }
+                toggles += '<label><input type="checkbox" checked data-layers="hex-fill,hex-outline"><span class="legend-gradient" style="background:linear-gradient(90deg,var(--metric-seq-2),var(--metric-seq-6))"></span>hex grid</label>';
+                // Hover/click handlers for the hex-fill layer are registered
+                // ONCE at startup (registerHexHandlers), not here. MapLibre
+                // layer-scoped listeners are keyed by layer id and survive
+                // removeLayer/addLayer, so registering them inside loadCityData
+                // (which re-runs on every city/snapshot switch) stacked one set
+                // per switch. The registered handlers read live module state.
             }
 
             elementById('toggles').innerHTML = toggles;
@@ -2902,12 +2842,6 @@
                 });
             });
 
-            // City data is now loaded; the region-select control can operate on
-            // this city's blended hex FC. Enable it (it starts disabled).
-            {
-                const rsBtn = buttonById('region-select-btn');
-                if (rsBtn) rsBtn.disabled = false;
-            }
         }
 
         // Register the hex-fill hover/click handlers exactly once. They read live
@@ -4016,6 +3950,14 @@
             document.title = 'Solvent Streets \u2014 ' + name;
         }
 
+        // reloadCity loads every file of the city and snapshot in view again,
+        // after either changed.
+        function reloadCity() {
+            loadCityData();
+            loadFinancials();
+            reloadMaterialsIfActive();
+        }
+
         // City switcher
         /** @param {string} slug @param {{push?: boolean}} [opts] */
         function selectCity(slug, opts) {
@@ -4046,11 +3988,9 @@
             const snapEl = selectById('snapshot-picker');
             if (snapEl) snapEl.value = '';
             loadSnapshots(slug);
-            loadCityData();
-            loadFinancials();
+            reloadCity();
             // With no columns picked Compare follows the city in view.
             if (activeTab() === 'compare-tab') loadCompareData();
-            reloadMaterialsIfActive();
             if (!opts || opts.push !== false) Router.push();
         }
         const citySelect = selectById('city-select');
@@ -4106,9 +4046,7 @@
                 // empty, so reload once for the deep-linked snapshot and put it
                 // back in the URL the boot's replace wrote without it.
                 if (sel.value !== prev) {
-                    loadCityData();
-                    loadFinancials();
-                    reloadMaterialsIfActive();
+                    reloadCity();
                     Router.replace();
                 }
             }
@@ -4120,20 +4058,12 @@
             if (!sel) return;
             const target = id == null ? '' : String(id);
             if (sel.value !== target) sel.value = target;
-            loadCityData();
-            loadFinancials();
-            reloadMaterialsIfActive();
+            reloadCity();
             if (!opts || opts.push !== false) Router.push();
         }
         const snapshotPicker = selectById('snapshot-picker');
         if (snapshotPicker) {
             snapshotPicker.addEventListener('change', () => selectSnapshot(snapshotPicker.value));
-            // Initial fetch — uses the city already reflected in DATA_PREFIX,
-            // which the applyInitialState IIFE has already set from URL.
-            const initSlug = CITIES.length > 0
-                ? (selectById('city-select')?.value || CITIES[0].slug)
-                : '';
-            loadSnapshots(initSlug, bootSnapshot);
         }
 
         // Financials
@@ -4322,7 +4252,6 @@
 
         // perAreaNote shows a per-area row's denominator: area, else the
         // scope's maintained area.
-        /** @param {any} m @param {number} [area] @returns {string} */
         // year, when given, names the forecast year the area is of: each
         // per-area figure divides by the network it prices, which grows, so
         // one city's year-1 and year-30 rows name different areas.
@@ -4760,6 +4689,17 @@
         /** @type {PvmtTableSort} */
         let cohortSort = { key: 'area', dir: -1 };
 
+        // The kinds of road Road Network Composition stacks, minor to major,
+        // and the map's road classes in each. Seven classes were too many
+        // shades of one color to tell apart.
+        /** @type {{label: string, classes: string[], token: string}[]} */
+        const ROAD_KINDS = [
+            { label: 'Service roads', classes: ['service'], token: '--ord-1' },
+            { label: 'Residential', classes: ['residential'], token: '--ord-2' },
+            { label: 'Connecting streets', classes: ['tertiary', 'secondary'], token: '--ord-3' },
+            { label: 'Main roads and highways', classes: ['primary', 'trunk', 'motorway'], token: '--ord-4' },
+            { label: 'Other', classes: [], token: '--series-muted' },
+        ];
         // streetTypeName is a road class in plain words: the kind of road it
         // belongs to (ROAD_KINDS), with the map's own class name where the
         // kind holds several.
@@ -4898,6 +4838,24 @@
             }
         }
 
+        /** @type {{key: string, files: Promise<any[]>} | null} */
+        let cityForecast = null;
+        // cityForecastFiles is the city's scenarios.json, forecast_seed.json
+        // and forecast.json (see loadJSON for one that is absent or failed),
+        // for the city and snapshot in view. Forecast loads them (fresh) and
+        // Materials reads the same ones. A load with a failure is not kept, so
+        // the next asks again.
+        /** @param {boolean} [fresh] */
+        function cityForecastFiles(fresh) {
+            const urls = ['scenarios.json', 'forecast_seed.json', 'forecast.json'].map(f => dataURL(DATA_PREFIX, f));
+            if (fresh || !cityForecast || cityForecast.key !== urls[0]) {
+                const load = { key: urls[0], files: Promise.all(urls.map(u => loadJSON(u))) };
+                cityForecast = load;
+                load.files.then(files => { if (files.includes(undefined) && cityForecast === load) cityForecast = null; });
+            }
+            return cityForecast.files;
+        }
+
         // loadFinancials loads the city's forecast for Financials, under its
         // loading note.
         function loadFinancials() {
@@ -4915,7 +4873,6 @@
         async function fetchFinancials() {
             const gen = ++financialsLoadGen; // bail stale loads after each await
             let tidyURL = false;
-            const prefix = DATA_PREFIX; // snapshot to avoid mid-await mutation
             // Clear any prior city's solvency headline up front. forecastData is
             // only reassigned on a successful forecast.json load below, so
             // without this an early return (no scenarios) or a failed
@@ -4957,11 +4914,7 @@
             // The three files are independent, so fetch them at once: the tab
             // waits for the slowest, not the sum. They are applied in order
             // below, and nothing renders until all three have landed.
-            const [loadedScenarios, seed, loadedForecast] = await Promise.all([
-                loadJSON(dataURL(prefix, 'scenarios.json')),
-                loadJSON(dataURL(prefix, 'forecast_seed.json')),
-                loadJSON(dataURL(prefix, 'forecast.json')),
-            ]);
+            const [loadedScenarios, seed, loadedForecast] = await cityForecastFiles(true);
             if (gen !== financialsLoadGen) return; // a newer load superseded us
             scenarioData = loadedScenarios;
             financialsFailed = [loadedScenarios, seed, loadedForecast].includes(undefined);
@@ -5381,6 +5334,10 @@
             }
         }
 
+        /** @type {Chart[]} */
+        const materialsCharts = [];
+        let materialsLoadGen = 0;
+
         // loadMaterials draws the Materials view for the city, under its
         // loading note.
         function loadMaterials() {
@@ -5389,10 +5346,7 @@
 
         async function fetchMaterials() {
             const gen = ++materialsLoadGen; // bail stale loads after each await
-            const prefix = DATA_PREFIX;
-            const scenarios = await loadJSON(dataURL(prefix, 'scenarios.json'));
-            if (gen !== materialsLoadGen) return;
-            const seed = await loadJSON(dataURL(prefix, 'forecast_seed.json'));
+            const [scenarios, seed] = await cityForecastFiles();
             if (gen !== materialsLoadGen) return;
             if (!scenarios) {
                 showMaterialsEmpty(scenarios === undefined ? 'The forecast for this city could not be loaded.' : 'No material data available. Run <code>pvmt forecast</code> and <code>pvmt export</code> first.');
@@ -5919,16 +5873,10 @@
             return div;
         }
 
-        // WASM forecast seed & interactive controls. Declared BEFORE the
-        // top-level loadFinancials()/syncPCISliderFromSeed() calls below: both
-        // read FORECAST_SEED synchronously (loadFinancials at its horizon-label
-        // block, before its first await), so a `let` further down would throw a
-        // temporal-dead-zone ReferenceError and silently reject the promise.
+        // The forecast seed of the city in view, for the interactive controls:
+        // the page's own until fetchFinancials has the city's.
         /** @type {PvmtForecastSeed} */
         let FORECAST_SEED = PVMT_CONFIG.forecast_seed;
-
-        loadFinancials();
-
         let wasmReady = false;
         /** @typedef {{pci: Chart | null, backlog: Chart | null, spending: Chart | null, tier: Chart | null}} ChartRefs */
         /** @type {ChartRefs} */
@@ -6250,7 +6198,7 @@
             if (!forecastSeedReady) rebuildTierInputs();
             // Materials drew the exported set (all asphalt) while it waited:
             // redraw it over the streets.
-            if (materialsShown()) loadMaterials();
+            reloadMaterialsIfActive();
         }
 
         // seedCohortsFor is the seed's cohorts of one resource type for a
@@ -6334,6 +6282,23 @@
                 seeded: same(settings.initial_pci, seeded.initial_pci) && same(settings.cost_multiplier, seeded.cost_multiplier) && tiersSame };
         }
 
+        // seedInput is a simulator input for cohorts at the seed's own growth,
+        // horizon and treatment cycle. at gives the rest: the condition, the
+        // costs and the budget.
+        /** @param {PvmtSimInput['cohorts']} cohorts @param {Pick<PvmtSimInput, 'initial_pci' | 'cost_tiers' | 'cost_multiplier'> & Partial<PvmtSimInput>} at @returns {PvmtSimInput} */
+        function seedInput(cohorts, at) {
+            return Object.assign({
+                area: (cohorts || []).reduce((sum, c) => sum + (c.area || 0), 0),
+                decay_rate: FORECAST_SEED.decay_rate,
+                growth_rate: FORECAST_SEED.growth_rate,
+                horizon_years: FORECAST_SEED.horizon_years,
+                treatment_cycle_years: FORECAST_SEED.treatment_cycle_years,
+                annual_budget: 0,
+                strategy: DEFAULT_STRATEGY,
+                cohorts: cohorts,
+            }, at);
+        }
+
         // financialScenarios is the reference set (baseline and funding levels)
         // the Financials charts draw for `scope`. scenarios.json covers every
         // resource at the seeded settings. The set is re-simulated over the
@@ -6350,20 +6315,7 @@
             if (ref.seeded && !seedHasOtherTypes()) return exported;
             const cohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
             if (cohorts.length === 0) return exported;
-            const input = {
-                area: cohorts.reduce((sum, c) => sum + (c.area || 0), 0),
-                initial_pci: ref.settings.initial_pci,
-                decay_rate: FORECAST_SEED.decay_rate,
-                growth_rate: FORECAST_SEED.growth_rate,
-                horizon_years: FORECAST_SEED.horizon_years,
-                treatment_cycle_years: FORECAST_SEED.treatment_cycle_years,
-                cost_tiers: ref.settings.cost_tiers,
-                cost_multiplier: ref.settings.cost_multiplier,
-                annual_budget: 0,
-                strategy: DEFAULT_STRATEGY,
-                cohorts: cohorts,
-                scenarios: true,
-            };
+            const input = seedInput(cohorts, { ...ref.settings, scenarios: true });
             const key = JSON.stringify(input);
             if (key !== referenceCache.key) {
                 const r = safeSimulate(input);
@@ -6497,19 +6449,14 @@
             const seedCohorts = every.filter(c => FORECAST_TYPES.includes(c.resource_type));
             if (every.length > 0 && seedCohorts.length === 0) return null;
 
-            return {
+            return seedInput(seedCohorts, {
                 area: area,
                 initial_pci: initialPCI,
-                decay_rate: FORECAST_SEED.decay_rate,
-                growth_rate: FORECAST_SEED.growth_rate,
-                horizon_years: FORECAST_SEED.horizon_years,
-                treatment_cycle_years: FORECAST_SEED.treatment_cycle_years,
                 cost_tiers: tiers,
                 cost_multiplier: currentMultiplier(),
                 annual_budget: budgetDollars,
                 strategy: currentStrategy,
-                cohorts: seedCohorts
-            };
+            });
         }
 
         // memoSolvency runs a solvency probe of input through the bridge (the
@@ -7062,8 +7009,21 @@
         elementById('whatif-reset').addEventListener('click', resetWhatIf);
 
         // ── Every city's data ──
-        // State vars (compareCharts/aggregateCharts/allCityDataPromise) are declared+initialized above the applyInitialState
-        // IIFE — see the note there — so a deep link does not get them wiped.
+        /** @type {Chart[]} */
+        const compareCharts = [];
+        /** @type {Chart[]} */
+        const aggregateCharts = [];
+        // Aggregate's contribution table and the sort it keeps as it redraws.
+        /** @type {PvmtTableHandle<Record<string, any>> | null} */
+        let contribTable = null;
+        /** @type {PvmtTableSort} */
+        let contribSort = { key: 'need', dir: -1 };
+        // cityMetricsCache is every city's figures as last worked out, for
+        // the scope and units named by its key (loadCityMetrics).
+        /** @type {{key: string, list: Record<string, any>[], horizon: number} | null} */
+        let cityMetricsCache = null;
+        /** @type {Promise<PvmtCityData[]> | null} */
+        let allCityDataPromise = null;
 
         // Shared per-city fetch for the Compare and Totals pages. Cache the
         // in-flight Promise (not the resolved data) so two near-simultaneous
@@ -7655,6 +7615,12 @@
         }
 
         // ── Explore tab ──
+
+        // exploreShown is the search, columns and filters last drawn: while
+        // they stand, a redraw keeps the page of rows in view.
+        let exploreShown = '';
+        /** @type {PvmtTableHandle<Record<string, any>> | null} */
+        let exploreTable = null;
 
         /**
          * One figure the site shows for every city: a column of Explore and a
@@ -8496,17 +8462,19 @@
             elementById('aggregate-content').hidden = false;
         }
 
-        // Boot the forecast simulator once the map has drawn, in the browser's
-        // idle time, or as soon as a tab that runs it opens (bootWasm, from
-        // selectTab), whichever comes first. The Map tab never runs it, so its
+        // Start loading: the city's forecast, the page in view, the snapshot
+        // list, and the forecast simulator. The city's map files start with the
+        // map (startMapData).
+        loadFinancials();
+        loadTab(activeTab());
+        loadSnapshots(currentCitySlug(), bootSnapshot);
+        // A page that runs the simulator has just booted it (loadTab). Elsewhere
+        // it waits until the map has drawn and the browser is idle, so its
         // ~1 MB download does not compete with the hex grid on first paint.
         // The page works without it (the static exports stand in), so a
         // browser with no WebAssembly is not an error.
-        // A page opened on such a tab (Summary, where a visit starts, or a
-        // ?tab= deep link, which sets the tab's classes rather than calling
-        // selectTab) boots it at once.
         {
             const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 0));
-            if (!window._map || WASM_TABS.includes(activeTab())) bootWasm();
+            if (!window._map) bootWasm();
             else window._map.once('idle', () => idle(bootWasm));
         }

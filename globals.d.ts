@@ -186,7 +186,6 @@ interface PvmtCommonAPI {
   hexgridReadable(hexgrid: any, label: string): boolean;
   hexScope(props: any, scope: string): any;
   fillHexGeometry(fc: { lattice?: any; features?: any[] }): { lattice?: any; features?: any[] };
-  latticeHexGeometry(id: string, lattice: { hex_edge_m: number; utm_zone: string; coordinate_decimals: number }): { type: 'Polygon'; coordinates: number[][][] } | null;
 }
 declare const PvmtCommon: PvmtCommonAPI;
 

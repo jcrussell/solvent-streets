@@ -824,7 +824,6 @@ window.PvmtCommon = (function () {
 
     return {
         fillHexGeometry: fillHexGeometry,
-        latticeHexGeometry: latticeHexGeometry,
         cssVar: cssVar,
         osmStyle: osmStyle,
         createMap: createMap,

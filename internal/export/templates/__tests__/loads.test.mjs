@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hexFC, load, openCity } from './harness.mjs';
-import { fullData, metaJSON, scenariosJSON } from './fixtures.mjs';
+import { fullData, metaJSON, readFixture, scenariosJSON } from './fixtures.mjs';
 
 const mapData = {
   ...fullData,
@@ -99,4 +99,51 @@ test('a Color by chosen while a city loads is drawn once its data is in', async 
   assert.equal(h.get('hexMetric'), 'maintained_area', 'the choice was dropped');
   assert.equal(h.$('#hex-metric').value, 'maintained_area');
   assert.equal(new URL(h.win.location.href).searchParams.get('metric'), 'maintained_area');
+});
+
+// Forecast and Materials read the same three files: one load serves both,
+// and what only redraws them (the owners, the units, a sub-tab) asks for none.
+const FORECAST_FILES = ['scenarios.json', 'forecast_seed.json', 'forecast.json'];
+const asked = (h, city) => h.fetches().filter((f) => FORECAST_FILES.some((n) => f === `cities/${city}/data/${n}`)).map((f) => f.split('/').pop()).sort();
+
+test('Forecast and Materials share one load of a city\'s files', async () => {
+  const h = load({ data: fullData, url: 'https://example.test/index.html?city=alpha-ca&tab=forecast&view=materials' });
+  await h.flush(12);
+  assert.ok(h.chartsOn('#forecast-tab').length > 0);
+  h.win.selectScope('all');
+  h.win.selectUnits('metric');
+  h.win.selectSubtab('forecast-tab', 'money');
+  h.win.selectSubtab('forecast-tab', 'materials');
+  await h.flush(12);
+  assert.deepEqual(asked(h, 'alpha-ca'), [...FORECAST_FILES].sort());
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  assert.deepEqual(asked(h, 'beta-ca'), [...FORECAST_FILES].sort());
+});
+
+test('a failed load of the forecast files is asked for again', async () => {
+  let down = true;
+  const before = (win) => {
+    const get = win.fetch;
+    win.fetch = async (url) => { const r = await get(url); return down && String(url).includes('scenarios.json') ? { ok: false, status: 503 } : r; };
+  };
+  const h = load({ data: fullData, before, url: 'https://example.test/index.html?city=alpha-ca&tab=forecast&view=materials' });
+  await h.flush(12);
+  assert.match(h.$('#forecast-tab').textContent, /The forecast for this city could not be loaded/);
+  down = false;
+  h.win.selectSubtab('forecast-tab', 'money');
+  h.win.selectSubtab('forecast-tab', 'materials');
+  await h.flush(12);
+  assert.equal(h.$('#materials-headlines').hidden, false, 'Materials kept the failure');
+});
+
+test('a link to any page starts each load once', async () => {
+  for (const tab of ['summary', 'map', 'forecast', 'data', 'explore', 'compare', 'totals', 'about']) {
+    const h = load({ data: { ...fullData, 'compare.json': readFixture('compare.json') }, url: 'https://example.test/index.html?tab=' + tab });
+    h.fireMap('style.load');
+    await h.flush(12);
+    const seen = h.fetches();
+    assert.deepEqual(seen.filter((f, i) => seen.indexOf(f) !== i), [], tab + ' asked twice');
+    assert.equal(seen.includes('compare.json'), ['explore', 'compare', 'totals'].includes(tab), tab);
+  }
 });
