@@ -246,6 +246,9 @@ func TestBuildMeta_UnreachableHexesLowerTheShare(t *testing.T) {
 	if v := hm.Metrics[metric.FireResponseS].Values; len(v) != 2 {
 		t.Errorf("values = %v, want only the timed hexes (an unreachable hex has no value)", v)
 	}
+	if got := hm.Metrics[metric.FireResponseS].Unreachable; !slices.Equal(got, []string{h[2], h[3]}) {
+		t.Errorf("unreachable = %v, want %v", got, []string{h[2], h[3]})
+	}
 }
 
 // TestHexMetrics_IndependentOfRoadsCompute: stored metrics are their
@@ -381,7 +384,7 @@ func TestDensityKeepsItsDigits(t *testing.T) {
 		t.Fatal("population_density is not registered")
 	}
 	rows := []db.HexMetric{{HexID: "a", Value: 0.000312345}, {HexID: "b", Value: 0.00491234}, {HexID: "c", Value: 0.0187654}}
-	m, err := buildMetricJSON(context.Background(), CityEntry{}, spec, rows)
+	m, err := buildMetricJSON(context.Background(), CityEntry{}, nil, spec, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,13 +403,13 @@ func TestDensityKeepsItsDigits(t *testing.T) {
 	}
 }
 
-// TestHexMetricsJSON_Positional pins the v3 file shape: one sorted "ids"
+// TestHexMetricsJSON_Positional pins the v4 file shape: one sorted "ids"
 // list covering every metric's hexes, each metric's values and refs aligned
-// with it and null where it has nothing, and no refs for a metric without
-// any.
+// with it and null where it has nothing, unreachable hexes by their position in
+// it, and no refs for a metric without any.
 func TestHexMetricsJSON_Positional(t *testing.T) {
 	hm := HexMetricsJSON{V: HexMetricsFileVersion, Metrics: map[string]MetricJSON{
-		"fire_response_s": {Label: "Fire", Values: map[string]float64{"hex:2:0": 300, "hex:1:0": 420}, Refs: map[string]int{"hex:2:0": 0, "hex:1:0": 1}},
+		"fire_response_s": {Label: "Fire", Values: map[string]float64{"hex:2:0": 300, "hex:1:0": 420}, Refs: map[string]int{"hex:2:0": 0, "hex:1:0": 1}, Unreachable: []string{"hex:4:0"}},
 		"population":      {Label: "Pop", Group: "people", Order: 7, Values: map[string]float64{"hex:3:0": 7, "hex:1:0": 0}},
 	}}
 	raw, err := json.Marshal(hm)
@@ -422,22 +425,27 @@ func TestHexMetricsJSON_Positional(t *testing.T) {
 			Order  int        `json:"order"`
 			Values []*float64 `json:"values"`
 			Refs   []*int     `json:"refs"`
+
+			Unreachable []int `json:"unreachable"`
 		} `json:"metrics"`
 	}
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.V != HexMetricsFileVersion || !slices.Equal(got.IDs, []string{"hex:1:0", "hex:2:0", "hex:3:0"}) {
+	if got.V != HexMetricsFileVersion || !slices.Equal(got.IDs, []string{"hex:1:0", "hex:2:0", "hex:3:0", "hex:4:0"}) {
 		t.Fatalf("v = %d, ids = %v; want v%d over the sorted union", got.V, got.IDs, HexMetricsFileVersion)
 	}
+	if u := got.Metrics["fire_response_s"].Unreachable; !slices.Equal(u, []int{3}) {
+		t.Errorf("fire unreachable = %v, want the position of hex:4:0", u)
+	}
 	str := func(vs []*float64) string { return fmt.Sprint(deref(vs)) }
-	if s := str(got.Metrics["fire_response_s"].Values); s != "[420 300 <nil>]" {
+	if s := str(got.Metrics["fire_response_s"].Values); s != "[420 300 <nil> <nil>]" {
 		t.Errorf("fire values = %s", s)
 	}
-	if s := str(got.Metrics["population"].Values); s != "[0 <nil> 7]" {
+	if s := str(got.Metrics["population"].Values); s != "[0 <nil> 7 <nil>]" {
 		t.Errorf("population values = %s (a zero is a value, not a hole)", s)
 	}
-	if r := got.Metrics["fire_response_s"].Refs; len(r) != 3 || *r[0] != 1 || *r[1] != 0 || r[2] != nil {
+	if r := got.Metrics["fire_response_s"].Refs; len(r) != 4 || *r[0] != 1 || *r[1] != 0 || r[2] != nil {
 		t.Errorf("fire refs = %v", deref(r))
 	}
 	if r := got.Metrics["population"].Refs; r != nil {

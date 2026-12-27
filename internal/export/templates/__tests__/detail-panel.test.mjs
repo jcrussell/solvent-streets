@@ -224,12 +224,7 @@ test('the hex popup stays open across a units switch and follows it', async () =
 test('the region panel stays open and closable after a resource toggle and follows it', async () => {
   const h = await loadGrid();
   h.win.selectScope('all', { push: false });
-  // A drag from (0,0) to (10,10) covering both hexes.
-  h.win._map.unproject = ([x]) => (x === 0 ? { lng: -1, lat: -1 } : { lng: 2, lat: 2 });
-  h.$('#region-select-btn').click();
-  const drag = (ev, x) => { for (const fn of h.win.__mapHandlers.get(ev)) fn({ originalEvent: { clientX: x, clientY: x } }); };
-  drag('mousedown', 0);
-  drag('mouseup', 10);
+  selectAll(h);
   assert.ok(h.$('#stats .region-detail'), 'the drag did not open the region panel');
   assert.equal(regionSummary(h).need, '$21.0K');
   // One name for the metric: the panel row reads as the "Color by" option
@@ -257,18 +252,14 @@ test('a region that covers the city has the city\'s per-resident and per-home fi
   const areas = () => ['population', 'housing_units'].map((over) => ratioArea(h, over));
   const city = areas();
   assert.ok(city.every(Boolean) && city[0] !== city[1], 'fixture: ' + city);
-  h.win._map.unproject = ([x]) => (x === 0 ? { lng: -1, lat: -1 } : { lng: 2, lat: 2 });
-  h.$('#region-select-btn').click();
-  for (const [ev, x] of [['mousedown', 0], ['mouseup', 10]]) {
-    for (const fn of h.win.__mapHandlers.get(ev)) fn({ originalEvent: { clientX: x, clientY: x } });
-  }
+  selectAll(h);
   assert.ok(h.$('#stats .region-detail'), 'the drag did not open the region panel');
   assert.deepEqual(areas(), city);
 });
 
 test('the region hex count does not depend on Color by', async () => {
-  // A third hex with residents but no pavement: a stored metric brings it
-  // onto the map, but it holds nothing to total.
+  // A third hex with residents but no pavement: a stored metric paints it,
+  // but it is in the region either way.
   const empty = { type: 'Feature', geometry: grid.features[0].geometry, properties: { id: 'hex:0:2', all: {} } };
   const pop = { ...population, values: { ...population.values, 'hex:0:2': 7 } };
   const h = await openCity({ data: {
@@ -277,19 +268,15 @@ test('the region hex count does not depend on Color by', async () => {
     'hex-cost-summary.json': costSummary,
     'hex-metrics.json': hexMetricsFile({ population: pop }),
   } });
-  h.win._map.unproject = ([x]) => (x === 0 ? { lng: -1, lat: -1 } : { lng: 2, lat: 2 });
-  const drag = (ev, x) => { for (const fn of h.win.__mapHandlers.get(ev)) fn({ originalEvent: { clientX: x, clientY: x } }); };
   const regionCount = () => {
-    h.$('#region-select-btn').click();
-    drag('mousedown', 0);
-    drag('mouseup', 10);
+    selectAll(h);
     const n = regionSummary(h).hexes;
     h.$('#close-region').click();
     return n;
   };
-  assert.equal(regionCount(), '2');
+  assert.equal(regionCount(), '3');
   h.win.selectHexMetric('population');
-  assert.equal(regionCount(), '2', 'a stored metric added its pavement-less hex to the count');
+  assert.equal(regionCount(), '3', 'the count follows Color by');
 });
 
 // metricRows is the popup's metric rows as one [[metric key, value, point of
@@ -345,13 +332,15 @@ test('a hex with no stored metrics shows no People or Services group', async () 
   assert.deepEqual(hexRows(h), ['roads']);
 });
 
-// selectAll drags a region over both hexes.
-function selectAll(h) {
+// selectAll drags a region over every hex. The drag starts on the map and is
+// released on the window; touch does it with a finger, to is where it ends.
+function selectAll(h, { touch = false, to = 10 } = {}) {
   h.win._map.unproject = ([x]) => (x === 0 ? { lng: -1, lat: -1 } : { lng: 2, lat: 2 });
-  h.$('#region-select-btn').click();
-  const drag = (ev, x) => { for (const fn of h.win.__mapHandlers.get(ev)) fn({ originalEvent: { clientX: x, clientY: x } }); };
-  drag('mousedown', 0);
-  drag('mouseup', 10);
+  if (h.$('#region-select-btn').getAttribute('aria-pressed') !== 'true') h.$('#region-select-btn').click();
+  const at = (x) => (touch ? { touches: [{ clientX: x, clientY: x }] } : { clientX: x, clientY: x });
+  for (const fn of h.win.__mapHandlers.get(touch ? 'touchstart' : 'mousedown')) fn({ originalEvent: at(0) });
+  const up = new h.win.Event(touch ? 'touchend' : 'mouseup');
+  h.win.dispatchEvent(Object.assign(up, touch ? { touches: [], changedTouches: at(to).touches } : at(to)));
 }
 const highlighted = (h) => {
   const src = h.win._map.getSource('region-highlight');
@@ -432,6 +421,52 @@ test('a region says when its width is for the city\'s roads only, and gives no d
   assert.equal(h.$('#stats .region-detail [data-metric="population_density"]'), null);
   h.win.selectScope('city', { push: false });
   assert.doesNotMatch(label(), /city-maintained/);
+});
+
+test('a region is drawn by touch, and a click or tap draws none', async () => {
+  const h = await loadGrid();
+  const pressed = () => h.$('#region-select-btn').getAttribute('aria-pressed');
+  for (const touch of [false, true]) {
+    selectAll(h, { touch, to: 2 });
+    assert.equal(h.$('#stats .region-detail'), null, 'a click selected a region');
+    assert.equal(pressed(), 'true', 'a click ended the selection');
+    selectAll(h, { touch });
+    assert.ok(h.$('#stats .region-detail'), 'the drag drew no region');
+    assert.equal(pressed(), 'false');
+    h.$('#close-region').click();
+  }
+});
+
+test('a region counts its unpaved land, its spaces without area and the hexes no station reaches', async () => {
+  // hex:0:1 has no pavement, and hex:0:2 parking with spaces but no area.
+  const square = hexFC([
+    { all: { roads: { area: 1000, share: 0.1 } }, city_same: 1 },
+    { all: {} },
+    { all: { parking: { area: 0, share: 0, spaces: 40 } }, city_same: 1 },
+  ]);
+  const hex = (/** @type {number} */ x) => ({ type: 'Polygon', coordinates: [[[x, 0], [x, 0.001], [x + 0.001, 0.001], [x + 0.001, 0], [x, 0]]] });
+  square.features.forEach((f, i) => { f.geometry = hex(i * 0.001); });
+  const h = await openCity({ data: {
+    'meta.json': { ...metaJSON, metrics: { fire_response_s: { min: 205, median: 205, max: 205, threshold_s: 240, within_threshold_share: 0.5, unreachable_count: 1 } } },
+    'hexgrid.geojson': square,
+    'hex-metrics.json': hexMetricsFile({ fire_response_s: { ...fire, values: { 'hex:0:0': 205 }, refs: { 'hex:0:0': 0 }, unreachable: ['hex:0:1'] } }),
+  } });
+  selectAll(h);
+  const s = regionSummary(h);
+  assert.equal(s.hexes, '3');
+  // 1,000 of 10,000 m² in the first hex; the others are 0.001° squares.
+  const land = 10_000 + 2 * (111.32 ** 2);
+  assert.equal(s.land, h.win.PvmtCommon.fmtNum1(h.win.toAreaLarge(land)));
+  assert.equal(s.share, h.win.PvmtCommon.pct1(1000 / land));
+  assert.deepEqual(regionValues(h, 'parking').slice(0, 2), ['0.0', '40']);
+  // One hex timed within, one no station reaches: the city's own 50%.
+  assert.equal(regionValues(h, 'fire_response_s')[0], '50.0%');
+});
+
+test('a hex\'s land comes from its largest share, not a sliver\'s rounded one', async () => {
+  const h = await openCity({ data: { 'meta.json': metaJSON,
+    'hexgrid.geojson': hexFC([{ all: { parking: { area: 39, share: 0.001 }, roads: { area: 5180, share: 0.2 } }, city_same: 1 }]) } });
+  assert.equal(Math.round(h.win.hexFigures('hex:0:0').land), 25900);
 });
 
 test('the region\'s hexes are highlighted until the selection is cleared or the city changes', async () => {

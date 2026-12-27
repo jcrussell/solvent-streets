@@ -20,7 +20,7 @@ import (
 
 // HexMetricsFileVersion is the "v" of hex-metrics.json; bump on any change
 // to the shape below (the client refuses unknown versions).
-const HexMetricsFileVersion = 3
+const HexMetricsFileVersion = 4
 
 // HexMetricsJSON is hex-metrics.json: every registered metric that has rows
 // for the city's drawn hexes (DrawnGrid), keyed by metric key, each
@@ -30,19 +30,24 @@ const HexMetricsFileVersion = 3
 // In memory each metric keys its values and refs by hex id. The file is
 // positional (MarshalJSON): "ids" lists every hex any metric covers, once,
 // in sorted order, and each metric's "values" and "refs" are arrays aligned
-// with it, null where the metric has nothing for that hex. A per-metric map
-// repeated every id for every metric, which was over half the file.
+// with it, null where the metric has nothing for that hex. A metric's
+// "unreachable" is the positions in ids of its unreachable hexes. A
+// per-metric map repeated every id for every metric, which was over half
+// the file.
 type HexMetricsJSON struct {
 	V       int                   `json:"v"`
 	Metrics map[string]MetricJSON `json:"metrics"`
 }
 
 // metricFileJSON is one metric as hex-metrics.json writes it: MetricJSON, with
-// the two fields here shadowing its maps by arrays aligned to the file's ids.
+// Values and Refs shadowing its maps by arrays aligned to the file's ids,
+// and Unreachable as positions in them.
 type metricFileJSON struct {
 	MetricJSON
 	Values []*float64 `json:"values"`
 	Refs   []*int     `json:"refs,omitempty"`
+
+	Unreachable []int `json:"unreachable,omitempty"`
 }
 
 // MarshalJSON writes the positional file shape described on HexMetricsJSON.
@@ -55,6 +60,9 @@ func (h HexMetricsJSON) MarshalJSON() ([]byte, error) {
 		for id := range m.Refs {
 			seen[id] = true
 		}
+		for _, id := range m.Unreachable {
+			seen[id] = true
+		}
 	}
 	ids := make([]string, 0, len(seen))
 	for id := range seen {
@@ -63,25 +71,37 @@ func (h HexMetricsJSON) MarshalJSON() ([]byte, error) {
 	slices.Sort(ids)
 	metrics := make(map[string]metricFileJSON, len(h.Metrics))
 	for key, m := range h.Metrics {
-		out := metricFileJSON{MetricJSON: m, Values: make([]*float64, len(ids))}
-		if len(m.Refs) > 0 {
-			out.Refs = make([]*int, len(ids))
-		}
-		for i, id := range ids {
-			if v, ok := m.Values[id]; ok {
-				out.Values[i] = &v
-			}
-			if r, ok := m.Refs[id]; ok {
-				out.Refs[i] = &r
-			}
-		}
-		metrics[key] = out
+		metrics[key] = m.alignedTo(ids)
 	}
 	return json.Marshal(struct {
 		V       int                       `json:"v"`
 		IDs     []string                  `json:"ids"`
 		Metrics map[string]metricFileJSON `json:"metrics"`
 	}{h.V, ids, metrics})
+}
+
+// alignedTo is the metric as the file writes it, against the file's ids.
+func (m MetricJSON) alignedTo(ids []string) metricFileJSON {
+	out := metricFileJSON{MetricJSON: m, Values: make([]*float64, len(ids))}
+	if len(m.Refs) > 0 {
+		out.Refs = make([]*int, len(ids))
+	}
+	unreachable := make(map[string]bool, len(m.Unreachable))
+	for _, id := range m.Unreachable {
+		unreachable[id] = true
+	}
+	for i, id := range ids {
+		if v, ok := m.Values[id]; ok {
+			out.Values[i] = &v
+		}
+		if r, ok := m.Refs[id]; ok {
+			out.Refs[i] = &r
+		}
+		if unreachable[id] {
+			out.Unreachable = append(out.Unreachable, i)
+		}
+	}
+	return out
 }
 
 // MetricJSON is one metric's rows plus its registry description. For a
@@ -111,6 +131,11 @@ type MetricJSON struct {
 	Refs map[string]int `json:"refs,omitempty"`
 	// Points are the referenced points, in index order. Omitted when unused.
 	Points []MetricPointJSON `json:"points,omitempty"`
+	// Unreachable lists the hexes on the road network that no facility
+	// reaches (services.SubjectUnreachable), for a service's coverage metric.
+	// They have no value; a region's share within the threshold counts them,
+	// as MetricSummaryJSON's does.
+	Unreachable []string `json:"-"`
 }
 
 // MetricPointJSON is a referenced point of service.
@@ -228,7 +253,7 @@ func BuildHexMetricsOn(ctx context.Context, entry CityEntry, grid *DrawnGrid) (*
 		if len(rows) == 0 {
 			continue
 		}
-		m, err := buildMetricJSON(ctx, entry, spec, rows)
+		m, err := buildMetricJSON(ctx, entry, grid, spec, rows)
 		if err != nil {
 			return nil, err
 		}
@@ -294,12 +319,21 @@ func readDrawnMetricRows(ctx context.Context, entry CityEntry, grid *DrawnGrid, 
 // buildMetricJSON assembles one metric's file entry: the registry
 // description, rounded per-hex values, and — when rows reference points —
 // the resolved points list with per-hex indexes into it.
-func buildMetricJSON(ctx context.Context, entry CityEntry, spec hexmetric.Spec, rows []db.HexMetric) (MetricJSON, error) {
-	spec, threshold, _, err := resolvedSpec(ctx, entry, spec)
+func buildMetricJSON(ctx context.Context, entry CityEntry, grid *DrawnGrid, spec hexmetric.Spec, rows []db.HexMetric) (MetricJSON, error) {
+	spec, threshold, hasThreshold, err := resolvedSpec(ctx, entry, spec)
 	if err != nil {
 		return MetricJSON{}, err
 	}
+	var unreachable []db.HexMetric
+	if hasThreshold {
+		if unreachable, err = unreachableRows(ctx, entry, grid, spec.Key); err != nil {
+			return MetricJSON{}, err
+		}
+	}
 	m := MetricJSON{Label: spec.Label, Unit: spec.Unit, Format: spec.Format, Source: spec.Source, Scale: spec.Scale, Group: spec.Group, Order: spec.Order, PerHexEdgeM: spec.PerHexEdgeM, ThresholdS: threshold, Values: make(map[string]float64, len(rows))}
+	for _, r := range unreachable {
+		m.Unreachable = append(m.Unreachable, r.HexID)
+	}
 	refIDs := map[string]bool{}
 	for _, r := range rows {
 		m.Values[r.HexID] = roundHexValue(r.Value, spec.Format)
@@ -478,6 +512,16 @@ func servicePoints(ctx context.Context, entry CityEntry, spec hexmetric.Spec, ro
 	return len(pts), inside, outside, true, true, nil
 }
 
+// unreachableRows lists the drawn hexes a service's run recorded as
+// unreachable.
+func unreachableRows(ctx context.Context, entry CityEntry, grid *DrawnGrid, key string) ([]db.HexMetric, error) {
+	rows, err := drawnMetricRows(ctx, entry, grid, key, services.SubjectUnreachable)
+	if err != nil {
+		return nil, fmt.Errorf("listing unreachable hexes of %s: %w", key, err)
+	}
+	return rows, nil
+}
+
 // metricSummary summarizes one metric's rows against its resolved
 // threshold, counting a service's unreachable hexes (rows under
 // services.SubjectUnreachable, of drawn hexes only) against the
@@ -489,8 +533,8 @@ func metricSummary(ctx context.Context, entry CityEntry, grid *DrawnGrid, spec h
 	}
 	var unreachable []db.HexMetric
 	if hasThreshold {
-		if unreachable, err = drawnMetricRows(ctx, entry, grid, spec.Key, services.SubjectUnreachable); err != nil {
-			return MetricSummaryJSON{}, false, fmt.Errorf("listing unreachable hexes of %s: %w", spec.Key, err)
+		if unreachable, err = unreachableRows(ctx, entry, grid, spec.Key); err != nil {
+			return MetricSummaryJSON{}, false, err
 		}
 	}
 	sum, ok := summarizeMetric(spec, rows, len(unreachable), threshold, hasThreshold)

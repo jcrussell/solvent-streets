@@ -241,6 +241,8 @@
             background: color-mix(in srgb, var(--text-strong) 14%, transparent);
         }
         #region-rubberband[hidden] { display: none; }
+        /* A finger drawing a region must not scroll the page. */
+        #map.selecting-region .maplibregl-canvas-container { touch-action: none; }
 
         /* Region detail panel */
         .region-detail .summary-card h3 { display: flex; justify-content: space-between; align-items: center; }

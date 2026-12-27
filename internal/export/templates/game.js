@@ -844,12 +844,11 @@
             boardBounds = boardExtent(features);
             fitBoard();
 
-            // 4. Interaction: the brush is always on. Disable dragPan/dragRotate so
+            // 4. Interaction: the brush is always on. Disable dragPan so
             //    left-drag paints (instead of panning) and right-drag pans the map;
             //    suppress the context menu so the right-drag doesn't pop one. Touch:
             //    one-finger paints, pinch zooms — one-finger touch-pan is dropped.
             map.dragPan.disable();
-            map.dragRotate.disable();
             map.getCanvas().addEventListener('contextmenu', e => e.preventDefault());
 
             // startStroke routes by button: right (2) begins a pan, left (0)/touch

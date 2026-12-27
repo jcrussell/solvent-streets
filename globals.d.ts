@@ -72,6 +72,7 @@ interface PvmtHexMetric {
   threshold_s?: number;
   values?: Record<string, number>;
   refs?: Record<string, number>;
+  unreachable?: string[]; // a service's: hexes on the road network no facility reaches, which have no value
   points?: Array<{ id: string; name: string; position: [number, number]; source: string }>; // position is [lon, lat]
 }
 

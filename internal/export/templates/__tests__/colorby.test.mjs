@@ -279,7 +279,7 @@ test('the per-resident card follows a toggle that drops the Color-by metric', as
 // (hex_metrics_version in PVMT_CONFIG); another is refused with the banner.
 test('a hex-metrics.json of another format is refused', async () => {
   const want = pageConfig().hex_metrics_version;
-  assert.equal(want, 3, 'the specs write hex-metrics at v3');
+  assert.equal(want, 4, 'the specs write hex-metrics at v4');
   const h = await loadGrid({ 'hex-metrics.json': { ...hexMetricsFile({ population }), v: want + 1 } });
   assert.ok(!h.$$('#hex-metric option').map((o) => o.value).includes('population'), 'an unknown format must not be read');
   // The banner names the file and the format the page reads.

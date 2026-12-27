@@ -2267,10 +2267,7 @@
                 return { key, rows:
                     metricTotalRows(metricLabel(key), metricFormat(key), { total: s.total, threshold: s.threshold_s, within: s.within_threshold_share || 0 }) +
                     cityAverageRow(key, meta) +
-                    // Hexes on the road network no point of service reaches:
-                    // left blank on the map (they have no time), but counted
-                    // against the share within.
-                    (s.unreachable_count > 0 ? statRow('Unreachable hexes', fmtNum(s.unreachable_count)) : '') + pointsRows(s) };
+                    unreachableRow(s.unreachable_count) + pointsRows(s) };
             });
             statsHTML += figureCards(types.concat(absent), metrics) + ratioCardHTML(null, blendedTotal, '');
             return statsHTML;
@@ -2283,6 +2280,14 @@
         function metricTotalRows(label, format, st) {
             return (st.total != null ? statRow(esc(label), fmtMetric(st.total, format)) : '') +
                 (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), pct1(st.within)) : '');
+        }
+
+        // unreachableRow counts the hexes on the road network no point of
+        // service reaches: left blank on the map (they have no time), but
+        // counted against the share within.
+        /** @param {number | undefined} count */
+        function unreachableRow(count) {
+            return count && count > 0 ? statRow('Unreachable hexes', fmtNum(count)) : '';
         }
 
         // cityAverageRow is a metric's figure for the whole city where its
@@ -2571,7 +2576,7 @@
 
         // expandHexMetrics turns hex-metrics.json's positional shape (one
         // "ids" list; each metric's "values" and "refs" aligned with it, null
-        // where the metric has nothing) back into the per-metric maps keyed
+        // where the metric has nothing, "unreachable" as positions in it) back into the per-metric maps keyed
         // by hex id that the rest of the page reads.
         /** @param {{ids?: string[], metrics: Record<string, any>}} hm @returns {Record<string, PvmtHexMetric>} */
         function expandHexMetrics(hm) {
@@ -2587,7 +2592,8 @@
                     if (m.values && m.values[i] != null) values[id] = m.values[i];
                     if (m.refs && m.refs[i] != null) refs[id] = m.refs[i];
                 });
-                out[key] = Object.assign({}, m, { values: values }, m.refs ? { refs: refs } : {});
+                out[key] = Object.assign({}, m, { values: values }, m.refs ? { refs: refs } : {},
+                    m.unreachable ? { unreachable: m.unreachable.map((/** @type {number} */ i) => ids[i]) } : {});
             }
             return out;
         }
@@ -2956,8 +2962,7 @@
             if (point && point.hexes.length > 0) {
                 // Every hex it counts, drawn on the map or not: a hex with
                 // none of the pavement in view is still one it is nearest to.
-                setHighlight('served-highlight', point.hexes.filter(h => hexGeomById[h])
-                    .map(h => ({ type: 'Feature', geometry: hexGeomById[h], properties: { hex_id: h } })));
+                setHighlight('served-highlight', hexFeatures(point.hexes));
             } else clearHighlight('served-highlight');
             const status = document.getElementById('hex-popup-status');
             if (status) status.textContent = d.summary;
@@ -2993,7 +2998,8 @@
         // spaces, est. year-1 cost: the resource's cost-summary need split by
         // the hex's share of its area) and in total. land is the hex's land
         // area: a resource's area over its share, as the producer measured
-        // it, else the hex polygon's.
+        // it, else the hex polygon's. The largest share gives it, since a
+        // share is rounded and a sliver's rounds by a lot.
         /** @param {string} hexId */
         function hexFigures(hexId) {
             const hexDataByType = hexDataByScope[currentScope] || {};
@@ -3001,7 +3007,7 @@
             /** @type {{type: string, area: number, share: number, spaces: number, cost: number}[]} */
             const types = [];
             const total = { area: 0, share: 0, spaces: 0, cost: 0, hasCost: false };
-            let land = 0;
+            let land = 0, landShare = 0;
             for (const type of Object.keys(layerColors)) {
                 if (!activeTypes.has(type)) continue;
                 const match = hexFeature(hexDataByType[type] || [], hexId);
@@ -3012,7 +3018,7 @@
                 const cs = costSummary[type];
                 const cost = typeCost(cs, area);
                 if (hasCost(cs)) total.hasCost = true;
-                if (!land && share > 0 && area > 0) land = area / share;
+                if (share > landShare && area > 0) { land = area / share; landShare = share; }
                 types.push({ type, area, share, spaces, cost });
                 total.area += area;
                 total.share += share;
@@ -3592,6 +3598,11 @@
         // The hexes an open station popup counts are outlined the same way
         // ('served-highlight'), until the popup closes.
         const HIGHLIGHTS = ['region-highlight', 'served-highlight'];
+        // hexFeatures are the outlines to highlight for hexes by id.
+        /** @param {string[]} hexIds */
+        function hexFeatures(hexIds) {
+            return hexIds.filter(h => hexGeomById[h]).map(h => ({ type: 'Feature', geometry: hexGeomById[h], properties: { hex_id: h } }));
+        }
         /** @param {string} id @param {any[]} features */
         function setHighlight(id, features) {
             const data = /** @type {GeoJSON.FeatureCollection} */ ({ type: 'FeatureCollection', features });
@@ -3627,7 +3638,9 @@
             const mapEl = elementById('map');
 
             /** @type {{x: number, y: number} | null} */
-            let startPt = null; // { x, y } in map-container pixels at mousedown
+            let startPt = null; // where the drag began, in map-container pixels
+            // A press that moves less than this is a click, as MapLibre has it.
+            const MIN_DRAG_PX = 4;
 
             // Centroid of a GeoJSON polygon as the average of its outer-ring
             // vertices (plain JS, no turf). Documented approximation: hexes whose
@@ -3641,11 +3654,15 @@
                 return n ? [sx / n, sy / n] : null;
             }
 
-            // Convert a mouse event to pixel coords relative to the map element.
-            /** @param {MouseEvent} e */
+            // relPoint is where an event is on the map, in its pixels: a
+            // mouse's, or a touch's first finger (its last, once lifted).
+            /** @param {Event} e */
             function relPoint(e) {
                 const r = mapEl.getBoundingClientRect();
-                return { x: e.clientX - r.left, y: e.clientY - r.top };
+                const touch = /** @type {Partial<TouchEvent>} */ (e);
+                const p = /** @type {{clientX: number, clientY: number}} */ (
+                    (touch.touches && touch.touches[0]) || (touch.changedTouches && touch.changedTouches[0]) || e);
+                return { x: p.clientX - r.left, y: p.clientY - r.top };
             }
 
             /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b */
@@ -3658,15 +3675,21 @@
                 band.hidden = false;
             }
 
+            // cancelDrag drops the box being drawn and leaves selection on.
+            function cancelDrag() {
+                startPt = null;
+                band.hidden = true;
+            }
+
             // Tear down selection mode and restore normal map interaction. Safe
-            // to call from any exit path (mouseup, Esc, error). ALWAYS re-enables
+            // to call from any exit path (release, Esc, error). ALWAYS re-enables
             // dragPan so panning works again afterward.
             function stopSelecting() {
                 selecting = false;
-                startPt = null;
-                band.hidden = true;
+                cancelDrag();
                 btn.setAttribute('aria-pressed', 'false');
                 map.dragPan.enable();
+                mapEl.classList.remove('selecting-region');
                 map.getCanvas().style.cursor = '';
             }
 
@@ -3675,6 +3698,7 @@
                 selecting = true;
                 btn.setAttribute('aria-pressed', 'true');
                 map.dragPan.disable();
+                mapEl.classList.add('selecting-region');
                 map.getCanvas().style.cursor = 'crosshair';
             }
 
@@ -3684,65 +3708,68 @@
                 startSelecting();
             });
 
-            // Use the MAP's own pointer events so we don't fight dragPan or block
-            // its handlers with a capturing DOM overlay.
-            map.on('mousedown', (e) => {
+            // A drag starts on the map, whose own events leave its controls
+            // alone, and is followed on the window, so it goes on and ends
+            // over the panels too. A second finger is a pinch, not a region.
+            const start = (/** @type {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} */ e) => {
                 if (!selecting) return;
+                const touch = /** @type {Partial<TouchEvent>} */ (e.originalEvent);
+                if (touch.touches && touch.touches.length > 1) { cancelDrag(); return; }
                 startPt = relPoint(e.originalEvent);
                 setBand(startPt, startPt);
-            });
-            map.on('mousemove', (e) => {
+            };
+            const move = (/** @type {Event} */ e) => {
+                if (selecting && startPt) setBand(startPt, relPoint(e));
+            };
+            const end = (/** @type {Event} */ e) => {
                 if (!selecting || !startPt) return;
-                setBand(startPt, relPoint(e.originalEvent));
-            });
-            map.on('mouseup', (e) => {
-                if (!selecting || !startPt) return;
-                const endPt = relPoint(e.originalEvent);
-                const s = startPt;
+                const a = startPt, b = relPoint(e);
+                // A click or a tap draws no box: wait for the drag.
+                if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_DRAG_PX) { cancelDrag(); return; }
                 try {
-                    // Screen pixels -> geographic via map.unproject. map.unproject
-                    // expects coords relative to the map canvas (same origin as our
-                    // relPoint, which measures from the map element).
-                    const p1 = map.unproject([s.x, s.y]);
-                    const p2 = map.unproject([endPt.x, endPt.y]);
-                    const minLng = Math.min(p1.lng, p2.lng), maxLng = Math.max(p1.lng, p2.lng);
-                    const minLat = Math.min(p1.lat, p2.lat), maxLat = Math.max(p1.lat, p2.lat);
-                    aggregateSelection([minLng, minLat, maxLng, maxLat]);
+                    const p1 = map.unproject([a.x, a.y]), p2 = map.unproject([b.x, b.y]);
+                    const bbox = [Math.min(p1.lng, p2.lng), Math.min(p1.lat, p2.lat), Math.max(p1.lng, p2.lng), Math.max(p1.lat, p2.lat)];
+                    // The box is kept, so a toggle re-aggregates the same region.
+                    openDetail(() => renderRegionDetail(bbox));
                 } catch (err) {
                     // unproject (or anything else) failed — still restore the map.
                     console.error('region select failed', err);
                 } finally {
                     stopSelecting();
                 }
-            });
+            };
+            map.on('mousedown', start);
+            map.on('touchstart', start);
+            window.addEventListener('mousemove', move);
+            window.addEventListener('touchmove', move);
+            window.addEventListener('mouseup', end);
+            window.addEventListener('touchend', end);
+            window.addEventListener('touchcancel', cancelDrag);
 
             // Esc cancels mid-drag (or while armed) without aggregating.
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && selecting) stopSelecting();
             });
 
-            // aggregateSelection opens the region panel for the selection bbox.
-            // The bbox is kept, so a toggle re-aggregates the same region.
+            // regionHexes are the ids of the city's hexes whose center is in
+            // the box, paved or not: everything a region shows is over these.
             /** @param {number[]} bbox */
-            function aggregateSelection(bbox) {
-                openDetail(() => renderRegionDetail(bbox));
-            }
-
-            /** @param {any} f @param {number[]} bbox */
-            function centroidIn(f, bbox) {
-                const c = f && f.geometry ? polyCentroid(f.geometry) : null;
-                return !!c && c[0] >= bbox[0] && c[0] <= bbox[2] && c[1] >= bbox[1] && c[1] <= bbox[3];
+            function regionHexes(bbox) {
+                return new Set(Object.keys(hexGeomById).filter(hid => {
+                    const c = polyCentroid(hexGeomById[hid]);
+                    return !!c && c[0] >= bbox[0] && c[0] <= bbox[2] && c[1] >= bbox[1] && c[1] <= bbox[3];
+                }));
             }
 
             // regionFigureCards are the city panel's cards over the region:
             // the resources' rows (types), and for each stored metric with a
-            // figure there, the total, the share within its threshold, and for
-            // a time, a width or a density the median hex, over every hex in the box
-            // the metric covers (pavement or not). Then the per-resident and
-            // per-home card, each ratio as the region's Σ numerator / Σ
-            // denominator.
-            /** @param {number[]} bbox @param {Record<string, any>} paved @param {string[]} types */
-            function regionFigureCards(bbox, paved, types) {
+            // figure there, the total, the share within its threshold (a hex
+            // no facility reaches counts against it, as for the city), and for
+            // a time, a width or a density the median hex. Then the
+            // per-resident and per-home card, each ratio as the region's
+            // Σ numerator / Σ denominator.
+            /** @param {Set<string>} hexes @param {(prop: PvmtDeriveProp) => number} total @param {string[]} types */
+            function regionFigureCards(hexes, total, types) {
                 const metas = (lastCityMeta && lastCityMeta.metrics) || {};
                 /** @type {{key: string, rows: string}[]} */
                 const metrics = [];
@@ -3751,53 +3778,39 @@
                     // Read loosely: threshold_s is absent for most metrics.
                     /** @type {any} */
                     const s = metas[key] || {};
-                    /** @type {number[]} */
-                    const vals = [];
-                    for (const [hid, v] of Object.entries(m.values || {})) {
-                        if (centroidIn({ geometry: hexGeomById[hid] }, bbox)) vals.push(v);
-                    }
+                    const values = m.values || {};
+                    const vals = [...hexes].filter(hid => Object.hasOwn(values, hid)).map(hid => values[hid]);
                     if (vals.length === 0) continue;
-                    const total = vals.reduce((a, b) => a + b, 0);
-                    const within = s.threshold_s > 0 ? vals.filter(v => v <= s.threshold_s).length / vals.length : null;
-                    const rows = metricTotalRows(m.label, m.format, { total: s.total != null ? total : null, threshold: s.threshold_s, within: within });
-                    metrics.push({ key, rows: rows + medianHexRow(m, median(vals) || 0) });
+                    const sum = vals.reduce((a, b) => a + b, 0);
+                    const unreachable = (m.unreachable || []).filter(hid => hexes.has(hid)).length;
+                    const within = s.threshold_s > 0 ? vals.filter(v => v <= s.threshold_s).length / (vals.length + unreachable) : null;
+                    metrics.push({ key, rows:
+                        metricTotalRows(m.label, m.format, { total: s.total != null ? sum : null, threshold: s.threshold_s, within: within }) +
+                        medianHexRow(m, median(vals) || 0) + unreachableRow(unreachable) });
                 }
-                /** @param {string} hid */
-                const inRegion = hid => centroidIn({ geometry: hexGeomById[hid] }, bbox);
-                return figureCards(types, metrics) + ratioCardHTML(inRegion, prop => Object.values(paved).reduce((sum, d) => sum + (d[prop] || 0), 0), ' (region)');
+                return figureCards(types, metrics) + ratioCardHTML(hid => hexes.has(hid), total, ' (region)');
             }
 
-            // renderRegionDetail totals the hexes with toggled pavement whose
-            // center falls in bbox, highlights them on the map, and renders
-            // the region into #stats with the city panel's cards: a summary
-            // (hex count, land and paved area, the share paved — paved over
-            // land, so a dense hex counts by its land, not its paving — and
-            // est. year-1 cost), then regionFigureCards.
+            // renderRegionDetail totals the hexes in the box, outlines them on
+            // the map, and renders the region into #stats with the city
+            // panel's cards: a summary (hex count, land and paved area, the
+            // share paved — over all the region's land, paved hexes' or not —
+            // and est. year-1 cost), then regionFigureCards.
             // An empty selection shows zeros, not an error.
             /** @param {number[]} bbox */
             function renderRegionDetail(bbox) {
-                const fc = buildBlendedHexFC();
-                /** @type {any[]} */
-                const selected = [];
-                /** @type {Record<string, any>} */
-                const paved = {};
-                let land = 0, sumArea = 0, sumCost = 0;
+                const hexes = regionHexes(bbox);
+                let land = 0;
+                const sum = { area: 0, year1_need: 0, spaces: 0 };
                 /** @type {Record<string, {area: number, cost: number, spaces: number}>} */
                 const byType = {};
                 let hasCost = false;
-                for (const f of (fc.features || [])) {
-                    if (!centroidIn(f, bbox)) continue;
-                    // A stored metric adds pavement-less hexes to the map
-                    // (metricExtraHexes); they hold nothing to total, so the
-                    // count must not change with Color by.
-                    if ((f.properties.area || 0) <= 0) continue;
-                    const hid = f.properties.hex_id;
+                for (const hid of hexes) {
                     const fig = hexFigures(hid);
-                    selected.push(f);
-                    paved[hid] = f.properties;
                     land += fig.land;
-                    sumArea += fig.total.area;
-                    sumCost += fig.total.cost;
+                    sum.area += fig.total.area;
+                    sum.year1_need += fig.total.cost;
+                    sum.spaces += fig.total.spaces;
                     if (fig.total.hasCost) hasCost = true;
                     for (const t of fig.types) {
                         const acc = byType[t.type] || (byType[t.type] = { area: 0, cost: 0, spaces: 0 });
@@ -3806,8 +3819,7 @@
                         acc.spaces += t.spaces;
                     }
                 }
-                setRegionHighlight(selected);
-                const pct = land > 0 ? (sumArea / land) * 100 : 0;
+                setRegionHighlight(hexFeatures([...hexes]));
                 // In the city panel's order.
                 const order = ((lastCityMeta && lastCityMeta.stats) || []).map((/** @type {PvmtStat} */ s) => s.resource_type);
                 const types = Object.keys(byType).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => {
@@ -3821,14 +3833,14 @@
                     '<div class="region-detail">' +
                     '<div class="stat-card summary-card">' +
                     '<h3>Selected region<button class="close-btn" id="close-region" type="button" aria-label="Close region selection">&times;</button></h3>' +
-                    statRow('Hexes selected', fmtNum(selected.length), '', 'hexes') +
+                    statRow('Hexes selected', fmtNum(hexes.size), '', 'hexes') +
                     statRow('Land area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(land)), '', 'land') +
-                    statRow('Maintained area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sumArea)), '', 'maintained') +
-                    statRow('Maintained share (of land)', pct.toFixed(1) + '%', '', 'share') +
-                    (hasCost ? statRow(metricLabel('year1_need'), fmtMoney(sumCost), '', 'need') : '') +
+                    statRow('Maintained area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sum.area)), '', 'maintained') +
+                    statRow('Maintained share (of land)', pct1(land > 0 ? sum.area / land : 0), '', 'share') +
+                    (hasCost ? statRow(metricLabel('year1_need'), fmtMoney(sum.year1_need), '', 'need') : '') +
                     '<button type="button" class="region-clear" id="clear-region">Clear selection</button>' +
                     '</div>' +
-                    regionFigureCards(bbox, paved, types) +
+                    regionFigureCards(hexes, prop => sum[/** @type {keyof typeof sum} */ (prop)] || 0, types) +
                     '</div>';
             }
         })();

@@ -597,7 +597,9 @@ window.PvmtCommon = (function () {
      * constructor throws) it shows message in the container instead and
      * returns null, so the caller can carry on without a map. An error
      * MapLibre reports before the style is in, from no source or tile, means
-     * the map will never draw, and shows the same message.
+     * the map will never draw, and shows the same message. The map stays
+     * north up and flat: the pages have no control to turn it back, and a
+     * dragged region is a box on the screen.
      * @param {maplibregl.MapOptions & { container: string }} options
      * @param {string} message
      * @returns {maplibregl.Map | null}
@@ -611,7 +613,9 @@ window.PvmtCommon = (function () {
         /** @type {maplibregl.Map} */
         let map;
         try {
-            map = new maplibregl.Map(options);
+            map = new maplibregl.Map(Object.assign({ dragRotate: false, touchPitch: false, maxPitch: 0 }, options));
+            map.touchZoomRotate.disableRotation();
+            map.keyboard.disableRotation();
         } catch (err) {
             console.warn('map unavailable:', err);
             mapUnavailable(container, message);

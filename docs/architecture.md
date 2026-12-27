@@ -295,8 +295,9 @@ inside the boundary: the count and size spread of parking lots.
 
 **Unreachable hexes.** A hex on the road network that no station reaches gets
 a row under subject `unreachable` instead of a time. The exporter counts
-those rows against the within-threshold share and leaves the hexes out of
-`hex-metrics.json`.
+those rows against the within-threshold share, and `hex-metrics.json` lists
+them under the metric's `unreachable`, apart from its values, so the share of
+a selected region counts them too.
 
 **Decay rate per hex.** The roads compute stores each city road hex's blend
 of its road classes' decay rates, weighted by in-hex class area, at no

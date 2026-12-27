@@ -90,7 +90,8 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
       isStyleLoaded() { return false; }
       setStyle() { return this; }
       get dragPan() { return { enable() {}, disable() {} }; }
-      get dragRotate() { return { enable() {}, disable() {} }; }
+      get touchZoomRotate() { return { disableRotation() {} }; }
+      get keyboard() { return { disableRotation() {} }; }
       get scrollZoom() { return { enable() {}, disable() {} }; }
       get boxZoom() { return { enable() {}, disable() {} }; }
     },
@@ -466,13 +467,14 @@ export function pageConfig() {
 export function hexMetricsFile(metrics) {
   const has = (map, id) => map && Object.hasOwn(map, id);
   const ids = [...new Set(Object.values(metrics).flatMap((m) => [
-    ...Object.keys(m.values || {}), ...Object.keys(m.refs || {}),
+    ...Object.keys(m.values || {}), ...Object.keys(m.refs || {}), ...(m.unreachable || []),
   ]))].sort();
   const aligned = (map) => ids.map((id) => (has(map, id) ? map[id] : null));
   const out = {};
   for (const [key, m] of Object.entries(metrics)) {
     out[key] = { ...m, values: aligned(m.values), ...(m.refs ? { refs: aligned(m.refs) } : {}) };
   }
+  for (const m of Object.values(out)) if (m.unreachable) m.unreachable = m.unreachable.map((id) => ids.indexOf(id));
   return { v: pageConfig().hex_metrics_version, ids, metrics: out };
 }
 
