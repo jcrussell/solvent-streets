@@ -32,7 +32,7 @@ func init() {
 	// Skewed values get roughly log-spaced edges by hand —
 	// Transform is advisory and the dashboard paints the literal edges.
 	hexmetric.Register(hexmetric.Spec{
-		Key: metric.Population, Group: hexmetric.GroupPeople, Order: 1, Label: "Population", Source: "People counted in the " + census,
+		Key: metric.Population, Group: hexmetric.GroupPeople, Order: 1, Label: "Residents", Source: "People counted in the " + census,
 		Format: hexmetric.FormatInt, Additive: true,
 		Scale: hexmetric.Scale{Kind: hexmetric.KindSequential, Transform: hexmetric.TransformLog, Bands: []float64{10, 50, 100, 200, 400}},
 	})

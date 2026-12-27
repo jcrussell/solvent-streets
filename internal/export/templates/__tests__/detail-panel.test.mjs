@@ -45,7 +45,7 @@ const fire = {
 
 function loadGrid() {
   return openCity({ data: {
-    'meta.json': metaJSON,
+    'meta.json': { ...metaJSON, metrics: { ...metaJSON.metrics, population: { min: 2, median: 50, max: 80, total: 132 } } },
     'hexgrid.geojson': grid,
     'hex-cost-summary.json': costSummary,
     'hex-metrics.json': hexMetricsFile({ population, fire_response_s: fire }),
@@ -392,10 +392,10 @@ test('the region shows the city panel\'s cards: summary, each resource, each met
   assert.equal(roads.length, 2, 'roads have no parking spaces to list');
   assert.equal(roads.at(-1), '$15.0K');
   // A metric card is titled as the city's card for the metric is, by the
-  // metric's own label, and ends with the median and the range per hex: the
-  // median of 205 s and 300 s.
-  assert.equal(cardValues(h, fire.label).at(-2), '4:13');
-  assert.equal(cardValues(h, population.label).at(-2), '66');
+  // metric's own label: here the share of its hexes within the threshold,
+  // and the residents in them.
+  assert.deepEqual(cardValues(h, fire.label), ['100.0%']);
+  assert.deepEqual(cardValues(h, population.label), ['132']);
 });
 
 test('the region\'s hexes are highlighted until the selection is cleared or the city changes', async () => {
@@ -482,13 +482,10 @@ test('a station click opens its popup, over the hex under it, and outlines the h
   assert.equal(h.win._map.getSource('served-highlight'), undefined);
 });
 
-test('a metric card keeps its spread across the hexes shut until asked for', async () => {
+test('every panel card shows a figure, and gives its area once', async () => {
   const h = await loadGrid();
-  const more = h.$('#stats .metric-card details');
-  assert.ok(more, 'the metric cards show the per-hex spread up front');
-  assert.equal(more.open, false);
-  assert.match(more.textContent, /Median per hex/);
-  // One unit per figure: a card gives its area once.
+  assert.equal(h.$('#stats details'), null, 'a card hides rows');
+  for (const card of h.$$('#stats .metric-card')) assert.ok(card.querySelector('.stat-value'), card.textContent + ' has no figure');
   for (const card of h.$$('#stats .stat-card')) {
     const areas = Array.from(card.querySelectorAll('.stat-label'), (l) => l.textContent).filter((t) => /^(City )?Area \(/.test(t));
     assert.ok(areas.length <= 1, card.querySelector('h3').textContent + ' gives its area in ' + areas.join(' and '));

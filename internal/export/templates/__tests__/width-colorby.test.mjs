@@ -76,3 +76,11 @@ test('the hex popup lists the road widths with the pavement, not under People', 
     [['Road width', '9.1 m'], ['Width measured nearby', '75%']]);
   assert.equal(win.metricGroup(win.lookupMetric('mean_width')), 'Pavement');
 });
+
+test('the panel gives the average road width the Data tab does, and no card without a figure', async () => {
+  const total = { length_m: 1000, mean_width_m: 9.7, mean_tag_width_m: 6.2, length_m_by_width_source: { read: 500 } };
+  const meta = { ...metaJSON, widths: { scope: 'city', measured: true, total, classes: [] }, metrics: { mean_width: { min: 6, median: 9, max: 12 }, width_local_share: { min: 0, median: 0.5, max: 1 } } };
+  const { win, $$ } = await openCity({ data: { 'meta.json': meta, 'hexgrid.geojson': grid, 'hex-metrics.json': hexMetricsFile(widths) } });
+  const cards = $$('#stats .metric-card').map((c) => [c.querySelector('h3').textContent, c.querySelector('.stat-value').textContent]);
+  assert.deepEqual(cards, [['Road width', win.widthText(9.7)]]);
+});

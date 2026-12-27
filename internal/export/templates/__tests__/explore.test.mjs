@@ -119,17 +119,17 @@ test('a figure that reads a layer the city lacks is a dash, not a zero', async (
   assert.equal(cell(h, 'gamma-or', 'maintained').querySelector('.no-figure'), null);
 });
 
-test('the Map panel shows the city\'s tags; one opens the cities that share it', async () => {
+test('Forecast shows the tags about the city\'s data; one opens the cities that share it', async () => {
   const h = load({ data: files, url: 'https://example.test/index.html?city=gamma-or' });
   await h.flush(12);
-  const pill = h.$('#city-pills a.pill[data-tag="state:OR"]');
-  assert.match(pill.getAttribute('aria-label'), /^OR.*Explore$/);
+  const pill = h.$('#headline-pills a.pill[data-tag="budget:No budget"]');
+  assert.match(pill.getAttribute('aria-label'), /^No budget.*Explore$/);
   // The link stands on its own, for a new tab.
   const link = new URL(pill.href);
   assert.equal(link.searchParams.get('tab'), 'explore');
   assert.equal(link.searchParams.get('city'), 'gamma-or');
-  assert.deepEqual(link.searchParams.getAll('tag'), ['state:OR']);
-  await click(h, '#city-pills .pill[data-tag="state:OR"]');
+  assert.deepEqual(link.searchParams.getAll('tag'), ['budget:No budget']);
+  await click(h, '#headline-pills .pill[data-tag="budget:No budget"]');
   assert.ok(h.$('#explore-tab').classList.contains('active'));
   assert.deepEqual(rows(h), ['gamma-or']);
 });
@@ -140,17 +140,17 @@ test('budgets past hold steady tie at 100 but sort by how far past', async () =>
   assert.deepEqual(rows(h), ['beta-ca', 'gamma-or', 'alpha-ca']);
 });
 
-test('a Map pill is one step of history, and one already in force still leads to Explore', async () => {
+test('a Forecast pill is one step of history, and one already in force still leads to Explore', async () => {
   const h = load({ data: files, url: 'https://example.test/index.html?city=gamma-or' });
   await h.flush(12);
   const before = h.win.history.length;
-  await click(h, '#city-pills .pill[data-tag="state:OR"]');
+  await click(h, '#headline-pills .pill[data-tag="budget:No budget"]');
   assert.equal(h.win.history.length, before + 1);
-  h.win.selectTab('map-tab');
-  assert.match(h.$('#city-pills .pill[data-tag="state:OR"]').getAttribute('aria-label'), /filter on/);
-  await click(h, '#city-pills .pill[data-tag="state:OR"]');
+  h.win.selectTab('forecast-tab');
+  assert.match(h.$('#headline-pills .pill[data-tag="budget:No budget"]').getAttribute('aria-label'), /filter on/);
+  await click(h, '#headline-pills .pill[data-tag="budget:No budget"]');
   assert.ok(h.$('#explore-tab').classList.contains('active'));
-  assert.deepEqual(params(h.win).getAll('tag'), ['state:OR'], 'a link dropped the filter');
+  assert.deepEqual(params(h.win).getAll('tag'), ['budget:No budget'], 'a link dropped the filter');
 });
 
 test('a click for a new tab is left to the browser', async () => {
@@ -159,7 +159,7 @@ test('a click for a new tab is left to the browser', async () => {
   const e = new h.win.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
   // jsdom would try to follow it.
   h.win.addEventListener('click', (ev) => { h.taken = ev.defaultPrevented; ev.preventDefault(); });
-  h.$('#city-pills .pill').dispatchEvent(e);
+  h.$('#headline-pills .pill').dispatchEvent(e);
   assert.equal(h.taken, false);
   assert.ok(h.$('#summary-tab').classList.contains('active'), 'the click changed the page');
 });

@@ -125,10 +125,8 @@
         .stat-card.summary-card :is(.stat-label, .stat-note) { color: var(--text); }
         .page-lead h2.lead { margin: 0; }
         .stat-card h3 { font-size: 0.875rem; margin-bottom: 8px; }
-        .stat-row { display: flex; justify-content: space-between; padding: 2px 0; }
-        /* A card's finer rows, shut until asked for. */
-        .stat-more > summary { width: fit-content; padding: 2px 0; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; }
-        .stat-more > summary:hover { color: var(--text); }
+        .stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+        .stat-card .stat-value { flex-shrink: 0; }
         .stat-label { color: var(--text-muted); font-size: 0.8125rem; }
         .stat-value { font-weight: 600; font-size: 0.8125rem; }
         .layer-toggle { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
@@ -641,7 +639,6 @@
         .row-toggle::before { content: "▶"; }
         .row-toggle[aria-expanded="true"]::before { content: "▼"; }
         .city-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
-        #city-pills { margin: 0 0 12px; }
         .city-pills:empty { display: none; }
         .no-figure { color: var(--text-muted); cursor: help; }
         .cohort-table tr.table-detail:hover, .table-detail { background: var(--panel-2); }
@@ -947,7 +944,7 @@
             .compare-drop { padding: 8px; }
             /* The controls a reader taps first, at a finger's size. */
             .budget-quick { min-height: 40px; padding: 0 14px; }
-            .advanced-controls > summary, .cohort-section > summary, .stat-more > summary { padding: 11px 0; }
+            .advanced-controls > summary, .cohort-section > summary { padding: 11px 0; }
             .summary-next a, .summary-more a { display: inline-block; padding: 10px 0; }
             .control-group input[type="range"] { --control-h: 28px; }
         }
@@ -1292,7 +1289,6 @@
                 {{if .IsLiveServer}}<div id="latest-compute-badge" class="latest-compute-badge"{{if not .LatestCompute}} hidden{{end}}>Latest compute (not snapshotted)</div>{{end}}
                 <!-- Populated client-side by app.js renderCityStats() from meta.json,
                      which converts raw-metric values to the live unit system. -->
-                {{if .Cities}}<div class="city-pills" id="city-pills" role="group" aria-label="The city's tags"></div>{{end}}
                 <div id="stats"></div>
             </div>
         </div>

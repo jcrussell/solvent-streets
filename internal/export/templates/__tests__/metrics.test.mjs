@@ -72,15 +72,11 @@ test('the Color-by selector lists the available derived metrics plus each stored
   }
   assert.equal($('#map-color-by').hidden, false);
   // The card's rows, in order: the share within the threshold, the
-  // unreachable hexes, the median, the range, the points of service. (A time
-  // has no total.)
+  // unreachable hexes, the points of service. (A time has no total.)
   const s = metaJSON.metrics.fire_response_s;
   const { rows, caveat } = fireRows(h);
-  assert.equal(rows.length, 5);
-  const [, , median, range, points] = rows;
-  assert.equal(median.value, '8:20', 'median must render in m:ss');
-  assert.equal(median.value, win.fmtMetric(s.median, fire.format));
-  assert.equal(range.value, win.fmtLegend(s.min, fire.format, false) + ' – ' + win.fmtLegend(s.max, fire.format, true));
+  assert.equal(rows.length, 3);
+  const points = rows[2];
   // The points row is named as the summary names its points, and counts them;
   // the fixture station is inside the city, so nothing is set apart.
   assert.equal(points.label, s.point_label);

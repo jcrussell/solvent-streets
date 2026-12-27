@@ -120,10 +120,10 @@ test('a tag every city has is plain text beside a city, and left out of Explore 
       .concat({ name: 'widths', label: 'Widths', values: [{ tag: 'widths:Measured widths', label: 'Measured widths' }] });
   } });
   await h.flush();
-  const map = h.$('#city-pills');
-  assert.match(map.querySelector('.tag-facts').textContent, /Measured widths/);
-  assert.equal(map.querySelector('[data-tag="widths:Measured widths"]'), null);
-  assert.equal(map.querySelector('.pill-lead').textContent, 'Filter cities by:');
+  const pills = h.$('#headline-pills');
+  assert.match(pills.querySelector('.tag-facts').textContent, /Measured widths/);
+  assert.equal(pills.querySelector('[data-tag="widths:Measured widths"]'), null);
+  assert.equal(pills.querySelector('.pill-lead').textContent, 'Filter cities by:');
   h.win.selectTab('explore-tab');
   await h.flush(12);
   assert.ok(h.$('#explore-table .pill'));

@@ -169,8 +169,8 @@ test('a stored metric paints pavement-free hexes too', async () => {
   assert.equal(fc['hex:0:2'].share, 0);
 });
 
-test('metric cards lead with a total for additive counts and never list hexes reached', async () => {
-  const meta = { ...metaJSON, metrics: {
+test('a metric card gives the city one figure: a count\'s total, a density over all its land', async () => {
+  const meta = { ...metaJSON, city_area: 10_000, metrics: {
     population: { min: 2, median: 50, max: 80, total: 132 },
     population_density: { min: 0.00007, median: 0.0019, max: 0.003 },
   } };
@@ -186,17 +186,11 @@ test('metric cards lead with a total for additive counts and never list hexes re
   const values = (key) => Array.from(h.$$('#stats .metric-card')
     .find((c) => c.querySelector('h3').textContent === specs[key].label)
     .querySelectorAll('.stat-row .stat-value'), (v) => v.textContent);
-  // Population: total, median, range. Density: median and range only, as a
-  // density has no meaningful sum. Neither has a row counting hexes.
-  const pop = values('population');
-  assert.equal(pop.length, 3);
-  assert.equal(pop[0], '132');
-  assert.equal(pop[1], '50');
-  const density = values('population_density');
-  const big = h.win.areaVeryLargeUnit();
-  assert.equal(density.length, 2);
-  assert.equal(density[0], h.win.fmtMetric(0.0019, 'density'), 'the per-m² median is shown per ' + big);
-  assert.match(h.win.fmtMetric(0.0019, 'density'), big === 'sq mi' ? /4,921 \/ sq mi/ : /1,900 \/ sq km/);
+  assert.deepEqual(values('population'), ['132']);
+  // Residents over the city's land, not a median hex, as the Data tab has it.
+  const perUnit = Math.round(132 / h.win.toAreaVeryLarge(10_000) / 100) * 100;
+  assert.deepEqual(values('population_density'), [perUnit.toLocaleString('en-US')]);
+  assert.ok(h.$('#people-tiles').textContent.includes(perUnit.toLocaleString('en-US')));
 });
 
 test('there is no per-resident card without population', async () => {

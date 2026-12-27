@@ -1939,8 +1939,8 @@
                 '<p class="widths-note">' + fmtNum(pop) + ' residents' + (homes > 0 ? ' in ' + fmtNum(homes) + ' homes' : '') +
                 ', from the 2020 Census. It counts people block by block, and each block\'s count is shared among the map\'s hexagons by area, so the total can differ by a percent or so from the published figure.</p>' +
                 '<div class="headlines" id="people-tiles">';
-            if (meta.city_area > 0) {
-                html += headlineTile('Residents per ' + (metric ? 'sq km' : 'sq mi'), fmtNum(Math.round(pop / toAreaVeryLarge(meta.city_area) / 100) * 100), 'Over all the city\'s land, to the nearest hundred');
+            if (residentDensity(meta) > 0) {
+                html += headlineTile(densityLabel(), fmtNum(residentDensity(meta)), 'Over all the city\'s land, to the nearest hundred');
             }
             if (homes > 0) html += headlineTile('Residents for each home', (pop / homes).toFixed(1), 'Homes of every kind, occupied or not');
             if (roadUnits > 0) {
@@ -2223,47 +2223,65 @@
                 statsHTML += typeCard(s.resource_type, s.area, s.parking_spaces,
                     partial.includes(s.resource_type) ? statNote('Partial: no ' + sourceNames(failures[s.resource_type]) + ' data (its last ingest failed)') : '');
             });
-            // One card per per-hex metric (meta.metrics, summarized over the
-            // painted hexes so it describes what the map shows).
+            // One card per per-hex metric with a figure for the whole city
+            // (meta.metrics, over the painted hexes, so it describes what the
+            // map shows). How the hexes spread is the map legend's to show.
             byMetricOrder(Object.keys(meta.metrics || {}), lookupMetric).forEach(key => {
                 const s = meta.metrics[key];
-                statsHTML += metricCard(metricLabel(key), metricFormat(key), {
-                    total: s.total, threshold: s.threshold_s, within: s.within_threshold_share || 0,
-                    median: s.median, min: s.min, max: s.max,
+                statsHTML += metricCard(metricLabel(key),
+                    metricTotalRows(metricFormat(key), { total: s.total, threshold: s.threshold_s, within: s.within_threshold_share || 0 }) +
+                    cityAverageRow(key, meta) +
                     // Hexes on the road network no point of service reaches:
                     // left blank on the map (they have no time), but counted
                     // against the share within.
-                }, (s.unreachable_count > 0 ? statRow('Unreachable hexes', fmtNum(s.unreachable_count)) : ''), pointsRows(s));
+                    (s.unreachable_count > 0 ? statRow('Unreachable hexes', fmtNum(s.unreachable_count)) : '') + pointsRows(s));
             });
             statsHTML += ratioCardsHTML(null, blendedTotal, '');
             return statsHTML;
         }
 
-        // metricCard is a per-hex metric's stat card, for the city or a
-        // selected region. Additive counts lead with the total (a time, rate
-        // or density has no meaningful sum, so its total is null); a metric
-        // with a threshold gives the share within it. afterWithin follows that
-        // share and trailer ends the card. The median and range are over the
-        // hexes, not the area as a whole, and say so.
-        /**
-         * @param {string} label @param {string} format
-         * @param {{total: (number|null|undefined), threshold: (number|undefined), within: (number|null), median: number, min: number, max: number}} st
-         * @param {string} afterWithin @param {string} trailer
-         * @returns {string}
-         */
-        function metricCard(label, format, st, afterWithin, trailer) {
-            return '<div class="stat-card metric-card"><h3>' + esc(label) + '</h3>' +
-                (st.total != null ? statRow('Total', fmtMetric(st.total, format)) : '') +
-                (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), pct1(st.within)) : '') +
-                afterWithin +
-                // How the hexes spread is for a reader who asks.
-                '<details class="stat-more"><summary>Across the hexes</summary>' +
-                statRow('Median per hex', fmtMetric(st.median, format)) +
-                // Compact, unit once: "0 – 24K / sq mi", not the unit twice.
-                statRow('Range per hex', fmtLegend(st.min, format, false) + ' – ' + fmtLegend(st.max, format, true)) +
-                '</details>' +
-                trailer +
-                '</div>';
+        // metricCard is a stored metric's stat card, for the city or a
+        // selected region, from its rows (trusted HTML). A metric with
+        // nothing to say of the area as a whole has no card.
+        /** @param {string} label @param {string} rows @returns {string} */
+        function metricCard(label, rows) {
+            return rows ? '<div class="stat-card metric-card"><h3>' + esc(label) + '</h3>' + rows + '</div>' : '';
+        }
+
+        // metricTotalRows are the rows a metric's card leads with: the total
+        // of a count (a time, rate or density has no meaningful sum, so its
+        // total is null), and the share within a threshold.
+        /** @param {string} format @param {{total?: number | null, threshold?: number, within?: number | null}} st */
+        function metricTotalRows(format, st) {
+            return (st.total != null ? statRow('Total', fmtMetric(st.total, format)) : '') +
+                (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), pct1(st.within)) : '');
+        }
+
+        // cityAverageRow is a metric's figure for the whole city where its
+        // hexes add up to none, the same one the Data tab gives: the average
+        // road width, and residents over all the city's land.
+        /** @param {string} key @param {any} meta @returns {string} */
+        function cityAverageRow(key, meta) {
+            if (key === 'mean_width') {
+                const w = cityWidth(meta);
+                return w ? statRow('Average', widthText(w.used)) : '';
+            }
+            if (key === 'population_density') {
+                const d = residentDensity(meta);
+                return d > 0 ? statRow(densityLabel(), fmtNum(d)) : '';
+            }
+            return '';
+        }
+
+        // residentDensity is the city's residents per square kilometer or
+        // mile of all its land, to the nearest hundred; 0 when unknown.
+        /** @param {any} meta */
+        function residentDensity(meta) {
+            const pop = metaPopulation(meta);
+            return pop > 0 && meta.city_area > 0 ? Math.round(pop / toAreaVeryLarge(meta.city_area) / 100) * 100 : 0;
+        }
+        function densityLabel() {
+            return 'Residents per ' + areaVeryLargeUnit();
         }
 
         // pointsRows is a metric card's points-of-service rows: how many
@@ -3654,9 +3672,9 @@
             }
 
             // regionMetricCards are the city panel's metric cards over the
-            // region: for each stored metric, the total where the city card
-            // has one, the share within its threshold, and the median and
-            // range per hex, over every hex in the box the metric covers
+            // region: for each stored metric with a card there, the total, the
+            // share within its threshold, or for a width or a density the
+            // median hex, over every hex in the box the metric covers
             // (pavement or not). Then the per-resident and per-home cards, each
             // ratio as the region's Σ numerator / Σ denominator.
             /** @param {number[]} bbox @param {Record<string, any>} paved */
@@ -3674,14 +3692,11 @@
                         if (centroidIn({ geometry: hexGeomById[hid] }, bbox)) vals.push(v);
                     }
                     if (vals.length === 0) continue;
-                    vals.sort((a, b) => a - b);
-                    const med = median(vals) || 0;
                     const total = vals.reduce((a, b) => a + b, 0);
                     const within = s.threshold_s > 0 ? vals.filter(v => v <= s.threshold_s).length / vals.length : null;
-                    html += metricCard(m.label, m.format, {
-                        total: s.total != null ? total : null, threshold: s.threshold_s, within: within,
-                        median: med, min: vals[0], max: vals[vals.length - 1],
-                    }, '', '');
+                    const rows = metricTotalRows(m.format, { total: s.total != null ? total : null, threshold: s.threshold_s, within: within });
+                    html += metricCard(m.label, rows ||
+                        (cityAverageRow(key, lastCityMeta) ? statRow('Median per hex', fmtMetric(median(vals) || 0, m.format)) : ''));
                 }
                 /** @param {string} hid */
                 const inRegion = hid => centroidIn({ geometry: hexGeomById[hid] }, bbox);
@@ -7123,11 +7138,9 @@
                 (facts ? '<span class="tag-facts">' + facts + '</span>' : '');
         }
 
-        // renderCityPills shows the tags of the city in view on the Map panel
-        // and, once it is drawn, under the Financials headline.
+        // renderCityPills shows the tags about the data of the city in view
+        // under the Financials headline, once it is drawn.
         function renderCityPills() {
-            const map = document.getElementById('city-pills');
-            if (map) map.innerHTML = cityTagsHTML(currentCitySlug(), undefined, PILL_LEAD);
             const fin = document.getElementById('headline-pills');
             if (fin) fin.innerHTML = cityTagsHTML(currentCitySlug(), DATA_DIMS, PILL_LEAD);
         }
