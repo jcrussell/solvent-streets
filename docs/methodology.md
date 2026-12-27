@@ -359,7 +359,7 @@ Three caveats:
 
 The site reports two areas:
 
-- **Paved footprint** is the ground pavement covers: roads, parking and
+- **Paved area** is the ground pavement covers: roads, parking and
   sidewalks buffered and unioned, so an overlap counts once. It is used for
   itself and for the city's **Paved Share**, which divides it by the city's
   area.
@@ -566,7 +566,7 @@ beyond the legend:
 
 - **Maintained share** adds each toggled resource's share of the hex and caps
   the total at 100%, so where a sidewalk overlaps a road the hex reads a
-  little high. The city's Paved Share uses the footprint instead
+  little high. The city's Paved Share uses the paved area instead
   ([Area figures](#area-figures)).
 - **Year-1 need** includes backlog and is shared among hexes by area.
 - **Road width** is the width the road area is computed from, each road

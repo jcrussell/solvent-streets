@@ -317,7 +317,7 @@ test('the hex popup groups pavement, people and services', async () => {
   // hex's nearest station, which is named under the time.
   assert.deepEqual(metricRows(h), [
     [['population', '50', null]],
-    [['fire_response_s', '3:25 min', fire.points[fire.refs['hex:0:0']].name]],
+    [['fire_response_s', '3 min 25 s', fire.points[fire.refs['hex:0:0']].name]],
   ]);
   // Each metric sits under the heading the page files its registry group under.
   assert.equal(h.win.lookupMetric('fire_response_s').group, 'services');
@@ -384,7 +384,7 @@ test('the region shows the city panel\'s cards: summary, each resource, each met
   assert.equal(roads.at(-1), '$15.0K');
   // The metrics: the share of the hexes within the threshold and their
   // median time, and the residents in them.
-  assert.deepEqual(regionValues(h, 'fire_response_s'), ['100.0%', '4:13']);
+  assert.deepEqual(regionValues(h, 'fire_response_s'), ['100%', '4 min 13 s']);
   assert.deepEqual(regionValues(h, 'population'), ['132']);
 });
 
@@ -460,7 +460,7 @@ test('a region counts its unpaved land, its spaces without area and the hexes no
   assert.equal(s.share, h.win.PvmtCommon.pct1(1000 / land));
   assert.deepEqual(regionValues(h, 'parking').slice(0, 2), ['0.0', '40']);
   // One hex timed within, one no station reaches: the city's own 50%.
-  assert.equal(regionValues(h, 'fire_response_s')[0], '50.0%');
+  assert.equal(regionValues(h, 'fire_response_s')[0], '50%');
 });
 
 test('a hex\'s land comes from its largest share, not a sliver\'s rounded one', async () => {

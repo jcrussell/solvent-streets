@@ -110,7 +110,7 @@ test('a city with no city-scope cohorts at all uses every jurisdiction\'s', asyn
   assert.deepEqual(Array.from(custom(win).cohorts), roadsOf(seed.cohorts));
 });
 
-test('under ?scope=all the slider\'s hold-steady budget says it covers all jurisdictions', async () => {
+test('under ?scope=all the slider\'s hold-steady budget says it covers every owner\'s', async () => {
   const city = roadsOf(seedJSON.city_cohorts);
   const all = roadsOf(seedJSON.cohorts);
   assert.notEqual(areaOf(city), areaOf(all), 'fixture scopes must differ');
@@ -122,7 +122,7 @@ test('under ?scope=all the slider\'s hold-steady budget says it covers all juris
   assert.deepEqual(Array.from(holdProbe(win).cohorts), all);
   // Wider streets than the headline's: the slider carries a note, which the
   // city scope does not (the next test).
-  assert.notEqual($('#budget-share').textContent, '', 'the slider does not mark the wider streets');
+  assert.match($('#budget-share').textContent, /every owner’s streets/, 'the slider does not mark the wider streets');
   assert.ok($('#budget-slider').getAttribute('aria-describedby').split(' ').includes('budget-share'), 'a screen reader does not hear the note');
 });
 

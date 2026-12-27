@@ -384,3 +384,10 @@ test('scopeCohorts: city scope falls back only when the city has no cohorts at a
   assert.deepEqual(roads({ cohorts: all }, 'city'), [9]);
   assert.equal(win.PvmtCommon.scopeCohorts(null, 'city').length, 0);
 });
+
+test('a percentage never rounds a part to nothing or to all', async () => {
+  const { win } = load();
+  const { pct1, share } = win.PvmtCommon;
+  assert.deepEqual([0, 0.0001, 0.1234, 0.9997, 1, 1.2].map(pct1), ['0.0%', '<0.1%', '12.3%', '>99.9%', '100.0%', '120.0%']);
+  assert.deepEqual([0, 0.0001, 0.1234, 0.9997, 1, 1.2].map(share), ['0%', '<1%', '12%', '>99%', '100%', '120%']);
+});

@@ -77,7 +77,7 @@ test('roads by type, largest first, with length, area and share, and a row for a
   const rows = $$('#roads-types tbody tr').map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent));
   assert.deepEqual(rows, [
     ['Residential', '72 km', '60.0 ha', '67%'],
-    ['Primary', '18 km', '30.0 ha', '33%'],
+    ['Main roads and highways (primary)', '18 km', '30.0 ha', '33%'],
     ['All roads', '90 km', '90.0 ha', '100%'],
   ]);
 });

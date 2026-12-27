@@ -37,12 +37,15 @@ window.PvmtCommon = (function () {
 
     /**
      * pct1 is a fraction as a percentage to one decimal place (0.1234 is
-     * "12.3%").
+     * "12.3%"). Like share, it never rounds a part to nothing or to all.
      * @param {number} f
      * @returns {string}
      */
     function pct1(f) {
-        return (f * 100).toFixed(1) + '%';
+        const v = 100 * f;
+        if (v > 0 && v < 0.05) return '<0.1%';
+        if (v >= 99.95 && v < 100) return '>99.9%';
+        return v.toFixed(1) + '%';
     }
 
     /**

@@ -106,7 +106,7 @@ test('the key facts follow the units and the owners in view, forecast or none', 
   const withLength = (stats, m) => stats.map((s) => (s.resource_type === 'roads' ? { ...s, length_m: m } : s));
   const meta = { ...metaJSON, stats: withLength(metaJSON.stats, 150_000), city_stats: withLength(metaJSON.city_stats, 90_000) };
   const h = await openCity({ data: { 'meta.json': meta } });
-  assert.match(tile(h, 'Road length'), / mi \| Streets the city maintains/);
+  assert.match(tile(h, 'Road length'), / mi \| City-maintained roads/);
   h.win.selectUnits('metric');
   assert.match(tile(h, 'Road length'), /^90(\.0)? km /);
   h.win.selectScope('all');

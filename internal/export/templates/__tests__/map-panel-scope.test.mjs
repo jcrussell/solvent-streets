@@ -32,7 +32,7 @@ const rows = ($$) => Object.fromEntries($$('#stats .stat-card').flatMap(card => 
 test('the Map panel shows the city\'s own pavement by default and every owner\'s on the toggle', async () => {
   const { $, $$, win, flush } = await open(scoped(metaJSON));
   let r = rows($$);
-  assert.equal(r['City summary / Paved footprint (ha)'], '70.0');
+  assert.equal(r['City summary / Paved area (ha)'], '70.0');
   assert.equal(r['City summary / Paved share'], '7.0%');
   assert.equal(r['Pavement / Roads (ha)'], '60.0');
   assert.equal(r['Pavement / Parking spaces'], '900');
@@ -40,7 +40,7 @@ test('the Map panel shows the city\'s own pavement by default and every owner\'s
   win.selectScope('all', { push: false });
   await flush();
   r = rows($$);
-  assert.equal(r['City summary / Paved footprint (ha)'], '120.0');
+  assert.equal(r['City summary / Paved area (ha)'], '120.0');
   assert.equal(r['City summary / Paved share'], '12.0%');
   assert.equal(r['Pavement / Roads (ha)'], '100.0');
   assert.equal(r['Pavement / Parking spaces'], '4,000');
@@ -51,4 +51,14 @@ test('a city that maintains none of its own falls back to every owner\'s pavemen
   const { $, $$ } = await open({ ...scoped(metaJSON), city_stats: [] });
   assert.equal(rows($$)['City summary / Paved share'], '12.0%');
   assert.match($('#stats-scope-note').textContent, /maintains none of its own/);
+});
+
+test('the Map panel and the Data page name whose pavement it is, and what is left out, alike', async () => {
+  const { $$ } = await open({ ...scoped(metaJSON), city_stats: [], missing_resources: ['sidewalks'], failing_sources: { parking: ['arcgis'] } });
+  const tile = $$('#data-header-tiles .headline-card').find((c) => c.querySelector('.label').textContent === 'Paved area').querySelector('.sub').textContent;
+  const notes = $$('#stats .summary-card .stat-note').map((n) => n.textContent);
+  assert.equal(notes.length, 3);
+  for (const n of notes) assert.ok(tile.includes(n), `"${tile}" lacks "${n}"`);
+  assert.match(notes.join(), /maintains none of its own.*Excludes sidewalks.*Partial: parking/);
+  assert.equal($$('#data-header-tiles .value')[0].textContent.split(' ')[0], rows($$)['City summary / City area (sq km)']);
 });

@@ -1370,7 +1370,7 @@
                 '<div class="dist-row dist-head" aria-hidden="true"><div class="dist-label"></div><div></div><div class="dist-value">Midpoint</div></div>';
             rows.forEach((c) => {
                 const q = c.read_quantiles_m;
-                const name = c.class ? capitalize(c.class) : 'All measured streets';
+                const name = c.class ? streetTypeName(c.class) : 'All measured streets';
                 const says = name + ': ' + streets(mainCount(c), allSampled(c)) + ' measured. Half of their length is between ' + widthText(q[1]) + ' and ' + widthText(q[3]) +
                     ' wide, and the midpoint is ' + widthText(q[2]) + '. Average width used for ' + (c.class ? 'this type of road' : 'all roads') + ': ' + widthText(c.mean_width_m) + '. Map tags alone would give ' + widthText(c.mean_tag_width_m) + '.';
                 html += '<div class="dist-row" data-class="' + esc(c.class || '') + '" title="' + esc(says) + '"><div class="dist-label">' + esc(name) +
@@ -1545,7 +1545,7 @@
                 '<th class="number">Width used</th><th class="number">Width from tags</th><th class="number">Measured here, directly or filled in</th>' +
                 '<th class="number">Other cities\' average</th><th class="number">Map tags</th></tr></thead><tbody>' +
                 (w.classes || []).slice().sort((/** @type {PvmtWidthClass} */ a, /** @type {PvmtWidthClass} */ b) => { return b.length_m - a.length_m; })
-                    .map((/** @type {PvmtWidthClass} */ c) => { return row(capitalize(/** @type {string} */ (c.class)), c); }).join('') +
+                    .map((/** @type {PvmtWidthClass} */ c) => { return row(streetTypeName(/** @type {string} */ (c.class)), c); }).join('') +
                 row('All roads', t).replace('<tr>', '<tr class="total-row">') + '</tbody></table></div>';
             if (w.measured && r && r.reading_count > 0) {
                 const dated = r.observed_from_date
@@ -1689,6 +1689,26 @@
                 .concat(sc.stats.filter(s => !every.some(a => a.resource_type === s.resource_type)))
                 .filter(s => !missing.includes(s.resource_type));
         }
+        // whoseText says whose noun ("roads", "pavement") the figures of the
+        // scope in view count.
+        /** @param {PvmtMeta} meta @param {string} noun */
+        function whoseText(meta, noun) {
+            const sc = dataScope(meta);
+            return (sc.city ? 'City-maintained ' : 'Every owner\'s ') + noun + (sc.fellBack ? ' (the city maintains none of its own in the data)' : '');
+        }
+        // pavementGaps is what a total over every layer leaves out: the
+        // layers the city has no data for, or only some.
+        /** @param {PvmtMeta} meta @returns {string[]} */
+        function pavementGaps(meta) {
+            const missing = missingLayers(meta), partial = partialLayers(meta);
+            return [missing.length > 0 ? 'Excludes ' + missing.join(', ') + ' (no data)' : '',
+                partial.length > 0 ? 'Partial: ' + partial.join(', ') + ' (a source failed)' : ''].filter(Boolean);
+        }
+        // cityAreaText is the city's land in square miles or kilometers.
+        /** @param {PvmtMeta} meta */
+        function cityAreaText(meta) {
+            return fmtNum1(toAreaVeryLarge(meta.city_area || 0));
+        }
         // noneText says why a layer in the data has no area.
         /** @param {PvmtMeta} meta @param {string} rt */
         function noneText(meta, rt) {
@@ -1766,19 +1786,18 @@
             if (!el) return;
             if (!meta) { el.innerHTML = ''; return; }
             const sc = dataScope(meta);
-            const whose = sc.city ? 'City-maintained' : 'Every owner\'s';
             let html = '';
             if (meta.city_area > 0) {
-                html += headlineTile('City area', toAreaVeryLarge(meta.city_area).toFixed(1) + ' ' + areaVeryLargeUnit(),
+                html += headlineTile('City area', cityAreaText(meta) + ' ' + areaVeryLargeUnit(),
                     areaText(meta.city_area) + ' of land, open water left out');
             }
             if (sc.paved > 0) {
                 html += headlineTile('Paved area', areaText(sc.paved),
-                    (sc.share > 0 ? pct1(sc.share) + ' of the city\'s land. ' : '') + whose + ' pavement');
+                    [sc.share > 0 ? pct1(sc.share) + ' of the city\'s land' : '', ...pavementGaps(meta), whoseText(meta, 'pavement')].filter(Boolean).join('. '));
             }
             const roads = dataStat(sc, 'roads');
             if (roads && roads.length_m > 0) {
-                html += headlineTile('Road length', lengthText(roads.length_m), whose + ' roads');
+                html += headlineTile('Road length', lengthText(roads.length_m), whoseText(meta, 'roads'));
             }
             const parking = dataStat(sc, 'parking');
             if (parking && parking.parking_spaces > 0) {
@@ -1934,7 +1953,7 @@
                 'The types are OpenStreetMap\'s: residential streets are local ones, tertiary, secondary and primary are busier through streets in rising order, and service roads are alleys and access drives. ' +
                 'Where two roads cross, the shared pavement is counted once, with the larger road, so a type\'s area is a little less than its length times its width.</p>' +
                 dataTable('roads-types', '<th>Road type</th>' + (withLength ? '<th class="number">Length</th>' : '') + '<th class="number">Area</th><th class="number">Share of road area</th>',
-                    classes.map((c) => { return row(capitalize(c.class), c, ''); }).join('') +
+                    classes.map((c) => { return row(streetTypeName(c.class), c, ''); }).join('') +
                     row('All roads', { area: roads.area, length_m: roads.length_m }, 'total-row'));
         }
 
@@ -2036,7 +2055,7 @@
             if (homes > 0) html += headlineTile('Residents for each home', (pop / homes).toFixed(1), 'Homes of every kind, occupied or not');
             if (roadUnits > 0) {
                 html += headlineTile('Residents for each ' + (metric ? 'km' : 'mile') + ' of road', fmtNum(pop / roadUnits),
-                    'The people sharing the cost of each ' + (metric ? 'km' : 'mile') + '. ' + (sc.city ? 'City-maintained roads' : 'Every owner\'s roads'));
+                    'The people sharing the cost of each ' + (metric ? 'km' : 'mile') + '. ' + whoseText(meta, 'roads'));
             }
             html += '</div>';
             /** @param {number} sqm */
@@ -2299,18 +2318,14 @@
             // The pavement figures follow the scope toggle, as the Data tab's
             // do (dataScope), and say whose pavement they count.
             const sc = dataScope(meta);
-            const whose = sc.city ? 'City-maintained pavement'
-                : sc.fellBack ? 'Every owner\'s pavement (the city maintains none of its own in the data)'
-                : 'Every owner\'s pavement';
             if (meta.city_area && meta.city_area > 0) {
                 statsHTML +=
                     '<div class="stat-card summary-card"><h3>City summary</h3>' +
-                    '<div class="stat-row stat-note" id="stats-scope-note">' + esc(whose) + '</div>' +
-                    statRow('City area (' + areaVeryLargeUnit() + ')', toAreaVeryLarge(meta.city_area).toFixed(2)) +
-                    statRow('Paved footprint (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sc.paved)), PAVED_FOOTPRINT_TIP) +
+                    '<div class="stat-row stat-note" id="stats-scope-note">' + esc(whoseText(meta, 'pavement')) + '</div>' +
+                    statRow('City area (' + areaVeryLargeUnit() + ')', cityAreaText(meta)) +
+                    statRow('Paved area (' + areaLargeUnit() + ')', fmtNum1(toAreaLarge(sc.paved)), PAVED_AREA_TIP) +
                     statRow('Paved share', pct1(sc.share)) +
-                    (missing.length > 0 ? statNote('Excludes ' + missing.join(', ') + ' (no data)') : '') +
-                    (partial.length > 0 ? statNote('Partial: ' + partial.join(', ') + ' (a source failed)') : '') +
+                    pavementGaps(meta).map(statNote).join('') +
                     '</div>';
             }
             /** @type {string[]} */
@@ -2359,7 +2374,7 @@
         /** @param {string} label @param {string} format @param {{total?: number | null, threshold?: number, within?: number | null}} st */
         function metricTotalRows(label, format, st) {
             return (st.total != null ? statRow(esc(label), fmtMetric(st.total, format)) : '') +
-                (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), pct1(st.within)) : '');
+                (st.threshold && st.threshold > 0 && st.within != null ? statRow('Within ' + fmtMetric(st.threshold, format), share(st.within)) : '');
         }
 
         // unreachableRow counts the hexes on the road network no point of
@@ -2367,7 +2382,7 @@
         // counted against the share within.
         /** @param {number | undefined} count */
         function unreachableRow(count) {
-            return count && count > 0 ? statRow('Unreachable hexes', fmtNum(count)) : '';
+            return count && count > 0 ? statRow('Places not reached', fmtNum(count)) : '';
         }
 
         // cityAverageRow is a metric's figure for the whole city where its
@@ -3158,8 +3173,7 @@
                 // The point of service (the nearest station) on its own line
                 // under the value, so a long name never squeezes the row.
                 const ref = pt ? '<span class="stat-ref">' + esc(String(pt.name || pt.id)) + '</span>' : '';
-                const unit = m.format === 'minutes' ? ' min' : '';
-                groups[metricGroup(m)] += statRow(esc(m.label), fmtMetric(v, m.format) + unit + ref);
+                groups[metricGroup(m)] += statRow(esc(m.label), fmtMetric(v, m.format) + ref);
             }
             return groups;
         }
@@ -3180,15 +3194,15 @@
         /** @param {string} hexId */
         function hexDetail(hexId) {
             const { types, total, land } = hexFigures(hexId);
-            const paved = Math.round(total.share * 100);
+            const paved = share(total.share);
             const landText = land > 0 ? fmtNum1(toAreaLarge(land)) + ' ' + areaLargeUnit() : '';
             let pavement = '';
             if (types.length > 0) {
                 pavement =
-                    '<table><tr><th>Type</th><th>Area</th><th>Paved</th>' + (total.hasCost ? '<th>Est. Cost</th>' : '') + '</tr>' +
-                    types.map(t => '<tr><td>' + esc(t.type) + '</td><td>' + fmtArea(t.area) + '</td><td>' + Math.round(t.share * 100) + '%</td>' +
+                    '<table><tr><th>Type</th><th>Area</th><th>Paved</th>' + (total.hasCost ? '<th>' + metricLabel('year1_need') + '</th>' : '') + '</tr>' +
+                    types.map(t => '<tr><td>' + esc(t.type) + '</td><td>' + fmtArea(t.area) + '</td><td>' + share(t.share) + '</td>' +
                         (total.hasCost ? '<td>' + fmtMoney(t.cost) + '</td>' : '') + '</tr>').join('') +
-                    (types.length > 1 ? '<tr class="total-row"><td>Total</td><td>' + fmtArea(total.area) + '</td><td>' + paved + '%</td>' +
+                    (types.length > 1 ? '<tr class="total-row"><td>Total</td><td>' + fmtArea(total.area) + '</td><td>' + paved + '</td>' +
                         (total.hasCost ? '<td>' + fmtMoney(total.cost) + '</td>' : '') + '</tr>' : '') +
                     '</table>' +
                     (total.spaces > 0 ? statRow(metricLabel('parking_spaces'), fmtNum(total.spaces)) : '');
@@ -3197,7 +3211,7 @@
             /** @param {string} title @param {string} body */
             const section = (title, body) => body ? '<div class="hex-group"><h4>' + title + '</h4>' + body + '</div>' : '';
             const sub = [landText, types.length === 0 ? noPavementText(hexId)
-                : paved + (currentScope === 'city' ? '% city-maintained pavement' : '% paved')].filter(Boolean).join(' · ');
+                : paved + (currentScope === 'city' ? ' city-maintained pavement' : ' paved')].filter(Boolean).join(' · ');
             return {
                 html:
                     '<h3 id="hex-popup-title">Hex details</h3>' +
@@ -3207,7 +3221,7 @@
                     section('Services', groups.Services),
                 summary: 'Hex details: ' + sub +
                     (types.length > 0 ? ', ' + fmtArea(total.area) + ' maintained' : '') +
-                    (total.hasCost ? ', est. year-1 cost ' + fmtMoney(total.cost) : '') +
+                    (total.hasCost ? ', ' + metricLabel('year1_need').toLowerCase() + ' ' + fmtMoney(total.cost) : '') +
                     (total.spaces > 0 ? ', ' + fmtNum(total.spaces) + ' parking spaces' : ''),
             };
         }
@@ -3381,20 +3395,16 @@
         });
 
         // fmtMetric renders a per-hex metric value per its registry format
-        // (hexmetric.Format*): minutes shows m:ss from seconds, area follows
-        // the viewer's unit system.
+        // (hexmetric.Format*): minutes is a time in words from seconds, area
+        // follows the viewer's unit system.
         /** @param {number | null | undefined} v @param {string} format */
         function fmtMetric(v, format) {
             if (v == null || !Number.isFinite(v)) return '—';
             switch (format) {
-                case 'minutes': {
-                    // Round to whole seconds FIRST, or 359.7 renders as "5:60".
-                    const t = Math.round(v), m = Math.floor(t / 60), s = t % 60;
-                    return m + ':' + (s < 10 ? '0' : '') + s;
-                }
+                case 'minutes': return minSecText(v);
                 case 'float1': return v.toFixed(1);
                 case 'usd': return fmtMoney(v);
-                case 'percent': return Math.round(v * 100) + '%';
+                case 'percent': return share(v);
                 case 'area': return fmtArea(v);
                 case 'meters': return widthText(v);
                 case 'density': return fmtNum(densityInUnit(v)) + ' / ' + areaVeryLargeUnit();
@@ -3431,7 +3441,11 @@
             // row of ranges stays narrow ("$2.5K–$5K").
             if (format === 'usd') return '$' + compact(v);
             // "11:20" alone reads as a time of day.
-            if (format === 'minutes') return fmtMetric(v, format) + (withUnit ? ' min' : '');
+            if (format === 'minutes') {
+                // As a clock, m:ss: a row of ranges has no room for words.
+                const t = Math.round(v), s = t % 60;
+                return Math.floor(t / 60) + ':' + (s < 10 ? '0' : '') + s + (withUnit ? ' min' : '');
+            }
             // A count reads in whole units: an apportioned 6.3 housing
             // units is "6", not "6.3"; large counts still compact ("1.2K").
             if (format === 'int') return Math.abs(v) < 1000 ? fmtNum(v) : compact(v);
@@ -3643,9 +3657,8 @@
             const residents = Math.round(hexes.reduce((s, h) => s + (people[h] || 0), 0));
             const name = String(pt.name || pt.id);
             const from = pt.source === 'osm' ? 'From OpenStreetMap' : 'Added in the city’s settings';
-            const unit = m.format === 'minutes' ? ' min' : '';
             /** @param {number} v */
-            const time = (v) => fmtMetric(v, m.format) + unit;
+            const time = (v) => fmtMetric(v, m.format);
             const reach = times.length > 0
                 ? statRow('Nearest station for', fmtNum(hexes.length) + (hexes.length === 1 ? ' hex' : ' hexes')) +
                   (residents > 0 ? statRow('Residents there', fmtNum(residents)) : '') +
@@ -4294,12 +4307,12 @@
         // shortSeriesNote is the inline flag for a city whose figure at the
         // horizon is its last forecast year instead (HTML; '' for most cities).
         // The two area figures the site shows, named the same everywhere:
-        // the paved footprint counts the ground once
+        // the paved area counts the ground once
         // where a sidewalk or lot meets a road; the maintained area sums the
         // resources the forecast prices, so a sidewalk beside a road counts in
         // both.
-        const PAVED_FOOTPRINT_TIP = 'Paved footprint: the ground covered by pavement, in the scope in view, with overlaps between roads, sidewalks and lots counted once.';
-        const MAINTAINED_AREA_TIP = 'Maintained area: roads + parking + sidewalks summed as the forecast prices them, so a sidewalk beside a road counts in both. Larger than the paved footprint.';
+        const PAVED_AREA_TIP = 'Paved area: the ground covered by pavement, in the scope in view, with overlaps between roads, sidewalks and lots counted once.';
+        const MAINTAINED_AREA_TIP = 'Maintained area: roads + parking + sidewalks summed as the forecast prices them, so a sidewalk beside a road counts in both. Larger than the paved area.';
         const PER_AREA_TIP = 'Divides by the maintained area the forecast prices that year, in the current scope (city-maintained or all owners), shown beside each city. The network grows over the forecast, so a later year divides by a larger area.';
 
         // scopeName names the current scope for an area label.
@@ -4753,7 +4766,7 @@
         /** @param {string} cls */
         function streetTypeName(cls) {
             const kind = ROAD_KINDS.find(k => k.classes.includes(cls));
-            if (!kind) return cls.charAt(0).toUpperCase() + cls.slice(1).replace(/_/g, ' ');
+            if (!kind) return capitalize(cls).replace(/_/g, ' ');
             return kind.classes.length > 1 ? kind.label + ' (' + cls + ')' : kind.label;
         }
 
@@ -4782,7 +4795,7 @@
                 // area elsewhere on the page.
                 col('area', 'End area (' + areaLargeUnit() + ')', c => c.area, c => fmtNum1(toAreaLarge(c.area)), { total: fmtNum1(toAreaLarge(total)),
                     title: 'Maintained area in year ' + yrs + ', after growth: larger than today’s at a growth rate above 0.' }),
-                col('share', 'Share of area', c => c.area, c => (100 * c.area / total).toFixed(1) + '%', { total: '100%' }),
+                col('share', 'Share of area', c => c.area, c => pct1(c.area / total), { total: '100%' }),
                 col('wear', 'Wear per year', c => c.decay_rate, c => (100 * c.decay_rate).toFixed(1) + '%',
                     { title: 'The share of its condition a street loses each year with no repairs (the decay rate)' }),
                 // The badge follows the number it shows.
@@ -5565,7 +5578,7 @@
                 const sc = dataScope(meta);
                 const roads = dataStat(sc, 'roads');
                 if (roads && roads.length_m > 0) {
-                    html += headlineTile('Road length', lengthText(roads.length_m), sc.city ? 'Streets the city maintains' : 'Every owner’s roads');
+                    html += headlineTile('Road length', lengthText(roads.length_m), whoseText(meta, 'roads'));
                 }
                 if (pop > 0) html += headlineTile('Residents', fmtNum(pop), 'From the 2020 Census');
             }
@@ -6645,7 +6658,7 @@
             // streets), so this hold-steady budget can't be read as the one
             // the headline quotes: other resource types, or every
             // jurisdiction's streets under the all-jurisdiction scope.
-            elementById('budget-share').textContent = sliderRoadsAreWider() ? 'for streets, all jurisdictions' : '';
+            elementById('budget-share').textContent = sliderRoadsAreWider() ? 'for every owner’s streets' : '';
 
             budgetSnaps = [today, hold].filter(v => v > 0);
 
@@ -6820,7 +6833,7 @@
             // Summary names what its tiles show: a strategy set on Forecast
             // would otherwise move them unseen, as would every owner's roads.
             elementById('summary-what').textContent = (whatIf ? 'Showing ' + parts.join(', ') + '. ' : 'Move the budget to see where the streets go. ') +
-                (sliderRoadsAreWider() ? 'The budget here covers streets under all jurisdictions.' : '');
+                (sliderRoadsAreWider() ? 'The budget here covers every owner’s streets.' : '');
             // The reset goes back to where the controls start, once they have
             // left it.
             const reset = buttonById('whatif-reset');
@@ -7712,18 +7725,18 @@
                 { key: 'population', label: 'Residents', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'From the 2020 Census.' },
                 { key: 'city-area', label: 'City ' + areaLargeUnit(), group: 'streets', value: m => some(m.cityAreaLarge), fmt: fmtNum,
                   note: 'The OpenStreetMap city boundary with open water removed. What a boundary takes in varies (Nashville\u2019s is its whole county), so compare with care.' },
-                { key: 'paved', label: 'Paved share', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.pctPaved), fmt: v => v.toFixed(1) + '%',
-                  note: 'The paved footprint over the city\u2019s land area. What a boundary takes in varies, so compare with care.' },
+                { key: 'paved', label: 'Paved share', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.pctPaved), fmt: v => pct1(v / 100),
+                  note: 'The paved area over the city\u2019s land area. What a boundary takes in varies, so compare with care.' },
                 { key: 'width', label: 'Road width', group: 'streets', cityOnly: true, value: m => m.width ? toLengthShort(m.width.used) : null, fmt: v => v.toFixed(1) + ' ' + lengthShortUnit(),
                   detail: m => m.width.range ? '<br><small>probably ' + m.width.range.map((/** @type {number} */ v) => toLengthShort(v).toFixed(1)).join('–') + '; map tags alone, ' + toLengthShort(m.width.tags).toFixed(1) + '</small>' : '',
                   note: 'How wide the city\u2019s roads are on average, curb to curb.' },
-                { key: 'sidewalks', label: 'Sidewalk to road', group: 'streets', needs: ['roads', 'sidewalks'], value: m => m.sidewalkToRoadPct, fmt: v => v.toFixed(1) + '%',
+                { key: 'sidewalks', label: 'Sidewalk to road', group: 'streets', needs: ['roads', 'sidewalks'], value: m => m.sidewalkToRoadPct, fmt: v => pct1(v / 100),
                   note: 'Sidewalk area as a share of road area.' },
                 { key: 'parking', label: 'Parking ' + areaLargeUnit(), group: 'streets', needs: ['parking'], value: m => m.measured ? m.parkingAreaLarge : null, fmt: area,
                   note: 'The area of mapped parking lots and garages.' },
                 { key: 'spaces', label: 'Parking spaces', group: 'streets', needs: ['parking'], value: m => m.parkingAreaLarge > 0 || !m.measured ? some(m.parkingSpaces) : m.parkingSpaces, fmt: fmtNum,
                   note: 'Estimated room in mapped lots and garages: the mapped capacity where there is one, else the footprint ÷ ' + lotAreaText(PARKING_SPACE_SQM) + ' a space. Street parking is not counted.' },
-                { key: 'owned', label: 'City-owned', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.cityPct), fmt: v => v.toFixed(0) + '%',
+                { key: 'owned', label: 'City-owned', group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.cityPct), fmt: v => share(v / 100),
                   note: 'The share of the roads, parking and sidewalks that the city itself maintains.' },
 
                 { key: 'decay', label: 'Decay rate', group: 'upkeep', needs: RESOURCE_TYPES, value: m => some(m.blendedDecay), fmt: v => (v * 100).toFixed(2) + '%/yr',
@@ -8369,7 +8382,7 @@
             // Headline cards.
             elementById('aggregate-headlines').innerHTML = [
                 headlineTile('Maintained area', fmtNum(totalNetwork) + ' ' + unit, 'Roads + parking + sidewalks, ' + scopeName() + ', across ' + allMetrics.length + (allMetrics.length === 1 ? ' city' : ' cities')),
-                headlineTile('Paved share', totalCityArea > 0 ? pct1(totalPaved / totalCityArea) : '—', 'Paved (union) area, ' + scopeName() + ', vs. municipal area'),
+                headlineTile('Paved share', totalCityArea > 0 ? pct1(totalPaved / totalCityArea) : '—', 'Of the cities’ land, ' + scopeName() + ', shared ground counted once'),
                 // baselineYears[0] is year 1, after one year's decay from the
                 // configured starting PCI, so say so.
                 headlineTile('Area-weighted PCI', weightedPCI === null ? '—' : weightedPCI.toFixed(0), 'Year-1 condition, after one year of decay with no spend'),

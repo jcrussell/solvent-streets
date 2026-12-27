@@ -117,7 +117,7 @@ test('a measured city says how much of its road length rests on measurements, an
   assert.equal($('#widths-dist'), null);
   const rows = $$('#widths-table tbody tr').map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent));
   // Longest type first, as the roads by type above it, and the total last.
-  assert.deepEqual(rows.map(r => r[0]), ['Residential', 'Tertiary', 'Service', 'All roads']);
+  assert.deepEqual(rows.map(r => r[0]), ['Residential', 'Connecting streets (tertiary)', 'Service roads', 'All roads']);
   // Measured, other cities' average, tags: each class's shares of its own length.
   assert.deepEqual(rows.map(r => r.slice(4)), [['100%', '0%', '0%'], ['0%', '100%', '0%'], ['0%', '0%', '100%'], ['75%', '15%', '10%']]);
   assert.ok($('#widths-table tbody tr:last-child').classList.contains('total-row'), 'the total is not marked as one');

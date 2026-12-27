@@ -116,9 +116,9 @@ test('an unreachable hex has no value on the map but counts against the within-t
   // The card leads with the share within the threshold (the row names the
   // threshold), then the unreachable count.
   const [within, unreachable] = fireRows(h).rows;
-  assert.equal(win.fmtMetric(metaJSON.metrics.fire_response_s.threshold_s, 'minutes'), '5:20');
-  assert.ok(within.label.includes('5:20'), within.label);
-  assert.equal(within.value, '33.3%', 'the share is of all three hexes on the network');
+  assert.equal(win.fmtMetric(metaJSON.metrics.fire_response_s.threshold_s, 'minutes'), '5 min 20 s');
+  assert.ok(within.label.includes('5 min 20 s'), within.label);
+  assert.equal(within.value, '33%', 'the share is of all three hexes on the network');
   assert.equal(unreachable.value, '1');
   assert.equal(fire.values[h2], undefined, 'an unreachable hex carries no time');
   win.selectHexMetric('fire_response_s');
@@ -197,9 +197,9 @@ test('a city without the requested metric falls back to coverage, leaves it off 
 
 test('fmtMetric rounds to whole seconds before splitting minutes', async () => {
   const { win } = await loadWithMetrics();
-  assert.equal(win.fmtMetric(359.7, 'minutes'), '6:00');
-  assert.equal(win.fmtMetric(300, 'minutes'), '5:00');
-  assert.equal(win.fmtMetric(61.4, 'minutes'), '1:01');
+  assert.equal(win.fmtMetric(359.7, 'minutes'), '6 min');
+  assert.equal(win.fmtMetric(300, 'minutes'), '5 min');
+  assert.equal(win.fmtMetric(61.4, 'minutes'), '1 min 1 s');
   assert.equal(win.fmtMetric(1234.5, 'int'), '1,235');
 });
 
@@ -282,7 +282,7 @@ test('golden: fire paint bands and legend labels', async () => {
   assert.equal(paint.band(fire.scale.bands[0]), 0, 'a value on an edge takes the band the legend ends there');
   assert.equal(paint.band(fire.scale.bands[0] + 0.01), 1);
   const labels = $$('#legend .legend-labels span').map((s) => s.textContent);
-  assert.deepEqual(labels, goldenBandLabels(fire.scale.bands, (v) => win.fmtMetric(v, 'minutes')));
+  assert.deepEqual(labels, goldenBandLabels(fire.scale.bands, (v) => Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0')));
 });
 
 function goldenBandLabels(bands, fmt) {
