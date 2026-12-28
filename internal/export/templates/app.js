@@ -6200,15 +6200,12 @@
         function onWasmReady() {
             wasmReady = true;
             if (seedIsCitys()) elementById('forecast-controls').classList.add('visible');
-            // Run initial simulation to populate cohort table. When the city
-            // has parking or sidewalks, the reference lines drawn from
-            // scenarios.json until now cover them too: redraw them over its
-            // streets.
-            if (scenarioData && forecastSeedReady && seedHasOtherTypes()) {
-                renderFinancialsFromCache();
-            } else {
-                runCustomScenario();
-            }
+            // Run the first simulation, which fills the cohort table. The
+            // reference lines came from scenarios.json until now, which covers
+            // parking and sidewalks too and knows nothing of a link's
+            // settings, so they are redrawn with it.
+            if (scenarioData && forecastSeedReady) renderFinancialsFromCache();
+            else runCustomScenario();
             // Populate tier inputs from the fallback seed when this city's has
             // not landed: once it has, loadFinancials built them, with any
             // linked tier costs, and a rebuild would drop those.

@@ -140,3 +140,12 @@ test('the heads-up that parking is left out waits for the simulator, which leave
   await h.flush();
   assert.equal(h.$('#financials-roads-note').hidden, false);
 });
+
+test('a link\'s settings move the reference lines of a city with streets only', async () => {
+  const roads = (cohorts) => cohorts.filter((c) => c.resource_type === 'roads');
+  const seed = { ...seedJSON, cohorts: roads(seedJSON.cohorts), city_cohorts: roads(seedJSON.city_cohorts) };
+  const baseline = (win) => win.eval('chartRefs.pci').data.datasets[0].data[0];
+  const data = { ...fullData, 'forecast_seed.json': seed };
+  assert.notEqual(baseline((await ready('', data)).win), 11, 'fixture: at the city\'s settings the exported lines stand');
+  assert.equal(baseline((await ready('&pci=55', data)).win), 11, 'the exported lines are drawn at the link\'s Initial PCI');
+});
