@@ -180,3 +180,12 @@ test('the work-in-progress notice can be hidden, and gives its height back', asy
   assert.equal(notice.hidden, true);
   assert.equal(h.doc.documentElement.style.getPropertyValue('--banner-h'), '0px');
 });
+
+test('the settings menu ends with the version, on every page', () => {
+  const { $ } = load();
+  const line = $('#gear-menu').lastElementChild;
+  assert.equal(line.className, 'gear-version');
+  assert.ok($('.nav-version').textContent.trim(), 'fixture: a version is built in');
+  assert.equal(line.textContent, $('.nav-version').textContent, 'the side bar names another version');
+  assert.equal($('#gear-menu').closest('.tab-content'), null, 'the menu belongs to one page');
+});
