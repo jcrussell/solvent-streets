@@ -12,7 +12,7 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/itchyny/gojq v0.12.21
 	github.com/mattn/go-isatty v0.0.24
-	github.com/peterstace/simplefeatures v0.59.0
+	github.com/peterstace/simplefeatures v0.60.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/yuin/goldmark v1.8.8
