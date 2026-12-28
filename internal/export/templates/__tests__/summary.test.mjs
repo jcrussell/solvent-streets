@@ -184,6 +184,35 @@ test('under every owner\'s scope the need per resident is every owner\'s, withou
   assert.doesNotMatch(need(), /The city spends/, 'the city\'s budget is set against streets it does not pay for');
 });
 
+test('the need per resident is at the city\'s own settings in either scope, valid tiers or not', async () => {
+  const meta = { ...metaJSON, metrics: { ...metaJSON.metrics, population: { total: 10_000 } } };
+  // Hold steady follows the streets in view and the cost multiplier.
+  const simulate = (input) => {
+    const out = sim(input);
+    if (input.solvency) out.break_even_budget = input.cohorts.reduce((sum, c) => sum + c.area, 0) * (input.cost_multiplier || 1);
+    return out;
+  };
+  const h = await openCity({ data: { ...fullData, 'meta.json': meta }, simulate });
+  h.win.onWasmReady();
+  await h.flush();
+  const need = () => tile(h, 'Needed per resident');
+  const city = need();
+  h.win.selectScope('all');
+  const all = need();
+  assert.notEqual(all, city, 'fixture: every owner has more streets than the city');
+
+  drag(h.win, '#multiplier-slider', '2');
+  assert.equal(need(), all, 'it follows the cost multiplier');
+  h.win.selectScope('city');
+  assert.equal(need(), city);
+
+  const cost = h.$('#tier-inputs input[data-tier="0"][data-field="cost_per_sqm"]');
+  cost.value = '-5';
+  cost.dispatchEvent(new h.win.Event('input'));
+  h.win.selectScope('all');
+  assert.equal(need(), all, 'the city\'s need is shown as every owner\'s');
+});
+
 test('Summary says when the starting condition is assumed', async () => {
   const forecast = forecastJSON.map((f) => (f.resource_type === 'roads' ? { ...f, initial_pci_source: 'default' } : f));
   const h = await ready({ data: { ...fullData, 'forecast.json': forecast } });

@@ -145,3 +145,21 @@ test('Back to a city restores a section the city between has none of', async () 
   assert.equal(shown($$), 'parking');
   assert.equal(params(win).get('view'), 'parking');
 });
+
+test('two Backs in a row keep the section of the entry they land on', async () => {
+  const h = await openCity({ data: { 'cities/beta-ca/data/meta.json': noParking(true), ...fullData },
+    url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
+  h.win.selectSubtab('data-tab', 'parking');
+  h.win.selectSubtab('data-tab', 'overview');
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  h.hold('cities/alpha-ca/data/meta.json');
+  h.win.history.back();
+  await h.flush();
+  h.win.history.back();
+  await h.flush();
+  h.release('cities/alpha-ca/data/meta.json');
+  await h.flush(12);
+  assert.equal(params(h.win).get('view'), 'parking', 'the entry was written over');
+  assert.equal(shown(h.$$), 'parking');
+});

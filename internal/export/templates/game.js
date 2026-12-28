@@ -862,6 +862,7 @@
             //    one-finger paints, pinch zooms — one-finger touch-pan is dropped.
             map.dragPan.disable();
             // Nor may two quick strokes, or one with Shift held, zoom.
+            PvmtCommon.setTapDragZoom(map, false);
             map.doubleClickZoom.disable();
             map.boxZoom.disable();
             map.getCanvas().addEventListener('contextmenu', e => e.preventDefault());

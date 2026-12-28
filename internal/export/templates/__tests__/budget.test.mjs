@@ -379,3 +379,48 @@ test('arrow keys move the budget by whole percents of hold steady, past today\'s
     assert.equal(lastScenario(win).annual_budget, HOLD);
   }
 });
+
+test('the arrow keys that leave today\'s budget come back to it', async () => {
+  // Today's budget is 66.04% of hold steady: 66%, to a slider step.
+  const simulate = (input) => (input.solvency ? { ...solvencySim(input), break_even_budget: TODAY / 0.6604 } : solvencySim(input));
+  const { win, $ } = await ready({ simulate });
+  for (const [away, back] of [['ArrowLeft', 'ArrowRight'], ['ArrowRight', 'ArrowLeft']]) {
+    press(win, '#budget-slider', away);
+    assert.equal($('#whatif-reset').hidden, false);
+    press(win, '#budget-slider', back);
+    assert.equal(lastScenario(win).annual_budget, TODAY);
+    assert.equal($('#whatif-reset').hidden, true, 'today\'s budget is shown as a what-if');
+  }
+});
+
+test('the arrow keys walk the whole track, each press a percent', async () => {
+  // Rounding up to a tidy $10K here can leave the slider a step past the
+  // percent it was moved to.
+  const hold = 12_703_590;
+  const simulate = (input) => (input.solvency ? { ...solvencySim(input), break_even_budget: hold } : solvencySim(input));
+  const { win, $ } = await ready({ simulate });
+  drag(win, '#budget-slider', '1500');
+  const percent = () => Number(/(\d+)% of hold/.exec($('#budget-slider').getAttribute('aria-valuetext'))[1]);
+  for (let want = 149; want >= 0; want--) {
+    press(win, '#budget-slider', 'ArrowLeft');
+    assert.equal(percent(), want);
+  }
+  // From between two percents, the one shown (rounded down) is left behind.
+  drag(win, '#budget-slider', '505');
+  press(win, '#budget-slider', 'ArrowLeft');
+  assert.equal(percent(), 49);
+  // A linked budget a hair under 48% reads 47%, one near 134% reads 134%.
+  for (const [share, shown] of [[0.47956, 47], [1.3395, 134]]) {
+    for (const [key, by] of [['ArrowLeft', -1], ['ArrowRight', 1]]) {
+      win.eval('setBudget(' + share * hold + ')');
+      assert.equal(percent(), shown);
+      press(win, '#budget-slider', key);
+      assert.equal(percent(), shown + by, key + ' from ' + shown + '%');
+    }
+  }
+  drag(win, '#budget-slider', '0');
+  for (let want = 1; want <= 150; want++) {
+    press(win, '#budget-slider', 'ArrowRight');
+    assert.equal(percent(), want);
+  }
+});

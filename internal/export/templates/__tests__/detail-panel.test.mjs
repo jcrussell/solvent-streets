@@ -584,3 +584,26 @@ test('a hex with no pavement listed says why', async () => {
   roads.click();
   assert.match(lead('hex:0:0'), /no pavement in the layers shown/);
 });
+
+test('a region no station reaches says so', async () => {
+  const h = await openCity({ data: {
+    'meta.json': { ...metaJSON, metrics: { fire_response_s: { min: 205, median: 205, max: 205, threshold_s: 240, within_threshold_share: 0, unreachable_count: 2 } } },
+    'hexgrid.geojson': grid,
+    'hex-metrics.json': hexMetricsFile({ fire_response_s: { ...fire, values: {}, refs: {}, unreachable: ['hex:0:0', 'hex:0:1'] } }),
+  } });
+  selectAll(h);
+  // The share within and the count, and no median of no times.
+  assert.deepEqual(regionValues(h, 'fire_response_s'), ['0%', '2']);
+});
+
+test('while a region is drawn a tap then a drag does not zoom, and the right button draws nothing', async () => {
+  const h = await loadGrid();
+  h.$('#region-select-btn').click();
+  assert.equal(h.win.__gestures.tapDragZoom, false);
+  assert.notEqual(h.win.__gestures.touchZoomRotate, false, 'the pinch went with it');
+  for (const fn of h.win.__mapHandlers.get('mousedown')) fn({ originalEvent: { clientX: 0, clientY: 0, button: 2 } });
+  h.win.dispatchEvent(Object.assign(new h.win.Event('mouseup'), { clientX: 10, clientY: 10 }));
+  assert.equal(h.$('#stats .region-detail'), null, 'the right button drew a region');
+  h.$('#region-select-btn').click();
+  assert.equal(h.win.__gestures.tapDragZoom, true);
+});

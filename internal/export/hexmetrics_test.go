@@ -66,8 +66,8 @@ func fireFacilities() []db.RunFacility {
 }
 
 // TestBuildHexMetrics pins the hex-metrics.json contract: one entry per metric
-// with rows carrying the registry description, values rounded (a time to the
-// whole second), refs resolved
+// with rows carrying the registry description, values rounded (a time up to
+// the whole second), refs resolved
 // to a sorted points list spanning the run's OSM and config facilities, and
 // (nil, nil) for a city with no metric rows.
 func TestBuildHexMetrics(t *testing.T) {
@@ -104,7 +104,7 @@ func TestBuildHexMetrics(t *testing.T) {
 		t.Errorf("overridden bands/threshold = %v / %v, want 440", m2.Scale.Bands, m2.ThresholdS)
 	}
 	entry.Config.Services = nil
-	if m.Values[h[0]] != 300 || m.Values[h[1]] != 420 {
+	if m.Values[h[0]] != 301 || m.Values[h[1]] != 420 {
 		t.Errorf("values = %v", m.Values)
 	}
 	if len(m.Points) != 2 || m.Points[0].ID != services.ConfigFacilityID("fire", -122.4, 37.7) || m.Points[1].ID != "osm:node:9" {
@@ -467,6 +467,31 @@ func deref[T any](ps []*T) []any {
 	return out
 }
 
+// TestSummarizeMetric_TimesMatchHexes: a time's summary is of the seconds the
+// hexes are written with, whatever the threshold's fraction.
+func TestSummarizeMetric_TimesMatchHexes(t *testing.T) {
+	spec := hexmetric.Spec{Format: hexmetric.FormatMinutes}
+	rows := []db.HexMetric{{Value: 200.2}, {Value: 263.6}, {Value: 264.3}, {Value: 320.4}, {Value: 448.1}}
+	for _, threshold := range []float64{320, 320.5, 321} {
+		s, ok := summarizeMetric(spec, rows, 0, threshold, true)
+		if !ok {
+			t.Fatal("no summary")
+		}
+		if s.Min != 201 || s.Median != 265 || s.Max != 449 {
+			t.Errorf("min, median, max = %v, %v, %v; want 201, 265, 449", s.Min, s.Median, s.Max)
+		}
+		within := 0
+		for _, r := range rows {
+			if roundHexValue(r.Value, spec.Format) <= threshold {
+				within++
+			}
+		}
+		if want := float64(within) / 5; *s.WithinThresholdShare != want {
+			t.Errorf("threshold %v: share within = %v; the hexes give %v", threshold, *s.WithinThresholdShare, want)
+		}
+	}
+}
+
 // TestRoundHexValue: a hex's value is rounded to what the page shows of it.
 func TestRoundHexValue(t *testing.T) {
 	for _, tc := range []struct {
@@ -474,7 +499,8 @@ func TestRoundHexValue(t *testing.T) {
 		format string
 		want   float64
 	}{
-		{464.2, hexmetric.FormatMinutes, 464},
+		{320, hexmetric.FormatMinutes, 320},
+		{320.4, hexmetric.FormatMinutes, 321}, // not within a 320 s threshold
 		{319.5, hexmetric.FormatMinutes, 320},
 		{870.11, hexmetric.FormatInt, 870},
 		{2.24, hexmetric.FormatInt, 2.24},

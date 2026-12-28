@@ -661,6 +661,22 @@ window.PvmtCommon = (function () {
     }
 
     /**
+     * setTapDragZoom turns on or off the zoom of a tap followed at once by a
+     * one-finger drag, which two quick strokes would set off where a finger
+     * draws. MapLibre has no call for it apart from the pinch's, so this
+     * reaches for its private handler, and does nothing without one.
+     * @param {maplibregl.Map} map
+     * @param {boolean} on
+     */
+    function setTapDragZoom(map, on) {
+        const pinch = map.touchZoomRotate;
+        const tapDrag = pinch && pinch._tapDragZoom;
+        if (!tapDrag) return;
+        if (on) tapDrag.enable();
+        else tapDrag.disable();
+    }
+
+    /**
      * inertMap stands in for a map createMap could not build: it draws
      * nothing, holds no sources or layers, and runs a 'load' or 'style.load'
      * listener at once, so a page that waits on the map to load its data goes
@@ -685,7 +701,6 @@ window.PvmtCommon = (function () {
             unproject: () => ({ lng: 0, lat: 0 }),
             getCanvas: () => document.createElement('canvas'),
             dragPan: { enable: nothing, disable: nothing },
-            dragRotate: { enable: nothing, disable: nothing },
         };
         return /** @type {maplibregl.Map} */ (/** @type {unknown} */ (self));
     }
@@ -827,6 +842,7 @@ window.PvmtCommon = (function () {
         cssVar: cssVar,
         osmStyle: osmStyle,
         createMap: createMap,
+        setTapDragZoom: setTapDragZoom,
         inertMap: inertMap,
         storageGet: storageGet,
         storageSet: storageSet,

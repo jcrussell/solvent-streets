@@ -71,6 +71,13 @@
             playLink.setAttribute('href', playLinkBase + PvmtSelectors.linkQuery(s.city, s.tags, TAG_DIMS));
         }
 
+        // cityLoading is true from a city's load starting until its data is
+        // on the map. Until then no metric counts as available, and the map's
+        // controls act on nothing.
+        let cityLoading = true;
+        // financialsLoading is cityLoading for the forecast's files.
+        let financialsLoading = false;
+
         // URL state router: city, tab, tags, scope, snapshot. DOM is the source
         // of truth; the router serializes DOM → URL and applies URL → DOM via
         // the same selectX helpers the event handlers use. The snapshot slot
@@ -117,10 +124,11 @@
             current() {
                 const tab      = activeTab();
                 const scopeBtn = queryEl('#scope-toggle button.active');
-                // The scope is in the URL only while its toggle shows
+                // The scope is in the URL only while its toggle shows, or
+                // while a load that may show it runs
                 // (maybeRevealScopeToggle).
                 const scopeRow = document.getElementById('scope-toggle');
-                const scopeVis = scopeRow && !scopeRow.hidden;
+                const scopeVis = scopeRow && (!scopeRow.hidden || cityLoading || financialsLoading);
                 const snapEl   = selectById('snapshot-picker');
                 const sel      = selectById('city-select');
                 // The "Color by" metric lives on the Map tab; serializing it
@@ -552,7 +560,7 @@
             // Only an entry for a page with sub-tabs carries one; another
             // page's entry leaves the ones in view alone.
             const shown = activeTab() || '';
-            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false, loading: cityChanged || snapshotChanged });
+            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false, loading: cityChanged || snapshotChanged || cityLoading });
             // A hand-edited URL can carry ?tag= with no ?tab=, so selectTab
             // never fired and nothing re-rendered. Router.push always writes
             // both, so this only guards that case.
@@ -907,10 +915,6 @@
         // counters — the two are called as a pair, so a shared one would let one
         // abort the other.
         let cityLoadGen = 0;
-        // cityLoading is true from a city's load starting until its data is
-        // on the map. Until then no metric counts as available, and the map's
-        // controls act on nothing.
-        let cityLoading = true;
         let financialsLoadGen = 0;
 
         // whileLoading shows the loading note with id until load and every
@@ -2661,6 +2665,7 @@
             return whileLoading('map-loading', load.finally(() => {
                 if (gen !== cityLoadGen) return;
                 cityLoading = false;
+                settleScopeToggle();
                 if (region) region.disabled = false;
             }));
         }
@@ -3748,6 +3753,7 @@
                 cancelDrag();
                 btn.setAttribute('aria-pressed', 'false');
                 map.dragPan.enable();
+                PvmtCommon.setTapDragZoom(map, true);
                 mapEl.classList.remove('selecting-region');
                 map.getCanvas().style.cursor = '';
             }
@@ -3757,6 +3763,7 @@
                 selecting = true;
                 btn.setAttribute('aria-pressed', 'true');
                 map.dragPan.disable();
+                PvmtCommon.setTapDragZoom(map, false);
                 mapEl.classList.add('selecting-region');
                 map.getCanvas().style.cursor = 'crosshair';
             }
@@ -3772,6 +3779,7 @@
             // over the panels too. A second finger is a pinch, not a region.
             const start = (/** @type {maplibregl.MapMouseEvent | maplibregl.MapTouchEvent} */ e) => {
                 if (!selecting || btn.disabled) return;
+                if (/** @type {Partial<MouseEvent>} */ (e.originalEvent).button) return; // the left button draws
                 const touch = /** @type {Partial<TouchEvent>} */ (e.originalEvent);
                 if (touch.touches && touch.touches.length > 1) { cancelDrag(); return; }
                 startPt = relPoint(e.originalEvent);
@@ -3781,7 +3789,7 @@
                 if (selecting && startPt) setBand(startPt, relPoint(e));
             };
             const end = (/** @type {Event} */ e) => {
-                if (!selecting || !startPt) return;
+                if (!selecting || !startPt || /** @type {Partial<MouseEvent>} */ (e).button) return;
                 const a = startPt, b = relPoint(e);
                 // A click or a tap draws no box: wait for the drag.
                 if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_DRAG_PX) { cancelDrag(); return; }
@@ -3839,13 +3847,13 @@
                     const s = metas[key] || {};
                     const values = m.values || {};
                     const vals = [...hexes].filter(hid => Object.hasOwn(values, hid)).map(hid => values[hid]);
-                    if (vals.length === 0) continue;
-                    const sum = vals.reduce((a, b) => a + b, 0);
                     const unreachable = (m.unreachable || []).filter(hid => hexes.has(hid)).length;
+                    if (vals.length + unreachable === 0) continue;
+                    const sum = vals.reduce((a, b) => a + b, 0);
                     const within = s.threshold_s > 0 ? vals.filter(v => v <= s.threshold_s).length / (vals.length + unreachable) : null;
                     metrics.push({ key, rows:
                         metricTotalRows(m.label, m.format, { total: s.total != null ? sum : null, threshold: s.threshold_s, within: within }) +
-                        medianHexRow(m, median(vals) || 0) + unreachableRow(unreachable) });
+                        (vals.length > 0 ? medianHexRow(m, median(vals) || 0) : '') + unreachableRow(unreachable) });
                 }
                 return figureCards(types, metrics) + ratioCardHTML(hid => hexes.has(hid), total, ' (region)');
             }
@@ -4870,11 +4878,14 @@
         // loading note.
         function loadFinancials() {
             elementById('summary-none').hidden = true;
+            financialsLoading = true;
             const load = fetchFinancials();
             const gen = financialsLoadGen;
             // Summary says so when the load leaves no forecast to show.
-            return whileLoading('financials-loading', load.then(() => {
+            return whileLoading('financials-loading', load.finally(() => {
                 if (gen !== financialsLoadGen) return;
+                financialsLoading = false;
+                settleScopeToggle();
                 elementById('summary-none-why').textContent = financialsFailed ? 'The forecast for this city could not be loaded.' : 'There is no forecast for this city yet.';
                 elementById('summary-none').hidden = !elementById('solvency-headline').hidden || !elementById('summary-whatif').hidden;
             }));
@@ -4883,6 +4894,12 @@
         async function fetchFinancials() {
             const gen = ++financialsLoadGen; // bail stale loads after each await
             let tidyURL = false;
+            // A reload of the same city (a snapshot switch) keeps the reader's
+            // model settings, unless the URL or a city switch has pended others.
+            if (pendingModel === null && forecastSeedReady) pendingModel = currentModel();
+            forecastSeedReady = false;
+            validTiers = null;
+            noStreetsHid = [];
             // Clear any prior city's solvency headline up front. forecastData is
             // only reassigned on a successful forecast.json load below, so
             // without this an early return (no scenarios) or a failed
@@ -4896,7 +4913,7 @@
             // replaced, and a city without a seed never re-validates.
             markForecastStale(false);
             renderSolvencyHeadline();
-            // Drop the previous city's scenarios and seed-loaded flag for the same
+            // Drop the previous city's scenarios for the same
             // reason, and so renderFinancialsFromCache — which any units toggle can
             // fire at any moment — has no stale city to render. Without this, a
             // toggle landing inside this load's fetch window would repaint the
@@ -4904,10 +4921,6 @@
             // tiles under the new city's name; if this load then took either early
             // return below, those tiles would stay on screen for good.
             scenarioData = null;
-            // A reload of the same city (a snapshot switch) keeps the reader's
-            // model settings, unless the URL or a city switch has pended others.
-            if (pendingModel === null && forecastSeedReady) pendingModel = currentModel();
-            forecastSeedReady = false;
             // Also hide the previous city's headline tiles, cohort table, and
             // forecast controls up front, mirroring the solvency-headline reset
             // above: an early return below (no scenarios / failed fetch) must not
@@ -5399,11 +5412,14 @@
         // Idempotent — both loaders call this after their fetches settle.
         // On the Totals page the toggle is region-wide, so honor whether
         // ANY city has both scopes rather than just the selected dropdown city.
+        // While a city's map loads there is nothing to detect yet, so the row
+        // stays as it is.
         function maybeRevealScopeToggle() {
             const haveCity = hasHexes('city') || !!(scenarioData && scenarioData.city);
             const haveAll = hasHexes('all') || !!(scenarioData && scenarioData.all);
             const aggActive = activeTab() === 'totals-tab';
             const reveal = (haveCity && haveAll) || (aggActive && regionHasBothScopes);
+            if (!reveal && cityLoading) return;
             const row = elementById('scope-toggle');
             const revealed = reveal && row.hidden;
             row.hidden = !reveal;
@@ -5411,6 +5427,13 @@
             // boot replace runs before any data reveals it, so a deep-linked
             // ?scope=all is rewritten into the address bar once it does.
             if (revealed && currentScope !== 'city') Router.replace();
+        }
+
+        // settleScopeToggle follows the end of either of a city's loads. Once
+        // both are done, a row that is not shown leaves the address too.
+        function settleScopeToggle() {
+            maybeRevealScopeToggle();
+            if (!cityLoading && !financialsLoading && elementById('scope-toggle').hidden && new URLSearchParams(location.search).has('scope')) Router.replace();
         }
 
         // Resolve the display name of the city currently in view from
@@ -5550,7 +5573,7 @@
             // owner's streets, which the city's own budget does not pay for.
             const wider = sliderRoadsAreWider();
             const roads = headlineSolvency || roadsForecast(forecastData);
-            const hold = wider ? budgetAnchors.hold : roads ? roads.break_even_budget : 0;
+            const hold = wider ? everyOwnerHold() : roads ? roads.break_even_budget : 0;
             if (pop > 0 && hold > 0) {
                 html += headlineTile('Needed per resident', fmtMoney(hold / pop) + '/yr',
                     'To hold ' + (wider ? 'every owner’s streets' : 'the streets') + ' steady' +
@@ -6138,7 +6161,7 @@
         /** @param {boolean} stale */
         function markForecastStale(stale) {
             elementById('summary-stale').hidden = !stale;
-            ['solvency-headline', 'headlines', 'cohort-section', 'charts', 'summary-tiles'].forEach(id => {
+            ['solvency-headline', 'headlines', 'cohort-section', 'charts', 'summary-tiles', 'whatif-what', 'summary-what'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.toggle('forecast-stale', stale);
@@ -6267,17 +6290,23 @@
         /** @type {{key: string, value: PvmtScenarioResult[] | null}} */
         const referenceCache = { key: '', value: null };
 
+        // seededSettings is the city's own Initial PCI, cost multiplier and
+        // cost tiers, whatever the controls say.
+        function seededSettings() {
+            return {
+                initial_pci: FORECAST_SEED.initial_pci,
+                cost_tiers: FORECAST_SEED.cost_tiers || [],
+                cost_multiplier: Number(FORECAST_SEED.cost_multiplier) > 0 ? Number(FORECAST_SEED.cost_multiplier) : 1,
+            };
+        }
+
         // referenceSettings is the Initial PCI, cost multiplier and cost tiers
         // the reference lines are simulated at: the controls', so Full
         // Funding and Do Nothing start where Today's budget does, once the
         // controls describe this city (forecastSeedReady) and the tiers are
         // valid; else the seed's.
         function referenceSettings() {
-            const seeded = {
-                initial_pci: FORECAST_SEED.initial_pci,
-                cost_tiers: FORECAST_SEED.cost_tiers || [],
-                cost_multiplier: Number(FORECAST_SEED.cost_multiplier) > 0 ? Number(FORECAST_SEED.cost_multiplier) : 1,
-            };
+            const seeded = seededSettings();
             if (!forecastSeedReady || !validateTierInputs()) return { settings: seeded, seededSettings: seeded, seeded: true };
             const pci = parseFloat(inputById('pci-slider').value);
             const settings = {
@@ -6491,14 +6520,25 @@
         const holdCache = { key: '', value: null };
         /** @type {SolvencyCache} */
         const headlineCache = { key: '', value: null };
+        /** @type {SolvencyCache} */
+        const everyOwnerCache = { key: '', value: null };
 
         // holdSteadyBudget is the budget that holds the network the slider
         // simulates (the seeded cohorts of the active scope) steady at the live
         // settings: the slider's "Hold steady" anchor.
-        /** @param {PvmtSimInput} input */
-        function holdSteadyBudget(input) {
-            const r = memoSolvency(holdCache, Object.assign({}, input, { annual_budget: 0, strategy: DEFAULT_STRATEGY }));
+        /** @param {PvmtSimInput} input @param {SolvencyCache} [cache] */
+        function holdSteadyBudget(input, cache) {
+            const r = memoSolvency(cache || holdCache, Object.assign({}, input, { annual_budget: 0, strategy: DEFAULT_STRATEGY }));
             return r && r.break_even_budget > 0 ? r.break_even_budget : 0;
+        }
+
+        // everyOwnerHold is the budget that holds every owner's streets steady
+        // at the city's own settings, as the headline prices the city's own
+        // streets: whatever the controls say, and whether or not they are valid.
+        function everyOwnerHold() {
+            if (!wasmReady || !seedIsCitys()) return 0;
+            const streets = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
+            return holdSteadyBudget(seedInput(streets, seededSettings()), everyOwnerCache);
         }
 
         // todayBudget is the city's cited annual street budget, 0 when none.
@@ -6582,17 +6622,39 @@
         const BUDGET_KEY_SNAP = 0.0005;
         let budgetSnap = BUDGET_SNAP;
 
-        // budgetFromSlider is the dollars at a slider position, rounded to a
-        // tidy step four significant figures below the hold-steady budget: up,
-        // so 25% along the track is never read out as 24% (fundedShareText).
+        // tidyBudget rounds a budget to a step four significant figures below
+        // the hold-steady budget: up, so 25% along the track is never read out
+        // as 24% (fundedShareText).
+        /** @param {number} dollars */
+        function tidyBudget(dollars) {
+            const step = Math.pow(10, Math.floor(Math.log10(budgetScale.base)) - 3);
+            return step > 0 && Number.isFinite(step) ? Math.ceil(dollars / step - 1e-6) * step : dollars;
+        }
+
+        // nextPercentBudget is the budget a whole percent up or down from the
+        // share of hold steady shown. Hold steady is its own 100%, and today's
+        // budget its percent where it is that percent to a slider step, so
+        // the keys that leave one come back to it.
+        /** @param {number} by 1 or -1 */
+        function nextPercentBudget(by) {
+            const { base, top } = budgetScale;
+            const pct = Math.max(0, Math.min(100 * top, parseInt(fundedShareText(budgetDollars, base), 10) + by));
+            if (pct === 100) return base;
+            const dollars = base * pct / 100;
+            const today = todayBudget();
+            if (Math.abs(today - dollars) <= BUDGET_KEY_SNAP * base && fundedShareText(today, base) === pct + '%') return today;
+            return tidyBudget(dollars);
+        }
+
+        // budgetFromSlider is the dollars at a slider position, tidied
+        // (tidyBudget) unless it is one of budgetSnaps.
         /** @param {number} permille */
         function budgetFromSlider(permille) {
             const dollars = budgetScale.base * permille / 1000;
             for (const v of budgetSnaps) {
                 if (Math.abs(dollars - v) <= budgetSnap * budgetScale.base) return v;
             }
-            const step = Math.pow(10, Math.floor(Math.log10(budgetScale.base)) - 3);
-            return step > 0 && Number.isFinite(step) ? Math.ceil(dollars / step - 1e-6) * step : dollars;
+            return tidyBudget(dollars);
         }
 
         /** @param {number} today @param {number} hold */
@@ -6700,19 +6762,42 @@
             runCustomScenario();
         }
 
+        // noStreetsHid are the sections of this city's last run that a scope
+        // with no streets hid. They return, dimmed, with a scope that has
+        // some while the tiers are invalid and nothing new is run.
+        /** @type {HTMLElement[]} */
+        let noStreetsHid = [];
+
+        // validTiers are the cost tiers of this city's last run, null before
+        // the first.
+        /** @type {PvmtSimInput['cost_tiers'] | null} */
+        let validTiers = null;
+
         function runCustomScenario() {
             if (!wasmReady || !seedIsCitys()) return;
-            if (!validateTierInputs()) {
-                // Nothing is run, but the budget's label keeps up with its slider.
-                if (budgetUserSet) renderBudgetSlider(budgetAnchors.today, budgetAnchors.hold);
-                return;
-            }
+            const valid = validateTierInputs();
             const input = getControlValues();
             if (!input) {
-                for (const id of ['headlines', 'summary-whatif', 'whatif-section', 'cohort-section']) elementById(id).hidden = true;
+                for (const id of ['headlines', 'summary-whatif', 'whatif-section', 'cohort-section']) {
+                    const el = elementById(id);
+                    if (!el.hidden) noStreetsHid.push(el);
+                    el.hidden = true;
+                }
                 return;
             }
+            if (valid) {
+                validTiers = input.cost_tiers;
+                noStreetsHid = []; // the run shows its own
+            } else input.cost_tiers = validTiers || seededSettings().cost_tiers;
             input.annual_budget = applyBudget(input);
+            if (!valid) {
+                for (const el of noStreetsHid.splice(0)) el.hidden = false;
+                // No forecast is run, but the budget keeps up with the
+                // controls and the scope, at the last tiers that were valid.
+                const today = sliderRoadsAreWider() ? 0 : todayBudget();
+                renderWhatIfHead(today > 0 && isWhatIf(today), today > 0);
+                return;
+            }
             // The headline is priced at the city's own settings, whatever the
             // controls say; the "with your settings" line at the controls',
             // only once they are off the city's data.
@@ -6978,9 +7063,7 @@
                 const up = e.key === 'ArrowRight' || e.key === 'ArrowUp';
                 if (!(up || e.key === 'ArrowLeft' || e.key === 'ArrowDown') || e.altKey || e.ctrlKey || e.metaKey) return;
                 e.preventDefault();
-                const pct = Number(el.value) / 10;
-                const to = 10 * (up ? Math.floor(pct + 1) : Math.ceil(pct - 1));
-                setBudget(budgetFromSlider(Math.max(0, Math.min(Number(el.max), to))), true);
+                setBudget(nextPercentBudget(up ? 1 : -1), true);
             });
             el.addEventListener('input', () => setBudget(budgetFromSlider(parseFloat(el.value) || 0), true));
             flushOnRelease(el);

@@ -4,7 +4,7 @@
 // labeled inputs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drag, params, withSimulator } from './harness.mjs';
+import { defaultSimulate, drag, params, withSimulator } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
 function ready() {
@@ -125,10 +125,87 @@ test('invalid tiers are not linked to, and the budget label keeps up with its sl
   assert.equal($('#budget-value').textContent, $('#summary-budget-value').textContent);
 });
 
+test('while a tier is invalid the budget still follows the scope', async () => {
+  // Hold steady follows the streets in view.
+  const simulate = (input) => {
+    const out = defaultSimulate(input);
+    if (input.solvency) out.break_even_budget = input.cohorts.reduce((sum, c) => sum + c.area, 0);
+    return out;
+  };
+  const { win, $, flush } = await withSimulator({ data: fullData, simulate });
+  const shown = () => [$('#budget-hold').dataset.budget, $('#budget-share').textContent, $('#budget-slider').getAttribute('aria-valuetext')];
+  const city = shown();
+  win.selectScope('all');
+  const all = shown();
+  assert.notEqual(all[0], city[0], 'fixture: every owner has more streets');
+  type(win, input($, 0, 'cost_per_sqm'), -5);
+  win.selectScope('city');
+  assert.deepEqual(shown(), city);
+  win.selectScope('all');
+  assert.deepEqual(shown(), all);
+  assert.ok(win.__simCalls.every((c) => c.cost_tiers.every((t) => t.cost_per_sqm >= 0)), 'an invalid tier reached the simulator');
+  await flush();
+});
+
+test('back from a scope with no streets, an invalid tier still has its controls', async () => {
+  const seed = { ...seedJSON, city_cohorts: seedJSON.city_cohorts.filter((c) => c.resource_type !== 'roads') };
+  const { win, $ } = await withSimulator({ data: { ...fullData, 'forecast_seed.json': seed }, url: 'https://example.test/index.html?city=alpha-ca&tab=forecast&scope=all' });
+  type(win, input($, 0, 'cost_per_sqm'), -5);
+  win.selectScope('city');
+  const sections = ['#whatif-section', '#summary-whatif', '#headlines', '#cohort-section'];
+  for (const s of sections) assert.equal($(s).hidden, true, 'fixture: the city has no streets');
+  win.selectScope('all');
+  for (const s of sections) assert.equal($(s).hidden, false, s);
+});
+
+test('an invalid tier brings up no other city\'s table', async () => {
+  // Beta has one type of street, so no table by type; Alpha has two.
+  const only = (cohorts) => cohorts.filter((c) => c.resource_type === 'roads').slice(0, 1);
+  const beta = { ...seedJSON, cohorts: only(seedJSON.cohorts), city_cohorts: only(seedJSON.city_cohorts) };
+  const { win, $, flush } = await withSimulator({ data: { 'cities/beta-ca/data/forecast_seed.json': beta, ...fullData },
+    url: 'https://example.test/index.html?city=alpha-ca&tab=forecast' });
+  assert.equal($('#cohort-section').hidden, false, 'fixture: Alpha has a table');
+  win.selectCity('beta-ca');
+  await flush(12);
+  assert.equal($('#cohort-section').hidden, true, 'fixture: Beta has none');
+  type(win, input($, 0, 'cost_per_sqm'), -5);
+  assert.equal($('#cohort-section').hidden, true);
+});
+
+test('an invalid tier in one city does not mark the next one out of date', async () => {
+  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?city=alpha-ca&scope=all' });
+  type(h.win, input(h.$, 0, 'cost_per_sqm'), -5);
+  assert.equal(h.$('#summary-stale').hidden, false, 'fixture: the tier is refused');
+  h.hold('cities/beta-ca/data/scenarios.json');
+  h.win.selectCity('beta-ca');
+  await h.flush();
+  assert.equal(h.$('#summary-stale').hidden, true);
+  assert.equal(h.$$('.forecast-stale').length, 0);
+  h.release('cities/beta-ca/data/scenarios.json');
+  await h.flush(12);
+  assert.equal(h.$('#summary-stale').hidden, true);
+});
+
 test('a cleared cost box takes the new unit in its name', async () => {
   const { win, $ } = await ready();
   const box = input($, 0, 'cost_per_sqm');
   type(win, box, '');
   win.selectUnits('metric');
   assert.match(box.getAttribute('aria-label'), /cost per sq m$/);
+});
+
+test('the way back to the default budget works while a tier is invalid', async () => {
+  const { win, $, flush } = await ready();
+  win.selectTab('forecast-tab');
+  const start = $('#budget-value').textContent;
+  drag(win, '#budget-slider', '300');
+  assert.notEqual($('#budget-value').textContent, start, 'fixture: the drag moved the budget');
+  type(win, input($, 0, 'cost_per_sqm'), -5);
+  await flush();
+  $('#whatif-reset').click();
+  assert.equal($('#budget-value').textContent, start, 'the budget stayed where it was');
+  assert.equal($('#summary-budget-value').textContent, start);
+  assert.equal($('#whatif-reset').hidden, true, 'the way back is still offered');
+  assert.equal(params(win).get('budget'), null);
+  assert.ok($('#whatif-what').classList.contains('forecast-stale'), 'the charts it describes are not redrawn');
 });

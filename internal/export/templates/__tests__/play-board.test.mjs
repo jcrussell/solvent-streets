@@ -245,3 +245,8 @@ test('play: a map load after style.load does not boot the board twice', async ()
   assert.ok(h.get('gameConfig'), 'the board did not boot');
   assert.equal(h.win.__fitBounds.length, 1, 'boot ran more than once');
 });
+
+test('play: no stroke of the brush zooms the map, but a pinch does', async () => {
+  const h = await bootBoard(boardData(seedJSON));
+  assert.deepEqual({ ...h.win.__gestures }, { dragPan: false, tapDragZoom: false, doubleClickZoom: false, boxZoom: false });
+});

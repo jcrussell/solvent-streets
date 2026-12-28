@@ -47,6 +47,10 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
   const sources = new Map();
   const layers = new Map();
   const handlers = new Map();
+  // Each map gesture's handler records whether it is on in win.__gestures;
+  // one the page never touched is not there.
+  win.__gestures = {};
+  const gesture = (name) => ({ enable() { win.__gestures[name] = true; }, disable() { win.__gestures[name] = false; } });
   win.maplibregl = {
     Map: class {
       constructor() {
@@ -89,12 +93,12 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
       getZoom() { return 10; }
       isStyleLoaded() { return false; }
       setStyle() { return this; }
-      get dragPan() { return { enable() {}, disable() {} }; }
-      get touchZoomRotate() { return { disableRotation() {} }; }
+      get dragPan() { return gesture('dragPan'); }
+      get touchZoomRotate() { return { ...gesture('touchZoomRotate'), disableRotation() {}, _tapDragZoom: gesture('tapDragZoom') }; }
       get keyboard() { return { disableRotation() {} }; }
       get scrollZoom() { return { enable() {}, disable() {} }; }
-      get boxZoom() { return { enable() {}, disable() {} }; }
-      get doubleClickZoom() { return { enable() {}, disable() {} }; }
+      get boxZoom() { return gesture('boxZoom'); }
+      get doubleClickZoom() { return gesture('doubleClickZoom'); }
     },
     NavigationControl: class {},
     // Enough of MapLibre's Popup for the hex popup: addTo puts a

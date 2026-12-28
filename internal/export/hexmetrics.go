@@ -567,8 +567,12 @@ func summarizeMetric(spec hexmetric.Spec, rows []db.HexMetric, unreachable int, 
 	within := 0
 	refs := map[string]bool{}
 	for _, r := range rows {
-		vals = append(vals, r.Value)
-		if hasThreshold && r.Value <= threshold {
+		v := r.Value
+		if spec.Format == hexmetric.FormatMinutes {
+			v = wholeSecond(v)
+		}
+		vals = append(vals, v)
+		if hasThreshold && v <= threshold {
 			within++
 		}
 		if r.Ref != "" {
@@ -600,19 +604,26 @@ func summarizeMetric(spec hexmetric.Spec, rows []db.HexMetric, unreachable int, 
 	return sum, true
 }
 
+// wholeSecond rounds a time up to the second. The map's hexes and the city's
+// summary are both of these, so a region over the whole city has the city's
+// median, longest time and share within the threshold.
+func wholeSecond(v float64) float64 { return math.Ceil(v) }
+
 // roundHexValue rounds one hex's value of a stored metric for
-// hex-metrics.json to what the page can show of it: a time to the whole
-// second (fmtMetric shows m:ss from the rounded second), anything else to
-// three significant figures. The page shows a count below 1,000 as a whole
+// hex-metrics.json to what the page can show of it: a time up to the
+// whole second (fmtMetric shows m:ss from it), so one just past a threshold
+// or a legend band's edge is not read as within it, anything else to three
+// significant figures. The page shows a count below 1,000 as a whole
 // number and above it compactly (1.2K), a share as a whole percent, and a
 // density as a whole number per km² or sq mi, where three figures move at
 // most the last digit of a four-digit density. A road width of 10 m or more
 // keeps one decimal, within 0.05 m, where a reading is good to about 1 m.
 // Region totals and means sum many hexes, so the error stays a fraction of a per cent of the figure.
-// meta.json's summaries are computed from the stored values, not these.
+// meta.json's summaries are computed from the stored values, not these, but
+// for a time's, whose seconds both round (wholeSecond).
 func roundHexValue(v float64, format string) float64 {
 	if format == hexmetric.FormatMinutes {
-		return math.Round(v)
+		return wholeSecond(v)
 	}
 	return roundSig(v, 3)
 }

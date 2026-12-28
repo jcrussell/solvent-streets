@@ -174,6 +174,7 @@ interface PvmtCommonAPI {
   cssVar(name: string): string;
   osmStyle(): any;
   createMap(options: maplibregl.MapOptions & { container: string }, message: string): maplibregl.Map | null;
+  setTapDragZoom(map: maplibregl.Map, on: boolean): void;
   inertMap(): maplibregl.Map;
   storageGet(key: string): string | null;
   storageSet(key: string, value: string): void;

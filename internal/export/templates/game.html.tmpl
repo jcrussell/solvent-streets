@@ -21,6 +21,9 @@
         #game-root { position: absolute; top: var(--top-h); left: 0; right: 0; bottom: var(--footer-h); }
         /* #map sits inside #game-root, which is already below the bar. */
         #map { position: absolute; inset: 0; }
+        /* A stroke is the brush's: the browser neither scrolls nor reloads. */
+        #map .maplibregl-canvas-container { touch-action: none; }
+        body { overscroll-behavior: none; }
 
         /* Top bar — fixed below the WIP banner, spans the width; houses nav +
            city selector. The dashboard's header colors, the same in both

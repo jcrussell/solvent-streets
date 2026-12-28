@@ -82,6 +82,7 @@ test('the map\'s controls act on nothing while a city loads', async () => {
   h.release('cities/beta-ca/data/meta.json');
   await h.flush(12);
   assert.equal(h.$('#region-select-btn').disabled, false);
+  assert.ok(h.$$('#toggles input').length > 0, 'the new city\'s layers have no boxes');
   assert.ok(h.$$('#toggles input').every((box) => box.checked));
 });
 
@@ -146,4 +147,95 @@ test('a link to any page starts each load once', async () => {
     assert.deepEqual(seen.filter((f, i) => seen.indexOf(f) !== i), [], tab + ' asked twice');
     assert.equal(seen.includes('compare.json'), ['explore', 'compare', 'totals'].includes(tab), tab);
   }
+});
+
+test('switching pages while a city loads keeps the scope in every history entry', async () => {
+  const h = await openCity({ data: mapData, url: 'https://example.test/index.html?city=alpha-ca&tab=map&scope=all' });
+  const scope = () => new URL(h.win.location.href).searchParams.get('scope');
+  assert.equal(scope(), 'all', 'fixture: both scopes have data');
+  h.hold('cities/beta-ca/data/meta.json');
+  h.hold('cities/beta-ca/data/scenarios.json');
+  h.win.selectCity('beta-ca');
+  await h.flush();
+  h.win.selectTab('data-tab');
+  h.win.selectTab('compare-tab');
+  assert.equal(scope(), 'all');
+  h.release('cities/beta-ca/data/meta.json');
+  h.release('cities/beta-ca/data/scenarios.json');
+  await h.flush(12);
+  h.win.history.back();
+  await h.flush();
+  assert.equal(new URL(h.win.location.href).searchParams.get('tab'), 'data');
+  assert.equal(scope(), 'all', 'the entry was written without the scope');
+});
+
+test('the scope stays in history while only the forecast is still loading', async () => {
+  const h = await openCity({ data: { 'cities/beta-ca/data/hexgrid.geojson': hexFC([]), ...mapData },
+    url: 'https://example.test/index.html?city=alpha-ca&tab=map&scope=all' });
+  h.hold('cities/beta-ca/data/scenarios.json');
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  h.win.selectTab('data-tab');
+  h.win.selectTab('about-tab');
+  h.release('cities/beta-ca/data/scenarios.json');
+  await h.flush(12);
+  h.win.history.back();
+  await h.flush();
+  assert.equal(new URL(h.win.location.href).searchParams.get('tab'), 'data');
+  assert.equal(new URL(h.win.location.href).searchParams.get('scope'), 'all');
+});
+
+test('a city with one scope offers no toggle once its map is in, its forecast still loading', async () => {
+  const h = await openCity({ data: {
+    'cities/beta-ca/data/hexgrid.geojson': hexFC([{ all: { roads: { area: 1000, share: 0.4 } } }]), ...mapData,
+  }, url: 'https://example.test/index.html?city=alpha-ca&tab=map&scope=all' });
+  h.hold('cities/beta-ca/data/scenarios.json');
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  assert.equal(h.$('#scope-toggle').hidden, true, 'a click on City would empty the map');
+  h.win.selectTab('data-tab');
+  assert.equal(new URL(h.win.location.href).searchParams.get('scope'), 'all', 'the forecast may yet show the toggle');
+  h.release('cities/beta-ca/data/scenarios.json');
+  await h.flush(12);
+  assert.equal(h.$('#scope-toggle').hidden, false, 'fixture: the forecast has both scopes');
+});
+
+test('Back keeps the scope of a city whose forecast fails before its map is in', async () => {
+  const h = await openCity({ data: {
+    'cities/beta-ca/data/hexgrid.geojson': hexFC([{ all: { roads: { area: 1000, share: 0.4 } } }]),
+    'cities/beta-ca/data/scenarios.json': { all: scenariosJSON.all },
+    ...mapData,
+  }, url: 'https://example.test/index.html?city=alpha-ca&tab=map&scope=all' });
+  const scope = () => new URL(h.win.location.href).searchParams.get('scope');
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  assert.equal(h.$('#scope-toggle').hidden, true, 'fixture: Beta has one scope');
+  h.hold('cities/alpha-ca/data/hexgrid.geojson');
+  const get = h.win.fetch;
+  h.win.fetch = (url, ...rest) => (/alpha-ca\/data\/scenarios/.test(String(url))
+    ? Promise.resolve({ ok: false, status: 500 }) : get(url, ...rest));
+  h.win.history.back();
+  await h.flush(12);
+  assert.equal(scope(), 'all');
+  h.win.selectTab('data-tab');
+  h.release('cities/alpha-ca/data/hexgrid.geojson');
+  await h.flush(12);
+  h.win.history.back();
+  await h.flush(12);
+  assert.equal(scope(), 'all');
+  assert.equal(h.$('#scope-toggle').hidden, false);
+});
+
+test('a city with one scope hides the toggle once its data is in', async () => {
+  const h = await openCity({ data: {
+    'cities/beta-ca/data/hexgrid.geojson': hexFC([{ all: { roads: { area: 1000, share: 0.4 } } }]),
+    'cities/beta-ca/data/scenarios.json': { all: scenariosJSON.all },
+    ...mapData,
+  }, url: 'https://example.test/index.html?city=alpha-ca&tab=map' });
+  assert.equal(h.$('#scope-toggle').hidden, false, 'fixture: Alpha has both scopes');
+  h.win.selectScope('all');
+  h.win.selectCity('beta-ca');
+  await h.flush(12);
+  assert.equal(h.$('#scope-toggle').hidden, true);
+  assert.equal(new URL(h.win.location.href).searchParams.get('scope'), null, 'a hidden toggle left its scope in the address');
 });
