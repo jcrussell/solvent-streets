@@ -28,9 +28,9 @@ test('Play applies the stored theme before first paint', () => {
 
 test('the version line shows the build version', () => {
   const { $ } = load({ url: '/cities/alpha-ca/play/' });
-  const footer = $('.site-footer');
-  assert.ok(footer, 'no version line');
-  assert.match(footer.textContent, /^\s*\S+\s·/);
+  const build = $('.site-footer .footer-build');
+  assert.ok(build, 'no version line');
+  assert.match(build.textContent, /^ · \S+\s·/);
 });
 
 test('Play dates its data as the dashboard does, from the city\'s meta.json', async () => {
@@ -74,10 +74,4 @@ test('Play honors ?tag= and clears it from the chip, keeping the city', async ()
   assert.equal($('#city-select').value, 'beta-ca');
   assert.equal(win.location.pathname + win.location.search, '/cities/beta-ca/play/');
   assert.deepEqual(went, [], 'the board reloaded for the same city');
-});
-
-test('Play carries the dashboard\'s work-in-progress notice', () => {
-  const notice = (file) => served(file).querySelector('.wip-banner');
-  assert.ok(notice('/cities/alpha-ca/play/'), 'no work-in-progress notice');
-  assert.equal(notice('/cities/alpha-ca/play/').textContent, notice('/cities/alpha-ca/').textContent);
 });

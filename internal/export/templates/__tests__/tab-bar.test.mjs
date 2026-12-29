@@ -173,15 +173,6 @@ test('the gear holds preferences only', async () => {
   for (const sel of ['#toggles', '.filter-control', '#scope-toggle']) assert.equal($('#gear-menu ' + sel), null, sel);
 });
 
-test('the work-in-progress notice can be hidden, and gives its height back', async () => {
-  const h = await page();
-  const notice = h.$('#wip-banner');
-  assert.equal(notice.hidden, false);
-  h.$('#wip-dismiss').click();
-  assert.equal(notice.hidden, true);
-  assert.equal(h.doc.documentElement.style.getPropertyValue('--banner-h'), '0px');
-});
-
 test('the settings menu ends with the version, on every page', () => {
   const { $ } = load();
   const line = $('#gear-menu').lastElementChild;

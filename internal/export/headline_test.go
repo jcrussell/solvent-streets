@@ -4,7 +4,6 @@ import (
 	"html"
 	"html/template"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -154,34 +153,6 @@ func TestHeadline_DatesTheTippingPointFromTheData(t *testing.T) {
 			{ResourceType: "roads", BreakEvenBudget: 2, CurrentBudget: 1, TippingPointYear: &yr}}}
 		if got := td.Headline().Tipping.Year; got != want {
 			t.Errorf("snapshot %q: tipping year %d, want %d", date, got, want)
-		}
-	}
-}
-
-// The headline links to sections of the About page, which must be there.
-func TestHeadline_LinksToAboutSections(t *testing.T) {
-	yr := 3
-	page, err := RenderPage(ParseIndexTemplate, TemplateData{Name: "Test City", Forecasts: []ForecastExport{
-		{ResourceType: "roads", BreakEvenBudget: 2, CurrentBudget: 1, TippingPointYear: &yr}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	headline := regexp.MustCompile(`(?s)id="solvency-headline".*?id="summary-none"`).Find(page)
-	site, err := NewSite(&config.Config{}, []CityInfo{{Slug: "test-city", Name: "Test City"}}, SiteOptions{Assets: testAssets(t)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	about, err := site.SitePage(SitePages[slices.IndexFunc(SitePages, func(p SitePage) bool { return p.Path() == "about/" })])
-	if err != nil {
-		t.Fatal(err)
-	}
-	links := regexp.MustCompile(`href="[^"]*#([^"]+)"`).FindAllSubmatch(headline, -1)
-	if len(links) != 2 {
-		t.Fatalf("the headline has %d links to a section, want the tipping point and the forecast", len(links))
-	}
-	for _, l := range links {
-		if !strings.Contains(string(about), `id="`+string(l[1])+`"`) {
-			t.Errorf("no section %q on the About page", l[1])
 		}
 	}
 }

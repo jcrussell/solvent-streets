@@ -18,7 +18,7 @@
 #city-select { min-width: 0; margin-right: 8px; }
 .gear-toggle { margin-right: 0; }
 .site-nav {
-    position: fixed; top: calc(var(--tabbar-h) + var(--banner-h)); bottom: 0; left: 0; margin: 0;
+    position: fixed; top: var(--tabbar-h); bottom: 0; left: 0; margin: 0;
     width: 260px; max-width: 80vw; box-sizing: border-box; padding: 12px 0;
     flex-direction: column; overflow: hidden auto; scrollbar-width: auto; z-index: 1;
     background: var(--panel); border-right: 1px solid var(--border); box-shadow: var(--shadow);
@@ -29,7 +29,7 @@
 .site-nav.slides { transition: transform 0.2s ease, visibility 0s 0.2s; }
 .site-nav.slides.open { transition: transform 0.2s ease; }
 .site-nav.open ~ .nav-backdrop {
-    display: block; position: fixed; inset: calc(var(--tabbar-h) + var(--banner-h)) 0 0;
+    display: block; position: fixed; inset: var(--tabbar-h) 0 0;
     background: rgba(0,0,0,0.4);
 }
 .nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 1rem; font-weight: 700; text-decoration: none; }

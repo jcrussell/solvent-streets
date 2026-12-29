@@ -69,7 +69,9 @@ func sitePages(t *testing.T, cfg *config.Config, cities []CityInfo) map[string]s
 		pages[path] = string(page)
 	}
 	city := func(c CityInfo) {
-		docs := CityDocs{Meta: MetaJSON{Name: c.Name, City: c.Slug, Center: c.Center}}
+		tipping := 3
+		docs := CityDocs{Meta: MetaJSON{Name: c.Name, City: c.Slug, Center: c.Center},
+			Forecasts: []ForecastExport{{ResourceType: "roads", BreakEvenBudget: 2e6, CurrentBudget: 1e6, TippingPointYear: &tipping}}}
 		page, err := site.CityPage(docs)
 		keep(CityPath(c.Slug), page, err)
 		page, err = site.PlayPage(docs)
@@ -109,7 +111,8 @@ var linkRe = regexp.MustCompile(` (?:href|src)="([^"]*)"`)
 
 // TestPages_LinksResolve: from its own address, every relative link of every
 // page reaches a page or file the site has, and names a page by its one
-// address: the folder, never index.html.
+// address: the folder, never index.html. One to a section names a heading
+// that page has.
 func TestPages_LinksResolve(t *testing.T) {
 	for name, cities := range bothSites() {
 		t.Run(name, func(t *testing.T) {
@@ -120,7 +123,8 @@ func TestPages_LinksResolve(t *testing.T) {
 			for _, f := range testAssets(t).Names() {
 				has[f] = true
 			}
-			for path, page := range sitePages(t, &config.Config{}, cities) {
+			pages := sitePages(t, &config.Config{}, cities)
+			for path, page := range pages {
 				base := &url.URL{Scheme: "https", Host: "example.test", Path: "/mount/" + path}
 				for _, m := range linkRe.FindAllStringSubmatch(page, -1) {
 					ref, err := url.Parse(html.UnescapeString(m[1]))
@@ -133,6 +137,9 @@ func TestPages_LinksResolve(t *testing.T) {
 					to, ok := strings.CutPrefix(base.ResolveReference(ref).Path, "/mount/")
 					if !ok || !has[to] {
 						t.Errorf("page %q links %q, which is not in the site", path, m[1])
+					}
+					if ref.Fragment != "" && !strings.Contains(pages[to], `id="`+ref.Fragment+`"`) {
+						t.Errorf("page %q links %q, a section that page does not have", path, m[1])
 					}
 				}
 			}
@@ -231,6 +238,19 @@ func TestPages_DescribeThemselves(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestPages_SayTheyAreEstimates: every page says what kind of figures the site
+// shows, and links to what that means.
+func TestPages_SayTheyAreEstimates(t *testing.T) {
+	note := regexp.MustCompile(`<a href="[^"]*#keep-in-mind"[^>]*>Planning estimates, not an engineering survey</a>`)
+	for name, cities := range bothSites() {
+		for path, page := range sitePages(t, &config.Config{}, cities) {
+			if !note.MatchString(page) {
+				t.Errorf("%s: %q does not say its figures are estimates", name, path)
+			}
+		}
 	}
 }
 

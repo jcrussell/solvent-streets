@@ -21,15 +21,15 @@ wires. The look of each partial here is in common.css.
     <meta name="twitter:card" content="summary">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d97706' d='M12.39 .41L5.13 27.74A16 16 0 0 1 12.39 .41zM19.61 .41L26.87 27.74A16 16 0 0 0 19.61 .41zM14.91 2H17.09L17.38 6H14.62zM14.34 10H17.66L18.09 16H13.91zM13.62 20H18.38L19.02 29H12.98z'/%3E%3C/svg%3E">{{end}}
 
-{{/* wip_banner is the work-in-progress notice. Its button hides it for the
-     rest of the visit (common.js). */}}
-{{define "wip_banner"}}<div class="wip-banner" id="wip-banner" role="status"><span>⚠️ Work in progress — data and figures are preliminary.</span><button type="button" class="wip-dismiss" id="wip-dismiss" aria-label="Hide this notice">&times;</button></div>{{end}}
-
 {{/* build_line is the version that built the site and a link to its source. */}}
 {{define "build_line"}}{{.BuildVersion}} · <a href="https://github.com/jcrussell/solvent-streets">solvent-streets</a>{{end}}
 
+{{/* estimates_note says what kind of figures the site shows. It closes every
+     page that has some. */}}
+{{define "estimates_note"}}<a href="{{.TabHref "about"}}#keep-in-mind" data-page-link="about-tab" data-section="keep-in-mind">Planning estimates, not an engineering survey</a>{{end}}
+
 {{define "site_footer"}}<footer class="site-footer">
-        {{template "build_line" .}}
+        {{template "estimates_note" .}}<span class="footer-build"> · {{template "build_line" .}}</span>
     </footer>{{end}}
 
 {{define "error_banner"}}<div id="error-banner" class="error-banner" hidden role="alert" aria-live="assertive">

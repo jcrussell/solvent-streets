@@ -4,22 +4,21 @@ body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background: var(--bg); color: var(--text); overflow: hidden;
 }
-/* --banner-h is the fixed WIP banner, --bar-h the top bar below it
-   and --footer-h the version footer (site_footer); the board and
-   its panels sit between them. */
-:root { --banner-h: 26px; --bar-h: 44px; --footer-h: 28px; --top-h: calc(var(--banner-h) + var(--bar-h)); }
-#game-root { position: absolute; top: var(--top-h); left: 0; right: 0; bottom: var(--footer-h); }
+/* --bar-h is the fixed top bar and --footer-h the footer (site_footer); the
+   board and its panels sit between them. */
+:root { --bar-h: 44px; --footer-h: 28px; }
+#game-root { position: absolute; top: var(--bar-h); left: 0; right: 0; bottom: var(--footer-h); }
 /* #map sits inside #game-root, which is already below the bar. */
 #map { position: absolute; inset: 0; }
 /* A stroke is the brush's: the browser neither scrolls nor reloads. */
 #map .maplibregl-canvas-container { touch-action: none; }
 body { overscroll-behavior: none; }
 
-/* Top bar — fixed below the WIP banner, spans the width; houses nav +
+/* Top bar — fixed, spans the width; houses nav +
    city selector. The dashboard's header colors, the same in both
    themes. */
 #topbar {
-    position: fixed; top: var(--banner-h); left: 0; right: 0; z-index: 1000;
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
     height: var(--bar-h); display: flex; align-items: center; gap: 12px;
     padding: 0 14px; background: var(--header-bg); color: var(--header-fg);
     border-bottom: 1px solid var(--header-border);
@@ -41,7 +40,7 @@ body { overscroll-behavior: none; }
 }
 
 /* HUD — top left, below the bar */
-#hud { top: calc(var(--top-h) + 12px); left: 12px; padding: 14px 18px; min-width: 230px; }
+#hud { top: calc(var(--bar-h) + 12px); left: 12px; padding: 14px 18px; min-width: 230px; }
 #hud h1 { font-size: 0.9375rem; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.3px; }
 /* The data's date under the city, as the dashboard's panel shows it
    (game.js showDataDate fills it from the city's meta.json). */
@@ -98,7 +97,7 @@ body { overscroll-behavior: none; }
 #bottom-dock #legend { margin-left: auto; }
 
 /* Controls — bottom left */
-#controls { padding: 14px 18px; min-width: 260px; max-height: calc(100vh - var(--top-h) - var(--footer-h) - 44px); overflow-y: auto; }
+#controls { padding: 14px 18px; min-width: 260px; max-height: calc(100vh - var(--bar-h) - var(--footer-h) - 44px); overflow-y: auto; }
 #controls label .hint { color: var(--text-muted); font-weight: 400; text-transform: none; }
 #controls .ctrl-block { margin-bottom: 14px; }
 #controls .ctrl-block:last-child { margin-bottom: 0; }
@@ -146,7 +145,7 @@ input[type="range"] { width: 100%; min-height: 24px; accent-color: var(--accent)
    (whose "Speed" label the buttons make redundant). */
 @media (max-width: 640px) {
     #hud {
-        top: calc(var(--top-h) + 8px); left: 8px; right: 50px; /* clear the zoom buttons */
+        top: calc(var(--bar-h) + 8px); left: 8px; right: 50px; /* clear the zoom buttons */
         min-width: 0; padding: 6px 10px;
     }
     #hud h1, #hud .data-date { display: none; }
@@ -232,6 +231,6 @@ input[type="range"] { width: 100%; min-height: 24px; accent-color: var(--accent)
     background: var(--panel); padding: 8px 14px; border-radius: 8px;
 }
 @media (max-width: 640px) {
-    /* The WIP banner wraps to two lines at phone width. */
-    :root { --banner-h: 34px; }
+    /* One line has no room for the version too. */
+    .footer-build { display: none; }
 }

@@ -2,10 +2,9 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 [hidden] { display: none !important; }
 main { display: contents; }
-/* --banner-h and --tabbar-h are the fixed WIP banner and tab bar; every
-   panel below them is offset by their sum. The phone query re-sizes
-   the banner, which wraps there; the bar is one row at any width. */
-:root { --banner-h: 26px; --tabbar-h: 48px; }
+/* --tabbar-h is the fixed tab bar, one row at any width; every panel below
+   it is offset by it. */
+:root { --tabbar-h: 48px; }
 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
 #map { width: 100%; height: 100%; }
 .tab-bar {
@@ -13,7 +12,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
     background: var(--header-bg);
     padding: 0 16px;
     position: fixed;
-    top: var(--banner-h);
+    top: 0;
     left: 0;
     right: 0;
     z-index: 1000;
@@ -41,7 +40,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .nav-toggle, .nav-title, .nav-heading, .nav-version, .nav-backdrop { display: none; }
 /* Out of sight until the keyboard reaches it, before anything else. */
 .skip-link {
-    position: fixed; top: calc(var(--banner-h) + 6px); left: 8px; z-index: 1101; padding: 8px 14px;
+    position: fixed; top: 6px; left: 8px; z-index: 1101; padding: 8px 14px;
     background: var(--panel); color: var(--text-strong); border-radius: 6px; font-size: 0.875rem;
     transform: translateY(-100vh);
 }
@@ -66,13 +65,12 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 /* A page takes the focus when it opens from the sidebar; it is no control,
    so it shows no ring. */
 .tab-content:focus { outline: none; }
-.tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 0; z-index: 1; }
+.tab-content { display: none; position: absolute; top: var(--tabbar-h); left: 0; right: 0; bottom: 0; z-index: 1; }
 .tab-content.active { display: block; }
 /* Every tab but the map scrolls as a whole, its scroll bar at the
    window's edge; the content inside is a centered column. */
 .tab-content:not(#map-tab) { overflow-y: auto; }
-/* The version line closes the About page; it is not fixed over
-   every page. */
+/* The footer closes each page that scrolls; the map's note is in its panel. */
 .site-footer { position: static; height: auto; line-height: 1.5; padding: 16px 24px 24px; background: none; color: var(--text); }
 #map-tab { overflow: hidden; }
 #panel {
@@ -111,6 +109,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 #panel.collapsed h2 { margin-bottom: 0; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #panel.collapsed .panel-toggle { margin: 0 -4px 0 0; }
 #panel.collapsed .panel-toggle svg { transform: rotate(180deg); }
+#panel .panel-note { margin-top: 14px; font-size: 0.75rem; }
+.panel-note a { color: var(--link); }
 #panel .subtitle { color: var(--text-muted); margin-bottom: 16px; font-size: 0.75rem; }
 .latest-compute-badge { display: inline-block; margin: -10px 0 14px; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--summary-bg); border: 1px solid var(--summary-border); }
 .latest-compute-badge[hidden] { display: none; }
@@ -344,7 +344,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .gear-toggle:hover { border-color: var(--header-fg); }
 .gear-menu {
     position: fixed;
-    top: calc(var(--tabbar-h) + 4px + var(--banner-h));
+    top: calc(var(--tabbar-h) + 4px);
     right: 8px;
     background: var(--panel);
     color: var(--text);
@@ -955,8 +955,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
     #legend .legend-def { display: none; }
 }
 @media (max-width: 640px) {
-    /* The WIP banner wraps to two lines rather than truncating. */
-    :root { --banner-h: 34px; }
     /* The bar has no room for the scope's full names. */
     .scope-long { display: none; }
     .scope-short { display: inline; }

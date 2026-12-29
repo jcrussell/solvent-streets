@@ -227,42 +227,8 @@
 .error-banner ul { margin: 4px 0 0 16px; padding: 0; }
 .error-banner button { float: right; background: transparent; color: #fff; border: 1px solid #fff; cursor: pointer; padding: 2px 8px; border-radius: 2px; }
 
-/* The work-in-progress notice, fixed across the top of both pages. Each page
-   offsets what sits below it by --banner-h. */
-.wip-banner {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: var(--banner-h);
-    line-height: var(--banner-h);
-    background: var(--fair-bg);
-    color: var(--fair-fg);
-    text-align: center;
-    font-size: 0.75rem;
-    font-weight: 600;
-    z-index: 1001;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    padding: 0 12px;
-}
-.wip-banner[hidden] { display: none; }
-.wip-dismiss {
-    position: absolute; top: 0; right: 0; width: 44px; height: 100%;
-    background: none; border: none; color: inherit; font: inherit; font-size: 1.125rem; line-height: 1; cursor: pointer;
-}
-.wip-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-@media (max-width: 640px) {
-    /* The text wraps here, and keeps clear of the dismiss button. */
-    .wip-banner {
-        display: flex; align-items: center; justify-content: center;
-        line-height: 1.25; white-space: normal; font-size: 0.75rem; padding: 0 44px 0 8px;
-    }
-}
-
-/* The version line: fixed along the bottom of Play, and at the end of the page on
-   the dashboard, which overrides its position. */
+/* What the figures are, and the version: fixed along the bottom of Play, and
+   at the end of the other pages, which override its position. */
 .site-footer {
     position: fixed;
     bottom: 0;

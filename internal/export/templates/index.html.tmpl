@@ -13,7 +13,6 @@
 </head>
 <body>
     <a class="skip-link" id="skip-link" href="#{{.OpenTab}}-tab">Skip to content</a>
-    {{template "wip_banner" .}}
     {{template "error_banner" .}}
     <div class="tab-bar">
         <button class="nav-toggle" id="nav-btn" aria-expanded="false" aria-controls="site-nav">
@@ -127,6 +126,7 @@
                 <a href="{{.TabHref "about"}}" data-page-link="about-tab">How these figures are worked out</a>
             </nav>
         </div>
+        {{template "site_footer" .}}
     </div>
 
     <div id="map-tab" class="tab-content{{if .Opens "map"}} active{{end}}" role="region" tabindex="-1" aria-labelledby="map-tab-btn">
@@ -170,6 +170,7 @@
                 <!-- Populated client-side by app.js renderCityStats() from meta.json,
                      which converts raw-metric values to the live unit system. -->
                 <div id="stats"></div>
+                <p class="panel-note">{{template "estimates_note" .}}</p>
             </div>
         </div>
         <div id="legend">
@@ -325,6 +326,7 @@
             <div class="chart-grid" id="materials-charts"></div>
             </div>
         </div>
+        {{template "site_footer" .}}
     </div>
 
     <!-- What is known about the city in view (meta.json), filled by app.js
@@ -375,6 +377,7 @@
             {{end}}
             </div>
         </div>
+        {{template "site_footer" .}}
     </div>
 
     {{if .Holds "about"}}
@@ -413,6 +416,7 @@
                 <a class="pick-go" id="pick-go" href="{{.TabHref "compare"}}">Compare</a>
             </div>
         </div>
+        {{template "site_footer" .}}
     </div>
     {{end}}
 
@@ -450,6 +454,7 @@
                 </div>
             </div>
         </div>
+        {{template "site_footer" .}}
     </div>
     {{end}}
 
@@ -487,6 +492,7 @@
                 <p class="agg-footnote" id="aggregate-footnote"></p>
             </div>
         </div>
+        {{template "site_footer" .}}
     </div>
     {{end}}
 
