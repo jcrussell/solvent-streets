@@ -103,8 +103,11 @@ func linesDigest(lines []string) string {
 // pin it here by the digest of the rows less the new ones
 // (CONTRIBUTING.md, "Changes that affect stored results").
 const (
-	widthFixtureRows   = 326
-	widthFixtureDigest = "c4d14ea40191a5395d6650b77a76642c241773645693500728e58ed327e3d421"
+	widthFixtureRows   = 328
+	widthFixtureDigest = "c0a3c5f9a73709761315e4b0affd82263aa386db6b088ea97911dfd896b0f3ad"
+	// Less the unpaved_length rows, which were added within epoch 4 and
+	// changed no other row.
+	widthFixtureDigestLessUnpaved = "c4d14ea40191a5395d6650b77a76642c241773645693500728e58ed327e3d421"
 )
 
 // TestCompute_NoStoredWidthsStoresTheSameRows pins every row the pavement
@@ -118,6 +121,10 @@ func TestCompute_NoStoredWidthsStoresTheSameRows(t *testing.T) {
 	if got := linesDigest(lines); len(lines) != widthFixtureRows || got != widthFixtureDigest {
 		t.Errorf("stored %d rows with digest %s, want %d rows with digest %s; the city rows are:\n%s",
 			len(lines), got, widthFixtureRows, widthFixtureDigest, strings.Join(cityLines(lines), "\n"))
+	}
+	less := slices.DeleteFunc(slices.Clone(lines), func(l string) bool { return strings.HasPrefix(l, "city|"+metric.UnpavedLength+"|") })
+	if got := linesDigest(less); len(less) != widthFixtureRows-2 || got != widthFixtureDigestLessUnpaved {
+		t.Errorf("less the unpaved lengths, %d rows with digest %s, want %d with %s", len(less), got, widthFixtureRows-2, widthFixtureDigestLessUnpaved)
 	}
 }
 

@@ -16,9 +16,12 @@ const (
 	// DefaultDecayRate is a hex's road decay rate at no decay_rate override.
 	DefaultDecayRate = "default_decay_rate"
 
-	// RoadLength is the centerline length of the carriageways a roads total
-	// or highway class covers.
+	// RoadLength is the centerline length of the paved carriageways a roads
+	// total or highway class covers.
 	RoadLength = "road_length"
+	// UnpavedLength is the centerline length of the roads a roads total
+	// leaves out because their surface is not paved.
+	UnpavedLength = "unpaved_length"
 	// MeanWidth is the width those carriageways are buffered to, averaged by
 	// length; MeanTagWidth is the same average of the widths their tags
 	// alone imply, so the two differ only where the city has measured widths.
@@ -125,7 +128,9 @@ func init() {
 		{DefaultDecayRate, UnitPerYear, Hex,
 			"The hex's road decay rate per year at no decay_rate override: its road classes' default rates blended by area; roads:city only"},
 		{RoadLength, UnitMeters, City,
-			"Centerline length of the carriageways a roads city total (class '') or highway class covers; roads subjects only"},
+			"Centerline length of the paved carriageways a roads city total (class '') or highway class covers; roads subjects only"},
+		{UnpavedLength, UnitMeters, City,
+			"Centerline length inside the city boundary of the roads of an unpaved surface, which road_length and paved_area leave out; roads subjects only"},
 		{MeanWidth, UnitMeters, Both,
 			"Length-weighted mean of the width those carriageways are buffered to; per hex, of the carriageway in the hex"},
 		{MeanTagWidth, UnitMeters, City,

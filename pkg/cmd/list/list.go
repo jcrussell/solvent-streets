@@ -202,8 +202,9 @@ by the length of it inside, and a lot, which cannot be cut so, whole when
 its center is inside. The area here counts each feature on its own, so
 overlaps count twice; compute unions the shapes and clips them to the city,
 so its area is smaller. A feature that is not pavement at ground level (an
-underground garage, a lot whose surface is unpaved) is listed with area 0,
-as compute adds no paved area for it.
+underground garage, a road or lot whose surface is unpaved) is listed with
+area 0, as compute adds no paved area for it. A road listed so keeps its
+length here, though compute leaves it out of the city's road length.
 
 --tag narrows the rows by OSM tag: --tag highway=residential, or
 --tag ref= for the features with no ref. --group-by adds the rows up by the

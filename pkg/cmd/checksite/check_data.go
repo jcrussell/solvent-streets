@@ -12,6 +12,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/metric"
+	"github.com/jcrussell/solvent-streets/internal/resource"
 )
 
 // dataDirsWithLabel returns every per-city data directory in the site, each
@@ -54,7 +55,9 @@ const minPlausiblePavedShare = 0.01
 const minPlausiblePavedPerResident = 10.0
 
 // checkMeta flags the near-zero-area geometry bug: a city whose paved_share
-// (0..1) is positive but under minPlausiblePavedShare. An absent/zero value is
+// (0..1) is positive but under minPlausiblePavedShare. Where most roads are
+// unpaved it only warns: they hold no paved area, so a small town of gravel
+// streets is under both limits and sound. An absent/zero value is
 // WARNed, not FAILed — it can be legitimately omitted for a not-yet-computed
 // city.
 func (r *runner) checkMeta(label, path string) {
@@ -68,6 +71,9 @@ func (r *runner) checkMeta(label, path string) {
 	case meta.PavedShare < minPlausiblePavedShare && pavedPerResident(meta) >= minPlausiblePavedPerResident:
 		r.warnf(chkReasonableness, "%s: paved %.3f%% < %.0f%%, but %.0f m² per resident is plausible — a rural or largely undeveloped city, not lost geometry",
 			label, meta.PavedShare*100, minPlausiblePavedShare*100, pavedPerResident(meta))
+	case meta.PavedShare < minPlausiblePavedShare && mostlyUnpaved(meta):
+		r.warnf(chkReasonableness, "%s: paved %.3f%% < %.0f%%, but most of its road length is unpaved, which holds no paved area",
+			label, meta.PavedShare*100, minPlausiblePavedShare*100)
 	case meta.PavedShare < minPlausiblePavedShare:
 		r.failf(chkReasonableness, "%s: paved %.3f%% < %.0f%% — possible near-zero-area geometry bug", label, meta.PavedShare*100, minPlausiblePavedShare*100)
 	default:
@@ -99,6 +105,17 @@ func (r *runner) checkMeta(label, path string) {
 	}
 }
 
+// mostlyUnpaved reports whether more of the city's road length is unpaved than
+// paved.
+func mostlyUnpaved(meta export.MetaJSON) bool {
+	for _, st := range meta.Stats {
+		if st.ResourceType == string(resource.TypeRoads) {
+			return st.UnpavedLengthM > st.LengthM
+		}
+	}
+	return false
+}
+
 // pavedPerResident is the city's paved area per resident in m², or 0 when
 // the site carries no population for it.
 func pavedPerResident(meta export.MetaJSON) float64 {
@@ -128,10 +145,11 @@ func (r *runner) checkForecast(label, slug, path string) {
 		// the whole-city paved_share check. WARN — not FAIL — because an all-flat/
 		// all-zero baseline is also the legitimate "empty resource" state, and a
 		// hard failure here would collide with those legit-empty resources.
-		// The site carries no feature counts, so the warning names both
-		// causes rather than guessing: ingest fetches by bounding box, and
+		// The site carries no feature counts, so the warning names every
+		// cause rather than guessing: ingest fetches by bounding box, and
 		// features that all lie outside the city boundary are clipped to
-		// zero area, which is not a geometry bug. `<resource> status` shows
+		// zero area, which is not a geometry bug; nor are roads or lots that
+		// are all unpaved, which hold none. `<resource> status` shows
 		// the ingested count beside the area, read-only. With a city
 		// baseline present, the primary scope is the city-maintained one, so
 		// only that part is known to be zero.
@@ -140,7 +158,7 @@ func (r *runner) checkForecast(label, slug, path string) {
 			if fc.CityBaseline != nil {
 				what = "resource has zero city-maintained paved area"
 			}
-			r.warnf(chkReasonableness, "%s [%s]: %s — every feature may lie outside the city boundary, or its geometry was dropped (compare the ingested count and area with 'pvmt --city %s %s status')",
+			r.warnf(chkReasonableness, "%s [%s]: %s — every feature may be unpaved or lie outside the city boundary, or its geometry was dropped (compare the ingested count and area with 'pvmt --city %s %s status')",
 				label, fc.ResourceType, what, slug, fc.ResourceType)
 		}
 		if msg := baselineViolation(fc); msg != "" {

@@ -28,10 +28,14 @@ type Totals struct {
 	// Length is the centerline length of the sidewalks inside the boundary,
 	// in meters; written for sidewalks subjects only. HasLength is false for
 	// a total stored without one, whose Length then says nothing.
-	Length     float64
-	HasLength  bool
-	RunID      int64
-	ComputedAt time.Time
+	Length    float64
+	HasLength bool
+	// UnpavedLength is the centerline length inside the boundary of the
+	// roads left out of a roads total as unpaved (UnpavedLengthRow), in
+	// meters; 0 for a total stored without it.
+	UnpavedLength float64
+	RunID         int64
+	ComputedAt    time.Time
 }
 
 // Cohort is one highway class's share of a resource's paved area: the
@@ -87,6 +91,14 @@ func TotalRows(t resource.Type, tot Totals) []db.CityMetric {
 		rows = append(rows, db.CityMetric{Metric: metric.SidewalkLength, Subject: s, Value: tot.Length})
 	}
 	return rows
+}
+
+// UnpavedLengthRow returns the length of road t's total leaves out as unpaved
+// as a metric row. It is written even when 0. It says why a city with roads
+// has no paved area: a class is stored with no area for a road outside the
+// boundary too, or one wholly under a larger road.
+func UnpavedLengthRow(t resource.Type, length float64) db.CityMetric {
+	return db.CityMetric{Metric: metric.UnpavedLength, Subject: subject(t), Value: length}
 }
 
 // CohortRows returns t's cohort split as metric rows. A cohort's Class must
@@ -154,6 +166,8 @@ func addTotal(totals map[resource.Type]Totals, t resource.Type, m db.CityMetric)
 		tot.Spaces = int(m.Value)
 	case metric.SidewalkLength:
 		tot.Length, tot.HasLength = m.Value, true
+	case metric.UnpavedLength:
+		tot.UnpavedLength = m.Value
 	}
 	totals[t] = tot
 }

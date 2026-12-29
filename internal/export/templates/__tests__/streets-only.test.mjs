@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, withSimulator, defaultSimulate, params } from './harness.mjs';
-import { fullData, seedJSON } from './fixtures.mjs';
+import { fullData, seedJSON, metaJSON } from './fixtures.mjs';
 
 const types = (cohorts) => [...new Set(Array.from(cohorts ?? [], (c) => c.resource_type))].sort();
 
@@ -101,6 +101,33 @@ test('a city that maintains no roads has no roads in its city view', async () =>
   // Nor is it given a forecast of no streets at all.
   assert.equal(custom(win), undefined, 'a streets forecast was run with no streets');
   assert.equal($('#whatif-section').hidden, true);
+});
+
+test('a city whose own streets are all gravel has no forecast, not every owner\'s', async () => {
+  const seed = structuredClone(seedJSON);
+  seed.city_cohorts = roadsOf(seed.city_cohorts).map((c) => ({ ...c, area: 0 }));
+  seed.city_maintained_area = 0;
+  for (const unpaved of [4200, undefined]) {
+    const meta = { ...metaJSON, city_stats: [{ resource_type: 'roads', area: 0, unpaved_length_m: unpaved }] };
+    const { win, $, flush } = await ready('', { ...fullData, 'meta.json': meta, 'forecast_seed.json': seed });
+    assert.match($('#charts').textContent, /Nothing here is mapped as paved/, 'nothing said until meta.json lands');
+    // The fixture page has a headline; such a city's is written without one.
+    $('#solvency-headline').hidden = true;
+    await win.loadCityData();
+    await flush();
+    assert.equal(custom(win), undefined, 'a forecast was run with no paved streets');
+    assert.equal($('#whatif-section').hidden, true);
+    // Summary gives the reason Financials does, and roads that only lie
+    // outside the boundary are not called gravel.
+    for (const id of ['#charts', '#summary-none-why']) {
+      assert.match($(id).textContent, /Nothing here is mapped as paved/, id);
+      assert.equal(/gravel/.test($(id).textContent), unpaved > 0, id);
+    }
+    // Every owner's streets are paved, so the reason goes with the scope.
+    assert.equal($('#summary-none').hidden, false);
+    win.selectScope('all');
+    assert.equal($('#summary-none').hidden, true, 'the reason stayed beside every owner\'s forecast');
+  }
 });
 
 test('a city with no city-scope cohorts at all uses every jurisdiction\'s', async () => {

@@ -1054,3 +1054,61 @@ func TestHexAreaShareRounding(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildHexGridFile_NoPavement: a city computed to have no pavement still
+// has its hexes, which a stored metric can paint; one never computed gets no
+// file.
+func TestBuildHexGridFile_NoPavement(t *testing.T) {
+	for name, totals := range map[string]map[resource.Type]results.Totals{
+		"never computed": nil,
+		"all gravel":     {resource.CombinedAll: {Features: 3}},
+	} {
+		entry := hexEntry(t, nil, totals)
+		grid := NewDrawnGrid(t.Context(), entry, nil)
+		doc, written, err := buildHexGridFile(t.Context(), NewCitySource(t.Context(), entry, 0, grid))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, err := grid.ids()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := totals != nil
+		if written != want || (len(ids) > 0) != want {
+			t.Errorf("%s: written %v with %d hexes a metric can paint, want %v", name, written, len(ids), want)
+		}
+		if fc := doc.(map[string]any); want && len(fc["features"].([]map[string]any)) != len(ids) {
+			t.Errorf("%s: the file and the metrics draw different hexes", name)
+		}
+	}
+}
+
+// TestBuildScenariosData_NoPavedCityRoad: a city whose own streets are all
+// gravel has a city view, of nothing to pay for, not every owner's costs.
+func TestBuildScenariosData_NoPavedCityRoad(t *testing.T) {
+	entry := hexEntry(t, nil, map[resource.Type]results.Totals{
+		rtRoads:     {Area: 2000, Features: 4},
+		rtRoadsCity: {Features: 3},
+	})
+	store := entry.Store.(*dbtest.MockStore)
+	store.CityMetrics = append(store.CityMetrics, results.CohortRows(rtRoads, []results.Cohort{{Class: "primary", Area: 2000, Features: 1}, {Class: "residential", Features: 3}})...)
+	store.CityMetrics = append(store.CityMetrics, results.CohortRows(rtRoadsCity, []results.Cohort{{Class: "residential", Features: 3}})...)
+	out, err := BuildScenariosData(t.Context(), entry, &config.ForecastConfig{HorizonYears: 5, InitialPCI: 85})
+	if err != nil {
+		t.Fatal(err)
+	}
+	city, ok := out["city"].([]forecast.ScenarioResult)
+	if !ok || len(city) == 0 {
+		t.Fatalf("no city scenarios: %v", out)
+	}
+	for _, s := range city {
+		for _, y := range s.Years {
+			if y.Area != 0 || y.AnnualNeed != 0 {
+				t.Fatalf("%s year %d covers %v m² and needs $%v, want nothing", s.Scenario.Name, y.Year, y.Area, y.AnnualNeed)
+			}
+		}
+	}
+	if all := out["all"].([]forecast.ScenarioResult); all[0].Years[0].AnnualNeed <= 0 {
+		t.Error("every owner's scenarios are empty")
+	}
+}

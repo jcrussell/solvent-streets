@@ -34,6 +34,35 @@ const data = {
   'hex-metrics.json': metricsFile,
 };
 
+test('a city with no pavement of its own keeps its own view, colored by what it has', async () => {
+  const gravel = { resource_type: 'roads', area: 0, unpaved_length_m: 4200, classes: [{ class: 'residential', area: 0 }] };
+  for (const [name, props, stats] of [
+    ['none at all', {}, [gravel]],
+    ['only other owners\'', { all: { roads: { area: 100, share: 0.1 } } }, metaJSON.stats],
+  ]) {
+    const { win, $, get } = await openCity({ data: {
+      ...data,
+      'meta.json': { ...metaJSON, stats, city_stats: [gravel] },
+      'hexgrid.geojson': hexFC(hexIDs.map(() => props), hexIDs),
+    }, url: '/cities/alpha-ca/?tab=map' });
+    assert.equal(get('currentScope'), 'city', name);
+    assert.ok($('#hex-metric').value, name + ': nothing is chosen in Color by');
+    assert.ok(get('buildBlendedHexFC()').features.length > 0, name + ': no hex is drawn');
+    assert.ok(win.__map ? win.__map.getSource('hexgrid') : $('#toggles').textContent.includes('hex grid'), name + ': no hex layer');
+    // The stand-in is nobody's choice: it is not in the address, and gives
+    // way to the default in a scope that has pavement.
+    assert.equal(params(win).get('metric'), null, name);
+    if (!Object.keys(props).length) continue;
+    win.selectScope('all');
+    assert.equal(get('hexMetric'), get('DEFAULT_METRIC'), name + ': the stand-in stayed');
+    win.selectScope('city');
+    const picked = $('#hex-metric').value;
+    win.selectHexMetric(picked);
+    win.selectScope('all');
+    assert.equal(get('hexMetric'), picked, name + ': a coloring the reader chose was dropped');
+  }
+});
+
 // fireRows reads the fire metric's stats card as its [label, value] rows, in
 // order, and its caveat. The card is titled with the label hex-metrics.json gives
 // the metric.

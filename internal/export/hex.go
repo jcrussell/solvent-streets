@@ -76,8 +76,8 @@ type hexAgg struct {
 // "city"/"city_same" rather than inside the city object, so it does not defeat
 // the city_same dedup. The Play board reads it with the city-scope roads area.
 //
-// Returns (nil, nil) when no per-hex coverage exists (a legitimate empty
-// state), but propagates any real coverage-read DB error so callers can evict and retry
+// Returns (nil, nil) for a city with no grid (hasHexGrid: nothing computed, a
+// legitimate empty state), but propagates any real coverage-read DB error so callers can evict and retry
 // instead of caching a blank grid for the server's lifetime — mirroring
 // serveBoundaryGeoJSON's empty-vs-error split.
 func BuildHexGeoJSONOn(ctx context.Context, entry CityEntry, grid *DrawnGrid) (map[string]any, error) {
@@ -88,19 +88,21 @@ func BuildHexGeoJSONOn(ctx context.Context, entry CityEntry, grid *DrawnGrid) (m
 type drawnHexesFunc func() (*drawnHexes, error)
 
 // buildHexGeoJSONFromGrid is BuildHexGeoJSONOn with the grid supplied as a thunk,
-// forced only *after* the no-hex-stats early return below, so a city with no
-// hex stats never builds a grid.
+// forced only *after* the early return below, so a city never computed never
+// builds a grid.
 func buildHexGeoJSONFromGrid(ctx context.Context, entry CityEntry, grid drawnHexesFunc) (map[string]any, error) {
 	aggs, err := aggregateHexStats(ctx, entry)
 	if err != nil {
 		return nil, err
 	}
 	if len(aggs) == 0 {
-		// nil map signals "no hex stats" — a legitimate empty both callers
+		// nil map signals "never computed" — a legitimate empty both callers
 		// handle (server returns an empty FC; static export skips the file).
-		// The error slot is reserved for real coverage-read failures, which
-		// aggregateHexStats already surfaced above.
-		return nil, nil //nolint:nilnil // nil map = legitimate empty, distinct from the propagated DB error above
+		// The error slot is reserved for real read failures. A city computed
+		// to have no pavement goes on: its hexes are drawn with ids alone.
+		if ok, err := hasHexGrid(ctx, entry); err != nil || !ok {
+			return nil, err
+		}
 	}
 	drawn, err := grid()
 	if err != nil {
@@ -350,7 +352,7 @@ func filterHexSlivers(hexes []geo.Hex, minArea float64) []geo.Hex {
 // cityHexGrid builds the boundary-clipped, sliver-filtered hex grid for entry:
 // the grid of the served hexgrid.geojson, which the map and the Play board
 // both draw (DrawnGrid). BuildHexGeoJSONOn forces it only after its
-// no-hex-stats early return, so a city with no hex stats pays for no
+// hasHexGrid early return, so a city never computed pays for no
 // lattice+clip, and a cityHexGrid error there is "skip this file" rather
 // than "abort the export".
 func cityHexGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) ([]geo.Hex, error) {

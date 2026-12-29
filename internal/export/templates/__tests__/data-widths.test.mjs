@@ -83,8 +83,8 @@ const bare = Object.fromEntries(Object.entries(metaJSON).filter(([key]) => key !
 
 // open loads the Data tab of a city whose meta.json carries widths (none
 // when widths is null).
-function open(widths) {
-  const meta = widths ? { ...bare, widths } : bare;
+function open(widths, more = {}) {
+  const meta = { ...bare, ...(widths && { widths }), ...more };
   const data = { ...fullData, 'meta.json': meta };
   return openCity({ data, url: '/cities/alpha-ca/?tab=data&view=roads' });
 }
@@ -267,7 +267,12 @@ test('a city with no stored width summary says none is published', async () => {
 
 test('a city that maintains no road says the widths are every owner\'s', async () => {
   const { $ } = await open({ ...unmeasured, scope: 'all' });
-  assert.match($('#data-city-widths').textContent, /every owner's roads/);
+  assert.match($('#data-city-widths').textContent, /maintains no roads of its own.*every owner's roads/);
+});
+
+test('a city whose own roads are gravel is not said to maintain none beside every owner\'s widths', async () => {
+  const { $ } = await open({ ...unmeasured, scope: 'all' }, { city_stats: [{ resource_type: 'roads', area: 0, unpaved_length_m: 4200 }] });
+  assert.match($('#data-city-widths').textContent, /None of the roads this city maintains is mapped as paved, so these are every owner's roads/);
 });
 
 test('under every owner\'s scope the widths say they are the city-maintained roads', async () => {
@@ -275,11 +280,11 @@ test('under every owner\'s scope the widths say they are the city-maintained roa
   win.selectUnits('metric');
   await flush();
   assert.equal($('#widths-scope-note'), null, 'the city scope needs no note');
-  assert.match($('#data-city-widths').textContent, /All 100 km of city-maintained road, split by/);
+  assert.match($('#data-city-widths').textContent, /All 100 km of city-maintained paved road, split by/);
   win.selectScope('all', { push: false });
   await flush();
   const roads = (bare.stats || []).find(s => s.resource_type === 'roads');
-  assert.match($('#widths-scope-note').textContent, /^These widths are for the 100 km of road the city maintains/);
+  assert.match($('#widths-scope-note').textContent, /^These widths are for the 100 km of paved road the city maintains/);
   if (roads && roads.length_m > 0) assert.match($('#widths-scope-note').textContent, /every owner's/);
 });
 

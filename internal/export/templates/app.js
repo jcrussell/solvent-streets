@@ -140,7 +140,7 @@
                     // like the metric and budget defaults: only ?scope=all
                     // is ever written.
                     scope:    (scopeVis && scopeBtn && scopeBtn.dataset.scope !== 'city') ? scopeBtn.dataset.scope : null,
-                    metric:   (onMap && hexMetric !== DEFAULT_METRIC) ? hexMetric : null,
+                    metric:   (onMap && hexMetric !== DEFAULT_METRIC && !metricStandsIn) ? hexMetric : null,
                     view:     view,
                     budget:   (onFinancials && budgetUserSet) ? String(Math.round(budgetDollars)) : null,
                     // And the model settings (strategy, Initial PCI, cost
@@ -454,6 +454,9 @@
         const derivedMetrics = {};
         for (const spec of (PVMT_CONFIG.hex_metrics || [])) derivedMetrics[spec.key] = spec;
         let hexMetric = DEFAULT_METRIC;
+        // Set while hexMetric is a stand-in (fallbackMetric) nobody chose: it is
+        // left out of the URL and gives way once the scope has the default.
+        let metricStandsIn = false;
         /** @type {Record<string, PvmtHexMetric>} */
         let hexMetrics = {};
         // The hex edge of the city in view, in meters; 0 without a hex grid.
@@ -556,7 +559,7 @@
             if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false });
             selectScope(currentScope, { push: false });
             const targetMetric = s.metric || DEFAULT_METRIC;
-            if (targetMetric !== hexMetric) selectHexMetric(targetMetric, { push: false });
+            if (targetMetric !== hexMetric || metricStandsIn) selectHexMetric(targetMetric, { push: false });
             Router.syncLinks(Router.current());
             // Only a Financials entry carries the budget and model settings
             // (Router.current), so another tab's entry says nothing about
@@ -1095,7 +1098,7 @@
         function updateHexGrid() {
             const src = /** @type {maplibregl.GeoJSONSource | undefined} */ (map.getSource('hexgrid'));
             if (!src) return;
-            if (!metricAvailable(hexMetric)) {
+            if (!metricAvailable(hexMetric) || (metricStandsIn && metricAvailable(DEFAULT_METRIC))) {
                 selectHexMetric(DEFAULT_METRIC, { push: false });
                 Router.replace();
             } else {
@@ -1328,6 +1331,8 @@
             if (!el) return;
             const w = meta && meta.widths;
             if (!w || !w.total || !(w.total.length_m > 0)) {
+                // The roads view above says why (renderDataRoads).
+                if (meta && unpavedOnly(dataPavementStat(meta, 'roads'))) { el.innerHTML = ''; return; }
                 el.innerHTML = meta ? '<p class="no-data" id="widths-none">Road width details have not been published for this city yet.</p>' : '';
                 return;
             }
@@ -1342,13 +1347,14 @@
             const sampled = (t.sample_count || 0) > 0;
             let html = '<h3>Road widths</h3>';
             if (w.scope === 'all') {
-                html += '<p class="widths-note">This city maintains no roads of its own in the data, so these are every owner\'s roads.</p>';
+                html += '<p class="widths-note">' + (unpavedOnly(dataStat({ stats: meta.city_stats || [] }, 'roads')) ? 'None of the roads this city maintains is mapped as paved' : 'This city maintains no roads of its own in the data') +
+                    ', so these are every owner\'s roads.</p>';
             } else if (currentScope === 'all') {
                 // Widths are measured on the roads the city maintains only;
                 // under the every-owner scope the figures above cover more.
                 const every = ((meta.stats || []).find((/** @type {PvmtStat} */ s) => s.resource_type === 'roads') || {}).length_m;
                 html += '<p class="widths-note" id="widths-scope-note">These widths are for the ' + lengthText(t.length_m) +
-                    ' of road the city maintains, the roads they were measured on' +
+                    ' of ' + roadNoun(meta) + ' the city maintains, the roads they were measured on' +
                     (every > 0 ? '; the figures above count every owner\'s ' + lengthText(every) : '') + '.</p>';
             }
             // The lead: how the widths were arrived at, in a sentence.
@@ -1397,7 +1403,7 @@
             html += '<p id="widths-sure"><strong>How sure is this?</strong> ' +
                 (sure || 'How far the road area can be off has not yet been estimated for this city.') + '</p>';
             html += '<h3>Where each road\'s width comes from</h3>' +
-                '<p class="widths-note">All ' + lengthText(t.length_m) + ' of ' + (w.scope === 'city' ? 'city-maintained ' : '') + 'road, split by the best evidence there is for each road\'s width, strongest first.</p>' +
+                '<p class="widths-note">All ' + lengthText(t.length_m) + ' of ' + (w.scope === 'city' ? 'city-maintained ' : '') + roadNoun(meta) + ', split by the best evidence there is for each road\'s width, strongest first.</p>' +
                 widthSourcesHTML(t) +
                 '<p class="widths-note" id="widths-tags-note">Map tags are what volunteer mappers recorded about a road on OpenStreetMap, such as its type and number of lanes. Nobody measured the road to make them.</p>';
             if (w.area_change) {
@@ -1590,12 +1596,25 @@
         function cityAreaText(meta) {
             return fmtNum1(toAreaVeryLarge(meta.city_area || 0));
         }
+        // unpavedOnly reports whether a roads stat has roads inside the
+        // boundary and no paved area: gravel and dirt streets alone.
+        /** @param {any} s */
+        function unpavedOnly(s) {
+            return !!s && !(s.area > 0) && s.unpaved_length_m > 0;
+        }
+        // roadNoun names what road lengths and widths count: a snapshot
+        // computed before unpaved roads were left out counts them too.
+        /** @param {any} meta */
+        function roadNoun(meta) {
+            return meta && meta.counts_unpaved ? 'road' : 'paved road';
+        }
         // noneText says why a layer in the data has no area.
         /** @param {PvmtMeta} meta @param {string} rt */
         function noneText(meta, rt) {
             const every = dataStat({ stats: meta.stats || [] }, rt), own = dataStat(dataScope(meta), rt);
             // Spaces under the ground, or in a lot other pavement covers.
             if (own && own.parking_spaces > 0) return 'mapped, but adds no area';
+            if (unpavedOnly(own)) return 'mapped, but none paved';
             return dataScope(meta).city && every && every.area > 0 ? 'none maintained by the city' : 'none mapped with any area';
         }
         // shareText is part over whole as a whole percentage; a share that
@@ -1680,7 +1699,7 @@
             }
             const roads = dataStat(sc, 'roads');
             if (roads && roads.length_m > 0) {
-                html += headlineTile('Road length', lengthText(roads.length_m), whoseText(meta, 'roads'));
+                html += headlineTile(capitalize(roadNoun(meta)) + ' length', lengthText(roads.length_m), whoseText(meta, 'roads'));
             }
             const parking = dataStat(sc, 'parking');
             if (parking && parking.parking_spaces > 0) {
@@ -1794,13 +1813,13 @@
                 html += '<h3>Sidewalks</h3>';
                 if (sidewalks.length_m > 0) {
                     html += '<p id="pavement-sidewalks">' + lengthText(sidewalks.length_m) + ' of sidewalk is mapped' +
-                        (roads && roads.length_m > 0 ? ', ' + ratioText(sidewalks.length_m / roads.length_m) + ' ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'mi') + ' for every ' + unit + ' of road' : '') +
+                        (roads && roads.length_m > 0 ? ', ' + ratioText(sidewalks.length_m / roads.length_m) + ' ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'mi') + ' for every ' + unit + ' of ' + roadNoun(meta) : '') +
                         ', covering ' + area + '. Few mapped sidewalks record a width, so most are drawn at a standard one: the area is an estimate, and the length is the reliable figure.</p>';
                 } else {
                     html += '<p id="pavement-sidewalks">Mapped sidewalks cover ' + area + '. Their length ' + notStoredText(meta) + '.</p>';
                 }
                 html += '<p class="widths-note">Only sidewalks drawn as their own line on OpenStreetMap are counted, and a street with a sidewalk on each side counts twice. ' +
-                    'A city with well under two ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'miles') + ' of sidewalk for every ' + unit + ' of road most likely has sidewalks that are not on the map yet.</p>';
+                    'A city with well under two ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'miles') + ' of sidewalk for every ' + unit + ' of ' + roadNoun(meta) + ' most likely has sidewalks that are not on the map yet.</p>';
             }
             el.innerHTML = html;
         }
@@ -1822,6 +1841,11 @@
             if (!el) return;
             const roads = dataPavementStat(meta, 'roads');
             if (!roads || !Array.isArray(roads.classes) || !roads.classes.length) { el.innerHTML = ''; return; }
+            if (unpavedOnly(roads)) {
+                el.innerHTML = '<p class="no-data" id="roads-unpaved">' + (dataScope(meta).city ? 'None of the roads this city maintains' : 'None of the roads in this city') +
+                    ' is mapped as paved. Roads mapped as gravel or dirt are left out of these figures.</p>';
+                return;
+            }
             const sc = dataScope(meta);
             const withLength = roads.length_m > 0;
             /** @type {PvmtStatClass[]} */
@@ -1835,7 +1859,8 @@
                 '<p class="widths-note" id="roads-scope-note">' + (sc.fellBack ? 'This city maintains no roads of its own in the data, so these are every owner\'s roads. '
                     : sc.city ? 'Roads the city itself maintains. ' : 'Every road inside the city boundary, whoever maintains it. ') +
                 'The types are OpenStreetMap\'s: residential streets are local ones, tertiary, secondary and primary are busier through streets in rising order, and service roads are alleys and access drives. ' +
-                'Where two roads cross, the shared pavement is counted once, with the larger road, so a type\'s area is a little less than its length times its width.</p>' +
+                'Where two roads cross, the shared pavement is counted once, with the larger road, so a type\'s area is a little less than its length times its width. Roads mapped as gravel or dirt are ' +
+                (meta && meta.counts_unpaved ? 'counted as if paved' : 'left out') + '.</p>' +
                 dataTable('roads-types', '<th>Road type</th>' + (withLength ? '<th class="number">Length</th>' : '') + '<th class="number">Area</th><th class="number">Share of road area</th>',
                     classes.map((c) => { return row(streetTypeName(c.class), c, ''); }).join('') +
                     row('All roads', { area: roads.area, length_m: roads.length_m }, 'total-row'));
@@ -1938,7 +1963,7 @@
             }
             if (homes > 0) html += headlineTile('Residents for each home', (pop / homes).toFixed(1), 'Homes of every kind, occupied or not');
             if (roadUnits > 0) {
-                html += headlineTile('Residents for each ' + (metric ? 'km' : 'mile') + ' of road', fmtNum(pop / roadUnits),
+                html += headlineTile('Residents for each ' + (metric ? 'km' : 'mile') + ' of ' + roadNoun(meta), fmtNum(pop / roadUnits),
                     'The people sharing the cost of each ' + (metric ? 'km' : 'mile') + '. ' + whoseText(meta, 'roads'));
             }
             html += '</div>';
@@ -1952,7 +1977,7 @@
             }
             if (roads && roads.area > 0) rows.push(['Road area for each resident', perArea(roads.area), '']);
             if (roads && roads.length_m > 0) {
-                rows.push(['Road length for each resident', fmtNum1(toLengthShort(roads.length_m) / pop) + ' ' + lengthShortUnit(), '']);
+                rows.push([capitalize(roadNoun(meta)) + ' length for each resident', fmtNum1(toLengthShort(roads.length_m) / pop) + ' ' + lengthShortUnit(), '']);
             }
             if (parking && parking.area > 0) rows.push(['Parking area for each resident', perArea(parking.area), '']);
             if (parking && parking.parking_spaces > 0) {
@@ -2463,6 +2488,12 @@
                 renderCityStats(meta);
                 renderCitySettings(meta);
                 renderDataTab(meta);
+                // A forecast that landed first could not say what is gravel.
+                if (scenarioData && nothingPaved(FORECAST_SEED, currentScope)) {
+                    renderFinancialsFromCache();
+                    settleSummaryNone();
+                    reloadMaterialsIfActive();
+                }
             } else {
                 renderCitySettings({ settings_toml: 'This city\'s settings could not be loaded.' });
                 renderDataTab(null);
@@ -2519,12 +2550,21 @@
             return Object.keys(hexDataByScope[scope] || {}).length > 0;
         }
 
-        // scopeWithHexes is scope, or the other scope when scope has no hexes
-        // and the other has.
+        // hasScope reports whether the loaded city has a view in scope: hexes,
+        // or for its own, figures of what it maintains (meta.json city_stats).
+        // A city whose own streets are all gravel has no paved hex, and every
+        // owner's pavement is not its own.
+        /** @param {string} scope @returns {boolean} */
+        function hasScope(scope) {
+            return hasHexes(scope) || (scope === 'city' && !!cityMeta && (cityMeta.city_stats || []).length > 0);
+        }
+
+        // scopeWithHexes is scope, or the other scope when the city has no
+        // view in scope and has hexes in the other.
         /** @param {string} scope @returns {string} */
         function scopeWithHexes(scope) {
             const other = scope === 'city' ? 'all' : 'city';
-            return !hasHexes(scope) && hasHexes(other) ? other : scope;
+            return !hasScope(scope) && hasHexes(other) ? other : scope;
         }
 
         // expandHexMetrics turns hex-metrics.json's positional shape (one
@@ -2644,7 +2684,7 @@
             // render — just under-reporting.
             const hexData = await files.grid;
             // Refuse a hexgrid whose property shape we don't know. `hexData` is
-            // legitimately null for a city with no hex stats (the export skips
+            // legitimately null for a city never computed (the export skips
             // the file and loadJSON returns null on a silent 404), so the null
             // check comes first — this must not fire on that.
             //
@@ -2670,15 +2710,17 @@
             // summary). If the requested metric is unavailable for this city,
             // fall back to the default and rewrite the address bar so it no
             // longer claims it.
-            if (!metricAvailable(hexMetric)) {
-                hexMetric = DEFAULT_METRIC;
+            if (!metricAvailable(hexMetric) || (metricStandsIn && metricAvailable(DEFAULT_METRIC))) {
+                useFallbackMetric();
                 Router.replace();
             }
             populateMetricSelect();
             renderLegend();
             refreshCityStats();
 
-            if (hasHexes('city') || hasHexes('all')) {
+            // A city with no pavement still has hexes for residents and fire
+            // response to color.
+            if (Object.keys(hexGeomById).length > 0) {
                 const blended = buildBlendedHexFC();
                 map.addSource('hexgrid', { type: 'geojson', data: blended });
                 map.addLayer({
@@ -3131,6 +3173,18 @@
             if (!m.derive) return true;
             return derivedInputPresent(m.derive.prop);
         }
+        // fallbackMetric is what the map colors by when nothing asked for can
+        // be: the default, or in a scope with no pavement anywhere the first
+        // metric the city has. Unticking every resource does not count.
+        /** @returns {string} */
+        function fallbackMetric() {
+            return hasHexes(currentScope) ? DEFAULT_METRIC : availableMetricKeys()[0] || DEFAULT_METRIC;
+        }
+        // useFallbackMetric colors by fallbackMetric, noting a stand-in.
+        function useFallbackMetric() {
+            hexMetric = fallbackMetric();
+            metricStandsIn = hexMetric !== DEFAULT_METRIC;
+        }
         // activeMetric returns the selected metric's description, or null
         // when it is unavailable (the city lacks it or its inputs).
         /** @returns {PvmtHexMetric | null} */
@@ -3503,10 +3557,16 @@
                 // Whether the city has it shows once its data is in:
                 // fetchCityData then draws it, or falls back.
                 hexMetric = key;
+                metricStandsIn = false;
                 if (!opts || opts.push !== false) Router.push();
                 return;
             }
-            hexMetric = (key && metricAvailable(key)) ? key : DEFAULT_METRIC;
+            if (key && metricAvailable(key)) {
+                hexMetric = key;
+                metricStandsIn = false;
+            } else {
+                useFallbackMetric();
+            }
             populateMetricSelect();
             const src = /** @type {maplibregl.GeoJSONSource | undefined} */ (map.getSource('hexgrid'));
             if (src) src.setData(buildBlendedHexFC());
@@ -4378,6 +4438,10 @@
             }
 
             destroyCharts(currentCharts);
+            if (nothingPaved(FORECAST_SEED, scope)) {
+                showNoData('charts', nothingPavedText(scope));
+                return;
+            }
 
             const baseline = findBaseline(scenarios);
             if (!baseline) return;
@@ -4618,6 +4682,24 @@
             }
         }
 
+        // nothingPavedText says why a scope has nothing to forecast
+        // (nothingPaved). Its roads may only lie outside the boundary, so
+        // gravel is named where meta.json has a length of it.
+        /** @param {string} scope */
+        function nothingPavedText(scope) {
+            const stats = (cityMeta && (scope === 'city' ? cityMeta.city_stats : cityMeta.stats)) || [];
+            return 'Nothing here is mapped as paved inside the city boundary, so there is no pavement to forecast.' +
+                (unpavedOnly(dataStat({ stats }, 'roads')) ? ' Roads mapped as gravel or dirt are left out.' : '');
+        }
+
+        // nothingPaved reports whether what a scope of seed covers has no
+        // paved area: it has cohorts, and none has any.
+        /** @param {any} seed @param {string} scope */
+        function nothingPaved(seed, scope) {
+            const cohorts = PvmtCommon.scopeCohorts(seed, scope);
+            return cohorts.length > 0 && !cohorts.some(c => c.area > 0);
+        }
+
         /** @type {Promise<any[]> | null} */
         let cityForecast = null;
         // cityForecastFiles is the city's scenarios.json, forecast_seed.json
@@ -4633,6 +4715,15 @@
             return cityForecast;
         }
 
+        // settleSummaryNone has Summary say why it has no forecast to show,
+        // once the load has ended: with no headline and no what-if.
+        function settleSummaryNone() {
+            if (financialsLoading) return;
+            elementById('summary-none-why').textContent = financialsFailed ? 'The forecast for this city could not be loaded.'
+                : nothingPaved(FORECAST_SEED, currentScope) ? nothingPavedText(currentScope) : 'There is no forecast for this city yet.';
+            elementById('summary-none').hidden = (!financialsFailed && !elementById('solvency-headline').hidden) || !elementById('summary-whatif').hidden;
+        }
+
         // loadFinancials loads the city's forecast for Financials, under its
         // loading note. A page loads it once.
         function loadFinancials() {
@@ -4641,8 +4732,7 @@
             return whileLoading('financials-loading', fetchFinancials().finally(() => {
                 financialsLoading = false;
                 settleScopeToggle();
-                elementById('summary-none-why').textContent = financialsFailed ? 'The forecast for this city could not be loaded.' : 'There is no forecast for this city yet.';
-                elementById('summary-none').hidden = (!financialsFailed && !elementById('solvency-headline').hidden) || !elementById('summary-whatif').hidden;
+                settleSummaryNone();
             }));
         }
 
@@ -4916,6 +5006,10 @@
                 showMaterialsEmpty('No scenario data found.');
                 return;
             }
+            if (nothingPaved(seed, scope)) {
+                showMaterialsEmpty(nothingPavedText(scope));
+                return;
+            }
             const tiers = (seed && seed.material_tiers) || [];
             // An older export, or a seed that failed to load: say so rather than
             // draw nothing.
@@ -4929,7 +5023,7 @@
             // below. Scope-selected the same way the forecast controls pick
             // their area and cohorts: the all-scope share unless a city scope
             // is actually loaded.
-            const asphaltShare = (scope === 'all' || !(seed && seed.city_maintained_area))
+            const asphaltShare = (scope === 'all' || !PvmtCommon.hasCityScope(seed))
                 ? (seed && seed.asphalt_area_share)
                 : (seed && seed.city_asphalt_area_share);
 
@@ -5197,7 +5291,7 @@
                 const sc = dataScope(meta);
                 const roads = dataStat(sc, 'roads');
                 if (roads && roads.length_m > 0) {
-                    html += headlineTile('Road length', lengthText(roads.length_m), whoseText(meta, 'roads'));
+                    html += headlineTile(capitalize(roadNoun(meta)) + ' length', lengthText(roads.length_m), whoseText(meta, 'roads'));
                 }
                 if (pop > 0) html += headlineTile('Residents', fmtNum(pop), 'From the 2020 Census');
             }
@@ -5349,6 +5443,7 @@
             else refreshCityStats();
 
             renderFinancialsFromCache();
+            if (scenarioData) settleSummaryNone();
 
             // Compare and Aggregate read currentScope through extractMetrics,
             // so they follow the toggle as they follow units and tag filters.
@@ -5927,7 +6022,7 @@
             const ref = referenceSettings();
             if (ref.seeded && !seedHasOtherTypes()) return exported;
             const cohorts = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
-            if (cohorts.length === 0) return exported;
+            if (!cohorts.some(c => c.area > 0)) return exported;
             const input = seedInput(cohorts, { ...ref.settings, scenarios: true });
             const key = JSON.stringify(input);
             if (key !== referenceCache.key) {
@@ -6041,7 +6136,7 @@
         }
 
         // getControlValues is the simulator input the controls describe, null
-        // for a scope with pavement but no streets, which has no forecast.
+        // for a scope with cohorts but no paved streets, which has no forecast.
         /** @returns {PvmtSimInput | null} */
         function getControlValues() {
             const initialPCI = parseFloat(inputById('pci-slider').value);
@@ -6052,7 +6147,7 @@
             // Area/cohorts for the active scope: city-scoped data by default,
             // all-jurisdiction data when scope === 'all'.
             const scope = activeScopeName();
-            const area = (scope === 'all' || !FORECAST_SEED.city_maintained_area)
+            const area = (scope === 'all' || !PvmtCommon.hasCityScope(FORECAST_SEED))
                 ? FORECAST_SEED.maintained_area
                 : FORECAST_SEED.city_maintained_area;
             // Simulate the streets only (the cohort filter computeLiveSolvency
@@ -6060,7 +6155,7 @@
             // there are no cohorts (a fresh DB).
             const every = scopeSeedCohorts();
             const seedCohorts = every.filter(c => FORECAST_TYPES.includes(c.resource_type));
-            if (every.length > 0 && seedCohorts.length === 0) return null;
+            if (every.length > 0 && !seedCohorts.some(c => c.area > 0)) return null;
 
             return seedInput(seedCohorts, {
                 area: area,
@@ -7052,8 +7147,8 @@
         function scopeAreaLarge(city, m) {
             let sqm = 0;
             if (city.seed) {
-                sqm = (currentScope === 'city' && city.seed.city_maintained_area)
-                    ? city.seed.city_maintained_area
+                sqm = (currentScope === 'city' && PvmtCommon.hasCityScope(city.seed))
+                    ? (city.seed.city_maintained_area || 0)
                     : (city.seed.maintained_area || 0);
             }
             return sqm > 0 ? toAreaLarge(sqm) : m.totalAreaLarge;
@@ -7307,9 +7402,10 @@
                   note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
                 { key: 'gap', label: 'Funding gap (raise needed)', group: 'money', cityOnly: true, needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
                   note: 'How much the budget would have to grow to hold the streets steady, or how much of it is to spare.' },
-                // Not within the forecast is an answer, later than any year.
+                // Not within the forecast is an answer, later than any year; a
+                // city with no paved streets to keep has none.
                 { key: 'tipping', label: 'Tipping point', group: 'money', cityOnly: true, needs: ['roads'],
-                  value: m => m.currentBudget > 0 ? (m.tippingPointYear || Infinity) : null, why: noBudget,
+                  value: m => m.currentBudget > 0 && some(m.breakEvenBudget) ? (m.tippingPointYear || Infinity) : null, why: noBudget,
                   fmt: v => v === Infinity ? noTippingHTML(horizon) : inYearsText(Math.round(v)),
                   note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
 

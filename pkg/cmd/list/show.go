@@ -221,7 +221,7 @@ func fate(city string, t resource.Type, f resource.Feature, measured map[string]
 		row.Reason = "no part of it is inside the city boundary"
 	case !resource.PavedAtGround(f.Tags):
 		row.Status = statusMeasured
-		row.Reason = "not pavement at ground level (underground, or an unpaved lot): compute adds no paved area for it"
+		row.Reason = "not pavement at ground level (underground, or an unpaved road or lot): compute adds no paved area for it"
 	default:
 		row.Status = statusMeasured
 	}

@@ -46,7 +46,7 @@ type Row struct {
 	// and Area that length times WidthM; a lot's Area is its whole projected
 	// polygon's. Area is 0 for a
 	// feature that is not pavement at ground level (an underground garage,
-	// an unpaved lot: resource.PavedAtGround), which compute measures but
+	// an unpaved lot or road: resource.PavedAtGround), which compute measures but
 	// adds no paved area for. Unlike compute, which unions the buffered
 	// shapes and clips them to the city, it counts overlaps twice, and a
 	// lot that crosses the boundary whole.

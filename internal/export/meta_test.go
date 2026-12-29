@@ -323,6 +323,16 @@ func TestBuildMeta_StampFromTheView(t *testing.T) {
 		t.Errorf("snapshot view stamp = (%q, %q, %v), want (2025-11-03, v0.5.0, false)", meta.SnapshotDate, meta.Snapshot, meta.LatestCompute)
 	}
 
+	// Only a snapshot from before unpaved roads were left out counts them.
+	for epoch, want := range map[int]bool{config.PavedRoadsEpoch - 1: true, config.PavedRoadsEpoch: false} {
+		entry.Store.(*dbtest.MockStore).ViewSnapshotFunc = func(context.Context) (*db.SnapshotCity, error) {
+			return &db.SnapshotCity{ID: 9, CreatedAt: created, ComputeEpoch: epoch}, nil
+		}
+		if meta, err := BuildMeta(t.Context(), entry, 0); err != nil || meta.CountsUnpaved != want {
+			t.Errorf("epoch %d: counts_unpaved = %v (%v), want %v", epoch, meta.CountsUnpaved, err, want)
+		}
+	}
+
 	latest := LatestComputeEntry(newMockEntry(nil), []db.LatestPart{
 		{Part: "roads", RunID: 1, ComputedAt: created},
 		{Part: "parking", RunID: 2, ComputedAt: created.AddDate(0, 1, 0)},

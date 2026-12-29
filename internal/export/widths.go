@@ -231,17 +231,19 @@ func UncertaintyBasis(t results.RoadWidth) string {
 
 // cityWidths is the road width summary the site shows for a city.
 type cityWidths struct {
-	scope  string // "city", or "all" for a city with no roads of its own
+	scope  string // "city", or "all" for a city with no paved roads of its own
 	widths []results.RoadWidth
 	total  results.RoadWidth // the row over every class
 }
 
 // loadCityWidths reads entry's stored width summary; ok is false when its
 // roads compute stored none (never computed, or computed before it existed).
+// A city whose own roads have no paved length (all gravel) has no widths to
+// show, so it takes every owner's, as one with no roads of its own does.
 func loadCityWidths(ctx context.Context, entry CityEntry) (out cityWidths, ok bool, err error) {
 	out.scope = "city"
 	out.widths, err = results.LoadRoadWidths(ctx, entry.Store, resource.TypeRoads.With(resource.ScopeCity))
-	if err == nil && len(out.widths) == 0 {
+	if err == nil && !slices.ContainsFunc(out.widths, func(w results.RoadWidth) bool { return w.Length > 0 }) {
 		out.scope = "all"
 		out.widths, err = results.LoadRoadWidths(ctx, entry.Store, resource.TypeRoads)
 	}

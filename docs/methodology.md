@@ -450,9 +450,19 @@ These are never fetched from OSM: `proposed`, `construction`, `bridleway`,
 `steps`, `footway`, `cycleway`, `path`, `track`, `pedestrian` and `corridor`.
 Any other value is measured, because an agency feed may use names of its own.
 
-A road's `surface` tag is not read: a gravel or dirt street is measured and
-priced as pavement. In most cities that is well under 1% of the city's road
-area, but in a few small towns it is close to half.
+A road whose `surface` tag says it is unpaved is not pavement. It adds no
+paved area and counts in no road length or mean width. The unpaved values are
+`unpaved`, `gravel`, `fine_gravel`, `compacted`, `dirt`, `earth`, `ground`,
+`grass`, `mud`, `sand`, `rock`, `pebblestone`, `woodchips` and `shells`, judged
+on the first of a list. A road with no `surface` tag, or any other value, is
+paved.
+
+- Grading and re-graveling an unpaved street costs a city money that these
+  figures leave out. In most cities unpaved streets would be well under 1% of
+  the city's road area, but in a few small towns they are close to half.
+- A gravel street nobody has tagged is still counted as pavement.
+- Fire engines drive on unpaved roads, so [fire response](#service-coverage-fire-response)
+  keeps them.
 
 ### Road classes and owners
 
@@ -469,8 +479,8 @@ no class or hex holds more city-maintained than all-owner area.
 The split is drawn in plan and does not read `bridge`, `tunnel` or `layer`: a
 street passing under a viaduct of a higher class loses the ground under it.
 
-A road's length and mean width count the part inside the city boundary, as
-its area does, so a class's area is about its length times its mean width.
+A paved road's length and mean width count the part inside the city boundary,
+as its area does, so a class's area is about its length times its mean width.
 That holds less well for a short link beside a road of a higher class, which
 takes most of the link's pavement. It also fails where the city limit runs
 along a street, since pavement inside counts though its centerline is outside,
@@ -551,10 +561,8 @@ Structures:
 - A multi-storey garage or rooftop deck mapped inside a surface lot is taken
   out of that lot's area first.
 - An underground garage holds spaces but adds no paved area.
-- So does a lot whose `surface` tag says it is unpaved: `unpaved`, `gravel`,
-  `fine_gravel`, `compacted`, `dirt`, `earth`, `ground`, `grass`, `mud`,
-  `sand`, `rock`, `pebblestone`, `woodchips` or `shells`, judged on the first
-  of a list. A lot with no `surface` tag, or any other value, is paved.
+- So does a lot whose `surface` tag says it is unpaved, by the [rule for
+  roads](#what-counts-as-a-road).
 
 Lot estimates are apportioned onto hexes by the fraction of each lot inside
 the hex, and the city total is the sum of those shares, consistent with the

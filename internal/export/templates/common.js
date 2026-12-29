@@ -566,6 +566,17 @@ window.PvmtCommon = (function () {
         return scope === 'all' || city.length === 0 ? (seed && seed.cohorts) || [] : city;
     }
 
+    /**
+     * hasCityScope reports whether a forecast seed has a city-maintained
+     * view. It is judged on having cohorts, not on their area: a city whose
+     * own streets are all gravel maintains no pavement, and every owner's is
+     * not its own.
+     * @param {any} seed
+     * @returns {boolean}
+     */
+    function hasCityScope(seed) {
+        return !!seed && ((seed.city_cohorts || []).length > 0 || seed.city_maintained_area > 0);
+    }
 
     /**
      * hexgridReadable reports whether hexgrid.geojson is in the format this
@@ -898,6 +909,7 @@ window.PvmtCommon = (function () {
         fundedShareText: fundedShareText,
         inYearsText: inYearsText,
         scopeCohorts: scopeCohorts,
+        hasCityScope: hasCityScope,
         hexgridReadable: hexgridReadable,
         hexScope: hexScope,
     };

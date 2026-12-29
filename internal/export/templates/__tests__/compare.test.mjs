@@ -235,6 +235,23 @@ test('Compare follows the scope toggle and Back, and a units round trip leaves i
   assert.equal(text(), city, 'Back left the all-owner figures');
 });
 
+test('a city with no paved streets of its own has no tipping point, and none of every owner\'s area', async () => {
+  const forecast = readFixture('forecast.json');
+  Object.assign(roadsOf(forecast), { current_budget: 1e6, tipping_point_year: null, break_even_budget: 0 });
+  const seed = readFixture('forecast_seed.json');
+  seed.city_cohorts = seed.city_cohorts.filter((c) => c.resource_type === 'roads').map((c) => ({ ...c, area: 0 }));
+  delete seed.city_maintained_area;
+  const h = load({ data: fullData, url: '/compare/' });
+  await h.flush();
+  const meta = readFixture('meta.json');
+  meta.city_stats = [{ resource_type: 'roads', area: 0 }];
+  const m = h.win.extractMetrics({ name: 'gravel', meta, scenarios: readFixture('scenarios.json'), seed, forecast });
+  const tipping = h.get('figures')(30).find((f) => f.key === 'tipping');
+  assert.equal(tipping.value(m), null);
+  assert.equal(tipping.value({ ...m, breakEvenBudget: 5e5 }), Infinity);
+  assert.equal(m.scopeAreaLarge, 0);
+});
+
 test('a tipping point past the forecast names the horizon, explained in a tooltip', async () => {
   const at = (year) => {
     const forecast = readFixture('forecast.json');

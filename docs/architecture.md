@@ -167,7 +167,8 @@ Buffered geometries go into an R-tree. The city is tiled with flat-top hexes
 of the configured edge and clipped to the city boundary. For each hex, the
 parking lots or sidewalks it touches are unioned and clipped to it, which
 gives its paved area and the paved share of the hex. Roads are first cut to
-the ones compute measures (`resource.MeasuredFeatures`), then split by class
+the ones compute measures (`resource.MeasuredFeatures`), less the unpaved ones
+(`resource.AtSurface`), then split by class
 and owner (`geo.ComputeHexPartition`), so that each square meter counts once
 ([the rule](methodology.md#road-classes-and-owners)).
 
@@ -223,8 +224,8 @@ The keys are in the metric catalog (`internal/metric`).
   class's area is then about its length times its mean width. A road's
   reading counts once however little of the road is inside.
 - The fill takes its means over every stored road, and the summary counts
-  roads inside the boundary. At a city's edge the two are not quite the same
-  readings.
+  paved roads inside the boundary. At a city's edge, or where a street is
+  unpaved, the two are not quite the same readings.
 - Readings beside a sample (`resource.WidthSampleGroups`) take no part in a
   class mean and are summarized apart.
 - A percentile is the narrowest width that, with the narrower ones, carries

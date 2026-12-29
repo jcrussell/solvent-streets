@@ -600,8 +600,12 @@ type MetaJSON struct {
 	// Snapshot names the snapshot the city's data comes from; omitted for a
 	// latest compute, which LatestCompute marks instead (pvmt serve shows it
 	// for a city with no snapshot, and for ?snapshot=latest).
-	Snapshot      string     `json:"snapshot,omitempty"`
-	LatestCompute bool       `json:"latest_compute,omitempty"`
+	Snapshot      string `json:"snapshot,omitempty"`
+	LatestCompute bool   `json:"latest_compute,omitempty"`
+	// CountsUnpaved marks a snapshot computed before unpaved roads were left
+	// out (config.PavedRoadsEpoch): its road areas and lengths count them, so
+	// the page does not call them paved.
+	CountsUnpaved bool       `json:"counts_unpaved,omitempty"`
 	Stats         []StatJSON `json:"stats"`
 	CityArea      float64    `json:"city_area,omitempty"`
 	TotalPaved    float64    `json:"total_paved,omitempty"`
@@ -664,6 +668,10 @@ type StatJSON struct {
 	// carriageways or of the sidewalks. Omitted for parking, and for a city
 	// whose compute did not store it.
 	LengthM float64 `json:"length_m,omitempty"`
+	// UnpavedLengthM is the length inside the boundary of the roads the
+	// stat's area and length leave out as unpaved. Roads only; omitted for
+	// none, and for a city whose compute did not store it.
+	UnpavedLengthM float64 `json:"unpaved_length_m,omitempty"`
 	// Classes is the roads split by highway class. Omitted for the other
 	// resources.
 	Classes []StatClassJSON `json:"classes,omitempty"`
@@ -813,6 +821,7 @@ func BuildMetaOn(ctx context.Context, entry CityEntry, snapshotID int64, grid *D
 		SnapshotDate:  stamp.date,
 		Snapshot:      stamp.snapshot,
 		LatestCompute: stamp.latest,
+		CountsUnpaved: stamp.epoch > 0 && stamp.epoch < config.PavedRoadsEpoch,
 		Stats:         []StatJSON{},
 	}
 	if err := addPavementStats(ctx, entry, &meta); err != nil {
@@ -905,6 +914,7 @@ type stamp struct {
 	date     string // YYYY-MM-DD
 	snapshot string // the snapshot's name; "" for a latest compute, or none
 	latest   bool   // a latest compute (CityEntry.ReadsLatest)
+	epoch    int    // the snapshot's ComputeEpoch; 0 when none is read, or a latest compute, which is at this binary's
 }
 
 // dataStamp dates the data entry reads. A pinned snapshotID (> 0) is looked
@@ -923,7 +933,7 @@ func dataStamp(ctx context.Context, entry CityEntry, snapshotID int64) (stamp, e
 		}
 		for _, snap := range snaps {
 			if snap.ID == snapshotID {
-				return stamp{date: snap.CreatedAt.Format(time.DateOnly), snapshot: snap.Name}, nil
+				return stamp{date: snap.CreatedAt.Format(time.DateOnly), snapshot: snap.Name, epoch: snap.ComputeEpoch}, nil
 			}
 		}
 		return stamp{}, fmt.Errorf("%s: the snapshot it is pinned to is not listed", entry.City.Name)
@@ -948,7 +958,7 @@ func dataStamp(ctx context.Context, entry CityEntry, snapshotID int64) (stamp, e
 		return stamp{}, err
 	}
 	if snap != nil {
-		return stamp{date: snap.CreatedAt.Format(time.DateOnly), snapshot: snap.Name}, nil
+		return stamp{date: snap.CreatedAt.Format(time.DateOnly), snapshot: snap.Name, epoch: snap.ComputeEpoch}, nil
 	}
 	return stamp{date: time.Now().Format(time.DateOnly)}, nil
 }

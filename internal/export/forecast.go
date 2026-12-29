@@ -295,8 +295,9 @@ func cityHasScope(cohortStats map[resource.Type][]results.Cohort) bool {
 
 // BuildScenariosData builds the aggregate scenarios JSON structure for a city:
 // {"city": [...], "all": [...]}. "city" (city-maintained
-// features, what a city budget covers) is present when the city has
-// city-scope area; "all" covers every jurisdiction.
+// features, what a city budget covers) is present when the city has a
+// city-maintained view (cityHasScope), its years all zeros when none of what
+// it maintains is paved; "all" covers every jurisdiction.
 //
 // The static Baseline/25%/50%/Full lines are built from the SAME multi-cohort
 // seeds (per-class decay rates) that drive the interactive "Custom Scenario"
@@ -331,8 +332,11 @@ func BuildScenariosData(ctx context.Context, entry CityEntry, fc *config.Forecas
 		allScenarios = singleCohortScenarios("all", areas.allArea, fc.InitialPCI, defaultRate, fc.HorizonYears, params)
 	}
 
+	// On cohorts, not area: a city whose own streets are all gravel maintains
+	// no pavement, and every owner's costs are not its costs.
+	hasCity := len(citySeeds) > 0 || areas.cityArea > 0
 	primaryScenarios := allScenarios
-	if areas.cityArea > 0 {
+	if hasCity {
 		primaryScenarios = scenariosFromSeeds(citySeeds, fc.InitialPCI, fc.HorizonYears, params)
 		if primaryScenarios == nil {
 			primaryScenarios = singleCohortScenarios("city", areas.cityArea, fc.InitialPCI, defaultRate, fc.HorizonYears, params)
@@ -344,7 +348,7 @@ func BuildScenariosData(ctx context.Context, entry CityEntry, fc *config.Forecas
 	allScenarios = withMaterials(allScenarios, cohorts.AllAsphaltShare)
 
 	out := map[string]any{}
-	if areas.cityArea > 0 {
+	if hasCity {
 		out["city"] = withMaterials(primaryScenarios, cohorts.CityAsphaltShare)
 		out["all"] = allScenarios
 	} else {

@@ -29,30 +29,30 @@ const bars = ($$, id) => $$('#' + id + ' .bar-row').map(r => ({
 test('the tiles give the city\'s own pavement by default, and every owner\'s on the scope toggle', async () => {
   const { $$, win, flush } = await open();
   let t = tiles($$);
-  assert.deepEqual(Object.keys(t).slice(0, 4), ['City area', 'Paved area', 'Road length', 'Parking spaces']);
+  assert.deepEqual(Object.keys(t).slice(0, 4), ['City area', 'Paved area', 'Paved road length', 'Parking spaces']);
   // The fixture's city-maintained totals: 900,000 + 150,000 + 80,000 m².
   assert.equal(t['Paved area'].querySelector('.value').textContent, '113 ha');
   // Every pavement tile says whose pavement it counts.
   assert.match(t['Paved area'].querySelector('.sub').textContent, /City-maintained pavement$/);
-  assert.equal(t['Road length'].querySelector('.sub').textContent, 'City-maintained roads');
+  assert.equal(t['Paved road length'].querySelector('.sub').textContent, 'City-maintained roads');
   assert.match(t['Parking spaces'].querySelector('.sub').textContent, /in parking mapped as public or the city's$/);
-  assert.equal(t['Road length'].querySelector('.value').textContent, '90 km');
+  assert.equal(t['Paved road length'].querySelector('.value').textContent, '90 km');
   win.selectScope('all', { push: false });
   await flush();
   t = tiles($$);
   assert.equal(t['Paved area'].querySelector('.value').textContent, '180 ha');
   assert.match(t['Paved area'].querySelector('.sub').textContent, /Every owner's/);
-  assert.equal(t['Road length'].querySelector('.value').textContent, '150 km');
+  assert.equal(t['Paved road length'].querySelector('.value').textContent, '150 km');
   assert.equal(t['Parking spaces'].querySelector('.value').textContent, '4,321');
   assert.match(t['Parking spaces'].querySelector('.sub').textContent, /in all mapped parking$/);
-  assert.equal(t['Road length'].querySelector('.sub').textContent, 'Every owner\'s roads');
+  assert.equal(t['Paved road length'].querySelector('.sub').textContent, 'Every owner\'s roads');
 });
 
 test('the tiles and the section follow the units toggle', async () => {
   const { $, $$, win, flush } = await open();
   win.selectUnits('imperial');
   await flush();
-  assert.equal(tiles($$)['Road length'].querySelector('.value').textContent, '56 mi');
+  assert.equal(tiles($$)['Paved road length'].querySelector('.value').textContent, '56 mi');
   assert.match(tiles($$)['Paved area'].querySelector('.value').textContent, / acres$/);
   assert.match($('#pavement-sidewalks').textContent, /^30 mi of sidewalk/);
 });
@@ -108,13 +108,13 @@ test('the surface lots\' sizes are one strip, said in words too', async () => {
 
 test('sidewalks give their length, and how it compares with the roads', async () => {
   const { $ } = await open();
-  assert.match($('#pavement-sidewalks').textContent, /^48 km of sidewalk is mapped, 0\.5 km for every km of road, covering 8\.0 ha\. .*the area is an estimate, and the length is the reliable figure\./);
+  assert.match($('#pavement-sidewalks').textContent, /^48 km of sidewalk is mapped, 0\.5 km for every km of paved road, covering 8\.0 ha\. .*the area is an estimate, and the length is the reliable figure\./);
 });
 
 test('a city computed before these figures were stored shows the totals it has', async () => {
   const strip = (stats) => stats.map(({ length_m: _l, parking: _p, classes, ...s }) => ({ ...s, ...(classes ? { classes: classes.map(({ length_m: _c, ...c }) => c) } : {}) }));
   const { $, $$ } = await open({ ...metaJSON, stats: strip(metaJSON.stats), city_stats: strip(metaJSON.city_stats) });
-  assert.equal(tiles($$)['Road length'], undefined);
+  assert.equal(tiles($$)['Paved road length'], undefined);
   assert.equal(bars($$, 'pavement-areas').length, 3);
   assert.deepEqual($$('#roads-types thead th').map(th => th.textContent), ['Road type', 'Area', 'Share of road area']);
   assert.match($('#parking-lead').textContent, /room for an estimated 4,321 cars\. A breakdown by kind of parking is not part of this snapshot\./);
@@ -159,6 +159,34 @@ const cityHas = (areas) => ({
   metrics: { ...metaJSON.metrics, population: { total: 50000 } },
   city_stats: withRoads(metaJSON).city_stats.filter((s) => areas[s.resource_type] !== null)
     .map((s) => (areas[s.resource_type] === undefined ? s : { ...s, area: areas[s.resource_type], length_m: undefined, parking: undefined, parking_spaces: undefined })),
+});
+
+test('a city whose own roads are all gravel is not said to maintain none', async () => {
+  const meta = withRoads(metaJSON);
+  const noArea = (unpaved) => ({
+    ...meta,
+    widths: undefined,
+    city_stats: meta.city_stats.map((s) => (s.resource_type === 'roads'
+      ? { ...s, area: 0, length_m: 0, unpaved_length_m: unpaved, classes: [{ class: 'residential', area: 0, length_m: 0 }] } : s)),
+  });
+  // Roads with no area may also lie outside the boundary: nothing is said to
+  // be gravel unless some is.
+  const outside = await open(noArea(undefined));
+  assert.doesNotMatch(outside.$$('#pavement-areas .bar-value')[0].textContent, /none paved/);
+  assert.equal(outside.$('#roads-unpaved'), null);
+
+  const { $ , $$ } = await open(noArea(4200));
+  assert.match($$('#pavement-areas .bar-value')[0].textContent, /mapped, but none paved/);
+  assert.match($('#roads-unpaved').textContent, /None of the roads this city maintains is mapped as paved/);
+  assert.equal($('#widths-none'), null);
+});
+
+test('a snapshot that counts unpaved roads does not call its roads paved', async () => {
+  const { $, $$ } = await open({ ...withRoads(metaJSON), counts_unpaved: true });
+  assert.ok(tiles($$)['Road length'], 'no "Road length" tile');
+  assert.equal(tiles($$)['Paved road length'], undefined);
+  assert.match($('#data-roads-types').textContent, /gravel or dirt are counted as if paved/);
+  assert.doesNotMatch($('#pavement-sidewalks').textContent, /paved road/);
 });
 
 test('a layer the city maintains none of says so, with a row for it or without', async () => {
@@ -220,5 +248,5 @@ test('Overview points only to the tabs on show', async () => {
 test('a little sidewalk for a lot of road is not none', async () => {
   const meta = withRoads(metaJSON);
   meta.city_stats.find((s) => s.resource_type === 'sidewalks').length_m = 1900;
-  assert.match((await open(meta)).$('#pavement-sidewalks').textContent, /under 0\.1 km for every km of road/);
+  assert.match((await open(meta)).$('#pavement-sidewalks').textContent, /under 0\.1 km for every km of paved road/);
 });

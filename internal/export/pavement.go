@@ -63,6 +63,7 @@ func scopeStats(ctx context.Context, entry CityEntry, scope resource.Scope) ([]S
 			if err := addRoadClasses(ctx, entry, t, cohorts[t], st); err != nil {
 				return nil, err
 			}
+			st.UnpavedLengthM = geo.RoundTo(totals[t].UnpavedLength, 1)
 		case resource.TypeSidewalks:
 			if tot := totals[t]; tot.HasLength {
 				st.LengthM = geo.RoundTo(tot.Length, 1)

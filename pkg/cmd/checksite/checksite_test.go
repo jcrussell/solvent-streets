@@ -1178,6 +1178,33 @@ func TestCheckSite_LowPavedShareRuralWarns(t *testing.T) {
 	}
 }
 
+// A small town of mostly gravel streets is under both limits and sound, so it
+// warns. A gravel lane or two does not excuse lost geometry.
+func TestCheckSite_LowPavedShareUnpavedWarns(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		paved, unpaved  float64
+		level, contains string
+	}{
+		{"mostly gravel", 500, 40000, "WARN", "unpaved"},
+		{"a gravel lane", 40000, 500, "FAIL", "near-zero-area"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pop := 5000.0
+			dir := buildValidSite(t)
+			writeJSONFile(t, filepath.Join(dir, "demo-ca", "data", "meta.json"), export.MetaJSON{
+				Name: "Demo", PavedShare: 0.0005, TotalPaved: 5000, CityArea: 1e7,
+				Metrics: map[string]export.MetricSummaryJSON{"population": {Total: &pop}},
+				Stats:   []export.StatJSON{{ResourceType: "roads", LengthM: tc.paved, UnpavedLengthM: tc.unpaved}},
+			})
+			out, _ := run(t, dir, false)
+			if len(find(out, tc.level, chkReasonableness, "demo-ca", "0.050%", tc.contains)) != 1 {
+				t.Errorf("want one %s naming %q:\n%s", tc.level, tc.contains, out)
+			}
+		})
+	}
+}
+
 // TestCheckSite_JSON: --json prints one row per check result on stdout, split
 // into the check's name and its message, and the tally on stderr; a failure
 // still exits non-zero.

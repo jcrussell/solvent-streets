@@ -195,11 +195,11 @@ func TestParkingKind(t *testing.T) {
 	}
 }
 
-// TestAtSurface_UnpavedLotsAreNotPavement: a parking lot whose surface tag
+// TestAtSurface_UnpavedIsNotPavement: a road or parking lot whose surface tag
 // says it is unpaved is not pavement at ground level, judged on the first of
-// a list of values; a paved, semi-paved, unknown or missing surface is. Only
-// a parking lot is judged on its surface.
-func TestAtSurface_UnpavedLotsAreNotPavement(t *testing.T) {
+// a list of values; a paved, semi-paved, unknown or missing surface is. A
+// sidewalk is not judged on its surface.
+func TestAtSurface_UnpavedIsNotPavement(t *testing.T) {
 	tests := []struct {
 		name string
 		tags map[string]string
@@ -223,8 +223,10 @@ func TestAtSurface_UnpavedLotsAreNotPavement(t *testing.T) {
 		{"unpaved first in a list", map[string]string{"amenity": "parking", "surface": "grass_paver;gravel"}, true},
 		{"gravel first in a list", map[string]string{"amenity": "parking", "surface": "gravel;asphalt"}, false},
 		{"unpaved surface lot", map[string]string{"amenity": "parking", "parking": "surface", "surface": "dirt"}, false},
-		{"unpaved road", map[string]string{"highway": "residential", "surface": "gravel"}, true},
-		{"unpaved sidewalk", map[string]string{"highway": "footway", "surface": "dirt"}, true},
+		{"unpaved road", map[string]string{"highway": "residential", "surface": "gravel"}, false},
+		{"road paved first in a list", map[string]string{"highway": "residential", "surface": "asphalt;gravel"}, true},
+		{"road with no surface", map[string]string{"highway": "residential"}, true},
+		{"unpaved sidewalk", map[string]string{"highway": "footway", "footway": "sidewalk", "surface": "dirt"}, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -236,7 +238,8 @@ func TestAtSurface_UnpavedLotsAreNotPavement(t *testing.T) {
 	}
 }
 
-// TestAtSurface: only an underground garage is not pavement at ground level.
+// TestAtSurface: of the kinds of parking, only an underground garage is not
+// pavement at ground level.
 func TestAtSurface(t *testing.T) {
 	var features []BufferedFeature
 	for _, kind := range []string{"", "surface", "underground", "multi-storey", "rooftop"} {

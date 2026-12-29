@@ -85,6 +85,8 @@ computed](../../../docs/methodology.md#color-by).
 - **OpenStreetMap coverage varies.** Where volunteers have mapped few
   parking lots or sidewalks, those figures run low. City boundaries are
   OpenStreetMap's too, and can lag recent annexations.
+- **Pavement only.** A road or lot mapped as gravel or dirt is not counted as
+  paved, and the cost of grading it is left out.
 - **Today's dollars.** Costs include no inflation.
 
 See all the [assumptions and

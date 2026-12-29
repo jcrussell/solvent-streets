@@ -887,6 +887,80 @@ func TestRunCompute_UndergroundGarageHoldsSpacesButNoPavedArea(t *testing.T) {
 	}
 }
 
+// TestRunCompute_UnpavedRoadIsNotPavement: a gravel street adds no area, no
+// length and no hex of its own in either scope, and takes no pavement from a
+// paved street it crosses. It is still a fetched road, so it is counted, and
+// a class with nothing else in it is stored with no area.
+func TestRunCompute_UnpavedRoadIsNotPavement(t *testing.T) {
+	road := func(id, highway, surface, coords string) db.Feature {
+		return db.Feature{ID: id, ResourceType: resource.TypeRoads, SourceAPI: resource.SourceOverpass,
+			Tags: map[string]string{"highway": highway, "surface": surface}, GeometryJSON: `{"type":"LineString","coordinates":` + coords + `}`}
+	}
+	paved := road("paved", "residential", "asphalt", `[[-121.7800,37.6800],[-121.7600,37.6800]]`)
+	// Of the higher class, so it would claim the crossing if it were paved.
+	gravel := road("gravel", "tertiary", "gravel", `[[-121.7700,37.6600],[-121.7700,37.7000]]`)
+
+	compute := func(t *testing.T, rows ...db.Feature) *dbtest.MockStore {
+		t.Helper()
+		store := &dbtest.MockStore{
+			GetBoundaryFunc:  func(_ context.Context) (string, error) { return testBoundary, nil },
+			ListFeaturesFunc: func(_ context.Context, _ resource.Type) ([]db.Feature, error) { return rows, nil },
+		}
+		ios, _, _, _ := iostreams.Test()
+		cmd := NewCmdCompute(testFactory(ios, store, units.Metric), &resource.Pavement{}, nil)
+		if err := cmdtest.Run(cmd); err != nil {
+			t.Fatal(err)
+		}
+		return store
+	}
+	hexValues := func(store *dbtest.MockStore) map[string]float64 {
+		out := map[string]float64{}
+		for _, m := range store.HexMetrics {
+			out[m.Subject+" "+m.Metric+" "+m.HexID] = m.Value
+		}
+		return out
+	}
+	alone, both := compute(t, paved), compute(t, paved, gravel)
+	for _, rt := range []resource.Type{resource.TypeRoads, resource.TypeRoads.With(resource.ScopeCity)} {
+		want, got := map[string]float64{}, map[string]float64{}
+		for into, store := range map[*map[string]float64]*dbtest.MockStore{&want: alone, &got: both} {
+			for _, m := range store.CityMetrics {
+				if m.Subject == resource.Subject(rt) {
+					(*into)[m.Class+" "+m.Metric] = m.Value
+				}
+			}
+		}
+		for _, m := range []string{metric.PavedArea, metric.RoadLength, metric.MeanWidth, metric.WidthPriorLength} {
+			if want[" "+m] <= 0 || got[" "+m] != want[" "+m] {
+				t.Errorf("%s %s = %v with a gravel street, want the paved street's %v", rt, m, got[" "+m], want[" "+m])
+			}
+			if v := got["tertiary "+m]; v != 0 {
+				t.Errorf("%s: the gravel street's class has %s %v, want none", rt, m, v)
+			}
+		}
+		if n := got[" "+metric.FeatureCount]; n != 2 {
+			t.Errorf("%s counts %v roads, want both", rt, n)
+		}
+		// How much was left out is stored, so a page can say why: some with
+		// the gravel street, a stored 0 without.
+		if v, ok := want[" "+metric.UnpavedLength]; !ok || v != 0 || got[" "+metric.UnpavedLength] < 1000 {
+			t.Errorf("%s unpaved length %v without a gravel street (stored: %v) and %v with; want 0 and its length", rt, v, ok, got[" "+metric.UnpavedLength])
+		}
+	}
+	// A paved aisle in an underground garage is out of the paved area too, but
+	// not for its surface.
+	aisle := road("aisle", "service", "asphalt", `[[-121.7700,37.6600],[-121.7700,37.7000]]`)
+	aisle.Tags["parking"] = "underground"
+	for _, m := range compute(t, paved, aisle).CityMetrics {
+		if m.Metric == metric.UnpavedLength && m.Value != 0 {
+			t.Errorf("%s: a paved underground aisle has %v m of unpaved road, want none", m.Subject, m.Value)
+		}
+	}
+	if want, got := hexValues(alone), hexValues(both); len(want) == 0 || !maps.Equal(got, want) {
+		t.Errorf("%d hex values with a gravel street, want the paved street's %d unchanged", len(got), len(want))
+	}
+}
+
 // TestRunCompute_FeatureCountsLeaveOutNonCarriageways: a stored way that is
 // not a road surface adds no area, and is not counted as a road feature in
 // either scope. Every road is counted, and a scope's cohorts count the same

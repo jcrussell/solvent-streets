@@ -210,6 +210,15 @@ func TestBuildMeta_Widths_Absent(t *testing.T) {
 	if meta.Widths == nil || meta.Widths.Scope != "all" || meta.Widths.Total.LengthM != 9000 {
 		t.Errorf("widths = %+v, want every owner's 9000 m", meta.Widths)
 	}
+	// Nor has a city whose own roads are all gravel any paved width of its own.
+	gravel := []results.RoadWidth{{Class: ""}}
+	meta, err = BuildMeta(context.Background(), widthsEntry(gravel, all, nil), 0)
+	if err != nil {
+		t.Fatalf("BuildMeta: %v", err)
+	}
+	if meta.Widths == nil || meta.Widths.Scope != "all" || meta.Widths.Total.LengthM != 9000 {
+		t.Errorf("own roads all gravel: widths = %+v, want every owner's 9000 m", meta.Widths)
+	}
 }
 
 // TestCompareMeta_ReadsMetaWidths: compare.json's slice of a city's widths

@@ -139,7 +139,13 @@ import (
 // reading used only on a road of a class the reader measures; a parking lot
 // of an unpaved surface holding spaces but no paved area; a maxspeed of NaN
 // routed at the class speed, not as impassable.
-const ComputeEpoch = 3
+// 4 — the accuracy batch after v0.7.1: a road of an unpaved surface holds no
+// paved area and counts in no road length or mean width.
+const ComputeEpoch = 4
+
+// PavedRoadsEpoch is the first ComputeEpoch whose road figures leave unpaved
+// roads out. A snapshot of an earlier one counts them as pavement.
+const PavedRoadsEpoch = 4
 
 // computeInputsScheme names the encoding of hashEnvelope; part of the hashed
 // bytes so a future encoding can never collide with this one.

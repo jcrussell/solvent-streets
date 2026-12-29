@@ -366,10 +366,11 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 
 	// Coverage is measured over the features that are pavement at ground
 	// level; spaces are estimated from all of them (see resource.AtSurface).
-	hexStats, shares, clippedHexes := c.computeHexPipeline(ctx, resource.AtSurface(allBuffered))
+	paved := resource.AtSurface(allBuffered)
+	hexStats, shares, clippedHexes := c.computeHexPipeline(ctx, paved)
 	hexStats, sums := c.mergeSpaces(ctx, hexStats, opts.ResourceType.Type(), allBuffered, lots, clippedHexes)
 	// Roads only: each hex's mean width and how local the evidence for it is.
-	widthHexes := c.widthHexRows(ctx, allBuffered, clippedHexes)
+	widthHexes := c.widthHexRows(ctx, paved, clippedHexes)
 	// ParallelMap returns partial results (no error) on cancellation, so a
 	// SIGINT'd run would otherwise persist truncated hex stats. Guard between
 	// compute and persistence: bail on cancellation without saving anything
@@ -590,8 +591,8 @@ func (c *computer) saveAllJurisdictionsResult(ctx context.Context, features []re
 }
 
 // widthRows returns the rows saying where the widths of rt's features come
-// from (results.SummarizeRoadWidths), for roads; no other resource is
-// buffered by a width.
+// from (results.SummarizeRoadWidths) and how much road was left out as
+// unpaved, for roads; no other resource is buffered by a width.
 func (c *computer) widthRows(ctx context.Context, rt resource.Type, features []resource.Feature) ([]db.CityMetric, error) {
 	if rt.Bare() != resource.TypeRoads {
 		return nil, nil
@@ -600,7 +601,17 @@ func (c *computer) widthRows(ctx context.Context, rt resource.Type, features []r
 	if err != nil {
 		return nil, err
 	}
-	return results.RoadWidthRows(rt, widths), nil
+	var unpaved []resource.Feature
+	for _, f := range features {
+		if resource.Unpaved(f.Tags) {
+			unpaved = append(unpaved, f)
+		}
+	}
+	length, err := results.LengthInside(ctx, unpaved, c.boundary)
+	if err != nil {
+		return nil, err
+	}
+	return append(results.RoadWidthRows(rt, widths), results.UnpavedLengthRow(rt, length)), nil
 }
 
 func (c *computer) saveHexStats(ctx context.Context, hexStats []geo.HexStat) error {
@@ -736,7 +747,7 @@ func printResults(out io.Writer, slug, label string, featureCount int, area floa
 	fmt.Fprint(out, ResultHeader(slug, label))
 	// Features counts the fetched input (bounding box, before the buffer step
 	// and the boundary clip); Area is clipped, so N features beside zero area
-	// means they all lie outside the boundary.
+	// means they all lie outside the boundary or none of them is paved.
 	fmt.Fprintf(out, "  Features:  %d (fetched)\n", featureCount)
 	fmt.Fprintf(out, "  Area:      %s\n", units.FormatArea(area, sys))
 	fmt.Fprintf(out, "  Area:      %s\n", units.FormatAreaLarge(area, sys))

@@ -489,6 +489,22 @@ func TestBuildGraph_ClosedWaysLeftOut(t *testing.T) {
 	}
 }
 
+// TestBuildGraph_UnpavedRoadIsRouted: a gravel road is not pavement to
+// maintain (resource.PavedAtGround), but an engine still drives it.
+func TestBuildGraph_UnpavedRoadIsRouted(t *testing.T) {
+	g := BuildGraph(context.Background(), []resource.Feature{
+		line(map[string]string{"highway": "residential", "surface": "gravel"}, [2]float64{lonA, latA}, [2]float64{lonB, latB}),
+	}, DefaultRoadSpeeds, testProj())
+	a, onGraph := nearestLonLat(g, lonA, latA)
+	if !onGraph {
+		t.Fatal("the gravel road must be in the graph")
+	}
+	b, _ := nearestLonLat(g, lonB, latB)
+	if dist, _ := shortestFrom(g, []int{a}); math.IsInf(dist[b], 1) {
+		t.Error("the far end must be reachable along the gravel road")
+	}
+}
+
 // TestComputeCoverage_ClippedHexRoutesFromItsPart:
 // a hex clipped to the boundary whose lattice center fell outside is routed
 // from a point on what remains of it, not from the center. Here the center

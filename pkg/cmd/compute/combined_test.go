@@ -142,6 +142,59 @@ func TestRunCombined_DedupesCrossResourceOverlap(t *testing.T) {
 	}
 }
 
+// TestRunCombined_UnpavedRoads: a gravel street adds nothing to either
+// combined total, and a city whose own streets are all gravel still has a
+// city total, of nothing, beside its every-owner one.
+func TestRunCombined_UnpavedRoads(t *testing.T) {
+	gravel := db.Feature{ID: "gravel", ResourceType: resource.TypeRoads,
+		Tags:         map[string]string{"highway": "residential", "width": "20", "surface": "gravel"},
+		GeometryJSON: `{"type":"LineString","coordinates":[[-120.0025,38.001],[-119.9975,38.001]]}`}
+	state := roadFeature
+	state.Tags = map[string]string{"highway": "primary", "width": "20", "ref": "CA 84"}
+	totals := func(t *testing.T, roads ...db.Feature) (all, city results.Totals) {
+		t.Helper()
+		store := &dbtest.MockStore{
+			GetBoundaryFunc: func(_ context.Context) (string, error) { return boundary, nil },
+			ListFeaturesFunc: func(_ context.Context, rt resource.Type) ([]db.Feature, error) {
+				if rt != resource.TypeRoads {
+					return nil, nil
+				}
+				return roads, nil
+			},
+		}
+		_, f := combinedFactory(store)
+		if err := RunCombined(t.Context(), f, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		for rt, into := range map[resource.Type]*results.Totals{resource.CombinedAll: &all, resource.CombinedCity: &city} {
+			got, ok, err := results.LoadTotal(t.Context(), store, rt)
+			if err != nil || !ok {
+				t.Fatalf("no %s total (%v)", rt, err)
+			}
+			*into = got
+		}
+		return all, city
+	}
+
+	wantAll, wantCity := totals(t, roadFeature)
+	all, city := totals(t, roadFeature, gravel)
+	if all.Area != wantAll.Area || city.Area != wantCity.Area || city.Area <= 0 {
+		t.Errorf("areas %v and %v with a gravel street, want the paved street's %v and %v", all.Area, city.Area, wantAll.Area, wantCity.Area)
+	}
+
+	all, city = totals(t, state, gravel)
+	if all.Area <= 0 || city.Area != 0 || city.Features != 1 {
+		t.Errorf("a city with only gravel streets: every owner %v m², city %v m² of %d features; want the state road's area, and none of 1", all.Area, city.Area, city.Features)
+	}
+
+	// With no pavement at all the totals are zeros, not absent: a city with a
+	// roads part and no combined one could never be put in a snapshot.
+	all, city = totals(t, gravel)
+	if all.Area != 0 || all.Features != 1 || city.Area != 0 || city.Features != 1 {
+		t.Errorf("only gravel: every owner %+v, city %+v; want no area of 1 feature in both", all, city)
+	}
+}
+
 // TestRunCombined_NoFeaturesSkipsSave verifies the early-return path when no
 // resource has any features: RunCombined logs and skips without writing a
 // "combined" row that would later be misread as zero-paved.

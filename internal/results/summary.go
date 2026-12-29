@@ -74,13 +74,18 @@ func projectedLine(f resource.Feature, proj geo.Projector) (geom.Geometry, bool)
 // is in ReadQuantiles, weighted as a class mean weights it: by the street it
 // stands for, its own length when it stands for no more. The fill takes its
 // means over every stored road and this summary counts the roads inside the
-// boundary, so at a city's edge the two are not quite the same readings.
+// boundary, so at a city's edge the two are not quite the same readings. Nor
+// are they where a road is unpaved: its reading counts in the means, but the
+// road is not pavement (resource.PavedAtGround) and is not summed here.
 func SummarizeRoadWidths(ctx context.Context, features []resource.Feature, boundary *geo.Boundary) ([]RoadWidth, error) {
 	proj := boundary.Proj
 	var roads []widthRoad
 	var lines []geom.Geometry
 	beside := resource.WidthSampleGroups(features)
 	for _, f := range features {
+		if !resource.PavedAtGround(f.Tags) {
+			continue
+		}
 		length, width, tagWidth, _, _, ok := resource.RoadWidths(f, proj)
 		if !ok {
 			continue

@@ -95,7 +95,7 @@ test('the key facts say how much road, how many people, and what each would pay'
   const h = await openCity({ data: { ...fullData, 'meta.json': meta }, simulate: sim });
   h.win.onWasmReady();
   await h.flush();
-  assert.ok(tile(h, 'Road length').startsWith(h.win.lengthText(90_000)), 'the length is not the city-maintained streets\'');
+  assert.ok(tile(h, 'Paved road length').startsWith(h.win.lengthText(90_000)), 'the length is not the city-maintained streets\'');
   assert.match(tile(h, 'Residents'), new RegExp('^' + pop.toLocaleString('en-US')));
   assert.ok(tile(h, 'Needed per resident').startsWith(h.win.PvmtCommon.fmtMoney(HOLD / pop) + '/yr'));
 });
@@ -106,11 +106,11 @@ test('the key facts follow the units and the owners in view, forecast or none', 
   const withLength = (stats, m) => stats.map((s) => (s.resource_type === 'roads' ? { ...s, length_m: m } : s));
   const meta = { ...metaJSON, stats: withLength(metaJSON.stats, 150_000), city_stats: withLength(metaJSON.city_stats, 90_000) };
   const h = await openCity({ data: { 'meta.json': meta } });
-  assert.match(tile(h, 'Road length'), / mi \| City-maintained roads/);
+  assert.match(tile(h, 'Paved road length'), / mi \| City-maintained roads/);
   h.win.selectUnits('metric');
-  assert.match(tile(h, 'Road length'), /^90(\.0)? km /);
+  assert.match(tile(h, 'Paved road length'), /^90(\.0)? km /);
   h.win.selectScope('all');
-  assert.match(tile(h, 'Road length'), /^150(\.0)? km \| Every owner/);
+  assert.match(tile(h, 'Paved road length'), /^150(\.0)? km \| Every owner/);
 });
 
 // A boundary kept at full detail has more points than a function takes

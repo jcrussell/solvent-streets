@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/jcrussell/solvent-streets/internal/cityfeatures"
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -73,9 +74,11 @@ func RunCombined(ctx context.Context, f *cmdutil.Factory, prebuilt *geo.CityGeom
 	if err != nil {
 		return err
 	}
-	if len(bufs.all) == 0 {
-		// Nothing to union: drop the part rather than keep an old total.
-		fmt.Fprintf(ios.ErrOut, "Skipping the combined pass: no resource has pavement at ground level.\n")
+	if bufs.allCount == 0 {
+		// Nothing mapped: drop the part rather than keep an old total. A city
+		// with features but no pavement among them (gravel roads, a garage
+		// underground) has a total, of zero.
+		fmt.Fprintf(ios.ErrOut, "Skipping the combined pass: no resource has any features.\n")
 		return WithDraft(ctx, draft, store, cfg, city, func(draft *db.Draft) error {
 			draft.Drop(producer)
 			return nil
@@ -181,6 +184,11 @@ func bufferAllResources(ctx context.Context, store db.Store, sources []resource.
 		if err != nil {
 			return combinedBuffers{}, &CombinedResourceError{Resource: rt.Type(), Err: err}
 		}
+		// Judged on every feature, paved or not: a city whose own streets are
+		// all gravel still has a city total, of what else it maintains.
+		bufs.anyCity = bufs.anyCity || slices.ContainsFunc(paired, func(bf resource.BufferedFeature) bool {
+			return filter.IsCity(bf.Feature.Tags)
+		})
 		for _, bf := range resource.AtSurface(paired) {
 			bufs.all = append(bufs.all, bf.Geom)
 			// The city footprint is measured on the one road split the
@@ -188,14 +196,11 @@ func bufferAllResources(ctx context.Context, store db.Store, sources []resource.
 			// since another owner's road can claim pavement a city street
 			// shares, and the city's other pavement is laid over them
 			// (cityFootprint).
-			city := filter.IsCity(bf.Feature.Tags)
 			switch {
 			case rt.HasCohorts():
 				bufs.roads = append(bufs.roads, bf)
-				bufs.anyCity = bufs.anyCity || city
-			case city:
+			case filter.IsCity(bf.Feature.Tags):
 				bufs.cityOver = append(bufs.cityOver, bf.Geom)
-				bufs.anyCity = true
 			}
 		}
 		// Counts are input feature counts per jurisdiction, not the

@@ -640,14 +640,21 @@ func roundMetric(v float64) float64 {
 	return roundSig(v, 4)
 }
 
-// hasHexGrid reports whether hexgrid.geojson will exist for the city: it is
-// written only when some resource has per-hex coverage (BuildHexGeoJSONOn). One
-// existence query over every resource and scope, not a load of the rows.
+// hasHexGrid reports whether hexgrid.geojson will exist for the city: when
+// some resource has per-hex coverage, or the city was computed to have no
+// pavement (every road gravel), whose hexes can still hold residents and fire
+// response times. At most two small queries, not a load of the rows.
 func hasHexGrid(ctx context.Context, entry CityEntry) (bool, error) {
 	types := resource.AllTypes(resource.ScopeAll, resource.ScopeCity)
 	ok, err := results.HasHexCoverage(ctx, entry.Store, types)
 	if err != nil {
 		return false, fmt.Errorf("checking for hex stats: %w", err)
+	}
+	if ok {
+		return true, nil
+	}
+	if _, ok, err = results.LoadTotal(ctx, entry.Store, resource.CombinedAll); err != nil {
+		return false, fmt.Errorf("checking for a combined total: %w", err)
 	}
 	return ok, nil
 }

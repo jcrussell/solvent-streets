@@ -30,8 +30,8 @@ test('a city with census figures has a People section, which a link can open', a
   const tiles = Array.from($('#people-tiles').querySelectorAll('.headline-card')).map(c => [c.querySelector('.label').textContent, c.querySelector('.value').textContent]);
   // The header already gives the residents and homes: the tiles here are
   // what they come to per home, per unit of land and per stretch of road.
-  assert.deepEqual(tiles.map(t => t[0]), ['Residents per sq km', 'Residents for each home', 'Residents for each km of road']);
-  assert.deepEqual(tiles.slice(1), [['Residents for each home', '2.5'], ['Residents for each km of road', '111']]);
+  assert.deepEqual(tiles.map(t => t[0]), ['Residents per sq km', 'Residents for each home', 'Residents for each km of paved road']);
+  assert.deepEqual(tiles.slice(1), [['Residents for each home', '2.5'], ['Residents for each km of paved road', '111']]);
   assert.match($('#data-view-people').textContent, /^Who lives here10,000 residents in 4,000 homes, from the 2020 Census\./);
 });
 
@@ -42,7 +42,7 @@ test('pavement for each resident is the city\'s own by default and follows the s
   assert.deepEqual(table($$), {
     'Paved area for each resident': '113 sq m',
     'Road area for each resident': '90 sq m',
-    'Road length for each resident': '9.0 m',
+    'Paved road length for each resident': '9.0 m',
     'Parking area for each resident': '15 sq m',
     'Mapped parking spaces for each resident': '0.43',
     'Mapped parking spaces for each home': '1.08',
@@ -59,8 +59,8 @@ test('pavement for each resident is the city\'s own by default and follows the s
   assert.match($('#people-scope-note').textContent, /whoever maintains it/);
   win.selectUnits('imperial');
   await flush();
-  assert.equal(table($$)['Road length for each resident'], '49.2 ft');
-  assert.match($('#people-tiles').textContent, /Residents for each mile of road107/);
+  assert.equal(table($$)['Paved road length for each resident'], '49.2 ft');
+  assert.match($('#people-tiles').textContent, /Residents for each mile of paved road107/);
 });
 
 test('a city with no census figures has no People section, and a link to it opens Pavement', async () => {

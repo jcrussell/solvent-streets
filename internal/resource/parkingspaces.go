@@ -209,9 +209,9 @@ func overlapArea(lot geom.Geometry, structures []structure) float64 {
 
 // AtSurface returns the buffered features whose footprint is pavement at
 // ground level, in order (PavedAtGround). An underground garage is not: its
-// outline is whatever stands above it. Nor is a parking lot whose surface
-// tag says it is unpaved (gravel, dirt, grass). Both hold spaces but add no
-// paved area.
+// outline is whatever stands above it. Nor is a road or a parking lot whose
+// surface tag says it is unpaved (gravel, dirt, grass). None adds paved area,
+// though a garage and a lot hold spaces and a road is still driven on.
 func AtSurface(buffered []BufferedFeature) []BufferedFeature {
 	out := make([]BufferedFeature, 0, len(buffered))
 	for _, b := range buffered {
@@ -223,19 +223,23 @@ func AtSurface(buffered []BufferedFeature) []BufferedFeature {
 }
 
 // PavedAtGround reports whether a feature's footprint is pavement at ground
-// level: it is not an underground garage, nor a parking lot
-// (amenity=parking) of an unpaved surface (unpavedSurface). Roads and
-// sidewalks are judged by the first rule alone.
+// level: it is not an underground garage, nor a road or parking lot of an
+// unpaved surface (unpavedSurface). A sidewalk (footway=sidewalk, all that is
+// fetched as one) is judged by the first rule alone.
 func PavedAtGround(tags map[string]string) bool {
 	if tags["parking"] == "underground" {
 		return false
 	}
-	return tags["amenity"] != "parking" || !unpavedSurface(tags["surface"])
+	return tags["footway"] == "sidewalk" || !unpavedSurface(tags["surface"])
 }
+
+// Unpaved reports whether a feature's surface tag says it is unpaved, whatever
+// else keeps it out of the paved area (PavedAtGround).
+func Unpaved(tags map[string]string) bool { return unpavedSurface(tags["surface"]) }
 
 // unpavedSurfaces are the OSM surface values of ground that is not paved.
 // Semi-paved values (grass_paver, paving_stones) are paved; a value not
-// here, or no value, is taken as paved, as most lots are.
+// here, or no value, is taken as paved, as most roads and lots are.
 var unpavedSurfaces = map[string]bool{
 	"unpaved": true, "gravel": true, "fine_gravel": true, "compacted": true,
 	"dirt": true, "earth": true, "ground": true, "grass": true, "mud": true,

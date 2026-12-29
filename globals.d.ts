@@ -198,6 +198,7 @@ interface PvmtCommonAPI {
   fundedShareText(budget: number, holdSteady: number): string;
   inYearsText(year: number): string;
   scopeCohorts(seed: any, scope: string): any[];
+  hasCityScope(seed: any): boolean;
   hexgridReadable(hexgrid: any, label: string): boolean;
   hexScope(props: any, scope: string): any;
   fillHexGeometry(fc: { lattice?: any; features?: any[] }): { lattice?: any; features?: any[] };
@@ -450,6 +451,7 @@ interface PvmtStat {
   area: number;
   parking_spaces?: number;
   length_m?: number;
+  unpaved_length_m?: number;
   classes?: PvmtStatClass[];
   parking?: PvmtParking;
 }
@@ -536,6 +538,7 @@ interface PvmtMeta {
   snapshot_date: string;
   snapshot?: string;
   latest_compute?: boolean;
+  counts_unpaved?: boolean;
   stats: PvmtStat[];
   city_area?: number;
   total_paved?: number;
