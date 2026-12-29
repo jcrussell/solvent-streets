@@ -4034,7 +4034,7 @@
             const sel = selectById('snapshot-picker');
             if (!sel) return; // static export
             const gen = ++snapshotListGen;
-            const url = slug ? 'api/cities/' + slug + '/snapshots' : 'api/snapshots';
+            const url = PvmtCommon.siteURL(slug ? 'api/cities/' + slug + '/snapshots' : 'api/snapshots');
             /** @type {PvmtSnapshotInfo[] | null} */
             const list = await loadJSON(url);
             if (gen !== snapshotListGen) return;
@@ -7141,7 +7141,7 @@
             if (!allCityDataPromise) {
                 allCityDataPromise = (async function() {
                     /** @type {PvmtCompareFile | null} */
-                    const rollup = await loadJSON('compare.json', { silent404: true });
+                    const rollup = await loadJSON(PvmtCommon.siteURL('compare.json'), { silent404: true });
                     if (rollup === undefined) {
                         // Not a site without one: asking for four files a
                         // city would only pile onto whatever failed. The

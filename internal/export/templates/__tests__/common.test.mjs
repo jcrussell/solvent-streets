@@ -391,3 +391,14 @@ test('a percentage never rounds a part to nothing or to all', async () => {
   assert.deepEqual([0, 0.0001, 0.1234, 0.9997, 1, 1.2].map(pct1), ['0.0%', '<0.1%', '12.3%', '>99.9%', '100.0%', '120.0%']);
   assert.deepEqual([0, 0.0001, 0.1234, 0.9997, 1, 1.2].map(share), ['0%', '<1%', '12%', '>99%', '100%', '120%']);
 });
+
+test('a page in a folder asks for every file from the site root', async () => {
+  for (const page of PAGES) {
+    const h = load({ page, config: (cfg) => { cfg.root = '../../'; delete cfg.assets; } });
+    await h.flush(20);
+    if (page === 'index') { h.win.selectTab('explore-tab'); await h.flush(20); }
+    const asked = h.fetchURLs();
+    assert.ok(asked.some((u) => u.startsWith('../../cities/alpha-ca/data/')), page + ' asked for no city file');
+    assert.deepEqual(asked.filter((u) => !u.startsWith('../../')), [], page + ' asked for a file relative to its own folder');
+  }
+});

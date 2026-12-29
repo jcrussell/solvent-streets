@@ -192,6 +192,15 @@ window.PvmtCommon = (function () {
     /** @param {string} sel @param {ParentNode} [root] @returns {HTMLElement[]} */
     function queryAll(sel, root) { return /** @type {HTMLElement[]} */ (Array.from((root || document).querySelectorAll(sel))); }
 
+    /**
+     * siteURL is the address of a path given from the site root, relative to
+     * this page (PVMT_CONFIG.root is the way back up).
+     * @param {string} path
+     */
+    function siteURL(path) {
+        return (window.PVMT_CONFIG.root || '') + path;
+    }
+
     // The site's data layout, mirroring internal/export/layout.go: a city's
     // files sit under its data prefix ("cities/<slug>/" on a multi-city site,
     // "" on a single-city one), in data/.
@@ -226,7 +235,7 @@ window.PvmtCommon = (function () {
      * @returns {string}
      */
     function dataURL(prefix, file, snapshot) {
-        return prefix + 'data/' + file + (snapshot ? '?snapshot=' + encodeURIComponent(snapshot) : '');
+        return siteURL(prefix + 'data/' + file) + (snapshot ? '?snapshot=' + encodeURIComponent(snapshot) : '');
     }
 
     /**
@@ -443,7 +452,7 @@ window.PvmtCommon = (function () {
      */
     function assetURL(name) {
         const urls = window.PVMT_CONFIG && window.PVMT_CONFIG.assets;
-        return (urls && urls[name]) || name;
+        return (urls && urls[name]) || siteURL(name);
     }
 
     /**
@@ -854,6 +863,7 @@ window.PvmtCommon = (function () {
         fmtMoney: fmtMoney,
         shownPCI: shownPCI,
         markPressed: markPressed,
+        siteURL: siteURL,
         cityPrefix: cityPrefix,
         slugOfPrefix: slugOfPrefix,
         dataURL: dataURL,

@@ -102,6 +102,11 @@ type TemplateData struct {
 	// rendered with.
 	DefaultSlug string
 	AboutHTML   template.HTML
+	// Root is the relative path from the page back to the site root, "" for a
+	// page there and "../../" for one two folders down. Every address the
+	// page and its scripts use starts with it, so a site works at any mount
+	// point (a GitHub project page's is /<repository>/).
+	Root string
 	// IsLiveServer is true when rendered by pvmt serve; false for static
 	// export. Gates server-only UI (e.g. the snapshot picker) that depends
 	// on live /api endpoints absent from the static output.
@@ -118,18 +123,18 @@ type TemplateData struct {
 }
 
 // IndexLibs is the third-party library tags the index page renders.
-func (d TemplateData) IndexLibs() []LibTag { return pageLibs(false, d.Assets) }
+func (d TemplateData) IndexLibs() []LibTag { return d.pageLibs(false) }
 
 // GameLibs is the third-party library tags the play page renders.
-func (d TemplateData) GameLibs() []LibTag { return pageLibs(true, d.Assets) }
+func (d TemplateData) GameLibs() []LibTag { return d.pageLibs(true) }
 
-// AssetURL is the URL the pages load the site-root asset name by
+// AssetURL is the URL the page loads the site-root asset name by
 // (Assets.URL).
 func (d TemplateData) AssetURL(name string) string {
-	if d.Assets == nil {
-		return name
+	if d.Assets != nil {
+		name = d.Assets.URL(name)
 	}
-	return d.Assets.URL(name)
+	return d.Root + name
 }
 
 // scriptAssets are the assets common.js loads itself rather than through a
@@ -383,6 +388,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexMetricsV  int               `json:"hex_metrics_version"`
 		CompareV     int               `json:"compare_version"`
 		MaxCoverage  int               `json:"max_scored_coverage"`
+		Root         string            `json:"root"`
 		Parking      parkingConfig     `json:"parking"`
 		Assets       map[string]string `json:"assets"`
 	}{
@@ -399,6 +405,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexMetricsV: HexMetricsFileVersion,
 		CompareV:    CompareFileVersion,
 		MaxCoverage: forecast.MaxScoredCoverage,
+		Root:        d.Root,
 		Parking:     parkingPageConfig,
 		Assets:      d.scriptAssetURLs(),
 	}
@@ -432,8 +439,10 @@ func (d TemplateData) GameConfigJSON() template.JS {
 		BandCount  int               `json:"band_count"`
 		HexGridV   int               `json:"hexgrid_version"`
 		Assets     map[string]string `json:"assets"`
+		Root       string            `json:"root"`
 	}{
 		Assets:     d.scriptAssetURLs(),
+		Root:       d.Root,
 		Center:     d.Center,
 		Defaults:   TemplateData{}.ForecastDefaults(),
 		DataPrefix: dataPrefix,

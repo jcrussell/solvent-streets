@@ -126,12 +126,14 @@ func TestLoadEmbeddedAssets(t *testing.T) {
 	}
 }
 
+// localAssetRe matches the address of each script and stylesheet a page loads.
+var localAssetRe = regexp.MustCompile(`<(?:script defer src|link rel="stylesheet" href)="([^"]+)"`)
+
 // TestPagesLoadOnlyListedScripts renders both pages and checks every local
 // script and stylesheet they reference is a site-root asset (so export writes it, serve
 // routes it and check-site requires it), and that both load the shared
 // common.js, selectors.js and common.css.
 func TestPagesLoadOnlyListedScripts(t *testing.T) {
-	scriptSrc := regexp.MustCompile(`<(?:script defer src|link rel="stylesheet" href)="([^"]+)"`)
 	pages := map[string]func() (*template.Template, error){
 		IndexFileName: ParseIndexTemplate,
 		PlayFileName:  ParseGameTemplate,
@@ -142,7 +144,7 @@ func TestPagesLoadOnlyListedScripts(t *testing.T) {
 			t.Fatalf("render %s: %v", name, err)
 		}
 		var local []string
-		for _, m := range scriptSrc.FindAllStringSubmatch(string(html), -1) {
+		for _, m := range localAssetRe.FindAllStringSubmatch(string(html), -1) {
 			if strings.HasPrefix(m[1], "https://") {
 				continue
 			}

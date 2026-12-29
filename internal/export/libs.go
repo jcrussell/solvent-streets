@@ -85,16 +85,16 @@ func vendoredFileNames() []string {
 }
 
 // pageLibs is the tags for the libs a page loads: from the site root, by
-// their content-hashed URLs, when assets carries them, else from the CDN.
-func pageLibs(game bool, assets *Assets) []LibTag {
+// their content-hashed URLs, when d.Assets carries them, else from the CDN.
+func (d TemplateData) pageLibs(game bool) []LibTag {
 	var out []LibTag
 	for _, l := range libs {
 		if game && !l.Game {
 			continue
 		}
 		tag := LibTag{Src: l.URL(), Integrity: l.Integrity, Style: path.Ext(l.Dist) == ".css"}
-		if assets != nil && assets.Vendored() {
-			tag.Src, tag.Integrity = assets.URL(l.File()), ""
+		if d.Assets != nil && d.Assets.Vendored() {
+			tag.Src, tag.Integrity = d.AssetURL(l.File()), ""
 		}
 		out = append(out, tag)
 	}

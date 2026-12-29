@@ -55,7 +55,6 @@ func TestAssetURL_ChangesWithContents(t *testing.T) {
 func TestPages_LoadAssetsByContentURL(t *testing.T) {
 	a := testAssets(t)
 	td := TemplateData{Assets: a}
-	scriptSrc := regexp.MustCompile(`<(?:script defer src|link rel="stylesheet" href)="([^"]+)"`)
 	for name, parse := range map[string]func() (*template.Template, error){
 		IndexFileName: ParseIndexTemplate,
 		PlayFileName:  ParseGameTemplate,
@@ -65,7 +64,7 @@ func TestPages_LoadAssetsByContentURL(t *testing.T) {
 			t.Fatalf("render %s: %v", name, err)
 		}
 		n := 0
-		for _, m := range scriptSrc.FindAllStringSubmatch(string(page), -1) {
+		for _, m := range localAssetRe.FindAllStringSubmatch(string(page), -1) {
 			src := html.UnescapeString(m[1])
 			if strings.HasPrefix(src, "https://") {
 				continue
@@ -155,5 +154,35 @@ func TestRun_WritesNotFoundPage(t *testing.T) {
 	}
 	if !strings.Contains(string(page), "Page not found") || !strings.Contains(string(page), `href="index.html"`) {
 		t.Errorf("%s does not say the page is missing and link to the dashboard:\n%s", NotFoundFileName, page)
+	}
+}
+
+// TestPages_BelowTheRoot: a page in a folder reaches every file of the site by
+// the way back to the root, in its markup and in its scripts' config.
+func TestPages_BelowTheRoot(t *testing.T) {
+	td := citySelectFixture("")
+	td.Root, td.Assets = "../../", testAssets(t)
+	for name, parse := range map[string]func() (*template.Template, error){IndexFileName: ParseIndexTemplate, PlayFileName: ParseGameTemplate} {
+		page, err := RenderPage(parse, td)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range localAssetRe.FindAllStringSubmatch(string(page), -1) {
+			if src := m[1]; !strings.HasPrefix(src, "../../") && !strings.HasPrefix(src, "https://") {
+				t.Errorf("%s loads %s, which is not at the site root", name, src)
+			}
+		}
+	}
+	for name, js := range map[string]template.JS{IndexFileName: td.IndexConfigJSON(), PlayFileName: td.GameConfigJSON()} {
+		var cfg struct {
+			Root   string            `json:"root"`
+			Assets map[string]string `json:"assets"`
+		}
+		if err := json.Unmarshal([]byte(js), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Root != td.Root || !strings.HasPrefix(cfg.Assets["pvmt.wasm"], td.Root) {
+			t.Errorf("%s: root %q, assets %v; want both under %q", name, cfg.Root, cfg.Assets, td.Root)
+		}
 	}
 }

@@ -154,6 +154,7 @@ interface PvmtCommonAPI {
   fmtMoney(n: number | null | undefined, opts?: { full?: boolean }): string;
   shownPCI(pci: number): number;
   markPressed(buttons: Iterable<HTMLElement>, isOn: (b: HTMLElement) => boolean): void;
+  siteURL(path: string): string;
   cityPrefix(slug: string): string;
   slugOfPrefix(prefix: string): string;
   dataURL(prefix: string, file: string, snapshot?: string): string;
@@ -192,6 +193,9 @@ interface PvmtCommonAPI {
 declare const PvmtCommon: PvmtCommonAPI;
 
 interface PvmtConfig {
+  // The way from the page back to the site root: "" there, "../" one folder
+  // down (TemplateData.Root). PvmtCommon.siteURL applies it.
+  root: string;
   center: [number, number];
   layer_colors?: any;
   // index page only: the derived metrics (hexmetric.DerivedSpecs), each

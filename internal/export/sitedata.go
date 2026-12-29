@@ -26,5 +26,5 @@ func SiteDataJS(cities []CityInfo) []byte {
 // SiteDataURL is the URL the page loads its site's city list by, versioned by
 // its contents as an asset's is (Assets.URL).
 func (d TemplateData) SiteDataURL() string {
-	return SiteDataFileName + versionQuery(SiteDataJS(d.Cities))
+	return d.Root + SiteDataFileName + versionQuery(SiteDataJS(d.Cities))
 }
