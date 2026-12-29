@@ -81,9 +81,9 @@ type PageMeta struct {
 	URL string
 }
 
-// SiteName is what the site is called, on every page and in every title: the
-// config's export.title, else the project's name.
-func (d TemplateData) SiteName() string { return cmp.Or(d.siteName, "Solvent Streets") }
+// SiteName is what every site is called, on each page and in its title. What
+// one site's cities have in common is its Collection.
+func (TemplateData) SiteName() string { return "Solvent Streets" }
 
 // about is the PageMeta of a page about what, titled with it and then the
 // site's name. The dashboard puts the tab in view before it (app.js showTab).
@@ -120,13 +120,9 @@ func (d TemplateData) GameMeta() PageMeta {
 
 // LandingMeta is the landing page's PageMeta.
 func (d TemplateData) LandingMeta() PageMeta {
-	return PageMeta{
-		SiteName: d.SiteName(),
-		URL:      d.pageURL(),
-		Title:    d.SiteName() + ": can your city afford its streets?",
-		Description: fmt.Sprintf("What it costs to keep the streets of %d cities in repair, whether each city’s budget covers it, "+
-			"and how they compare: maps, forecasts and a street-repair game.", len(d.Cities)),
-	}
+	return d.about(cmp.Or(d.Collection, "Can your city afford its streets?"),
+		fmt.Sprintf("What it costs to keep the streets of %d cities in repair, whether each city’s budget covers it, "+
+			"and how they compare: maps, forecasts and a street-repair game.", len(d.Cities)))
 }
 
 // NotFoundMeta is the 404 page's PageMeta.

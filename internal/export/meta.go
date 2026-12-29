@@ -105,13 +105,15 @@ type TemplateData struct {
 	// on a single-city site.
 	DefaultCity *CityInfo
 	AboutHTML   template.HTML
+	// Collection names the site's cities taken together (export.title), ""
+	// for a site that does not.
+	Collection string
 	// SiteURL is the address the site is published at (config.SiteURL), ending
 	// in a slash; "" when it is not known.
 	SiteURL string
 	// HomeURL is the 404 page's link to the site's first page, "" for none: a
 	// host serves that page at any address, so only a full one works.
 	HomeURL     string
-	siteName    string // SiteName, when the config sets one
 	siteDataURL string // SiteDataURL, from the site root
 	// IsLiveServer is true when rendered by pvmt serve; false for static
 	// export. Gates server-only UI (e.g. the snapshot picker) that depends

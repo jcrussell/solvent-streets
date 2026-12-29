@@ -55,7 +55,7 @@ func NewSite(cfg *config.Config, cities []CityInfo, opts SiteOptions) (*Site, er
 			Cities:        cities,
 			TagDimensions: GroupCitiesByDimension(cities),
 			DefaultCity:   defaultCity(cfg, cities),
-			siteName:      cfg.Export.Title,
+			Collection:    cfg.Export.Title,
 			siteDataURL:   siteDataURL(cities),
 			SiteURL:       publishedURL(cfg, cities, opts),
 			AboutHTML:     about,

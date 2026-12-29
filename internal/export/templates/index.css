@@ -20,11 +20,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 }
 .tab-bar h1 a { color: inherit; text-decoration: none; }
 .tab-bar h1 a:hover { text-decoration: underline; }
-/* A long site name is cut short before the city's name or the pages are. */
-.tab-bar h1 {
-    color: var(--header-fg); font-size: 1rem; line-height: 48px; margin-right: 24px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 100000; min-width: 8em;
-}
+.tab-bar h1 { color: var(--header-fg); font-size: 1rem; line-height: 48px; margin-right: 24px; white-space: nowrap; flex-shrink: 0; }
 /* The pages, in three groups. On a wide screen they are a row in
    the bar; on a narrow one the nav is a sidebar that the bar's first
    button opens (the "Too narrow" rules below). */

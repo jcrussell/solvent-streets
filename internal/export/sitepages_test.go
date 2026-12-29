@@ -220,7 +220,7 @@ func TestPages_DescribeThemselves(t *testing.T) {
 					t.Errorf("%q and %q share the title %q", path, other, title[1])
 				}
 				titles[title[1]] = path
-				if !strings.Contains(title[1], "Our Streets") {
+				if !strings.HasSuffix(title[1], " | Solvent Streets") {
 					t.Errorf("%q title %q does not name the site", path, title[1])
 				}
 				if city := names[path]; !strings.Contains(title[1], city) || !strings.Contains(desc[1], city) {
@@ -229,7 +229,7 @@ func TestPages_DescribeThemselves(t *testing.T) {
 				for _, want := range []string{
 					`<meta property="og:title" content="` + title[1] + `">`,
 					`<meta property="og:description" content="` + desc[1] + `">`,
-					`<meta property="og:site_name" content="Our Streets">`,
+					`<meta property="og:site_name" content="Solvent Streets">`,
 					`<link rel="icon" href="data:image/svg`,
 				} {
 					if !strings.Contains(page, want) {
@@ -305,6 +305,25 @@ func TestSite_NamesPagesInFull(t *testing.T) {
 				}
 				if tc.named && strings.Count(string(sitemap), "<loc>"+at+path+"</loc>") != 1 {
 					t.Errorf("the sitemap does not list %q once", path)
+				}
+			}
+		})
+	}
+}
+
+// TestPages_CarryTheSitesName: the bar of every page says Solvent Streets
+// whatever the config's title, which heads the first page alone.
+func TestPages_CarryTheSitesName(t *testing.T) {
+	const title = "Bay Area Pavement"
+	for name, cities := range bothSites() {
+		t.Run(name, func(t *testing.T) {
+			for path, page := range sitePages(t, &config.Config{Export: config.ExportConfig{Title: title}}, cities) {
+				landing := path == "" && len(cities) > 0
+				if !strings.Contains(page, ">Solvent Streets</") {
+					t.Errorf("%q does not show the site's name", path)
+				}
+				if got := strings.Contains(page, "<h1>"+title+"</h1>"); got != landing {
+					t.Errorf("%q is headed with the config's title = %v, want %v", path, got, landing)
 				}
 			}
 		})

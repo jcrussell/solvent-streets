@@ -222,7 +222,8 @@ func (c *Config) UnitSystem() units.System {
 }
 
 type ExportConfig struct {
-	// Title names the site; empty is the export's own default.
+	// Title names a multi-city site's cities taken together, on its first
+	// page. The site itself is always called Solvent Streets.
 	Title string `toml:"title"`
 	// DefaultCity is the city a multi-city site features, by name or slug.
 	// Resolve via Config.DefaultCitySlug(); unset, it is the first city in

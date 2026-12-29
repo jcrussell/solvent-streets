@@ -465,8 +465,9 @@ overpass = true
 
 The `[export]` settings apply to `pvmt serve` as well as `pvmt export`.
 
-**`title`** names the site: the name every page's title ends with and its bar
-starts with. It defaults to "Solvent Streets".
+**`title`** names a site's cities taken together (`"US College Towns"`): the
+heading of its first page. A single-city site has no use for it. Every site is
+called Solvent Streets, whatever its title.
 
 **`default_city`** is the city a site of many features on its first page, by
 name or slug (`"San Jose, CA"` or `"san-jose-ca"`). The pages about no one city

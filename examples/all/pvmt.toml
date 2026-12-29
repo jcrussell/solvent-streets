@@ -14,7 +14,6 @@
 # city they share with an earlier include carries that include's values.
 
 [export]
-title = "Solvent Streets"
 default_city = "Livermore, CA"
 site_url = "https://jcrussell.github.io/solvent-streets/"
 
