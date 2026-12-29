@@ -215,10 +215,10 @@ func renderBaselineTable(ios *iostreams.IOStreams, rt resource.Source, scope str
 			cohortArea += c.Area
 		}
 		for _, c := range baseline.FinalCohorts {
-			areaPct := 0.0
-			if cohortArea > 0 {
-				areaPct = c.Area / cohortArea * 100
+			if c.Area <= 0 {
+				continue // no pavement of this class, so no condition to show
 			}
+			areaPct := c.Area / cohortArea * 100
 			cp.AddRow(
 				c.Classification,
 				fmt.Sprintf("%.1f%%", areaPct),
@@ -306,6 +306,11 @@ func renderCurrentBudget(ios *iostreams.IOStreams, run *currentRun, funding *con
 	if funding.Grade() == config.BudgetGradeC {
 		atLeast = "at least "
 	}
+	if budget > fcpkg.MaxScoredCoverage*run.breakEven {
+		fmt.Fprintf(ios.Out, "  %s is %s%s a year, and holding these streets steady takes %s. Not scored: the budget is over %d times that, so the two likely cover different streets.\n\n",
+			what, atLeast, units.FormatDollars(budget), units.FormatDollars(run.breakEven), fcpkg.MaxScoredCoverage)
+		return
+	}
 	// Rounded down, like the dashboard, so a city short of need never reads 100%.
 	fmt.Fprintf(ios.Out, "  %s funds %s%.0f%% of the %s a year it takes to hold these streets steady.\n",
 		what, atLeast, math.Floor(100*budget/run.breakEven), units.FormatDollars(run.breakEven))
@@ -322,9 +327,9 @@ func renderScenarioComparisons(ios *iostreams.IOStreams, scenarios []fcpkg.Scena
 	tp.AddHeader("Scenario", "End PCI", "Annual Budget", fmt.Sprintf("%dyr Backlog", years))
 	for _, sr := range scenarios {
 		last := sr.Years[len(sr.Years)-1]
-		budgetStr := "unconstrained"
-		if sr.Scenario.AnnualBudget > 0 {
-			budgetStr = units.FormatDollars(sr.Scenario.AnnualBudget)
+		budgetStr := units.FormatDollars(sr.Scenario.AnnualBudget)
+		if sr.Scenario.FullFunding {
+			budgetStr = "unconstrained"
 		}
 		tp.AddRow(
 			sr.Scenario.Label,
@@ -475,6 +480,10 @@ func forecastAllResources(ctx context.Context, opts *Options, store db.Store, ci
 		all = append(all, rows...)
 		forecasted = true
 		if opts.Exporter != nil {
+			continue
+		}
+		if sc.Area <= 0 {
+			fmt.Fprintf(ios.Out, "=== %s (%s) ===\n  None to forecast.\n\n", rt.Type(), scopeLabel(scope))
 			continue
 		}
 		if err := renderBaselineTable(ios, rt, scope, sc.Area, fc.InitialPCI, baseline, total, years, sys); err != nil {

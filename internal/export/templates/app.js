@@ -32,10 +32,13 @@
         const TAG_DIMS = PvmtSelectors.site().tag_dimensions;
 
         // MAX_SCORED_COVERAGE is the largest multiple of its hold-steady cost a
-        // city's budget is scored at. No city plausibly spends three times
-        // what its streets need: a figure past it prices streets the forecast
-        // does not (private ones, or a neighbor's), or work beyond pavement.
-        const MAX_SCORED_COVERAGE = 3;
+        // city's budget is scored at (forecast.MaxScoredCoverage says why).
+        const MAX_SCORED_COVERAGE = Number(PVMT_CONFIG.max_scored_coverage);
+        // coverageText is the share of the hold-steady budget a budget covers
+        // (fundedShareText), or that it is too many times it to be one.
+        /** @param {number} budget @param {number} holdSteady */
+        const coverageText = (budget, holdSteady) => (budget > MAX_SCORED_COVERAGE * holdSteady
+            ? 'more than ' + MAX_SCORED_COVERAGE + '×' : fundedShareText(budget, holdSteady) + ' of');
         const MISMATCH_NOTE = 'the budget is over ' + MAX_SCORED_COVERAGE + '× the hold-steady cost, so the two likely cover different streets';
 
         // PILL_NOTES says what each data-quality tag means (config's
@@ -6674,7 +6677,7 @@
             // The thumb against the % notches shows the share of hold steady;
             // a screen reader hears it with the dollars.
             slider.setAttribute('aria-valuetext', fmtMoney(budgetDollars) + ' a year' +
-                (hold > 0 ? ', ' + fundedShareText(budgetDollars, hold) + ' of hold-steady' : ''));
+                (hold > 0 ? ', ' + coverageText(budgetDollars, hold) + ' hold-steady' : ''));
             elementById('budget-value').textContent = fmtMoney(budgetDollars) + '/yr';
             // Name the network when it isn't the headline's (city-maintained
             // streets), so this hold-steady budget can't be read as the one
@@ -6933,7 +6936,7 @@
                     'Out of 100: ' + pciWord(start) + ' today' + (assumed ? ' (assumed, as no survey is on file)' : '') + ', ' + pciWord(f.endPCI) + ' in ' + endYear +
                     (t ? '. At today’s budget: ' + t.endPCI : '')) +
                 headlineTile('Yearly budget', fmtMoney(budgetDollars),
-                    (hold > 0 ? fundedShareText(budgetDollars, hold) + ' of what holding steady takes' : 'Spent on street repairs') +
+                    (hold > 0 ? capitalize(coverageText(budgetDollars, hold)) + ' what holding steady takes' : 'Spent on street repairs') +
                     (t ? '. Today: ' + fmtMoney(budgetAnchors.today) : '')) +
                 (hold > 0 ? headlineTile('Holding steady takes', fmtMoney(hold),
                     'A year, to keep the streets from getting worse') : '') +

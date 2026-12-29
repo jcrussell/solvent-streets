@@ -382,6 +382,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexGridV     int               `json:"hexgrid_version"`
 		HexMetricsV  int               `json:"hex_metrics_version"`
 		CompareV     int               `json:"compare_version"`
+		MaxCoverage  int               `json:"max_scored_coverage"`
 		Parking      parkingConfig     `json:"parking"`
 		Assets       map[string]string `json:"assets"`
 	}{
@@ -397,6 +398,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexGridV:    HexGridFileVersion,
 		HexMetricsV: HexMetricsFileVersion,
 		CompareV:    CompareFileVersion,
+		MaxCoverage: forecast.MaxScoredCoverage,
 		Parking:     parkingPageConfig,
 		Assets:      d.scriptAssetURLs(),
 	}

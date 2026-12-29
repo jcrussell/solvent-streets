@@ -120,3 +120,25 @@ func TestFundingGap(t *testing.T) {
 		t.Fatalf("undefined gap (no current budget) should be 0, got %g", g)
 	}
 }
+
+// Tiers where worse pavement is cheaper, on a growing network: a funded year
+// can need more than any do-nothing year, so the do-nothing peak is not enough
+// and the search must look past it.
+func TestBreakEvenBudget_HoldsSteadyWhenBetterPavementCostsMore(t *testing.T) {
+	inverted := []CostTier{
+		{MinPCI: 70, MaxPCI: 101, CostPerSqM: 60, Label: "best"},
+		{MinPCI: 40, MaxPCI: 70, CostPerSqM: 50, Label: "middle"},
+		{MinPCI: 0, MaxPCI: 40, CostPerSqM: 20, Label: "worst"},
+	}
+	cohorts := solvencyCohorts(1_000_000, 75, 0.04)
+	const years = 30
+	for _, growth := range []float64{0, 0.005, 0.01, 0.04} {
+		p := NewParams(growth, inverted, 0, 1)
+		be := BreakEvenBudget(cohorts, years, p, StrategyWorstFirst)
+		run := Simulate(Scenario{AnnualBudget: be, Strategy: StrategyWorstFirst}, cohorts, years, p)
+		backlog := run.Years[years-1].DeferredBacklog
+		if limit := breakEvenEpsilonFraction * run.Years[0].AnnualNeed; backlog > limit*1.001 {
+			t.Errorf("growth %v: at the hold-steady budget %.0f the final backlog is %.0f, want at most %.0f", growth, be, backlog, limit)
+		}
+	}
+}

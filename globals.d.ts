@@ -207,6 +207,7 @@ interface PvmtConfig {
   assets?: Record<string, string>;
   hex_metrics_version?: number; // index page only: the hex-metrics.json "v" (export.HexMetricsFileVersion)
   compare_version?: number; // index page only: the compare.json "v" (export.CompareFileVersion)
+  max_scored_coverage?: number; // index page only: forecast.MaxScoredCoverage
   forecast_seed?: any; // index page only: the play board fetches its city's seed
   // index page only: the Data tab's parking view (export.parkingPageConfig)
   parking?: { space_area: number; kinds: { label: string; kinds: string[] }[] };

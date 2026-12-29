@@ -222,3 +222,17 @@ test('Summary says when the starting condition is assumed', async () => {
   assert.doesNotMatch(tile(h, 'Street condition'), /assumed/);
   assert.doesNotMatch(tile(await ready(), 'Street condition'), /assumed/);
 });
+
+test('a budget too large to score shows its dollars, not its share', async () => {
+  // Hidden Hills' budget is 22 times its hold-steady cost: the headline says
+  // the two likely cover different streets, so no figure may divide them.
+  const small = TODAY / 22;
+  const h = await ready({ simulate: (input) => {
+    const out = sim(input);
+    if (input.solvency) out.break_even_budget = small;
+    return out;
+  } });
+  assert.match(tile(h, 'Yearly budget'), /\| More than 3× what holding steady takes/);
+  const spoken = h.$('#budget-slider').getAttribute('aria-valuetext');
+  assert.match(spoken, /, more than 3× hold-steady$/);
+});

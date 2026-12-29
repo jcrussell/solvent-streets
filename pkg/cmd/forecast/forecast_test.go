@@ -279,3 +279,52 @@ func TestForecast_UnknownSnapshotRefusedOnce(t *testing.T) {
 		t.Errorf("err = %v, want one no-snapshot error", err)
 	}
 }
+
+// A budget over forecast.MaxScoredCoverage times the hold-steady cost gets its
+// dollars and no share, as the dashboard's headline does.
+func TestRenderCurrentBudget_MismatchedBudgetIsNotScored(t *testing.T) {
+	for _, tc := range []struct {
+		budget float64
+		scored bool
+	}{{25_000, true}, {75_000, true}, {555_722, false}} {
+		ios, _, out, _ := iostreams.Test()
+		renderCurrentBudget(ios, &currentRun{
+			result:    fcpkg.ScenarioResult{Scenario: fcpkg.Scenario{AnnualBudget: tc.budget}},
+			breakEven: 25_000,
+		}, nil, 30)
+		if got := strings.Contains(out.String(), "%"); got != tc.scored {
+			t.Errorf("budget %.0f: shows a share = %v, want %v:\n%s", tc.budget, got, tc.scored, out.String())
+		}
+		if got := strings.Contains(out.String(), "Not scored"); got == tc.scored {
+			t.Errorf("budget %.0f: says it is not scored = %v:\n%s", tc.budget, got, out.String())
+		}
+	}
+}
+
+// A class with no pavement has no condition to print, and a $0 budget is not
+// an unlimited one.
+func TestRender_NothingToForecast(t *testing.T) {
+	params := fcpkg.NewParams(0, nil, 0, 1)
+	cohorts := []fcpkg.Cohort{
+		{Classification: "primary", Area: 0, DecayRate: 0.05, InitialPCI: 70},
+		{Classification: "secondary", Area: 1000, DecayRate: 0.04, InitialPCI: 70},
+		{Classification: "residential", Area: 1000, DecayRate: 0.03, InitialPCI: 70},
+	}
+	reference := fcpkg.ReferenceScenarios(cohorts, 5, params)
+	ios, _, out, _ := iostreams.Test()
+	if err := renderBaselineTable(ios, resource.ByType(resource.TypeRoads), "city", 2000, 70, reference[0], 0, 5, units.Metric); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "primary") {
+		t.Errorf("a class with no area is listed:\n%s", out.String())
+	}
+
+	ios, _, out, _ = iostreams.Test()
+	empty := fcpkg.ReferenceScenarios(nil, 5, params)
+	if err := renderScenarioComparisons(ios, empty[1:], 5); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(out.String(), "unconstrained"); n != 1 {
+		t.Errorf("%d funding levels read unconstrained, want Full Funding alone:\n%s", n, out.String())
+	}
+}

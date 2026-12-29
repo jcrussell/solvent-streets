@@ -73,12 +73,13 @@ func TippingPointThreshold(year1Need, cycleYears float64) float64 {
 // maintained PCI -> lower future need -> less cumulative backlog; the surplus
 // branch in applyCohortSpend only pushes it further down), so the budgets
 // achieving the tolerance form an upper interval and we bisect for its
-// infimum. The upper bound is the peak do-nothing annual need over the
-// horizon, which is provably sufficient: a funded year's need never exceeds
-// the do-nothing need for that year (maintained pavement is cheaper to
-// treat), so funding the peak fully funds every year -> backlog 0. Using the
-// peak (not year-1 need) is what lets break-even exceed year-1 need for
-// high-decay / growing networks.
+// infimum. The upper bound starts at the peak do-nothing annual need over the
+// horizon (not year-1 need, which break-even exceeds for high-decay / growing
+// networks). With the default tiers that is sufficient: maintained pavement is
+// cheaper to treat, so a funded year's need never exceeds the do-nothing need
+// for that year, and funding the peak leaves no backlog. Custom tiers where
+// better pavement costs more can break that on a growing network, so the bound
+// is checked and doubled until it holds.
 //
 // Returns 0 when there is no need to fund (zero years, zero area, or a
 // network that already holds steady at $0).
@@ -123,8 +124,15 @@ func BreakEvenBudget(cohorts []Cohort, years int, p *Params, strategy Strategy) 
 	}
 
 	// Invariant: final(lo) > eps, final(hi) <= eps. lo=0 satisfies the first
-	// (checked above); hi=upper satisfies the second (proven sufficient).
+	// (checked above); doubling hi satisfies the second, since a budget past
+	// every year's need leaves no backlog. The cap only bounds the loop.
 	lo, hi := 0.0, upper
+	for range 32 {
+		if final(hi) <= eps {
+			break
+		}
+		lo, hi = hi, 2*hi
+	}
 	tol := upper * breakEvenRelTol
 	for hi-lo > tol {
 		mid := lo + (hi-lo)/2
@@ -136,6 +144,13 @@ func BreakEvenBudget(cohorts []Cohort, years int, p *Params, strategy Strategy) 
 	}
 	return hi
 }
+
+// MaxScoredCoverage is the largest multiple of its hold-steady cost a city's
+// budget is scored at. No city plausibly spends three times what its streets
+// need: a figure past it prices streets the forecast does not (private ones,
+// or a neighbor's), or work beyond pavement. So past it the budget is shown
+// as dollars, never as a share of the cost.
+const MaxScoredCoverage = 3
 
 // FundingGap returns (breakEven - current) / current — the share by which the
 // hold-steady budget exceeds today's budget. This is the primary discriminating
