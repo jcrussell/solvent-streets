@@ -121,7 +121,7 @@ func (d TemplateData) GameMeta() PageMeta {
 // LandingMeta is the landing page's PageMeta.
 func (d TemplateData) LandingMeta() PageMeta {
 	return d.about(cmp.Or(d.Collection, "Can your city afford its streets?"),
-		fmt.Sprintf("What it costs to keep the streets of %d cities in repair, whether each city’s budget covers it, "+
+		fmt.Sprintf("What it costs to keep the streets of %d cities in repair, whether each city’s budget, where one is on file, covers it, "+
 			"and how they compare: maps, forecasts and a street-repair game.", len(d.Cities)))
 }
 

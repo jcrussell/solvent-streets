@@ -521,7 +521,7 @@
                     <ul class="data-notes" aria-label="Where these figures come from">
                         <li id="cost-regime-note"><strong>Modeled cost.</strong> What it takes to hold the streets steady is the model’s estimate,
                             {{- if .CostMultiplier}} with a <strong>{{.CostMultiplier}}× cost multiplier</strong> set for this city in <code>forecast.cost_multiplier</code>.
-                            {{- else}} calibrated against {{if .HasBudget}}real city pavement{{else}}other cities’{{end}} budgets.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                            {{- else}} its default prices and repair cycle set to match Berkeley, CA, the one city whose published figures allow it.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
                         {{- range .Notes}}
                         <li><strong{{if .Weak}} class="weak"{{end}}>{{.Label}}.</strong>{{with .Note}} {{.}}.{{end}}{{with .More}} {{.}}{{end}}
                             {{- if .Sources}} Source: {{$many := gt (len .Sources) 1}}{{range $i, $s := .Sources}}{{if $i}}; {{end}}{{if $many}}{{$s.Money}}, {{end}}<a href="{{$s.URL}}" target="_blank" rel="noopener"{{with $s.Accessed}} title="Read {{.}}"{{end}}>{{$s.Source}}</a>{{end}}.{{end}}</li>

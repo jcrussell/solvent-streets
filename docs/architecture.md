@@ -339,7 +339,7 @@ Three rules hold across them:
 - A resource is always its own color wherever resources are shown.
 - Within one tab no color means two things.
 
-The colors are theme tokens in `internal/export/templates/theme.html.tmpl`.
+The colors are theme tokens in `internal/export/templates/common.css`.
 Every color scheme has a light and a dark value: each token has a dark entry,
 written out even where it equals the light one. The map's basemap and the
 Play board are light in both themes, so most of what is drawn on them keeps
@@ -406,6 +406,15 @@ city or a page about them all is an ordinary page load. Each page is a folder
 holding an `index.html`, addressed with a trailing slash. `pvmt serve` answers
 the same addresses, and every link is relative to the page (`TemplateData.Root`
 and `PVMT_CONFIG.root`), so a site works at any mount point.
+
+**One writer of pages.** `export.Site` renders every page for both `pvmt
+export` and `pvmt serve`; they differ only in where the city's documents come
+from. What a page says of its city before any script runs is written in Go: its
+title and preview (`internal/export/page.go`), and the headline with its notes
+on where each figure comes from (`internal/export/headline.go`). The page
+script adds only what the reader's settings change, in elements of its own, and
+never rewrites that text. A page about no one city is an entry in
+`export.SitePages`; a file of city data is one in `export.CityFiles`.
 
 **Asset URLs.** The pages load their scripts, the vendored libraries and the
 WASM by a URL that carries a hash of the file's bytes (`app.js?v=3f2a…`,

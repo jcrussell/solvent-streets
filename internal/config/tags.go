@@ -91,7 +91,7 @@ var dataTags = map[string]DataTag{
 	ConditionAssumed: {Note: "No pavement survey is cited, so the forecast starts at the default PCI", Weak: true},
 	BudgetCity:       {Note: "The budget is a yearly figure given for this city, usually from its own published budget"},
 	BudgetPartial:    {Note: "The cited budget is one project or one part of the pavement program, so the city may spend more", Weak: true},
-	BudgetReported:   {Note: "No budget was found, so this is the average the city reported spending on its streets, and it can be well off", Weak: true},
+	BudgetReported:   {Note: "No budget was found, so this is the average the city reported spending on its streets, which can be far from what it budgets", Weak: true},
 	BudgetNone:       {Note: "No street budget is on file, so the city has no score", Weak: true},
 	WidthsMeasured:   {Note: "Street widths were measured from aerial imagery"},
 	WidthsEstimated:  {Note: "No street here has been measured, so the road area is an estimate from other cities’ averages and map tags", Weak: true},

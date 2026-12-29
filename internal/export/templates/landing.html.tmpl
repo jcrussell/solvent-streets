@@ -14,7 +14,7 @@
     <main>
         {{if .Collection}}<p class="site-name">{{.SiteName}}</p>
         <h1>{{.Collection}}</h1>{{else}}<h1>{{.SiteName}}</h1>{{end}}
-        <p class="purpose">What it costs to keep a city&rsquo;s streets in repair, and whether its budget covers it, worked out the same way for {{len .Cities}} cities.</p>
+        <p class="purpose">What it costs to keep a city&rsquo;s streets in repair, and whether its budget covers it where one is on file, worked out the same way for {{len .Cities}} cities.</p>
         {{with .DefaultCity}}
         <a class="featured" href="{{$.Link ($.CityPath .Slug)}}"><span>Start with one city</span><strong>{{.Name}}</strong></a>
         {{end}}

@@ -182,6 +182,8 @@ func newHeadline(name string, fe ForecastExport) Headline {
 		h.Lead = Phrase{Before: name + " has no Solvency Score."}
 		h.Detail += fmt.Sprintf(" Not scored: the budget is over %d× the hold-steady cost, so the two likely cover different streets.",
 			forecast.MaxScoredCoverage)
+		h.Description = fmt.Sprintf("%s has no Solvency Score: the %s a year on file for its streets is over %d× the estimated cost of holding them steady, so the two likely cover different streets.",
+			name, formatMoney(budget), forecast.MaxScoredCoverage)
 	}
 	return h
 }

@@ -343,6 +343,10 @@ make site          # render ./site/ from each city's newest snapshot
 make deploy        # check-site, then force-push ./site/ to gh-pages
 ```
 
+`site_url` in `examples/all/pvmt.toml` must be the address the site is
+published at. Every page, the sitemap and the 404 page name it, and
+`check-site` cannot tell whether it is the right one.
+
 `make deploy` runs `pvmt check-site site` first, so a site that fails the
 audit (per-city size budgets and the asset checks) is not pushed. It refuses
 a working tree with uncommitted changes, and a site that `make site` did not

@@ -56,7 +56,9 @@ or one the named snapshot does not cover, refuses the whole export before
 anything is written (and before --clean); one created under other settings
 is exported with a warning. With several cities configured, one with neither
 a snapshot nor a boundary stored (never ingested) is left out instead. The
-files serve from any static host.
+files serve from any static host. With site_url set under [export] in
+pvmt.toml, the pages name their full addresses and the site has a
+sitemap.xml; exporting one city from a config of many leaves both out.
 
 --output must be missing or empty unless --clean is passed. Every export
 lists the files it wrote in the site's .pvmt-export manifest, and --clean

@@ -82,7 +82,8 @@ func TestHeadline(t *testing.T) {
 			"Test City has no Solvency Score.",
 			"It spends $35.0M a year, at least the $10.0M a year it takes to hold its streets steady." +
 				" Not scored: the budget is over 3× the hold-steady cost, so the two likely cover different streets.",
-			"Test City spends $35.0M a year on its streets, at least the estimated $10.0M it takes to hold them steady.",
+			"Test City has no Solvency Score: the $35.0M a year on file for its streets is over 3× the estimated cost of holding them steady," +
+				" so the two likely cover different streets.",
 		},
 		"no budget": {
 			ForecastExport{BreakEvenBudget: 5_842_000},
@@ -127,9 +128,9 @@ func TestHeadline_NamesTheCostBasis(t *testing.T) {
 		seed      string
 		want, not string
 	}{
-		{`"cost_multiplier":1`, "calibrated against real city pavement budgets", "cost multiplier"},
-		{`"cost_multiplier":1.5`, "1.5× cost multiplier", "calibrated against"},
-		{`"cost_multiplier":1.25`, "1.25× cost multiplier", "calibrated against"},
+		{`"cost_multiplier":1`, "set to match Berkeley, CA", "cost multiplier"},
+		{`"cost_multiplier":1.5`, "1.5× cost multiplier", "Berkeley"},
+		{`"cost_multiplier":1.25`, "1.25× cost multiplier", "Berkeley"},
 	} {
 		td := TemplateData{Name: "Test City", ForecastSeed: template.JS(`{` + tc.seed + `}`),
 			Forecasts: []ForecastExport{{ResourceType: "roads", BreakEvenBudget: 2, CurrentBudget: 1}}}

@@ -74,9 +74,9 @@ read in full.
 ## Cities
 
 A city's `name` is how pvmt finds its boundary, and its slug is derived from
-it: `"Berkeley, CA"` becomes `berkeley-ca`. No two cities in a file may share
-a slug. Without `--city` a command runs over every city; `--city` picks one
-by name or slug.
+it: `"Berkeley, CA"` becomes `berkeley-ca`, and an accented letter becomes the
+plain one. No two cities in a file may share a slug. Without `--city` a command
+runs over every city; `--city` picks one by name or slug.
 
 **Data sources.** A city must set at least one road source:
 
@@ -466,8 +466,9 @@ overpass = true
 The `[export]` settings apply to `pvmt serve` as well as `pvmt export`.
 
 **`title`** names a site's cities taken together (`"US College Towns"`): the
-heading of its first page. A single-city site has no use for it. Every site is
-called Solvent Streets, whatever its title.
+heading of its first page, which is "Solvent Streets" when unset. A single-city
+site has no use for it. Every site is called Solvent Streets, whatever its
+title.
 
 **`default_city`** is the city a site of many features on its first page, by
 name or slug (`"San Jose, CA"` or `"san-jose-ca"`). The pages about no one city

@@ -1,8 +1,8 @@
 ## About
 
 Solvent Streets estimates what it costs a city to keep its streets in good
-repair, and whether today's paving budget is enough. Summary, where a visit
-starts, gives the answer for one city: the share of its streets' upkeep it
+repair, and whether today's paving budget is enough. A city's
+Summary gives the answer for that city: the share of its streets' upkeep it
 funds, and what a different budget would do. The Map shows the city's
 streets, parking lots and sidewalks. Forecast projects the streets'
 condition and repair costs year by year, by default over the next 30 years,
@@ -32,8 +32,8 @@ the paving budget into a game.
 - **Budgets and pavement condition:** each city's own published figures,
   where it has them. For most California cities no budget was found, and the
   figure is the average the city reported to the State Controller as spent
-  on its streets, which can be well off. Each figure's source is cited beside
-  it in the project's [example configs](../../../examples).
+  on its streets, which can be far from what it budgets. Each figure's
+  source is cited beside it in the project's [example configs](../../../examples).
 
 ### How the forecast works
 

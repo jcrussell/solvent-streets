@@ -101,7 +101,7 @@ func (d *Funding) Caveat() string {
 	case d.Partial:
 		return "one part of its pavement program, so the city may spend more"
 	case d.Reported:
-		return "what the city reported spending on its streets, not a budget it set, and can be well off"
+		return "what the city reported spending on its streets, not a budget it set, and the two can be far apart"
 	case d.Scope == BudgetScopeStreets:
 		return "drawn from a program that also pays for sidewalks and curbs"
 	case d.Scope == BudgetScopeHighways:
