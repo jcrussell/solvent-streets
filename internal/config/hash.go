@@ -141,7 +141,8 @@ import (
 // routed at the class speed, not as impassable.
 // 4 — the accuracy batch after v0.7.1: a road of an unpaved surface holds no
 // paved area and counts in no road length or mean width; a parking lot
-// estimated from its area holds at least two spaces.
+// estimated from its area holds at least two spaces; fire engines use an
+// emergency access road that is closed to other traffic.
 const ComputeEpoch = 4
 
 // PavedRoadsEpoch is the first ComputeEpoch whose road figures leave unpaved

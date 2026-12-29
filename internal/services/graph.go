@@ -287,13 +287,19 @@ func lineSequences(gjson string) []geom.Sequence {
 // blocked. A private way stays in: it is gated, not closed, and an engine
 // has the gate code. Dropping private ways cut off campuses whose interior
 // roads are private, such as Lawrence Livermore National Lab, whose own fire
-// station then served none of them. A way that admits
-// emergency vehicles (emergency=yes or designated, or an access tag of
-// "emergency") stays in even when closed.
+// station then served none of them. A way that admits emergency vehicles
+// (emergency=yes or designated, or an access tag of "emergency") stays in even
+// when closed. So does one built for them (service=emergency_access), whose
+// access=no means everyone else, unless it is tagged emergency=no.
 func closedToTraffic(tags map[string]string) bool {
 	switch tags["emergency"] {
 	case "yes", "designated":
 		return false
+	case "no":
+	default:
+		if tags["service"] == "emergency_access" {
+			return false
+		}
 	}
 	access := ""
 	for _, key := range []string{"access", "vehicle", "motor_vehicle"} {

@@ -666,6 +666,8 @@ same margin. Ways that share an OSM node join there.
   emergency speeds: intersections and turns roughly offset the exemption.
 - `oneway` is respected.
 - Ways closed to traffic are left out, unless they admit emergency vehicles.
+  An emergency access road (`service=emergency_access`) does, unless it is
+  tagged `emergency=no`.
   Private (gated) ways stay in, as engines carry the gate codes.
 - Agency centerlines carry no `maxspeed` and never share a vertex with OSM.
   A city routed over them gets no margin roads, and an outside station counts
