@@ -243,6 +243,32 @@ func TestCheckSite_LinkToAMissingPage(t *testing.T) {
 	assertFails(t, dir, chkReferences, "cities/demo/index.html", "../gone-ca/")
 }
 
+// A site exported over an older one can keep a sitemap of pages since removed.
+func TestCheckSite_Sitemap(t *testing.T) {
+	const head = `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.org/s/</loc></url>`
+	for name, tc := range map[string]struct {
+		body string
+		fail bool
+	}{
+		"pages on disk":  {head + `<url><loc>https://example.org/s/explore/</loc></url></urlset>`, false},
+		"missing page":   {head + `<url><loc>https://example.org/s/gone/</loc></url></urlset>`, true},
+		"another site's": {head + `<url><loc>https://example.net/explore/</loc></url></urlset>`, true},
+		"no pages":       {`<urlset/>`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := buildValidRootSite(t)
+			writeFile(t, filepath.Join(dir, export.SitemapFileName), tc.body)
+			if tc.fail {
+				assertFails(t, dir, chkReferences, export.SitemapFileName)
+				return
+			}
+			if out, err := run(t, dir, false); err != nil || len(find(out, "PASS", chkReferences, export.SitemapFileName)) != 1 {
+				t.Errorf("err = %v, want the sitemap to pass:\n%s", err, out)
+			}
+		})
+	}
+}
+
 func TestCheckSite_TamperedWasm(t *testing.T) {
 	dir := buildValidSite(t)
 	writeFile(t, filepath.Join(dir, "pvmt.wasm"), "tampered")

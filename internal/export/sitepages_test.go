@@ -254,6 +254,63 @@ func TestPages_SayTheyAreEstimates(t *testing.T) {
 	}
 }
 
+// TestSite_NamesPagesInFull: a site that knows its address gives every page's
+// in full, on the page and in the sitemap, and its 404 page links home. One
+// that does not, and one city taken from a config of many, which is not the
+// site at that address, name none.
+func TestSite_NamesPagesInFull(t *testing.T) {
+	const at = "https://example.org/streets/"
+	known := config.Config{Export: config.ExportConfig{SiteURL: strings.TrimSuffix(at, "/")}}
+	many := known
+	many.Cities = make([]config.CityConfig, 2)
+	for name, tc := range map[string]struct {
+		cfg    config.Config
+		cities []CityInfo
+		live   bool
+		named  bool
+	}{
+		"many cities":      {known, citySelectFixture().Cities, false, true},
+		"one city":         {known, nil, false, true},
+		"no address":       {config.Config{}, citySelectFixture().Cities, false, false},
+		"one city of many": {many, nil, false, false},
+		"live server":      {known, citySelectFixture().Cities, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			site, err := NewSite(&tc.cfg, tc.cities, SiteOptions{Assets: testAssets(t), Live: tc.live})
+			if err != nil {
+				t.Fatal(err)
+			}
+			sitemap, err := site.Sitemap()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (sitemap != nil) != tc.named {
+				t.Fatalf("sitemap = %q, want one: %v", sitemap, tc.named)
+			}
+			notFound, err := site.NotFound()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(notFound), `href="`+at+`"`) != tc.named || strings.Contains(string(notFound), "canonical") {
+				t.Error("the 404 page's address or link home is wrong")
+			}
+			if tc.live {
+				return
+			}
+			for path, page := range sitePages(t, &tc.cfg, tc.cities) {
+				for _, tag := range []string{`<link rel="canonical" href="`, `<meta property="og:url" content="`} {
+					if want := tag + at + path + `">`; strings.Contains(page, want) != tc.named {
+						t.Errorf("%q has %s: %v, want %v", path, want, !tc.named, tc.named)
+					}
+				}
+				if tc.named && strings.Count(string(sitemap), "<loc>"+at+path+"</loc>") != 1 {
+					t.Errorf("the sitemap does not list %q once", path)
+				}
+			}
+		})
+	}
+}
+
 // TestLanding_LinksEveryCityOnce: the landing page lists each city under one
 // heading, whatever groups it is in, and needs no script to do so.
 func TestLanding_LinksEveryCityOnce(t *testing.T) {

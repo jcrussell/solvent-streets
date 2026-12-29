@@ -14,7 +14,9 @@ wires. The look of each partial here is in common.css.
      icon, inline so it costs no request. */}}
 {{define "page_meta"}}<title>{{.Title}}</title>
     <meta name="description" content="{{.Description}}">
-    <meta property="og:type" content="website">
+    {{with .URL}}<link rel="canonical" href="{{.}}">
+    <meta property="og:url" content="{{.}}">
+    {{end}}<meta property="og:type" content="website">
     <meta property="og:site_name" content="{{.SiteName}}">
     <meta property="og:title" content="{{.Title}}">
     <meta property="og:description" content="{{.Description}}">

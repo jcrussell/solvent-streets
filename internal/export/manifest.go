@@ -209,7 +209,7 @@ func (e *Exporter) checkForeign(root *os.Root, listed map[string]bool) error {
 // plannedPaths are the files Run may write, relative to the output
 // directory with forward slashes.
 func (e *Exporter) plannedPaths() []string {
-	paths := SiteRootFiles()
+	paths := append(SiteRootFiles(), SitemapFileName)
 	if e.assets != nil && e.assets.Vendored() {
 		paths = append(paths, vendoredFileNames()...)
 	}

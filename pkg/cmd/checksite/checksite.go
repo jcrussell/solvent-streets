@@ -107,7 +107,8 @@ config.
     meta.json, forecast_seed.json, forecast.json, hex-cost-summary.json,
     scenarios.json; hex-metrics.json is optional).
   - REFERENCES: every local file and page a page links is on disk (a
-    reference's ?v= content-hash query is not part of the file name).
+    reference's ?v= content-hash query is not part of the file name), and
+    so is every page sitemap.xml lists, if there is one.
   - WASM FRESHNESS: the site's pvmt.wasm and wasm_exec.js are the copies
     embedded in this binary.
   - HYGIENE: no text file holds a host path (/home/, /Users/), an author

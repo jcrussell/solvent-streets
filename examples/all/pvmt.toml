@@ -16,6 +16,7 @@
 [export]
 title = "Solvent Streets"
 default_city = "Livermore, CA"
+site_url = "https://jcrussell.github.io/solvent-streets/"
 
 [[include]]
 path = "../bay-area-ca/pvmt.toml"

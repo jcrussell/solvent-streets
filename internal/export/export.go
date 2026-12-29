@@ -651,37 +651,43 @@ func (e *Exporter) writePages(ctx context.Context, cities []CityInfo, docs map[s
 	if err != nil {
 		return err
 	}
-	write := func(name string, page []byte, err error) error {
+	for _, f := range siteFiles(site, cities, docs) {
+		data, err := f.render()
 		if err != nil {
-			return fmt.Errorf("render %s: %w", name, err)
+			return fmt.Errorf("render %s: %w", f.name, err)
 		}
-		return e.site.write(filepath.Join(e.outputDir, filepath.FromSlash(name)), page)
+		if data == nil {
+			continue
+		}
+		if err := e.site.write(filepath.Join(e.outputDir, filepath.FromSlash(f.name)), data); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// siteFile is one of the files Site renders, relative to the site root with
+// forward slashes. A nil rendering is a file the site goes without.
+type siteFile struct {
+	name   string
+	render func() ([]byte, error)
+}
+
+func siteFiles(site *Site, cities []CityInfo, docs map[string]CityDocs) []siteFile {
+	files := []siteFile{{NotFoundFileName, site.NotFound}, {SitemapFileName, site.Sitemap}}
 	for _, slug := range slices.Sorted(maps.Keys(docs)) {
-		d := docs[slug]
-		page, err := site.CityPage(d)
-		if err := write(CityPath(slug)+IndexFileName, page, err); err != nil {
-			return err
-		}
-		page, err = site.PlayPage(d)
-		if err := write(PlayPath(slug)+IndexFileName, page, err); err != nil {
-			return err
-		}
+		files = append(files,
+			siteFile{CityPath(slug) + IndexFileName, func() ([]byte, error) { return site.CityPage(docs[slug]) }},
+			siteFile{PlayPath(slug) + IndexFileName, func() ([]byte, error) { return site.PlayPage(docs[slug]) }})
 	}
-	if len(cities) > 0 {
-		page, err := site.Landing()
-		if err := write(IndexFileName, page, err); err != nil {
-			return err
-		}
-		for _, p := range SitePages {
-			page, err := site.SitePage(p)
-			if err := write(p.Path()+IndexFileName, page, err); err != nil {
-				return err
-			}
-		}
+	if len(cities) == 0 {
+		return files
 	}
-	page, err := site.NotFound()
-	return write(NotFoundFileName, page, err)
+	files = append(files, siteFile{IndexFileName, site.Landing})
+	for _, p := range SitePages {
+		files = append(files, siteFile{p.Path() + IndexFileName, func() ([]byte, error) { return site.SitePage(p) }})
+	}
+	return files
 }
 
 // writeJSON writes minified JSON (no indentation). Indentation is pure weight

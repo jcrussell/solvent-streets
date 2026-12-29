@@ -224,6 +224,36 @@ func TestConfig_MinHexArea_FallsBackToDefault(t *testing.T) {
 	}
 }
 
+// TestSiteURL: export.site_url is an http(s) address with nothing after its
+// path, and always reads back as the folder the site's first page is.
+func TestSiteURL(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                             "",
+		"https://example.org":          "https://example.org/",
+		"https://example.org/streets":  "https://example.org/streets/",
+		"http://localhost:8000/a/b/":   "http://localhost:8000/a/b/",
+		"example.org/streets":          "refused",
+		"/streets/":                    "refused",
+		"ftp://example.org/":           "refused",
+		"https://":                     "refused",
+		"https://example.org/?a=b":     "refused",
+		"https://example.org/#streets": "refused",
+		"https://me:pw@example.org/":   "refused",
+	} {
+		c := &Config{Export: ExportConfig{SiteURL: in}, Cities: []CityConfig{{Name: "Reno, NV", Overpass: true}}}
+		err := c.Validate()
+		if want == "refused" {
+			if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), "export.site_url") {
+				t.Errorf("%q: error = %v, want ErrInvalidConfig naming export.site_url", in, err)
+			}
+			continue
+		}
+		if err != nil || c.SiteURL() != want {
+			t.Errorf("SiteURL() of %q = %q (%v), want %q", in, c.SiteURL(), err, want)
+		}
+	}
+}
+
 // TestLoad_DefaultCity: export.default_city takes a city's name or slug, may
 // name a city an [[include]] brings in, and is refused when it names none.
 func TestLoad_DefaultCity(t *testing.T) {

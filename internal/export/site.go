@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"html/template"
 	"os"
@@ -56,6 +57,7 @@ func NewSite(cfg *config.Config, cities []CityInfo, opts SiteOptions) (*Site, er
 			DefaultCity:   defaultCity(cfg, cities),
 			siteName:      cfg.Export.Title,
 			siteDataURL:   siteDataURL(cities),
+			SiteURL:       publishedURL(cfg, cities, opts),
 			AboutHTML:     about,
 			BuildVersion:  build.Current().Version,
 			Assets:        opts.Assets,
@@ -66,6 +68,16 @@ func NewSite(cfg *config.Config, cities []CityInfo, opts SiteOptions) (*Site, er
 		landing:  sync.OnceValues(ParseLandingTemplate),
 		notFound: sync.OnceValues(ParseNotFoundTemplate),
 	}, nil
+}
+
+// publishedURL is the address the site will be published at, "" when the
+// config names none, or when this is not the site it names: what pvmt serve
+// shows, or one city taken from a config of many.
+func publishedURL(cfg *config.Config, cities []CityInfo, opts SiteOptions) string {
+	if opts.Live || (len(cities) == 0 && len(cfg.Cities) > 1) {
+		return ""
+	}
+	return cfg.SiteURL()
 }
 
 // CityDocs are the documents a city's pages are written from, the ones its
@@ -144,10 +156,34 @@ func (s *Site) Landing() ([]byte, error) { return RenderPage(s.landing, s.base) 
 // NotFound is the page for an address the site does not have.
 func (s *Site) NotFound() ([]byte, error) {
 	td := s.base
+	td.HomeURL = s.base.SiteURL
 	if s.opts.Live {
 		td.HomeURL = "/"
 	}
 	return RenderPage(s.notFound, td)
+}
+
+// Sitemap is SitemapFileName's contents: every page by its full address. nil
+// for a site that does not know its own.
+func (s *Site) Sitemap() ([]byte, error) {
+	if s.base.SiteURL == "" {
+		return nil, nil
+	}
+	type entry struct {
+		Loc string `xml:"loc"`
+	}
+	doc := struct {
+		XMLName xml.Name `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
+		Pages   []entry  `xml:"url"`
+	}{}
+	for _, path := range PagePaths(s.base.Cities) {
+		doc.Pages = append(doc.Pages, entry{s.base.SiteURL + path})
+	}
+	body, err := xml.Marshal(doc)
+	if err != nil {
+		return nil, fmt.Errorf("render %s: %w", SitemapFileName, err)
+	}
+	return append([]byte(xml.Header), body...), nil
 }
 
 func (s *Site) cityData(docs CityDocs) TemplateData {

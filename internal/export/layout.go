@@ -18,6 +18,9 @@ const (
 	// NojekyllFileName is the empty marker that stops GitHub Pages running
 	// the site through Jekyll.
 	NojekyllFileName = ".nojekyll"
+	// SitemapFileName lists the site's pages for a search engine. Only a site
+	// that knows its own address (export.site_url) has one.
+	SitemapFileName = "sitemap.xml"
 	// CitiesFileName lists a multi-city site's cities (CityInfos).
 	CitiesFileName = "cities.json"
 	// DataDirName holds one city's data files, in the city's folder

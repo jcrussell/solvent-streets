@@ -228,6 +228,11 @@ type ExportConfig struct {
 	// Resolve via Config.DefaultCitySlug(); unset, it is the first city in
 	// the city menu.
 	DefaultCity string `toml:"default_city,omitempty"`
+	// SiteURL is the address the exported site is published at. Resolve via
+	// Config.SiteURL(). A link works without it: it is for what has to name a
+	// page in full (canonical and og:url tags, sitemap.xml, the 404 page's
+	// link home), each left out when unset.
+	SiteURL string `toml:"site_url,omitempty"`
 	// CoordinateDecimals sets the precision of emitted GeoJSON
 	// coordinates — the hex grid and the display boundary. Resolve via
 	// Config.CoordinateDecimals(); zero or unset falls back to
@@ -244,6 +249,15 @@ type ExportConfig struct {
 // when export.default_city is unset.
 func (c *Config) DefaultCitySlug() string {
 	return Slugify(c.Export.DefaultCity)
+}
+
+// SiteURL is export.site_url with the trailing slash of the site's first page,
+// or "" when unset.
+func (c *Config) SiteURL() string {
+	if c.Export.SiteURL == "" {
+		return ""
+	}
+	return strings.TrimRight(c.Export.SiteURL, "/") + "/"
 }
 
 // CoordinateDecimals returns the effective GeoJSON coordinate precision:
@@ -972,6 +986,9 @@ func (c *Config) validate(requireCities bool) error {
 			return err
 		}
 	}
+	if err := c.validateSiteURL(); err != nil {
+		return err
+	}
 	// export.coordinate_decimals feeds CoordinateDecimals(), which silently
 	// falls back to DefaultCoordinateDecimals for any non-positive value — so a
 	// negative literal (a typo) loads clean and the intended precision is lost
@@ -1039,6 +1056,22 @@ func (c *Config) validateDefaultCity() error {
 	}
 	return errors.Join(ErrInvalidConfig,
 		fmt.Errorf("export.default_city %q is not a configured city (want a city's name or slug)", c.Export.DefaultCity))
+}
+
+// validateSiteURL holds export.site_url to an address pages can be named
+// under: http(s), with a host and no query or fragment.
+func (c *Config) validateSiteURL() error {
+	raw := c.Export.SiteURL
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+		strings.ContainsAny(raw, "?# ") {
+		return errors.Join(ErrInvalidConfig,
+			fmt.Errorf("export.site_url %q is not a site's address (want one like https://example.org/streets/)", raw))
+	}
+	return nil
 }
 
 // validateServices checks the shape of [[services]] overrides: a name, and

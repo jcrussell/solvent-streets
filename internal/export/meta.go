@@ -105,6 +105,9 @@ type TemplateData struct {
 	// on a single-city site.
 	DefaultCity *CityInfo
 	AboutHTML   template.HTML
+	// SiteURL is the address the site is published at (config.SiteURL), ending
+	// in a slash; "" when it is not known.
+	SiteURL string
 	// HomeURL is the 404 page's link to the site's first page, "" for none: a
 	// host serves that page at any address, so only a full one works.
 	HomeURL     string

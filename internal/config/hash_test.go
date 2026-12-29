@@ -604,6 +604,7 @@ var configFieldRules = map[string]fieldRule{
 
 	"ExportConfig.Title":              {presentation, func(c *Config) { c.Export.Title = "T" }},
 	"ExportConfig.DefaultCity":        {presentation, func(c *Config) { c.Export.DefaultCity = "D" }},
+	"ExportConfig.SiteURL":            {presentation, func(c *Config) { c.Export.SiteURL = "https://s.test/" }},
 	"ExportConfig.CoordinateDecimals": {presentation, func(c *Config) { c.Export.CoordinateDecimals = 7 }},
 	"ExportConfig.BoundarySimplifyM":  {presentation, func(c *Config) { c.Export.BoundarySimplifyM = 25 }},
 

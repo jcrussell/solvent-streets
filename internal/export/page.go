@@ -76,6 +76,9 @@ func publishableRawTOML(raw string) string {
 // previews show. The page_meta partial renders it.
 type PageMeta struct {
 	SiteName, Title, Description string
+	// URL is the page's full address, "" when the site does not know its own
+	// (SiteURL).
+	URL string
 }
 
 // SiteName is what the site is called, on every page and in every title: the
@@ -85,7 +88,15 @@ func (d TemplateData) SiteName() string { return cmp.Or(d.siteName, "Solvent Str
 // about is the PageMeta of a page about what, titled with it and then the
 // site's name. The dashboard puts the tab in view before it (app.js showTab).
 func (d TemplateData) about(what, description string) PageMeta {
-	return PageMeta{SiteName: d.SiteName(), Title: what + " | " + d.SiteName(), Description: description}
+	return PageMeta{SiteName: d.SiteName(), Title: what + " | " + d.SiteName(), Description: description, URL: d.pageURL()}
+}
+
+// pageURL is the page's full address, "" when the site does not know its own.
+func (d TemplateData) pageURL() string {
+	if d.SiteURL == "" {
+		return ""
+	}
+	return d.SiteURL + d.Path
 }
 
 // PageMeta is the dashboard's PageMeta: its site page's, or its city's, whose
@@ -111,6 +122,7 @@ func (d TemplateData) GameMeta() PageMeta {
 func (d TemplateData) LandingMeta() PageMeta {
 	return PageMeta{
 		SiteName: d.SiteName(),
+		URL:      d.pageURL(),
 		Title:    d.SiteName() + ": can your city afford its streets?",
 		Description: fmt.Sprintf("What it costs to keep the streets of %d cities in repair, whether each city’s budget covers it, "+
 			"and how they compare: maps, forecasts and a street-repair game.", len(d.Cities)),
@@ -119,7 +131,9 @@ func (d TemplateData) LandingMeta() PageMeta {
 
 // NotFoundMeta is the 404 page's PageMeta.
 func (d TemplateData) NotFoundMeta() PageMeta {
-	return d.about("Page not found", "This site has no page at that address.")
+	m := d.about("Page not found", "This site has no page at that address.")
+	m.URL = "" // served at whatever address was asked for
+	return m
 }
 
 // CommonCSS is common.css for a page that carries its styles inline: the 404

@@ -474,6 +474,13 @@ name or slug (`"San Jose, CA"` or `"san-jose-ca"`). The pages about no one city
 yet opened another. It may be a city an `[[include]]` brings in, and one the
 config does not have is an error. Unset, it is the first city in the menu.
 
+**`site_url`** is the address the exported site is published at
+(`"https://example.org/streets/"`). With it, each page names its full address
+to search engines and link previews, the site has a `sitemap.xml`, and the 404
+page links to the first page. Unset, those are left out, and everything else
+works the same at any address. `pvmt serve` ignores it, as does an export of
+one city from a config of many.
+
 **`coordinate_decimals`** is the precision of emitted GeoJSON. The default is
 5, about 1 m, and the range 1–15; `0` means the default.
 

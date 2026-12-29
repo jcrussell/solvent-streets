@@ -2,6 +2,7 @@ package checksite
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"io/fs"
 	"net/url"
@@ -165,7 +166,40 @@ var refAttrRe = regexp.MustCompile(`(?:href|src)\s*=\s*["']([^"']+)["']`)
 func (r *runner) checkReferences(s *site) {
 	for _, ex := range s.examples {
 		r.checkExampleReferences(ex)
+		r.checkSitemap(ex)
 	}
+}
+
+// checkSitemap fails when the example's sitemap, if it has one, lists a page
+// that is not on disk. Its first entry is the site's first page, which the
+// others' addresses are under.
+func (r *runner) checkSitemap(ex example) {
+	data, err := os.ReadFile(filepath.Join(ex.dir, export.SitemapFileName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return // the site does not know its own address
+	}
+	var doc struct {
+		Pages []string `xml:"url>loc"`
+	}
+	if err == nil {
+		err = xml.Unmarshal(data, &doc)
+	}
+	if err != nil || len(doc.Pages) == 0 {
+		r.failf(chkReferences, "%s: cannot read any page from %s: %v", ex.slug, export.SitemapFileName, err)
+		return
+	}
+	var missing []string
+	for _, loc := range doc.Pages {
+		page, under := strings.CutPrefix(loc, doc.Pages[0])
+		if !under || !fileExists(filepath.Join(ex.dir, filepath.FromSlash(page), export.IndexFileName)) {
+			missing = append(missing, loc)
+		}
+	}
+	if len(missing) > 0 {
+		r.failf(chkReferences, "%s/%s lists missing page(s): %s", ex.slug, export.SitemapFileName, strings.Join(missing, ", "))
+		return
+	}
+	r.passf(chkReferences, "%s: %d page(s) in %s are on disk", ex.slug, len(doc.Pages), export.SitemapFileName)
 }
 
 func (r *runner) checkExampleReferences(ex example) {
