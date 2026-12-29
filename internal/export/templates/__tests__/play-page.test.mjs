@@ -17,7 +17,7 @@ test('Play applies the stored theme before first paint', () => {
   const head = served('play.html').head;
   const boot = Array.from(head.querySelectorAll('script')).find((s) => s.textContent.includes('pvmtTheme'));
   assert.ok(boot, 'no theme boot script in the head');
-  assert.ok(boot.compareDocumentPosition(head.querySelector('style')) & 4, 'the theme boot runs after the page styles');
+  assert.ok(boot.compareDocumentPosition(head.querySelector('link[rel="stylesheet"]')) & 4, 'the theme boot runs after the page styles');
 
   for (const [theme, panel] of [['dark', '#111827'], ['light', '#ffffff']]) {
     const { win } = load({ page: 'play', beforeParse: stored(theme) });

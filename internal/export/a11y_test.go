@@ -76,46 +76,48 @@ func TestSingleCityNav(t *testing.T) {
 	}
 }
 
-// TestReducedMotionCSS asserts both pages carry the prefers-reduced-motion
-// media query, so animations and transitions are cut for readers who opted
-// out at the OS level.
+// TestReducedMotionCSS asserts both pages link the stylesheet with the
+// prefers-reduced-motion media query, so animations and transitions are cut
+// for readers who opted out at the OS level.
 func TestReducedMotionCSS(t *testing.T) {
+	for _, want := range []string{"@media (prefers-reduced-motion: reduce)", "transition-duration: 0.001ms !important"} {
+		if !strings.Contains(string(commonCSS), want) {
+			t.Errorf("common.css lacks %q", want)
+		}
+	}
 	for name, parse := range map[string]func() (*template.Template, error){
 		"index": ParseIndexTemplate,
 		"play":  ParseGameTemplate,
 	} {
-		t.Run(name, func(t *testing.T) {
-			page, err := RenderPage(parse, TemplateData{})
-			if err != nil {
-				t.Fatalf("render %s: %v", name, err)
-			}
-			out := string(page)
-			if !strings.Contains(out, "@media (prefers-reduced-motion: reduce)") {
-				t.Error("missing prefers-reduced-motion media query")
-			}
-			// Inside the block, at minimum, transition-duration should be capped.
-			if !strings.Contains(out, "transition-duration: 0.001ms !important") {
-				t.Error("prefers-reduced-motion block does not cap transition-duration")
-			}
-		})
+		page, err := RenderPage(parse, TemplateData{})
+		if err != nil {
+			t.Fatalf("render %s: %v", name, err)
+		}
+		if !strings.Contains(string(page), `<link rel="stylesheet" href="common.css">`) {
+			t.Errorf("%s does not link common.css", name)
+		}
 	}
 }
 
-// TestDashboardNarrowViewportCSS asserts the narrow-viewport breakpoint
-// is wired into the rendered dashboard so the legend, tabs, financial
-// cards, and chart grids reflow on a 375px phone viewport rather than
-// overflowing or covering the map.
+// TestDashboardNarrowViewportCSS asserts the dashboard's stylesheet has the
+// narrow-viewport breakpoint, so the legend, tabs, financial cards, and chart
+// grids reflow on a 375px phone viewport rather than overflowing or covering
+// the map, and that the page applies narrow.css below the width its own
+// controls need.
 func TestDashboardNarrowViewportCSS(t *testing.T) {
-	tmpl := parseDashboardTemplates(t)
-
-	var buf bytes.Buffer
-	if err := tmpl.Execute(&buf, TemplateData{
-		Cities: []CityInfo{{Slug: "x", Name: "X"}},
-	}); err != nil {
-		t.Fatalf("execute index: %v", err)
+	for want, td := range map[string]TemplateData{
+		`href="narrow.css" media="(max-width: 1250px)"`: {Cities: []CityInfo{{Slug: "x", Name: "X"}}},
+		`href="narrow.css" media="(max-width: 800px)"`:  {},
+	} {
+		page, err := RenderPage(ParseIndexTemplate, td)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(page), want) {
+			t.Errorf("a dashboard of %d cities lacks %s", len(td.Cities), want)
+		}
 	}
-	out := buf.String()
-
+	out := string(indexCSS)
 	if !strings.Contains(out, "@media (max-width: 640px)") {
 		t.Fatal("missing narrow-viewport media query")
 	}
@@ -349,10 +351,9 @@ func TestRegionSelectControl(t *testing.T) {
 	if !strings.Contains(out, `id="region-rubberband"`) {
 		t.Error("missing rubber-band overlay div")
 	}
-	// The result-card container class the JS injects must be styled/present
-	// in the rendered output (CSS rule) so the panel renders correctly.
-	if !strings.Contains(out, ".region-detail") {
-		t.Error("missing .region-detail styling/markup for the result card")
+	// The result-card container class the JS injects is styled.
+	if !strings.Contains(string(indexCSS), ".region-detail") {
+		t.Error("index.css has no .region-detail rule for the result card")
 	}
 }
 

@@ -215,6 +215,11 @@ func (d TemplateData) GameMeta() PageMeta {
 	}
 }
 
+// CommonCSS is common.css for a page that carries its styles inline: the 404
+// page, which a host serves at any path, so it can link no file by a relative
+// address.
+func (TemplateData) CommonCSS() template.CSS { return template.CSS(commonCSS) }
+
 // NotFoundMeta is the 404 page's PageMeta.
 func (d TemplateData) NotFoundMeta() PageMeta {
 	return PageMeta{Title: pageTitle("Page not found"), Description: d.IndexMeta().Description}

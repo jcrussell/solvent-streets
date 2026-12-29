@@ -11,19 +11,9 @@ Each page's stylesheet owns the look.
 {{/*
 filter_chip is the button beside the city selector that says tag filters are
 on and clears them ("98 of 407 ×", or "98 ×" where a page has no room);
-selectors.js syncFilterChip fills it. Both pages include it with its styles.
+selectors.js syncFilterChip fills it. Both pages include it.
 */}}
 {{define "filter_chip"}}{{if .HasTagFilters}}<button type="button" class="filter-chip" id="filter-chip" hidden><span class="filter-chip-count"></span><span class="filter-chip-of"></span> <span aria-hidden="true">&times;</span></button>{{end}}{{end}}
-{{define "filter_chip_styles"}}
-        .filter-chip {
-            flex: none; height: 26px; padding: 0 10px; white-space: nowrap; cursor: pointer;
-            background: none; color: var(--header-fg); font-size: 0.75rem; font-weight: 600;
-            border: 1px solid var(--header-muted); border-radius: 999px;
-        }
-        .filter-chip[hidden] { display: none; }
-        .filter-chip:hover { border-color: var(--header-fg); }
-        .filter-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-{{end}}
 {{/*
 filter_control edits the site's tag filters: the ones in force as pills, each
 removable, and a list to add another from. app.js renderFilterControls fills

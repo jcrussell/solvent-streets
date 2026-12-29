@@ -1,0 +1,1095 @@
+/* The dashboard. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+[hidden] { display: none !important; }
+main { display: contents; }
+/* --banner-h and --tabbar-h are the fixed WIP banner and tab bar; every
+   panel below them is offset by their sum. The phone query re-sizes
+   the banner, which wraps there; the bar is one row at any width. */
+:root { --banner-h: 26px; --tabbar-h: 48px; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); }
+#map { width: 100%; height: 100%; }
+.tab-bar {
+    display: flex;
+    background: var(--header-bg);
+    padding: 0 16px;
+    position: fixed;
+    top: var(--banner-h);
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    height: var(--tabbar-h);
+}
+.tab-bar h1 { color: var(--header-fg); font-size: 1rem; line-height: 48px; margin-right: 24px; white-space: nowrap; flex-shrink: 0; }
+/* The pages, in three groups. On a wide screen they are a row in
+   the bar; on a narrow one the nav is a sidebar that the bar's first
+   button opens (the "Too narrow" rules below). */
+.site-nav, .nav-group { display: flex; flex-shrink: 0; }
+.nav-group + .nav-group::before {
+    content: ''; align-self: center; width: 1px; height: 20px; margin: 0 8px;
+    background: var(--header-border);
+}
+/* In a wide font or enlarged text the row can outgrow the bar. The
+   city select gives way first, down to its min-width; then the row
+   scrolls sideways, so nothing is pushed off the bar's end. */
+.site-nav { flex-shrink: 1; min-width: 0; margin-right: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.nav-toggle, .nav-title, .nav-heading, .nav-version, .nav-backdrop { display: none; }
+/* Out of sight until the keyboard reaches it, before anything else. */
+.skip-link {
+    position: fixed; top: calc(var(--banner-h) + 6px); left: 8px; z-index: 1101; padding: 8px 14px;
+    background: var(--panel); color: var(--text-strong); border-radius: 6px; font-size: 0.875rem;
+    transform: translateY(-100vh);
+}
+.skip-link:focus { transform: none; box-shadow: var(--shadow); outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Play is a link to another page, so it is not a .tab-btn, which the
+   page-switching code selects. */
+.tab-btn, .nav-link {
+    background: none;
+    border: none;
+    color: var(--header-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    padding: 0 13px;
+    cursor: pointer;
+    line-height: 46px;
+    border-bottom: 2px solid transparent;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.tab-btn:hover, .nav-link:hover { color: var(--header-fg); }
+.tab-btn.active { color: var(--header-fg); border-bottom-color: var(--accent); }
+/* A page takes the focus when it opens from the sidebar; it is no control,
+   so it shows no ring. */
+.tab-content:focus { outline: none; }
+.tab-content { display: none; position: absolute; top: calc(var(--tabbar-h) + var(--banner-h)); left: 0; right: 0; bottom: 0; z-index: 1; }
+.tab-content.active { display: block; }
+/* Every tab but the map scrolls as a whole, its scroll bar at the
+   window's edge; the content inside is a centered column. */
+.tab-content:not(#map-tab) { overflow-y: auto; }
+/* The version line closes the About page; it is not fixed over
+   every page. */
+.site-footer { position: static; height: auto; line-height: 1.5; padding: 16px 24px 24px; background: none; color: var(--text); }
+#map-tab { overflow: hidden; }
+#panel {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: var(--panel);
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    max-width: 360px;
+    font-size: 0.875rem;
+    z-index: 1;
+    /* Ends clear of the map attribution in the corner below it. */
+    max-height: calc(100% - 50px);
+    overflow-y: auto;
+}
+#panel h2 { font-size: 1.125rem; margin-bottom: 4px; }
+/* Show/hide (setupPanelToggle): collapsed, the panel is a tab
+   holding the city name and the toggle. The chevron points the way
+   the panel will go. */
+.panel-head { display: flex; align-items: flex-start; gap: 8px; }
+.panel-head h2 { flex: 1; min-width: 0; }
+.panel-toggle {
+    flex: none; width: 26px; height: 26px; margin: -10px -12px 0 0; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: none; color: var(--text-muted);
+    border: 1px solid transparent; border-radius: 4px; cursor: pointer;
+}
+.panel-toggle:hover { color: var(--text); background: var(--panel-2); border-color: var(--border); }
+.panel-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.panel-toggle svg { transition: transform 0.15s; }
+#panel-body[hidden] { display: none; }
+#panel.collapsed { padding: 8px 10px 8px 14px; overflow: hidden; }
+#panel.collapsed .panel-head { align-items: center; }
+#panel.collapsed h2 { margin-bottom: 0; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#panel.collapsed .panel-toggle { margin: 0 -4px 0 0; }
+#panel.collapsed .panel-toggle svg { transform: rotate(180deg); }
+#panel .subtitle { color: var(--text-muted); margin-bottom: 16px; font-size: 0.75rem; }
+.latest-compute-badge { display: inline-block; margin: -10px 0 14px; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--summary-bg); border: 1px solid var(--summary-border); }
+.latest-compute-badge[hidden] { display: none; }
+.stat-card { background: var(--panel-2); border-radius: 6px; padding: 12px; margin-bottom: 8px; }
+.stat-card.summary-card { background: var(--summary-bg); border-left: 3px solid var(--summary-border); }
+/* Muted text falls short of 4.5:1 on the card's tint. */
+.stat-card.summary-card :is(.stat-label, .stat-note) { color: var(--text); }
+.page-lead h2.lead { margin: 0; }
+.stat-card h3 { font-size: 0.875rem; margin-bottom: 8px; }
+.stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+.stat-card .stat-value { flex-shrink: 0; }
+.stat-label { color: var(--text-muted); font-size: 0.8125rem; }
+.stat-value { font-weight: 600; font-size: 0.8125rem; }
+.layer-toggle { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+.layer-toggle label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; font-size: 0.8125rem; }
+.legend-dot { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+.legend-gradient { width: 100px; height: 12px; border-radius: 2px; display: inline-block; }
+
+/* Color legend */
+/* Bottom-left: the stats panel owns the right edge, and a legend
+   there covered its lower cards. */
+#legend {
+    position: absolute;
+    bottom: 36px;
+    left: 10px;
+    max-width: 460px;
+    background: var(--panel);
+    padding: 10px 14px;
+    border-radius: 6px;
+    box-shadow: var(--shadow);
+    z-index: 2;
+    font-size: 0.75rem;
+}
+#legend .legend-title { font-weight: 600; margin-bottom: 4px; }
+#legend .legend-def { margin: 0 0 6px; max-width: 320px; color: var(--text-muted); line-height: 1.35; }
+#legend .legend-def[hidden] { display: none; }
+/* The bar spans the legend's width (at least 180px), the width its
+   labels spread over, so each label sits under its band. */
+#legend .legend-bar { min-width: 180px; height: 12px; border-radius: 3px; }
+#legend .legend-labels { display: flex; justify-content: space-between; margin-top: 2px; color: var(--text-muted); }
+/* Metric legend: one label centered under each color block. */
+#legend .legend-labels.discrete { display: grid; text-align: center; font-size: 0.75rem; gap: 2px; }
+#legend .legend-labels.discrete span { white-space: nowrap; }
+/* A metric legend paints discrete bands; the bar background is set by
+   renderLegend to hard color stops. */
+#legend .legend-bar.discrete { border: 1px solid var(--border); }
+/* ...and stretches to the legend's width, which the label grid sets:
+   range labels such as "10,000–20,000" need more than the ramp's
+   fixed width, and a fixed bar under a wider grid would put each
+   label beside its color block instead of under it. */
+#legend .legend-bar.discrete { width: auto; box-sizing: border-box; }
+
+/* Hex tooltip */
+#hex-tooltip {
+    position: absolute;
+    pointer-events: none;
+    z-index: 10;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-fg);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    display: none;
+    white-space: nowrap;
+}
+
+/* Map toolbar (top left): Color by and the drag-to-select region
+   control, styled as map controls. */
+#map-toolbar {
+    position: absolute; top: 10px; left: 10px; z-index: 11;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    max-width: calc(100% - 20px);
+}
+/* One height for every toolbar control (--map-ctrl-h), border
+   included, so Color by and Select region line up with each other
+   and with the collapsed city panel opposite: the same height,
+   surface, corners and shadow. */
+.map-ctrl {
+    --map-ctrl-h: 42px;
+    box-sizing: border-box; height: var(--map-ctrl-h);
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--map-ctrl-border); border-radius: 8px;
+    font: inherit; font-size: 0.875rem; line-height: 1.2;
+    box-shadow: var(--shadow);
+}
+.color-by { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; }
+.color-by[hidden] { display: none; }
+.color-by label { font-weight: 600; }
+.color-by select { box-sizing: border-box; height: calc(var(--map-ctrl-h) - 12px); background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 8px; font-size: 0.875rem; line-height: 1.2; cursor: pointer; }
+#region-select-btn, #layers-btn { display: inline-flex; align-items: center; padding: 0 14px; cursor: pointer; }
+/* Layers: which resources the map draws and the hexes total. The
+   list opens under its button. */
+.layers-ctrl { position: relative; }
+#layers-btn[aria-expanded="true"] { border-color: var(--accent); }
+.layers-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; padding: 8px 14px;
+    background: var(--panel); color: var(--text); border: 1px solid var(--map-ctrl-border);
+    border-radius: 8px; box-shadow: var(--shadow);
+}
+.layers-menu .layer-toggle { margin-top: 0; border-top: none; padding-top: 0; }
+/* Whose pavement the figures count, in the bar beside the city: it
+   changes the figures on every page that shows it. */
+.tab-bar #scope-toggle { align-self: center; flex-shrink: 0; margin-left: auto; margin-right: 8px; }
+.tab-bar .filter-chip:not([hidden]) + #scope-toggle { margin-left: 8px; }
+.tab-bar #scope-toggle:not([hidden]) ~ #city-select { margin-left: 0; }
+.tab-bar #scope-toggle:not([hidden]) ~ .gear-toggle { margin-left: 0; }
+/* As tall as the city selector and the gear beside it. */
+.tab-bar #scope-toggle button { box-sizing: border-box; height: 32px; background: none; color: var(--header-muted); border-color: var(--header-muted); white-space: nowrap; }
+.tab-bar #scope-toggle button.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.scope-short { display: none; }
+.tab-bar > .gear-toggle { margin-left: auto; }
+.tab-bar > #city-select ~ .gear-toggle { margin-left: 0; }
+#region-select-btn[aria-pressed="true"] {
+    background: var(--accent, #2563eb); color: #fff; border-color: var(--accent, #2563eb);
+}
+#region-select-btn:hover { border-color: var(--text); }
+#region-rubberband {
+    position: absolute; z-index: 10; pointer-events: none;
+    /* The theme's strongest text color, which shows on every
+       color of the scales under it. */
+    border: 2px solid var(--text-strong);
+    background: color-mix(in srgb, var(--text-strong) 14%, transparent);
+}
+#region-rubberband[hidden] { display: none; }
+/* A finger drawing a region must not scroll the page. */
+#map.selecting-region .maplibregl-canvas-container { touch-action: none; }
+
+/* Region detail panel */
+.region-detail .summary-card h3 { display: flex; justify-content: space-between; align-items: center; }
+.region-detail .close-btn {
+    background: none; border: none; font-size: 1.125rem; cursor: pointer; color: var(--text-muted); padding: 0 4px; line-height: 1;
+}
+.region-clear {
+    display: block; width: 100%; margin-top: 10px; padding: 5px 10px;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 4px;
+    font-size: 0.8125rem; cursor: pointer;
+}
+.region-clear:hover { border-color: var(--text); }
+.region-clear:focus-visible, .region-detail .close-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Hex popup (openHexPopup): a MapLibre popup restyled as a panel
+   surface in either theme. Above the stats panel and legend, below
+   the map toolbar. */
+/* Above the map toolbar (11), so a popup opened near the top of the
+   map is not covered by Color by or Select region. */
+.hex-popup { z-index: 12; }
+.hex-popup .maplibregl-popup-content {
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: var(--shadow-hover);
+    padding: 10px 12px 8px;
+}
+.hex-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.hex-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.hex-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--panel); }
+.hex-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.hex-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.hex-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--panel); }
+.hex-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--panel); }
+.hex-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--panel); }
+.hex-popup .maplibregl-popup-close-button {
+    top: 4px; right: 4px; width: 24px; height: 24px;
+    font-size: 1.125rem; line-height: 1; color: var(--text-muted);
+    background: none; border: none; border-radius: 4px; cursor: pointer;
+}
+.hex-popup .maplibregl-popup-close-button:hover { color: var(--text); background: var(--panel-2); }
+.hex-popup .maplibregl-popup-close-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hex-detail { font-size: 0.75rem; }
+.hex-detail h3 { font-size: 0.8125rem; margin: 0 28px 2px 0; font-weight: 600; }
+.hex-detail table { width: 100%; border-collapse: collapse; }
+.hex-detail th, .hex-detail td { text-align: left; padding: 3px 5px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.hex-detail td:first-child { text-transform: capitalize; }
+.hex-detail th { color: var(--text-muted); font-weight: 500; }
+.hex-detail .total-row { font-weight: 600; border-top: 2px solid var(--border-strong); }
+.hex-detail .stat-row { margin-top: 4px; }
+.hex-detail .hex-sub { color: var(--text-muted); margin: -2px 28px 6px 0; }
+.hex-detail .hex-group + .hex-group { margin-top: 8px; }
+.hex-detail .hex-group h4 {
+    font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--text-muted); margin: 0 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--border);
+}
+.hex-detail .hex-group .stat-row { margin-top: 0; gap: 12px; }
+.hex-detail .stat-label, .hex-detail .stat-value { font-size: 0.75rem; }
+/* A long value (a time and the station's name) wraps on its own
+   side; the label keeps one line. */
+.hex-detail .stat-label { white-space: nowrap; }
+.hex-detail .stat-value { text-align: right; }
+.hex-detail .stat-ref { display: block; font-weight: 400; color: var(--text-muted); }
+
+/* Forecast page */
+.financials { padding: 24px; max-width: 1200px; margin: 0 auto; }
+.jurisdiction-toggle {
+    display: flex;
+    gap: 4px;
+}
+.jurisdiction-toggle button {
+    padding: 4px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background: var(--bg);
+    cursor: pointer;
+    font-size: 0.8125rem;
+    color: var(--text);
+    transition: all 0.15s;
+}
+.jurisdiction-toggle button.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+}
+/* Gear-icon settings popover holding snapshot picker, scope
+   toggle, and theme toggle. Anchored to the gear button in the
+   tab-bar; positioned just below the bar, right-aligned. */
+.gear-toggle {
+    background: none;
+    border: 1px solid var(--header-muted);
+    color: var(--header-fg);
+    font-size: 1rem;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    align-self: center;
+    flex-shrink: 0;
+    line-height: 1;
+    padding: 0;
+    margin-right: 8px;
+}
+.gear-toggle:hover { border-color: var(--header-fg); }
+.gear-menu {
+    position: fixed;
+    top: calc(var(--tabbar-h) + 4px + var(--banner-h));
+    right: 8px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    padding: 12px;
+    min-width: 240px;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.gear-menu[hidden] { display: none; }
+.gear-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gear-row[hidden] { display: none; }
+.gear-label { font-size: 0.8125rem; color: var(--text-muted); font-weight: 500; }
+.gear-version { margin: 0 -12px -4px; padding: 8px 12px 0; border-top: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.75rem; }
+.gear-version a { color: inherit; }
+/* The chip that says tag filters are on, beside the city selector. */
+.tab-bar .filter-chip { margin-left: auto; align-self: center; }
+.tab-bar .filter-chip:not([hidden]) ~ #city-select { margin-left: 8px; }
+/* A pill is a city's tag that can filter: a toggle, or a link to
+   Explore. Only what can be pressed is drawn as one; a tag that
+   filters nothing is plain text (.tag-facts). Weaker data has a
+   dashed, muted outline; its words say why, not the dashes. */
+.pill {
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+    padding: 1px 8px; font: inherit; font-size: 0.75rem; line-height: 20px; white-space: nowrap;
+    color: var(--text); background: var(--bg);
+    border: 1px solid var(--text-muted); border-radius: 999px;
+    text-decoration: none; cursor: pointer;
+}
+.pill:hover { border-color: var(--accent); }
+.pill:focus-visible, .filter-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pill-weak { color: var(--text-muted); background: none; border-style: dashed; }
+.pill.on { color: var(--accent-fg); background: var(--accent); border: 1px solid var(--accent); font-weight: 600; }
+.pill-lead, .tag-facts { color: var(--text-muted); font-size: 0.75rem; line-height: 20px; }
+/* The filters in force and the list to add one (filter_control). */
+.filter-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filter-pills:empty { display: none; }
+.filter-pills .pill { font-size: 0.75rem; line-height: 22px; }
+/* WCAG 2.2 target size: nothing a reader presses is under 24px tall. */
+.city-link, .data-table th button, .filter-clear, .budget-today, summary { min-height: 24px; }
+.city-link, .data-table th button, .filter-clear, .budget-today { display: inline-flex; align-items: center; }
+.compare-drop { min-width: 24px; min-height: 24px; }
+.control-group input[type="range"] { --control-h: 24px; }
+.filter-add, #compare-add {
+    height: 32px; background: var(--bg); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 5px 8px; font-size: 0.8125rem; cursor: pointer; max-width: 200px;
+}
+.filter-clear {
+    background: none; border: none; padding: 0; color: var(--link);
+    font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.filter-clear:hover { text-decoration: underline; }
+.page-lead + .filter-control { margin: -12px 0 24px; }
+.gear-menu select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+/* Every tab opens with one of these: a sentence naming what the
+   page covers (a city, or the cities in view), then notes. */
+.solvency-headline, .page-lead {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+}
+.solvency-headline .lead, .page-lead .lead { font-size: 1.25rem; font-weight: 700; color: var(--text-strong); line-height: 1.4; }
+.solvency-headline .lead .num, .page-lead .lead .num { color: var(--accent); }
+.solvency-headline .detail, .page-lead .detail { font-size: 0.875rem; color: var(--text-muted); margin-top: 8px; }
+.solvency-headline a { color: var(--link); }
+/* Summary: the answer first. It shows the headline's claim; where
+   the claim comes from and the city's tags stay with the full
+   forecast. */
+.summary-city { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 16px; }
+.summary-city h2 { font-size: 1.5rem; margin: 0; color: var(--text-strong); line-height: 1.25; }
+.summary-page .solvency-headline .lead { font-size: 1.5rem; }
+.summary-page .solvency-headline .detail { font-size: 1rem; max-width: 70ch; }
+.summary-page .solvency-headline :is(.city-pills, .headline-sources, .cost-regime, .default-pci-detail) { display: none; }
+.summary-page h3 { font-size: 1.25rem; margin: 28px 0 12px; color: var(--text-strong); }
+.summary-whatif .control-group { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+.summary-whatif .control-group label { font-size: 0.9375rem; }
+.summary-whatif .control-group .control-value { font-size: 0.9375rem; }
+.summary-page .headlines { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 12px; }
+.summary-more { font-size: 0.875rem; color: var(--text-muted); margin: 0 0 6px; max-width: 70ch; }
+.summary-more a, .summary-next a, #summary-none a { color: var(--link); }
+.summary-facts-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
+.summary-facts-row .headlines { flex: 1 1 320px; margin-bottom: 0; }
+.summary-outline { flex: 0 0 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; color: var(--link); font-size: 0.8125rem; text-decoration: none; }
+.summary-outline:hover, .summary-outline:focus-visible { border-color: var(--accent); }
+.summary-outline svg { width: 120px; height: 90px; fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.summary-next { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 28px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.9375rem; }
+.headline-sources summary { cursor: pointer; }
+.headline-sources ul { margin: 6px 0 0; padding-left: 20px; }
+.headline-sources li { margin-top: 4px; overflow-wrap: anywhere; }
+.headlines { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 32px; }
+.headline-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+}
+.headline-card .label { font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 4px; }
+.headline-card .value { font-size: 1.75rem; font-weight: 700; color: var(--text-strong); }
+.headline-card .sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+/* What the same tile reads at today's budget, under a what-if. */
+.headline-card .sub.today { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--text); }
+.headlines[hidden] { display: none; }
+.whatif-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+.whatif-head h2 { font-size: 1.25rem; margin: 0; color: var(--text-strong); }
+.whatif-head .whatif-what { font-size: 0.875rem; color: var(--text-muted); flex: 1 1 240px; }
+.whatif-head button {
+    height: var(--control-h, 30px); padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--panel); color: var(--text); font-size: 0.8125rem; cursor: pointer; white-space: nowrap;
+}
+.whatif-head button:hover { border-color: var(--accent); color: var(--accent); }
+.whatif-head button[hidden] { display: none; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(500px, 1fr)); gap: 24px; }
+.chart-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+}
+.chart-card h3, .subtab-panel .chart-card h3 { font-size: 0.9375rem; margin: 0 0 12px; color: var(--text); }
+.chart-card canvas { width: 100% !important; }
+.no-data { text-align: center; padding: 60px; color: var(--text-muted); }
+
+/* Cohort breakdown */
+.cohort-section { margin-bottom: 32px; }
+/* The Materials note sits between the headline cards and the tier table. */
+.materials-note { margin: 0 0 24px; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); }
+/* Data tab: the headline tiles, the sub-tabs under them, and the
+   text of every section. */
+#data-header-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 20px; }
+#data-header-tiles .headline-card { padding: 16px 18px; }
+.subtab-list { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border-strong); overflow-x: auto; scrollbar-width: none; }
+.subtab-list::-webkit-scrollbar { display: none; }
+.subtab-btn {
+    padding: 8px 14px; border: none; border-bottom: 3px solid transparent; margin-bottom: -1px;
+    background: none; color: var(--text-muted); font-size: 0.875rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.subtab-btn:hover { color: var(--text); border-bottom-color: var(--border-strong); }
+.subtab-btn[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--accent); }
+.subtab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.subtab-btn[hidden], .subtab-panel[hidden] { display: none; }
+.subtab-panel p { margin: 0 0 12px; font-size: 0.875rem; line-height: 1.5; max-width: 75ch; }
+.subtab-panel h3 { font-size: 0.9375rem; margin: 28px 0 10px; color: var(--text); }
+/* A panel's first heading sits the same distance below the sub-tab bar
+   whether it opens the panel or opens the panel's first block (the
+   roads table, a service's section). */
+.subtab-panel > :first-child, .subtab-panel > :first-child > h3:first-child { margin-top: 0; }
+#data-roads-types:empty + #data-city-widths > h3:first-child { margin-top: 0; }
+.subtab-panel .widths-note { font-size: 0.8125rem; color: var(--text-muted); }
+/* One measure for a section's tables, bars, strips and tiles. */
+#data-tab .subtab-panel .table-scroll, #data-tab .subtab-panel .headlines { max-width: 900px; }
+.subtab-panel .cohort-table td small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+/* A share of the city against a target: met, and the rest. */
+.share-good { background: var(--good); }
+.share-rest { background: var(--border-strong); }
+#sources-gaps { margin: 0 0 12px; padding-left: 20px; font-size: 0.875rem; line-height: 1.5; }
+#data-city-widths .headlines { margin-bottom: 20px; }
+/* One bar per row on a shared scale: a label, the bar, its value. */
+.data-bars { max-width: 900px; margin-bottom: 12px; }
+.data-bars .bar-row { display: grid; grid-template-columns: 210px 1fr 130px; gap: 12px; align-items: center; padding: 5px 0; }
+.data-bars .bar-label { font-size: 0.8125rem; color: var(--text); }
+.data-bars .bar-label small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.data-bars .bar-track { height: 16px; border-left: 1px solid var(--border-strong); }
+.data-bars .bar-fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series); }
+.data-bars .bar-value { font-size: 0.8125rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.data-bars .bar-value small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+#data-city-widths #widths-lead { font-size: 0.9375rem; }
+/* Where each road's width comes from: one bar of the road length,
+   split by source, strongest evidence first. */
+.width-sources { max-width: 900px; margin-bottom: 16px; }
+.width-sources .bar { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+.width-sources .bar span { display: block; min-width: 2px; }
+.width-sources ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 20px; font-size: 0.8125rem; }
+.width-sources li { display: flex; align-items: baseline; gap: 8px; }
+.width-sources li .swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; align-self: center; }
+.width-sources li .pct { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-strong); font-weight: 600; }
+/* Strongest evidence stands out most; a guess from tags is the track's own gray. */
+.width-src-read { background: var(--evidence-5); }
+.width-src-name { background: var(--evidence-4); }
+.width-src-near { background: var(--evidence-3); }
+.width-src-class { background: var(--evidence-2); }
+.width-src-prior { background: var(--evidence-1); }
+.width-src-tags { background: var(--border-strong); }
+/* How wide the measured streets are: one strip per road type on a
+   shared width axis. */
+.width-dist { max-width: 900px; margin-bottom: 8px; }
+.width-dist .dist-row, .width-dist .dist-axis { display: grid; grid-template-columns: 170px 1fr 84px; gap: 12px; align-items: center; }
+.width-dist .dist-row { padding: 5px 0; }
+.width-dist .dist-row.incidental { padding-top: 0; }
+.width-dist .dist-row.dist-head { padding: 0; }
+.width-dist .dist-row.dist-head .dist-value { font-size: 0.75rem; color: var(--text-muted); }
+.width-dist .dist-label { font-size: 0.8125rem; color: var(--text); }
+.width-dist .dist-label small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.width-dist .dist-row.incidental .dist-label { font-size: 0.75rem; color: var(--text-muted); }
+.width-dist .dist-value { font-size: 0.8125rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.width-dist .dist-track { position: relative; height: 22px; }
+.width-dist .dist-row.incidental .dist-track { height: 12px; }
+.width-dist .dist-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--border-strong); }
+/* A strip with no figure beside it. */
+.width-dist.no-value .dist-row, .width-dist.no-value .dist-axis { grid-template-columns: 170px 1fr; }
+.width-dist .dist-line, .width-dist .dist-box, .width-dist .dist-median, .width-dist .dist-used, .width-dist .dist-tags { position: absolute; top: 50%; }
+.width-dist .dist-line { height: 2px; margin-top: -1px; background: var(--series); }
+.width-dist .dist-box { height: 12px; margin-top: -6px; border-radius: 3px; background: var(--series); min-width: 4px; }
+.width-dist .dist-median { width: 2px; height: 12px; margin: -6px 0 0 -1px; background: var(--panel); }
+.width-dist .dist-row.incidental .dist-line, .width-dist .dist-row.incidental .dist-box { opacity: 0.45; }
+.width-dist .dist-row.incidental .dist-box { height: 8px; margin-top: -4px; }
+.width-dist .dist-row.incidental .dist-median { height: 8px; margin-top: -4px; }
+/* Hollow, so the midpoint under it still shows. */
+.width-dist .dist-used { width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); border: 2px solid var(--text-strong); box-shadow: 0 0 0 1px var(--bg); box-sizing: border-box; }
+.width-dist .dist-tags { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--text-muted); background: var(--bg); box-sizing: border-box; box-shadow: 0 0 0 1px var(--bg); }
+.width-dist .dist-axis { margin-top: 2px; }
+.width-dist .dist-ticks { position: relative; height: 20px; border-top: 1px solid var(--border-strong); }
+.width-dist .dist-ticks span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The end labels stay inside the axis, so neither is cut off at a phone's edge. */
+.width-dist .dist-ticks span:first-child { transform: none; }
+.width-dist .dist-ticks span:last-child { transform: translateX(-100%); }
+.width-dist-key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 0.75rem; color: var(--text-muted); max-width: 900px; }
+.width-dist-key li { display: flex; align-items: center; gap: 8px; }
+.width-dist-key .key-mark { position: relative; flex: none; width: 26px; height: 14px; }
+.width-dist-key .key-mark > span { position: absolute; top: 50%; }
+.width-dist-key .k-box { left: 0; width: 26px; height: 12px; margin-top: -6px; border-radius: 3px; background: var(--series); }
+.width-dist-key .k-line { left: 0; width: 26px; height: 2px; margin-top: -1px; background: var(--series); }
+.width-dist-key .k-median { left: 12px; width: 2px; height: 12px; margin-top: -6px; background: var(--panel); }
+.width-dist-key .k-used { left: 7px; width: 12px; height: 12px; margin-top: -6px; transform: rotate(45deg); border: 2px solid var(--text-strong); box-sizing: border-box; }
+.width-dist-key .k-tags { left: 8px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; border: 2px solid var(--text-muted); box-sizing: border-box; }
+.cohort-section > h3 { font-size: 0.9375rem; margin-bottom: 12px; color: var(--text); }
+/* A table wider than the page scrolls on its own, not with the page. */
+.table-scroll {
+    overflow-x: auto; container-type: inline-size;
+    /* A shadow at the right edge while there is more that way: the first
+       layer moves with the table and covers it at the end. */
+    background: linear-gradient(to left, var(--bg) 30%, transparent) right / 40px 100% no-repeat local,
+        linear-gradient(to left, var(--border-strong), transparent) right / 14px 100% no-repeat scroll;
+}
+.cohort-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.875rem; }
+.cohort-table th { text-align: left; padding: 8px 12px; border-bottom: 2px solid var(--border); color: var(--text-muted); font-weight: 600; }
+.cohort-table th .sort-arrow { font-size: 0.75rem; margin-left: 4px; color: var(--text-muted); }
+.cohort-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.cohort-table tr:hover { background: var(--panel-2); }
+.cohort-table .total-row { font-weight: 600; border-top: 2px solid var(--border-strong); }
+.cohort-table .total-row td { border-bottom: none; }
+.cohort-table td.number { text-align: right; }
+/* Explore: every city as a table row, its pills under its name. */
+.explore-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+.explore-bar input[type="search"] {
+    flex: 0 1 240px; min-width: 0; background: var(--panel); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: 6px; padding: 6px 10px; font-size: 0.875rem;
+}
+.explore-bar .jurisdiction-toggle { margin-left: auto; }
+/* The height of the filter menu they stand beside. */
+.explore-bar :is(input[type="search"], .jurisdiction-toggle button) { height: 32px; }
+#explore-table td { vertical-align: top; }
+#explore-table td.number { white-space: nowrap; }
+#explore-table .city-cell { min-width: 250px; }
+#explore-table tr.table-opens { cursor: pointer; }
+.city-cell { display: flex; align-items: flex-start; gap: 8px; }
+.city-link { background: none; border: none; padding: 0; font: inherit; font-weight: 600; color: var(--link); cursor: pointer; text-align: left; }
+.city-link:hover { text-decoration: underline; }
+.city-link:focus-visible, .row-toggle:focus-visible, .explore-bar input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row-pick { flex: none; width: 16px; height: 16px; margin: 4px; accent-color: var(--accent); }
+.pick-bar {
+    position: sticky; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px;
+    padding: 10px 16px; font-size: 0.8125rem; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow-hover);
+}
+.pick-bar[hidden] { display: none; }
+.pick-go { margin-left: auto; padding: 6px 16px; border: none; border-radius: 6px; background: var(--accent); color: var(--accent-fg); font-weight: 600; cursor: pointer; }
+.pick-go:hover { background: var(--accent-hover); }
+.row-toggle {
+    flex: none; width: 24px; height: 24px; padding: 0; border: none; background: none;
+    color: var(--text-muted); font-size: 0.75rem; line-height: 24px; cursor: pointer;
+}
+.row-toggle::before { content: "▶"; }
+.row-toggle[aria-expanded="true"]::before { content: "▼"; }
+.city-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
+.city-pills:empty { display: none; }
+.no-figure { color: var(--text-muted); cursor: help; }
+.cohort-table tr.table-detail:hover, .table-detail { background: var(--panel-2); }
+.table-detail td { padding: 16px 20px; }
+/* It takes the width there is, so opening a row moves no column, and
+   stays in view as the table scrolls sideways. */
+.table-detail td > div { contain: inline-size; position: sticky; left: 20px; max-width: calc(100cqi - 40px); }
+.row-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 32px; }
+.row-figures h4 { font-size: 0.8125rem; margin: 0 0 6px; color: var(--text-strong); }
+.row-figures dl { margin: 0; }
+.row-figures dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 0.8125rem; border-bottom: 1px solid var(--border); }
+.row-figures dt { color: var(--text-muted); }
+.row-figures dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.row-notes { margin: 12px 0 0; padding-left: 18px; font-size: 0.8125rem; line-height: 1.5; }
+.row-notes li { overflow-wrap: anywhere; }
+.row-notes a { color: var(--link); }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.row-actions button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: 6px; padding: 5px 12px; font-size: 0.8125rem; cursor: pointer;
+}
+.row-actions button:hover { border-color: var(--accent); }
+/* A table.js table: its headers are sort buttons. */
+.data-table { margin-bottom: 8px; }
+.data-table th { white-space: nowrap; vertical-align: bottom; }
+:is(#explore-table, #cohort-table) th.number { white-space: normal; }
+:is(#explore-table, #cohort-table) th button { text-align: inherit; }
+.data-table th button {
+    background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer;
+}
+.data-table th button:hover, .data-table th[aria-sort] { color: var(--text); }
+.data-table th button:focus-visible, .table-pager button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.data-table .table-empty { text-align: center; padding: 40px 12px; color: var(--text-muted); }
+.table-pager {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+    margin-bottom: 20px; font-size: 0.8125rem; color: var(--text-muted);
+}
+.table-pages { display: flex; align-items: center; gap: 10px; }
+.table-pages[hidden] { display: none; }
+.table-pager button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border-strong);
+    border-radius: 6px; height: 32px; padding: 0 12px; font-size: 0.8125rem; cursor: pointer;
+}
+.table-pager button:disabled { opacity: 0.45; cursor: default; }
+.cohort-table th.number { text-align: right; }
+.pci-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.8125rem;
+}
+.pci-good { background: var(--good-bg); color: var(--good-fg); }
+.pci-fair { background: var(--fair-bg); color: var(--fair-fg); }
+.pci-poor { background: var(--poor-bg); color: var(--poor-fg); }
+
+/* Interactive forecast controls */
+.forecast-controls {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 24px;
+    display: none;
+}
+.forecast-controls.visible { display: block; }
+.forecast-controls h3 { font-size: 0.9375rem; margin-bottom: 16px; color: var(--text); }
+/* The budget is the main control: it gets a full-width row, and the
+   settings that shape the forecast (Initial PCI, cost multiplier,
+   strategy) share an even row beneath it. --control-h is the height
+   of a row's control (a slider or the strategy buttons), so every
+   track and button in a row sits on one line. */
+.controls-grid {
+    --control-h: 30px;
+    display: grid;
+    /* Two sliders share the width; Strategy takes what its buttons need. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 16px 24px;
+}
+.controls-grid .budget-group { grid-column: 1 / -1; }
+.budget-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.control-group { display: flex; flex-direction: column; gap: 4px; }
+.control-group label { font-size: 0.8125rem; color: var(--text-muted); font-weight: 500; }
+.control-group .control-value { font-size: 0.8125rem; color: var(--text-strong); font-weight: 600; }
+.control-group .control-sub { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; }
+/* Labels stay one line so every slider in the row sits at the same
+   height; the budget's longer note lives under its slider. */
+.controls-grid .control-group label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The budget track is a percentage of hold-steady: a notch every 25%,
+   with 100% named Hold steady and showing its dollars. Notches sit at
+   the thumb center's position, which travels the track less half a
+   thumb at each end (--thumb). */
+.budget-scale { --thumb: 16px; position: relative; height: 30px; margin-top: 2px; }
+.budget-scale[hidden] { display: none; }
+.budget-notch { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; font-size: 0.75rem; color: var(--text-muted); line-height: 1.2; pointer-events: none; }
+.budget-notch::before { content: ""; width: 1px; height: 6px; background: var(--border); margin-bottom: 2px; }
+.budget-notch.first { transform: none; align-items: flex-start; }
+.budget-notch.first::before { margin-left: calc(var(--thumb) / 2); }
+.budget-notch.last { transform: translateX(-100%); align-items: flex-end; }
+.budget-notch.last::before { margin-right: calc(var(--thumb) / 2); }
+.budget-notch.hold { color: var(--text-strong); font-weight: 600; }
+.budget-notch.quiet { color: transparent; }
+.budget-notch.hold::before { background: var(--text-muted); height: 8px; }
+/* The 100% notch is labeled with the hold-steady dollars, and the
+   label is the button that snaps the budget there. */
+.budget-hold { position: absolute; top: 4px; min-height: 24px; transform: translateX(-50%); white-space: nowrap; font-size: 0.75rem; line-height: 1.2; font-weight: 600; padding: 0 2px; border: none; border-radius: 3px; background: transparent; color: var(--text-strong); cursor: pointer; }
+.budget-hold:hover, .budget-hold:focus-visible { text-decoration: underline; }
+/* "(… today)" beside the budget: reads as part of the label, and
+   resets the budget to the cited figure when clicked. */
+.budget-today { font: inherit; font-size: 0.8125rem; padding: 0; border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
+.budget-today:hover, .budget-today:focus-visible { color: var(--text-strong); text-decoration: underline; }
+.budget-quick { font: inherit; font-size: 0.75rem; min-height: 24px; padding: 1px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: transparent; color: var(--text); cursor: pointer; }
+.budget-quick:hover, .budget-quick:focus-visible { border-color: var(--accent); color: var(--accent); }
+.budget-quick[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.control-group input[type="range"] {
+    width: 100%;
+    /* One fixed height, so tracks in a row share a center line. */
+    height: var(--control-h, 16px);
+    margin: 0;
+    accent-color: var(--accent);
+}
+.strategy-buttons {
+    display: flex;
+    gap: 6px;
+}
+.strategy-buttons button {
+    height: var(--control-h, auto);
+    padding: 0 14px;
+    white-space: nowrap;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--panel);
+    cursor: pointer;
+    font-size: 0.8125rem;
+    color: var(--text-muted);
+    transition: all 0.15s;
+}
+.strategy-buttons button.active {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+}
+/* Expert material stays collapsed until asked for: the settings that
+   describe the city (Advanced options) and the per-class table. */
+.advanced-controls { margin-top: 12px; }
+.advanced-controls > summary, .cohort-section > summary {
+    width: fit-content;
+    color: var(--accent);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    padding: 4px 0;
+}
+.cohort-section > summary { font-size: 0.9375rem; }
+.advanced-controls[open] > summary { margin-bottom: 12px; }
+.advanced-controls > .controls-grid { margin-bottom: 16px; }
+.cohort-section[open] > summary { margin-bottom: 12px; }
+.tier-row {
+    display: grid;
+    grid-template-columns: 1fr 80px 80px 100px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 0.8125rem;
+}
+.tier-row.header { font-weight: 600; color: var(--text-muted); }
+.tier-row input[aria-invalid="true"] { outline: 2px solid #dc2626; }
+.tier-errors { color: #dc2626; font-size: 0.75rem; margin-top: 6px; }
+.tier-errors a { color: inherit; }
+/* The last valid forecast, kept on screen while the tier inputs are
+   invalid (markForecastStale): dimmed so it does not read as current. */
+.forecast-stale { opacity: 0.35; transition: opacity 0.15s; }
+.tier-row input {
+    width: 100%;
+    padding: 4px 6px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    font-size: 0.8125rem;
+}
+
+/* Compare tab */
+.compare { padding: 24px; max-width: 1200px; margin: 0 auto; }
+.stat-row.stat-note { color: var(--text-muted); font-size: 0.75rem; }
+.visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.nowrap { white-space: nowrap; }
+.fig-note { color: var(--text-muted); cursor: help; font-size: 0.75rem; margin-left: 2px; }
+.cat-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+/* Compare's table: a column per city or tag, the figures' names fixed
+   at the left as it scrolls sideways. */
+.compare-table { margin-bottom: 32px; }
+.compare-table th, .compare-table th:hover { cursor: default; color: var(--text); }
+.compare-table thead th { min-width: 150px; vertical-align: top; text-align: right; }
+.compare-table thead td { border-bottom: 2px solid var(--border); }
+.compare-table tbody th { font-weight: 400; vertical-align: top; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+.compare-table tbody th[title] { cursor: help; }
+.compare-table .compare-group td.number { vertical-align: bottom; font-size: 0.75rem; color: var(--text-muted); border-bottom: 2px solid var(--border); }
+@media (min-width: 900px) { .compare-table tbody th { min-width: 140px; } }
+/* The names stay in view as a wide table scrolls sideways. */
+.compare-table tr > :first-child, #explore-table thead th:first-child, #explore-table tr[data-key] > :first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+#explore-table tr[data-key]:hover > :first-child { background: var(--panel-2); }
+.compare-table .compare-group th { padding-top: 20px; font-weight: 700; color: var(--text-strong); border-bottom: 2px solid var(--border); }
+.compare-table tr:hover, .compare-table .compare-group:hover { background: none; }
+.compare-table td.number { font-variant-numeric: tabular-nums; vertical-align: top; }
+.compare-table small, #explore-table th small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-muted); }
+.compare-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.compare-table .city-link { text-align: right; }
+.compare-table .city-pills { justify-content: flex-end; font-weight: 400; }
+.compare-drop { border: none; background: none; color: var(--text-muted); font-size: 1rem; line-height: 1; padding: 2px 4px; cursor: pointer; }
+.compare-drop:hover { color: var(--text); }
+.compare-drop:focus-visible, .row-pick:focus-visible, .pick-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#compare-full, #pick-full { font-size: 0.8125rem; color: var(--text-muted); }
+#compare-full:empty, #pick-full:empty { display: none; }
+.compare-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px; margin-bottom: 32px; }
+.compare-chart-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+}
+.compare-chart-card h3 { font-size: 0.9375rem; margin-bottom: 4px; color: var(--text); }
+.compare-chart-card .compare-chart-scope { font-size: 0.75rem; color: var(--text-muted); margin: 0 0 12px; }
+.compare-chart-card canvas { width: 100% !important; }
+.compare-chart-card[hidden] { display: none; }
+/* A chart of every city wants the full row. */
+.compare-chart-wide { grid-column: 1 / -1; }
+.compare-loading { text-align: center; padding: 80px; color: var(--text-muted); font-size: 1rem; }
+.compare-loading[hidden] { display: none; }
+/* Over the basemap, which is light in either theme: on a panel so
+   it reads in both. */
+.map-loading {
+    position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: var(--text-muted); font-size: 0.875rem; pointer-events: none;
+    background: var(--panel); padding: 8px 14px; border-radius: 8px;
+}
+.map-loading[hidden] { display: none; }
+/* No map drawn (PvmtCommon.createMap): the toolbar and legend, which
+   act on the map, go, and the note sits clear of the stats panel. */
+#map-tab.no-map #map-toolbar, #map-tab.no-map #legend { display: none; }
+#map-tab .map-unavailable { padding: 24px 394px 24px 24px; }
+.agg-note { background: var(--fair-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 0.8125rem; color: var(--text); }
+.agg-footnote { font-size: 0.75rem; color: var(--text-muted); margin-top: 24px; line-height: 1.5; }
+
+#about-tab { background: var(--bg-alt); }
+/* The page is as wide as the others and starts at their left edge;
+   its text keeps a readable measure inside it. */
+#about-tab .about-prose {
+    max-width: 1200px; margin: 0 auto; padding: 24px 24px 64px;
+}
+#about-tab .about-prose > * { max-width: 720px; }
+
+/* Settings tab */
+.config-view pre {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 20px; overflow-x: auto; font-size: 0.875rem; line-height: 1.6; color: var(--text);
+    margin-bottom: 24px;
+}
+
+/* Forecast page background */
+.financials { background: var(--bg); }
+
+
+
+#city-select {
+    /* A long city name gives way to the pages beside it. */
+    flex: 0 1000 auto; min-width: 110px; max-width: 260px;
+    margin-left: auto; margin-right: 16px; align-self: center;
+    background: var(--header-bg); color: var(--header-fg);
+    border: 1px solid var(--header-muted); border-radius: 6px;
+    box-sizing: border-box; height: 32px;
+    padding: 0 8px; font-size: 0.875rem; cursor: pointer;
+}
+
+/* Chart.js animation is disabled separately at chart-construction
+   time. */
+
+/* Visible focus indicator for keyboard nav (browser default is
+   often suppressed once we touch :hover styles). */
+.tab-btn:focus-visible, .nav-link:focus-visible,
+.nav-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.strategy-buttons button:focus-visible,
+.jurisdiction-toggle button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Fingers need bigger targets than a mouse. */
+@media (pointer: coarse) {
+    .row-pick { width: 22px; height: 22px; margin: 0; }
+    .row-toggle { width: 32px; height: 22px; line-height: 22px; font-size: 0.875rem; }
+    .pill, .filter-pills .pill { line-height: 28px; padding: 0 10px; }
+    .city-pills { gap: 8px; }
+    .jurisdiction-toggle button, .strategy-buttons button { min-height: 34px; }
+    .filter-add, #compare-add, .explore-bar input[type="search"], .table-pager button, .tier-row input { height: 34px; }
+    .tab-bar #city-select, .tab-bar .gear-toggle { height: 34px; }
+    .filter-clear { min-height: 34px; }
+    .compare-drop { padding: 8px; }
+    /* The controls a reader taps first, at a finger's size. */
+    .budget-quick { min-height: 40px; padding: 0 14px; }
+    .advanced-controls > summary, .cohort-section > summary { padding: 11px 0; }
+    .summary-next a, .summary-more a { display: inline-block; padding: 10px 0; }
+    .control-group input[type="range"] { --control-h: 28px; }
+}
+
+/* Narrow viewport (phones / small tablets in portrait).
+   The desktop layout assumes ~1200px-wide canvases for the
+   Financials/Compare grids and a fixed top-right map panel; on a
+   375px viewport these overflow or cover the map entirely.
+   Adjust the worst offenders: drop the map panel to the bottom, shrink chart-grid minimums so
+   cards reflow to a single column, allow the cohort table to
+   scroll, and reduce the largest typographic accents. */
+/* On a short phone the legend's sentence would run over the city card
+   below it and its button. */
+@media (max-width: 640px) and (max-height: 700px) {
+    #legend .legend-def { display: none; }
+}
+@media (max-width: 640px) {
+    /* The WIP banner wraps to two lines rather than truncating. */
+    :root { --banner-h: 34px; }
+    /* The bar has no room for the scope's full names. */
+    .scope-long { display: none; }
+    .scope-short { display: inline; }
+    .tab-bar #scope-toggle { gap: 2px; margin-right: 6px; }
+    .tab-bar #city-select { flex: 1 1 0; }
+    .tab-bar { padding: 0 8px; }
+    #city-select { font-size: 0.8125rem; }
+    .filter-chip-of { display: none; }
+    .jurisdiction-toggle button { padding: 4px 8px; font-size: 0.75rem; }
+
+    /* Map panel: stop covering the map; dock at the bottom with a
+       capped height and let the user scroll the stat cards. */
+    #panel {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        /* Clear of the map attribution below it. */
+        bottom: 40px;
+        max-width: none;
+        padding: 12px 14px;
+        max-height: 45%;
+        font-size: 0.8125rem;
+    }
+    #panel h2 { font-size: 1rem; }
+    #map-tab .map-unavailable { padding: 24px 24px 50%; }
+    /* Docked at the bottom, the panel collapses downward to a tab
+       at the bottom left, clear of the legend (top right). */
+    .panel-toggle svg { transform: rotate(180deg); }
+    #panel.collapsed { right: auto; max-width: calc(100% - 16px); }
+    #panel.collapsed .panel-toggle svg { transform: none; }
+    /* Legend pinned above the now-bottom panel, below the map
+       toolbar, which wraps to two rows of controls here (Color by,
+       then Select region): 10px + 2 x 42px + 8px gap, and a margin. */
+    #legend {
+        bottom: auto;
+        top: 110px;
+        left: auto;
+        right: 8px;
+        max-width: calc(100% - 16px);
+        box-sizing: border-box;
+        padding: 6px 10px;
+    }
+    /* The longest labels ("> 800K sq ft") otherwise widen it to the
+       screen's edge. */
+    #legend .legend-labels.discrete { font-size: 0.75rem; }
+
+    /* Financials / Compare layouts: collapse multi-column grids to
+       single column by dropping minmax floors below the viewport. */
+    .financials, .compare { padding: 16px 12px; }
+    .headlines { grid-template-columns: 1fr; gap: 12px; margin-bottom: 20px; }
+    /* The width strips: the label sits above its track. */
+    .width-dist .dist-row, .width-dist .dist-axis { grid-template-columns: 1fr 64px; gap: 2px 8px; }
+    .width-dist .dist-row .dist-label { grid-column: 1 / -1; }
+    .width-dist .dist-axis .dist-label { display: none; }
+    /* A Data table keeps its full-width rules on a phone. */
+    .subtab-panel .cohort-table { font-size: 0.8125rem; }
+    .subtab-panel .cohort-table th, .subtab-panel .cohort-table td { padding: 6px 8px; }
+    #widths-table { min-width: 620px; }
+    .width-dist.no-value .dist-row, .width-dist.no-value .dist-axis { grid-template-columns: 1fr; }
+    /* The Data tab's tiles stay two to a row, so its sections start
+       within a screen; an odd one out leads at full width. */
+    #data-header-tiles { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    #data-header-tiles .headline-card { padding: 10px 12px; }
+    #data-header-tiles .headline-card:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+    .subtab-btn { padding: 10px 9px; font-size: 0.8125rem; }
+    .data-bars .bar-row { grid-template-columns: 1fr auto; gap: 2px 8px; }
+    .data-bars .bar-row .bar-label { grid-column: 1 / -1; }
+    .headline-card { padding: 14px; }
+    .headline-card .value { font-size: 1.375rem; }
+    .chart-grid { grid-template-columns: 1fr; gap: 16px; }
+    .chart-card { padding: 14px; }
+    .controls-grid { grid-template-columns: 1fr; gap: 12px; --control-h: 24px; }
+    .compare-charts { grid-template-columns: 1fr; gap: 16px; }
+    .compare-chart-card { padding: 14px; }
+
+    /* Tables: tighter cells so the narrower ones fit; one still
+       wider than the screen scrolls inside its own section, which
+       shades the edge it can scroll toward (the local/scroll
+       background pair: the covers move with the content, the
+       shadows stay with the box). The tier grid keeps one block
+       with a reduced gutter. */
+    .cohort-section {
+        overflow-x: auto;
+        background:
+            linear-gradient(to right, var(--bg) 30%, transparent) left / 24px 100% no-repeat local,
+            linear-gradient(to left, var(--bg) 30%, transparent) right / 24px 100% no-repeat local,
+            radial-gradient(farthest-side at 0 50%, rgba(0,0,0,0.18), transparent) left / 12px 100% no-repeat scroll,
+            radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,0.18), transparent) right / 12px 100% no-repeat scroll;
+    }
+    /* Explore keeps the city and two figures; the rest are in the
+       opened row. */
+    #explore-table .hide-sm { display: none; }
+    #explore-table .city-cell { min-width: 0; }
+    /* The pills run on under the figures, which leave that space empty. */
+    #explore-table .city-pills { margin-right: -120px; }
+    /* One line of names that scrolls, so the bar covers little. */
+    .pick-bar { flex-wrap: nowrap; padding: 8px 12px; }
+    .pick-bar > span { display: none; }
+    .pick-list { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+    .pick-list .pill { flex: none; }
+    #explore-table .city-cell { min-width: 0; }
+    .explore-bar input[type="search"] { flex: 1 1 100%; }
+    .explore-bar .jurisdiction-toggle { margin-left: 0; }
+    .table-detail td { padding: 12px 8px; }
+    .cohort-table { font-size: 0.75rem; }
+    .cohort-table th, .cohort-table td { padding: 6px 6px; }
+    .tier-row { grid-template-columns: 1fr 64px 64px 80px; gap: 6px; font-size: 0.75rem; }
+
+    /* About prose: tighten the desktop gutter. */
+    #about-tab .about-prose { padding: 24px 16px 48px; }
+}
+
+/* The About page's prose. */
+.about-prose { color: var(--meth-fg); font-size: 0.875rem; line-height: 1.65; }
+.about-prose h2 {
+    font-size: 1.375rem; color: var(--meth-heading); margin-top: 0; margin-bottom: 14px;
+}
+.about-prose h3 {
+    font-size: 1.125rem; color: var(--meth-heading); margin-top: 28px; margin-bottom: 10px;
+    border-bottom: 1px solid var(--meth-rule); padding-bottom: 6px;
+}
+.about-prose h4 {
+    font-size: 0.875rem; color: var(--meth-heading); margin-top: 16px; margin-bottom: 6px;
+}
+.about-prose p { margin-bottom: 10px; }
+.about-prose ul { margin: 6px 0 10px 20px; }
+.about-prose li { margin-bottom: 4px; }
+.about-prose code {
+    background: var(--meth-code-bg); color: var(--meth-code-fg); padding: 1px 5px;
+    border-radius: 3px; font-size: 0.8125rem;
+}
+.about-prose pre {
+    background: var(--meth-code-bg); color: var(--meth-code-fg); padding: 16px 24px;
+    border-radius: 6px; overflow-x: auto; margin: 16px 0;
+    font-size: 1rem; line-height: 1.5; text-align: center;
+    font-family: 'Georgia', 'Times New Roman', serif; font-style: italic;
+    letter-spacing: 0.5px;
+}
+.about-prose pre code { background: transparent; padding: 0; }
+.about-prose a { color: var(--meth-link); text-decoration: none; }
+.about-prose a:hover { text-decoration: underline; }
+.about-prose strong { color: var(--meth-strong); }

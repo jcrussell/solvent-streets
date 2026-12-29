@@ -266,6 +266,14 @@ export function defaultSimulate(input) {
   };
 }
 
+// withStyles puts each stylesheet the page links from the site root in its
+// <link>'s place: jsdom fetches none, and the specs read computed styles.
+/** @param {string} html */
+function withStyles(html) {
+  return html.replace(/<link rel="stylesheet" href="((?:common|index|narrow|game)\.css)[^"]*"(?: media="([^"]+)")?>/g,
+    (_, file, media) => `<style${media ? ` media="${media}"` : ''}>${readFileSync(join(HERE, '..', file), 'utf8')}</style>`);
+}
+
 // load builds a window from the rendered index.html, installs stubs, evaluates
 // app.js in it, and returns the window plus a few helpers.
 //
@@ -289,7 +297,7 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
   // 'index-live' is the dashboard as `pvmt serve` renders it (snapshot picker).
   const file = { play: 'play.html', 'play-live': 'play-live.html', 'index-live': 'index-live.html' }[page] || 'index.html';
   url = url || 'https://example.test/' + file;
-  const html = readFileSync(join(fixtureDir(), file), 'utf8');
+  const html = withStyles(readFileSync(join(fixtureDir(), file), 'utf8'));
   const dom = new JSDOM(html, {
     url,
     runScripts: 'dangerously',   // executes the inline PVMT_CONFIG + theme_boot

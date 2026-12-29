@@ -127,11 +127,11 @@ func TestLoadEmbeddedAssets(t *testing.T) {
 }
 
 // TestPagesLoadOnlyListedScripts renders both pages and checks every local
-// script they reference is a site-root asset (so export writes it, serve
+// script and stylesheet they reference is a site-root asset (so export writes it, serve
 // routes it and check-site requires it), and that both load the shared
-// common.js and selectors.js.
+// common.js, selectors.js and common.css.
 func TestPagesLoadOnlyListedScripts(t *testing.T) {
-	scriptSrc := regexp.MustCompile(`<script src="([^"]+)"`)
+	scriptSrc := regexp.MustCompile(`<(?:script defer src|link rel="stylesheet" href)="([^"]+)"`)
 	pages := map[string]func() (*template.Template, error){
 		IndexFileName: ParseIndexTemplate,
 		PlayFileName:  ParseGameTemplate,
@@ -151,7 +151,7 @@ func TestPagesLoadOnlyListedScripts(t *testing.T) {
 				t.Errorf("%s loads %s, which is not a site-root asset", name, m[1])
 			}
 		}
-		for _, shared := range []string{"common.js", "selectors.js"} {
+		for _, shared := range []string{"common.js", "selectors.js", "common.css"} {
 			if !slices.Contains(local, shared) {
 				t.Errorf("%s does not load %s (loads %v)", name, shared, local)
 			}

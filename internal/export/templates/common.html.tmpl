@@ -2,14 +2,12 @@
 Markup both pages share that is not a selector (those are in
 selectors.html.tmpl). error_banner is the page-level error list that
 common.js fills and reveals (PvmtCommon.showError) and whose Dismiss button it
-wires; error_banner_styles is its look, included inside each page's <style>.
-The banner sets its own colors and font so it reads the same over either
-page's theme.
+wires. The look of each partial here is in common.css.
 */}}
 {{/* lib_tags renders a page's third-party libraries (export.LibTag): from the
      site root when the binary vendored them, else their CDN, pinned by SRI. */}}
 {{define "lib_tags"}}{{range .}}
-    {{if .Style}}<link rel="stylesheet" href="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}>{{else}}<script src="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}></script>{{end}}{{end}}{{end}}
+    {{if .Style}}<link rel="stylesheet" href="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}>{{else}}<script defer src="{{.Src}}"{{with .Integrity}} integrity="{{.}}" crossorigin="anonymous"{{end}}></script>{{end}}{{end}}{{end}}
 
 {{/* page_meta is a page's <title>, the description and Open Graph tags a
      search result or link preview shows (export.PageMeta), and the site
@@ -23,106 +21,16 @@ page's theme.
     <meta name="twitter:card" content="summary">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23d97706' d='M12.39 .41L5.13 27.74A16 16 0 0 1 12.39 .41zM19.61 .41L26.87 27.74A16 16 0 0 0 19.61 .41zM14.91 2H17.09L17.38 6H14.62zM14.34 10H17.66L18.09 16H13.91zM13.62 20H18.38L19.02 29H12.98z'/%3E%3C/svg%3E">{{end}}
 
-{{define "error_banner_styles"}}
-        .error-banner {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 9999;
-            background: #c53030;
-            color: #fff;
-            padding: 8px 16px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            font-size: 0.8125rem;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-        }
-        .error-banner[hidden] { display: none; }
-        .error-banner ul { margin: 4px 0 0 16px; padding: 0; }
-        .error-banner button { float: right; background: transparent; color: #fff; border: 1px solid #fff; cursor: pointer; padding: 2px 8px; border-radius: 2px; }
-{{end}}
-{{/* wip_banner is the work-in-progress notice fixed across the top of both
-     pages; each page offsets what sits below it by --banner-h, which it
-     sets (34px at phone width, where the notice wraps to two lines). Its
-     button hides it for the rest of the visit (common.js), which sets
-     --banner-h to 0. */}}
-{{define "wip_banner_styles"}}
-        .wip-banner {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: var(--banner-h);
-            line-height: var(--banner-h);
-            background: var(--fair-bg);
-            color: var(--fair-fg);
-            text-align: center;
-            font-size: 0.75rem;
-            font-weight: 600;
-            z-index: 1001;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-            padding: 0 12px;
-        }
-        .wip-banner[hidden] { display: none; }
-        .wip-dismiss {
-            position: absolute; top: 0; right: 0; width: 44px; height: 100%;
-            background: none; border: none; color: inherit; font: inherit; font-size: 1.125rem; line-height: 1; cursor: pointer;
-        }
-        .wip-dismiss:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-        @media (max-width: 640px) {
-            /* The text wraps here, and keeps clear of the dismiss button. */
-            .wip-banner {
-                display: flex; align-items: center; justify-content: center;
-                line-height: 1.25; white-space: normal; font-size: 0.75rem; padding: 0 44px 0 8px;
-            }
-        }
-{{end}}
+{{/* wip_banner is the work-in-progress notice. Its button hides it for the
+     rest of the visit (common.js). */}}
 {{define "wip_banner"}}<div class="wip-banner" id="wip-banner" role="status"><span>⚠️ Work in progress — data and figures are preliminary.</span><button type="button" class="wip-dismiss" id="wip-dismiss" aria-label="Hide this notice">&times;</button></div>{{end}}
 
 {{/* build_line is the version that built the site and a link to its source. */}}
 {{define "build_line"}}{{.BuildVersion}} · <a href="https://github.com/jcrussell/solvent-streets">solvent-streets</a>{{end}}
 
-{{/* site_footer is the build version line, 28px tall: fixed along the
-     bottom of Play, and at the end of the page on the dashboard, which
-     overrides its position. */}}
-{{define "site_footer_styles"}}
-        .site-footer {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 28px;
-            line-height: 28px;
-            background: var(--bg);
-            color: var(--text-muted);
-            text-align: center;
-            font-size: 0.75rem;
-            border-top: 1px solid var(--border);
-            z-index: 999;
-        }
-        .site-footer a { color: var(--accent); text-decoration: none; }
-        .site-footer a:hover { text-decoration: underline; }
-{{end}}
 {{define "site_footer"}}<footer class="site-footer">
         {{template "build_line" .}}
     </footer>{{end}}
-
-{{/* reduced_motion_styles honors the reader's OS-level reduced-motion
-     preference: transitions and animations across the page are cut to
-     nothing. MapLibre skips its own camera easing under the same
-     preference. */}}
-{{define "reduced_motion_styles"}}
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.001ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.001ms !important;
-                scroll-behavior: auto !important;
-            }
-        }
-{{end}}
 
 {{define "error_banner"}}<div id="error-banner" class="error-banner" hidden role="alert" aria-live="assertive">
         <button type="button" id="error-banner-dismiss">Dismiss</button>

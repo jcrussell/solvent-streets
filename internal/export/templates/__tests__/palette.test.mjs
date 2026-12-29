@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { load, withSimulator, drag, plain } from './harness.mjs';
 import { fullData, readFixture, seedJSON, hexgridJSON } from './fixtures.mjs';
 
-const THEME = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'theme.html.tmpl'), 'utf8');
+const THEME = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'common.css'), 'utf8');
 
 /** tokens is a theme block's hex color tokens by name. @param {string} selector */
 function tokens(selector) {
@@ -120,7 +120,7 @@ for (const [name, theme] of Object.entries(THEMES)) {
 // tokens and hold no color of their own.
 test('the Play page holds no color of its own', () => {
   const src = (file) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', file), 'utf8');
-  for (const file of ['game.html.tmpl', 'game.js']) {
+  for (const file of ['game.html.tmpl', 'game.css', 'game.js']) {
     const colors = src(file).match(/#[0-9a-f]{3}(?:[0-9a-f]{3})?\b(?![\w-])/gi) || [];
     assert.deepEqual(colors, [], `${file} hard-codes ${colors.join(', ')}`);
   }

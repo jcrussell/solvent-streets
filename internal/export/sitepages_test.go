@@ -55,7 +55,7 @@ func TestAssetURL_ChangesWithContents(t *testing.T) {
 func TestPages_LoadAssetsByContentURL(t *testing.T) {
 	a := testAssets(t)
 	td := TemplateData{Assets: a}
-	scriptSrc := regexp.MustCompile(`<script src="([^"]+)"`)
+	scriptSrc := regexp.MustCompile(`<(?:script defer src|link rel="stylesheet" href)="([^"]+)"`)
 	for name, parse := range map[string]func() (*template.Template, error){
 		IndexFileName: ParseIndexTemplate,
 		PlayFileName:  ParseGameTemplate,

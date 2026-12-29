@@ -20,10 +20,11 @@ import (
 // in the order they are written and served. The pages reference them by
 // these names, so this list is the one definition `pvmt export` writes,
 // `pvmt serve` routes and `pvmt check-site` verifies.
-var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "selectors.js", "table.js", "common.js"}
+var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "selectors.js", "table.js", "common.js",
+	"common.css", "index.css", "narrow.css", "game.css"}
 
 // Assets is the set of site-root browser files: the forecast WASM, the Go
-// runtime shim that loads it, and the pages' JavaScript. Production code gets
+// runtime shim that loads it, and the pages' JavaScript and stylesheets. Production code gets
 // the embedded copies from EmbeddedAssets; tests build small fakes with
 // NewAssets (exporttest.AssetFiles), so no unit test needs the real 3.5 MB
 // WASM. An Assets is immutable once built.
@@ -162,6 +163,22 @@ var tableJS []byte
 //go:embed templates/common.js
 var commonJS []byte
 
+// The stylesheets: common.css (the theme and what the pages share) loads
+// first, then the page's own. narrow.css is the dashboard's below a width
+// index.html.tmpl sets.
+//
+//go:embed templates/common.css
+var commonCSS []byte
+
+//go:embed templates/index.css
+var indexCSS []byte
+
+//go:embed templates/narrow.css
+var narrowCSS []byte
+
+//go:embed templates/game.css
+var gameCSS []byte
+
 // ErrNoWasm means this binary was built without the forecast WASM, so it
 // cannot write, serve or verify a site.
 var ErrNoWasm = errors.New("this pvmt binary was built without the forecast WASM")
@@ -176,7 +193,7 @@ func EmbeddedAssets() (*Assets, error) { return embeddedAssets() }
 
 // loadEmbeddedAssets reads the WASM pair from wasm and the vendored libraries,
 // if any, from vendor (the embeds in production, fstest.MapFS in tests), and
-// joins them with the always-embedded JavaScript.
+// joins them with the always-embedded JavaScript and stylesheets.
 func loadEmbeddedAssets(wasm, vendor fs.FS) (*Assets, error) {
 	wasmBin, werr := fs.ReadFile(wasm, "wasm/pvmt.wasm")
 	execJS, jerr := fs.ReadFile(wasm, "wasm/wasm_exec.js")
@@ -194,6 +211,10 @@ func loadEmbeddedAssets(wasm, vendor fs.FS) (*Assets, error) {
 		"selectors.js": selectorsJS,
 		"table.js":     tableJS,
 		"common.js":    commonJS,
+		"common.css":   commonCSS,
+		"index.css":    indexCSS,
+		"narrow.css":   narrowCSS,
+		"game.css":     gameCSS,
 	}
 	for _, name := range vendoredFileNames() {
 		if b, err := fs.ReadFile(vendor, "vendor/"+name); err == nil {
