@@ -18,7 +18,7 @@ output and condition distribution. Every figure has a [source](#sources).
 | Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
 | Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
-| Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.1M against the cited $18.3M (§6) |
+| Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.0M against the cited $18.3M (§6) |
 
 The solvency model reproduces the one city with an independent hold-steady
 figure, per square meter and in dollars. Both rest on that single city, and
@@ -56,21 +56,21 @@ Tool area is each city's city-maintained road area.
 
 | City | Tool area | MTC lane-mi | Implied ft/lane-mi | vs 12-ft travel lane | Streets measured |
 |---|---|---|---|---|---|
-| Oakland | 151.5M sf | 2,052 | 14.0 | 1.17× | sample |
+| Oakland | 151.5M sf | 2,052 | 14.0 | 1.16× | sample |
 | Berkeley | 36.2M sf | 450 | 15.2 | 1.27× | every street |
 | San Leandro | 35.9M sf | 394 | 17.3 | 1.44× | sample |
-| Livermore | 67.3M sf | 734 | 17.4 | 1.45× | every street |
+| Livermore | 67.2M sf | 734 | 17.3 | 1.45× | every street |
 | Pleasanton | 49.4M sf | 520 | 18.0 | 1.50× | sample |
 | Hayward | 65.6M sf | 681 | 18.3 | 1.52× | sample |
 | Dublin | 34.6M sf | 350 | 18.7 | 1.56× | sample |
-| Fremont | 110.4M sf | 1,095 | 19.1 | 1.59× | sample |
+| Fremont | 110.3M sf | 1,095 | 19.1 | 1.59× | sample |
 
 Tool area is 1.1–1.6× the bare travel-lane area, lowest in the dense grids
 (Oakland, Berkeley) and highest in the suburban networks, where streets carry
 parking lanes, shoulders and turn pockets beside their travel lanes.
 
 **Berkeley** is the one city that publishes a curb-to-curb area, about
-3.3M m². The tool's 3.36M m² is 1.9% over it. The reader that measured
+3.3M m². The tool's 3.36M m² is 1.8% over it. The reader that measured
 Berkeley's streets was refitted without them, so it had never seen them. The
 published figure is itself a round one.
 
@@ -301,7 +301,7 @@ model's N = 12. With the cycle fixed there, the cost level is no longer free:
 So the shipped cost tiers, condition spread and cycle together reproduce
 Berkeley's published cost rate, at the decay rate the reference data gives
 Berkeley (below). The dollar break-even is that rate times the tool's area
-(§1): $19.1M against the published $18.3M, 4.1% over. The tool prices 3.36M m²
+(§1): $19.0M against the published $18.3M, 4.1% over. The tool prices 3.36M m²
 where Berkeley maintains about 3.3M m², at a rate 2% above Berkeley's.
 
 `pvmt validate` prints this for Berkeley and five more cities with committed

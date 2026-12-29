@@ -14,7 +14,7 @@
     },
     {
      "classification": "residential",
-     "area": 8799276
+     "area": 8796887
     },
     {
      "classification": "secondary",
@@ -22,7 +22,7 @@
     },
     {
      "classification": "service",
-     "area": 37129
+     "area": 35572
     },
     {
      "classification": "tertiary",
@@ -43,7 +43,7 @@
     },
     {
      "classification": "residential",
-     "area": 2315454
+     "area": 2314613
     },
     {
      "classification": "secondary",
@@ -51,7 +51,7 @@
     },
     {
      "classification": "service",
-     "area": 15061
+     "area": 13571
     },
     {
      "classification": "tertiary",
@@ -72,7 +72,7 @@
     },
     {
      "classification": "residential",
-     "area": 4045442
+     "area": 4043634
     },
     {
      "classification": "secondary",
@@ -101,7 +101,7 @@
     },
     {
      "classification": "residential",
-     "area": 3929189
+     "area": 3924488
     },
     {
      "classification": "secondary",

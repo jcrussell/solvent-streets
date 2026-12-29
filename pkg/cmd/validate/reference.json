@@ -31,7 +31,7 @@
       "name": "Berkeley, CA",
       "pci": 56,
       "decay_rate": 0.045,
-      "paved_area_sqm": 3362122,
+      "paved_area_sqm": 3359791,
       "current_budget": 15000000,
       "published_break_even_budget": 18300000,
       "sources": [
@@ -56,7 +56,7 @@
       "name": "Hayward, CA",
       "pci": 73,
       "decay_rate": 0.04,
-      "paved_area_sqm": 6098965,
+      "paved_area_sqm": 6097157,
       "current_budget": 10063947,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 73",
@@ -80,7 +80,7 @@
       "name": "Livermore, CA",
       "pci": 75,
       "decay_rate": 0.035,
-      "paved_area_sqm": 6249673,
+      "paved_area_sqm": 6244973,
       "current_budget": 4850000,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 75",
@@ -92,7 +92,7 @@
       "name": "Oakland, CA",
       "pci": 58,
       "decay_rate": 0.045,
-      "paved_area_sqm": 14074308,
+      "paved_area_sqm": 14070363,
       "current_budget": 60000000,
       "sources": [
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 58",

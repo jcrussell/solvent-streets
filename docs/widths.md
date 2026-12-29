@@ -45,7 +45,7 @@ table suggests. Read the sections behind the rows.
 | A forest fitted on agents alone, on NAIP | agents on the same crops, each city held out, 2,721 crops | lean −0.16 m, mean difference 1.18 m, median 0.63 m |
 | The same, city road area | agents, 30 cities each held out | ratio mean 1.00, sd 4.8% on the crops agents read, 6.1% on all sampled streets |
 | Reader, every street of a city | agents' readings and fill, Livermore | area ratio 0.99 |
-| Reader, every street of a city | Berkeley's published area | 1.9% over |
+| Reader, every street of a city | Berkeley's published area | 1.8% over |
 | Reader on NAIP | city pavement polygons, 12 cities, each held out, 20,280 crops | mean difference 1.28 m |
 | Reader, street width | the same, 1,233 streets of 3 or more points | mean difference 1.05 m; road area ratio 0.97 |
 | Reader, street width | polygons of 8 cities in no fit, 831 streets, each city's mean offset removed | 0.71 m; city street area within 2% in 5 of 8 |
@@ -204,7 +204,7 @@ Where agents can read a crop it agrees with them in every polygon city
   rest was filled. The built-in forest, refitted without Livermore, gives 6.25
   km² of city road against the agents' 6.30 km², a ratio of 0.992.
 - **Berkeley, every street**, by the built-in forest refitted without
-  Berkeley: 3.36M m² against a published "about 3.3M m²", 1.9% over. The
+  Berkeley: 3.36M m² against a published "about 3.3M m²", 1.8% over. The
   published figure is a round one, good to a percent or two. The agents' own
   widths would overshoot it by more.
 - **MassDOT's road inventory surface width**, undivided streets. Boston, 38
