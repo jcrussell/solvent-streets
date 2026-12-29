@@ -161,13 +161,8 @@ test('another hex moves the popup; a click off the hexes or Escape closes it', a
   assert.equal(popup(h), null, 'Escape left the popup open');
 });
 
-test('the popup closes on a city change and a Color by change', async () => {
+test('the popup closes on a Color by change', async () => {
   const h = await loadGrid();
-  clickHex(h, 'hex:0:0');
-  await h.win.loadCityData();
-  await h.flush();
-  assert.equal(popup(h), null, 'a city load left the old city\'s hex open');
-
   clickHex(h, 'hex:0:0');
   h.win.selectHexMetric('population', { push: false });
   assert.equal(popup(h), null, 'a Color by change left the popup open');
@@ -485,11 +480,6 @@ test('the region\'s hexes are highlighted until the selection is cleared or the 
   selectAll(h);
   h.$('#close-region').click();
   assert.equal(highlighted(h), null, 'closing the card left the highlight on the map');
-
-  selectAll(h);
-  await h.win.loadCityData();
-  await h.flush();
-  assert.equal(highlighted(h), null, 'a city change left the old region highlighted');
 });
 
 // Stations are a layer of their own: under the coloring they belong to they

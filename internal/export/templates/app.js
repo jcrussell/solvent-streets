@@ -457,7 +457,7 @@
         // hexGeomById holds every grid hex's geometry (hexgrid emits hexes
         // without pavement rows too) so a stored metric can paint them.
         /** @type {Record<string, any>} */
-        let hexGeomById = {};
+        const hexGeomById = {};
         // The tag filters in force; {} means all cities. They narrow the city
         // selector on every tab and scope Compare / Aggregate.
         /** @type {PvmtFilters} */
@@ -825,10 +825,10 @@
          *   metric_v?: number, metric_ref?: string}} BlendedHexProps
          */
         /** @type {Record<string, Record<string, ResourceHex[]>>} */
-        let hexDataByScope = { city: {}, all: {} };       // { scope: { type: [features] } }
+        const hexDataByScope = { city: {}, all: {} };       // { scope: { type: [features] } }
         /** @type {Record<string, Record<string, HexCost>>} */
-        let costSummaryByScope = { city: {}, all: {} };   // { scope: { type: {year1_need,area} } }
-        let activeTypes = new Set(Object.keys(layerColors));
+        const costSummaryByScope = { city: {}, all: {} };   // { scope: { type: {year1_need,area} } }
+        const activeTypes = new Set(Object.keys(layerColors));
         // #stats shows either the city summary or the region detail panel (a
         // dragged region) over it; a clicked hex opens a popup on the map
         // instead (openHexPopup), leaving the summary in place. savedPanelHTML is the summary the
@@ -840,18 +840,6 @@
         let savedPanelHTML = '';
         /** @type {(() => void) | null} */
         let renderOpenDetail = null;
-        // Monotonic load-generation tokens. loadCityData and loadFinancials each
-        // await several fetches before mutating map sources/layers and module
-        // globals; overlapping invocations (e.g. rapid city/snapshot switches or a
-        // back-to-back popstate) would otherwise both pass their synchronous
-        // teardown and then race their async writes (duplicate addSource throws;
-        // last-writer-wins globals). Each function bumps its own counter at entry
-        // and bails after every await if a newer load has started. Separate
-        // counters — the two are called as a pair, so a shared one would let one
-        // abort the other.
-        let cityLoadGen = 0;
-        let financialsLoadGen = 0;
-
         // whileLoading shows the loading note with id until load and every
         // other load under the same note have settled, and resolves as load
         // does. Compare and Aggregate show theirs the same way. The count of
@@ -1485,9 +1473,9 @@
         }
         // selectSubtab opens a sub-tab of the page tabId. One the city in
         // view has no data for is hidden and cannot be opened: the page's
-        // first, which every city has, opens instead. While another city loads
-        // (loading) the hidden ones are still the last city's: syncDataViews
-        // settles it once the data is in.
+        // first, which every city has, opens instead. While the city loads
+        // (loading) which are hidden is not settled: syncDataViews does so
+        // once the data is in.
         /** @param {string} tabId @param {string} view @param {{push?: boolean, focus?: boolean, loading?: boolean}} [opts] */
         function selectSubtab(tabId, view, opts) {
             const btn = subtabButtons(tabId).find(b => b.dataset.view === view && (!b.hidden || !!(opts && opts.loading)));
@@ -2110,14 +2098,14 @@
             el.innerHTML = html;
         }
 
-        // lastCityMeta holds the most recently loaded city's meta.json so a units
+        // cityMeta holds the most recently loaded city's meta.json so a units
         // toggle can re-render the (always-visible) stats panel from it without
         // rebuilding the map layers loadCityData otherwise touches.
         /** @type {PvmtMeta | null} */
-        let lastCityMeta = null;
+        let cityMeta = null;
 
         // renderCityStats shows the side-panel stat cards for one city's meta,
-        // closing any open detail panel (a new city's summary replaces it).
+        // closing any open detail panel.
         /** @param {PvmtMeta} meta */
         function renderCityStats(meta) {
             const statsEl = document.getElementById('stats');
@@ -2310,7 +2298,7 @@
         function medianHexRow(m, v) {
             switch (m.format) {
                 case 'density': return densityInUnit(v) >= 0.5 ? statRow(densityLabel() + ' (median hex)', fmtNum(densityInUnit(v))) : '';
-                case 'meters': return statRow(widthsOf(lastCityMeta) ? 'Median width, ' + widthsOf(lastCityMeta) : esc(m.label) + ' (median hex)', fmtMetric(v, m.format));
+                case 'meters': return statRow(widthsOf(cityMeta) ? 'Median width, ' + widthsOf(cityMeta) : esc(m.label) + ' (median hex)', fmtMetric(v, m.format));
                 case 'minutes': return statRow('Median response time', fmtMetric(v, m.format));
                 default: return '';
             }
@@ -2356,15 +2344,15 @@
         function refreshCityStats() {
             refreshHexPopup();
             const statsEl = document.getElementById('stats');
-            if (lastCityMeta) renderDataTab(lastCityMeta);
+            if (cityMeta) renderDataTab(cityMeta);
             // Summary's facts are in the units and scope in view too.
             renderSummaryFacts();
-            if (!statsEl || !lastCityMeta) return;
+            if (!statsEl || !cityMeta) return;
             if (!renderOpenDetail) {
-                renderCityStats(lastCityMeta);
+                renderCityStats(cityMeta);
                 return;
             }
-            savedPanelHTML = cityStatsHTML(lastCityMeta);
+            savedPanelHTML = cityStatsHTML(cityMeta);
             renderOpenDetail();
         }
 
@@ -2451,30 +2439,11 @@
             return statCard(capitalize(each.join(' and ')) + suffix, rows);
         }
 
-        // resetCityMap drops the previous city's map layers, sources and
-        // per-hex state before loadCityData draws the next.
-        function resetCityMap() {
-            ['region-highlight', 'served-highlight', 'hex-outline', 'hex-fill', 'boundary-line', 'metric-points'].forEach(id => {
-                if (map.getLayer(id)) map.removeLayer(id);
-            });
-            ['region-highlight', 'served-highlight', 'hexgrid', 'boundary', 'metric-points'].forEach(id => {
-                if (map.getSource(id)) map.removeSource(id);
-            });
-            hexDataByScope = { city: {}, all: {} };
-            costSummaryByScope = { city: {}, all: {} };
-            activeTypes = new Set(Object.keys(layerColors));
-            hexMetrics = {};
-            cityHexEdgeM = 0;
-            hexGeomById = {};
-        }
-
         // showCityMeta shows a city's meta.json (null when it did not load):
         // the subtitle date, the latest-compute badge, the stats, settings
         // and Data tab, and the solvency headline.
         /** @param {PvmtMeta | null} meta */
         function showCityMeta(meta) {
-            // Without its meta.json, nothing of the previous city's date,
-            // badge, stats or settings may stay on screen.
             const subtitleEl = document.querySelector('#panel .subtitle');
             if (subtitleEl) {
                 subtitleEl.textContent = 'Pavement & Parking Analysis' +
@@ -2485,16 +2454,11 @@
             const badgeEl = selectById('latest-compute-badge');
             if (badgeEl) badgeEl.hidden = !(meta && meta.latest_compute);
             if (meta) {
-                lastCityMeta = meta;
+                cityMeta = meta;
                 renderCityStats(meta);
                 renderCitySettings(meta);
                 renderDataTab(meta);
             } else {
-                lastCityMeta = null;
-                const statsEl = document.getElementById('stats');
-                if (statsEl) statsEl.innerHTML = '';
-                savedPanelHTML = '';
-                renderOpenDetail = null;
                 renderCitySettings({ settings_toml: 'This city\'s settings could not be loaded.' });
                 renderDataTab(null);
             }
@@ -2582,32 +2546,17 @@
             return out;
         }
 
-        // loadCityData loads the city in view onto the map and its stats
-        // panel, under the map's loading note.
+        // loadCityData loads the city onto the map and its stats panel, under
+        // the map's loading note. A page loads its city once.
         function loadCityData() {
-            cityLoading = true;
-            // The last city's Layers boxes act on layers that are gone.
-            elementById('toggles').innerHTML = '';
-            const region = buttonById('region-select-btn');
-            if (region) region.disabled = true;
-            const load = fetchCityData();
-            const gen = cityLoadGen;
-            return whileLoading('map-loading', load.finally(() => {
-                if (gen !== cityLoadGen) return;
+            return whileLoading('map-loading', fetchCityData().finally(() => {
                 cityLoading = false;
                 settleScopeToggle();
-                if (region) region.disabled = false;
+                buttonById('region-select-btn').disabled = false;
             }));
         }
 
         async function fetchCityData() {
-            const gen = ++cityLoadGen; // bail stale loads after each await
-            closeHexPopup(); // its hex belongs to the city being replaced
-            resetCityMap();
-            // Nor may the last city's facts stay under this one's name.
-            lastCityMeta = null;
-            renderSummaryFacts();
-
             // meta.json for the stats panel, and the stored per-hex metrics
             // (optional file: absent until a producer such as `pvmt services
             // compute` has run for the city), which title the panel's metric
@@ -2622,7 +2571,6 @@
                     loadJSON(dataURL('meta.json')),
                     loadJSON(dataURL('hex-metrics.json'), { silent404: true }),
                 ]);
-                if (gen !== cityLoadGen) return; // a newer load superseded us
                 if (hm && hm.v !== PVMT_CONFIG.hex_metrics_version) {
                     showError(dataURL('hex-metrics.json'),
                         'unsupported hex-metrics format (expected v' + PVMT_CONFIG.hex_metrics_version +
@@ -2634,19 +2582,16 @@
             // Load and render boundary polygon
             {
                 const data = await loadJSON(dataURL('boundary.geojson'));
-                if (gen !== cityLoadGen) return; // a newer load superseded us
                 renderSummaryOutline(data);
                 if (data) {
-                    if (!map.getSource('boundary')) {
-                        map.addSource('boundary', { type: 'geojson', data });
-                        map.addLayer({
-                            id: 'boundary-line', type: 'line', source: 'boundary',
-                            paint: { 'line-color': cssVar('--map-outline'), 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
-                        });
-                    }
+                    map.addSource('boundary', { type: 'geojson', data });
+                    map.addLayer({
+                        id: 'boundary-line', type: 'line', source: 'boundary',
+                        paint: { 'line-color': cssVar('--map-outline'), 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
+                    });
                 }
                 // A city with no boundary to frame is framed by its own box.
-                const box = (cityBySlug(CITY) || lastCityMeta || {}).bbox;
+                const box = (cityBySlug(CITY) || cityMeta || {}).bbox;
                 const frame = (data && framingBounds(data)) || (box && [[box[0], box[1]], [box[2], box[3]]]);
                 if (frame) frameMap(frame);
             }
@@ -2667,7 +2612,6 @@
             // colorings, so its absence is not reported.
             {
                 const cs = await loadJSON(dataURL('hex-cost-summary.json'), { silent404: true });
-                if (gen !== cityLoadGen) return; // a newer load superseded us
                 if (cs) {
                     costSummaryByScope.city = cs.city || {};
                     costSummaryByScope.all = cs.all || {};
@@ -2693,7 +2637,6 @@
             // heatmap and every cost rollup built off it. The map would still
             // render — just under-reporting.
             const hexData = await loadJSON(dataURL('hexgrid.geojson'), { silent404: true });
-            if (gen !== cityLoadGen) return; // a newer load superseded us
             // Refuse a hexgrid whose property shape we don't know. `hexData` is
             // legitimately null for a city with no hex stats (the export skips
             // the file and loadJSON returns null on a silent 404), so the null
@@ -2731,32 +2674,24 @@
 
             if (hasHexes('city') || hasHexes('all')) {
                 const blended = buildBlendedHexFC();
-                if (!map.getSource('hexgrid')) {
-                    map.addSource('hexgrid', { type: 'geojson', data: blended });
-                    map.addLayer({
-                        id: 'hex-fill', type: 'fill', source: 'hexgrid',
-                        paint: {
-                            'fill-color': /** @type {maplibregl.DataDrivenPropertyValueSpecification<string>} */ (hexFillColor()),
-                            'fill-opacity': 0.6
-                        }
-                    });
-                    map.addLayer({
-                        id: 'hex-outline', type: 'line', source: 'hexgrid',
-                        paint: { 'line-color': cssVar('--map-outline'), 'line-width': 0.5, 'line-opacity': 0.3 }
-                    });
-                }
+                map.addSource('hexgrid', { type: 'geojson', data: blended });
+                map.addLayer({
+                    id: 'hex-fill', type: 'fill', source: 'hexgrid',
+                    paint: {
+                        'fill-color': /** @type {maplibregl.DataDrivenPropertyValueSpecification<string>} */ (hexFillColor()),
+                        'fill-opacity': 0.6
+                    }
+                });
+                map.addLayer({
+                    id: 'hex-outline', type: 'line', source: 'hexgrid',
+                    paint: { 'line-color': cssVar('--map-outline'), 'line-width': 0.5, 'line-opacity': 0.3 }
+                });
                 updateMetricPoints();
                 if (pointsMetricKey()) {
                     toggles += '<label><input type="checkbox" data-points data-layers=""' + (pointsShown() ? ' checked' : '') +
                         '><span class="legend-dot" style="background:var(--metric-seq-6)"></span>' + esc(pointsLabel(pointsMetricKey())) + '</label>';
                 }
                 toggles += '<label><input type="checkbox" checked data-layers="hex-fill,hex-outline"><span class="legend-gradient" style="background:linear-gradient(90deg,var(--metric-seq-2),var(--metric-seq-6))"></span>hex grid</label>';
-                // Hover/click handlers for the hex-fill layer are registered
-                // ONCE at startup (registerHexHandlers), not here. MapLibre
-                // layer-scoped listeners are keyed by layer id and survive
-                // removeLayer/addLayer, so registering them inside loadCityData
-                // (which re-runs on every city/snapshot switch) stacked one set
-                // per switch. The registered handlers read live module state.
             }
 
             elementById('toggles').innerHTML = toggles;
@@ -3430,7 +3365,7 @@
                 }
                 // A city with no street measured has every width from other
                 // cities' averages and map tags: say which case applies.
-                const w = lastCityMeta && lastCityMeta.widths;
+                const w = cityMeta && cityMeta.widths;
                 if (hexMetric === 'mean_width' && w && w.total && !w.measured) {
                     def.textContent += ' No street in this city has been measured yet, so these are other cities\' average widths for each type of road, or map tags.';
                 }
@@ -3582,8 +3517,7 @@
         // The selected region's hexes, outlined on the map over the heatmap
         // while the region card is open, in the theme's strongest text
         // color, which shows on every color of the scales under it.
-        // Cleared with the card (its close and Clear selection buttons), and
-        // on a city change.
+        // Cleared with the card (its close and Clear selection buttons).
         /** @param {any[]} features */
         function setRegionHighlight(features) { setHighlight('region-highlight', features); }
         function clearRegionHighlight() { clearHighlight('region-highlight'); }
@@ -3765,7 +3699,7 @@
             // Σ numerator / Σ denominator.
             /** @param {Set<string>} hexes @param {(prop: PvmtDeriveProp) => number} total @param {string[]} types */
             function regionFigureCards(hexes, total, types) {
-                const metas = (lastCityMeta && lastCityMeta.metrics) || {};
+                const metas = (cityMeta && cityMeta.metrics) || {};
                 /** @type {{key: string, rows: string}[]} */
                 const metrics = [];
                 for (const key of byMetricOrder(Object.keys(hexMetrics), k => hexMetrics[k])) {
@@ -3816,7 +3750,7 @@
                 }
                 setRegionHighlight(hexFeatures([...hexes]));
                 // In the city panel's order.
-                const order = ((lastCityMeta && lastCityMeta.stats) || []).map((/** @type {PvmtStat} */ s) => s.resource_type);
+                const order = ((cityMeta && cityMeta.stats) || []).map((/** @type {PvmtStat} */ s) => s.resource_type);
                 const types = Object.keys(byType).sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t => {
                     const b = byType[t];
                     return typeRows(t, b.area, b.spaces, hasCost ? statRow(esc(capitalize(t) + ' ' + metricLabel('year1_need').toLowerCase()), fmtMoney(b.cost)) : '');
@@ -4672,22 +4606,10 @@
             // the fallback the table never appeared at all in a no-WASM browser
             // until the user happened to toggle scope. Mirrors selectScope.
             //
-            // forecastSeedReady gates the WASM branch: if this city's
-            // forecast_seed.json failed to load, FORECAST_SEED, the PCI slider and
-            // the tier inputs still hold the PREVIOUS city's parameters, and
-            // runCustomScenario would simulate those — then overwrite the correct
-            // baseline tiles above (it calls fillTiles) and draw a custom
-            // line from the wrong city. Fall back to the static baseline instead,
-            // which is this city's (forecast.json is fetched separately).
+            // Without the city's forecast_seed.json there is nothing to seed the
+            // controls and the simulator with, so it is the static baseline then
+            // too, and the controls stay hidden.
             if (wasmReady && forecastSeedReady) {
-                // Re-reveal the interactive controls. loadFinancials strips
-                // .visible on every teardown, but onWasmReady — the only other
-                // place that adds it — fires once per page load, so without this
-                // the PCI slider and tier inputs vanished for the rest of the
-                // session the first time the user switched city after WASM came
-                // up. Gated on the same condition as the sim below: with no seed
-                // the controls still describe the PREVIOUS city, so showing them
-                // would invite edits against the wrong parameters.
                 elementById('forecast-controls').classList.add('visible');
                 runCustomScenario();
             } else {
@@ -4695,34 +4617,27 @@
             }
         }
 
-        /** @type {{key: string, files: Promise<any[]>} | null} */
+        /** @type {Promise<any[]> | null} */
         let cityForecast = null;
         // cityForecastFiles is the city's scenarios.json, forecast_seed.json
         // and forecast.json (see loadJSON for one that is absent or failed),
-        // for the city and snapshot in view. Forecast loads them (fresh) and
-        // Materials reads the same ones. A load with a failure is not kept, so
-        // the next asks again.
-        /** @param {boolean} [fresh] */
-        function cityForecastFiles(fresh) {
-            const urls = ['scenarios.json', 'forecast_seed.json', 'forecast.json'].map(f => dataURL(f));
-            if (fresh || !cityForecast || cityForecast.key !== urls[0]) {
-                const load = { key: urls[0], files: Promise.all(urls.map(u => loadJSON(u))) };
+        // for Forecast and Materials alike. A load with a failure is not kept,
+        // so the next asks again.
+        function cityForecastFiles() {
+            if (!cityForecast) {
+                const load = Promise.all(['scenarios.json', 'forecast_seed.json', 'forecast.json'].map(f => loadJSON(dataURL(f))));
                 cityForecast = load;
-                load.files.then(files => { if (files.includes(undefined) && cityForecast === load) cityForecast = null; });
+                load.then(files => { if (files.includes(undefined)) cityForecast = null; });
             }
-            return cityForecast.files;
+            return cityForecast;
         }
 
         // loadFinancials loads the city's forecast for Financials, under its
-        // loading note.
+        // loading note. A page loads it once.
         function loadFinancials() {
-            elementById('summary-none').hidden = true;
             financialsLoading = true;
-            const load = fetchFinancials();
-            const gen = financialsLoadGen;
             // Summary says so when the load leaves no forecast to show.
-            return whileLoading('financials-loading', load.finally(() => {
-                if (gen !== financialsLoadGen) return;
+            return whileLoading('financials-loading', fetchFinancials().finally(() => {
                 financialsLoading = false;
                 settleScopeToggle();
                 elementById('summary-none-why').textContent = financialsFailed ? 'The forecast for this city could not be loaded.' : 'There is no forecast for this city yet.';
@@ -4731,57 +4646,15 @@
         }
 
         async function fetchFinancials() {
-            const gen = ++financialsLoadGen; // bail stale loads after each await
-            let tidyURL = false;
-            // A reload of the same city (a snapshot switch) keeps the reader's
-            // model settings, unless the URL or a city switch has pended others.
-            if (pendingModel === null && forecastSeedReady) pendingModel = currentModel();
-            forecastSeedReady = false;
-            validTiers = null;
-            noStreetsHid = [];
-            // Clear any prior city's solvency headline up front. forecastData is
-            // only reassigned on a successful forecast.json load below, so
-            // without this an early return (no scenarios) or a failed
-            // forecast.json fetch would leave the previous city's metrics on
-            // screen — a wrong dollar claim under the new city's name.
-            forecastData = null;
-            liveSolvency = null;
-            headlineSolvency = null;
-            budgetAnchors = { today: 0, hold: 0 };
-            // A tier error dimmed the previous city's figures; they are being
-            // replaced, and a city without a seed never re-validates.
-            markForecastStale(false);
-            renderSolvencyHeadline();
-            // Drop the previous city's scenarios for the same
-            // reason, and so renderFinancialsFromCache — which any units toggle can
-            // fire at any moment — has no stale city to render. Without this, a
-            // toggle landing inside this load's fetch window would repaint the
-            // previous city's charts and (via fillTiles) un-hide its dollar
-            // tiles under the new city's name; if this load then took either early
-            // return below, those tiles would stay on screen for good.
-            scenarioData = null;
-            // Also hide the previous city's headline tiles, cohort table, and
-            // forecast controls up front, mirroring the solvency-headline reset
-            // above: an early return below (no scenarios / failed fetch) must not
-            // leave stale dollar tiles or a cohort table under the new city name.
-            elementById('headlines').hidden = true;
-            elementById('summary-whatif').hidden = true;
-            elementById('whatif-section').hidden = true;
-            elementById('cohort-section').hidden = true;
-            elementById('forecast-controls').classList.remove('visible');
-            // Label off the outgoing seed so the tiles aren't unlabeled while the
-            // fetches are in flight; the render pass below relabels off this
-            // city's seed once it lands.
             applyHorizonLabels();
+            renderSolvencyHeadline();
             // The three files are independent, so fetch them at once: the tab
             // waits for the slowest, not the sum. They are applied in order
             // below, and nothing renders until all three have landed.
-            const [loadedScenarios, seed, loadedForecast] = await cityForecastFiles(true);
-            if (gen !== financialsLoadGen) return; // a newer load superseded us
+            const [loadedScenarios, seed, loadedForecast] = await cityForecastFiles();
             scenarioData = loadedScenarios;
             financialsFailed = [loadedScenarios, seed, loadedForecast].includes(undefined);
             if (!scenarioData) {
-                destroyCharts(currentCharts);
                 showNoData('charts', financialsFailed ? 'The forecast for this city could not be loaded.' : 'No financial data available. Run <code>pvmt forecast</code> and <code>pvmt export</code> first.');
                 return;
             }
@@ -4795,30 +4668,25 @@
             const scenarios = scenariosForScope(scenarioData, currentScope);
 
             if (!scenarios || scenarios.length === 0) {
-                destroyCharts(currentCharts);
                 showNoData('charts', 'No scenario data found.');
                 return;
             }
 
-            // The per-city forecast seed, for the WASM interactive controls.
-            {
-                if (seed) {
-                    FORECAST_SEED = seed;
-                    // Reset the interactive controls to the new city's seed, then
-                    // put the linked model settings over it. Only this fetch path
-                    // does so — a units toggle must not, or it throws away the
-                    // values the user typed.
-                    const linked = pendingModel;
-                    applyModel(linked || parseModel({}));
-                    pendingModel = null;
-                    // Tidy the address bar once the seed can tell which linked
-                    // settings are the city's own (and so need no URL).
-                    tidyURL = !!linked && Object.values(linked).some(v => v != null);
-                    // Gate the WASM sim: until this lands, FORECAST_SEED and the
-                    // controls still describe the *previous* city (see
-                    // renderFinancialsFromCache).
-                    forecastSeedReady = true;
-                }
+            // The city's forecast seed, for the WASM interactive controls, with
+            // the linked model settings put over it. Only this path does so: a
+            // units toggle must not, or it throws away the values the user
+            // typed.
+            let tidyURL = false;
+            if (seed) {
+                FORECAST_SEED = seed;
+                const linked = pendingModel;
+                applyModel(linked || parseModel({}));
+                pendingModel = null;
+                // Tidy the address bar once the seed can tell which linked
+                // settings are the city's own (and so need no URL).
+                tidyURL = !!linked && Object.values(linked).some(v => v != null);
+                // The simulator waits for this (renderFinancialsFromCache).
+                forecastSeedReady = true;
             }
 
             // forecast.json: the static, WASM-free source for the cohort table
@@ -4826,10 +4694,7 @@
             if (loadedForecast) forecastData = loadedForecast;
 
             // Single render pass once everything above has landed: charts,
-            // headline tiles, solvency headline, and the cohort table. Rendering
-            // here rather than before the awaits also means the WASM custom
-            // scenario runs against this city's seed and controls, not the
-            // previous city's.
+            // headline tiles, solvency headline, and the cohort table.
             renderFinancialsFromCache();
             // Materials draws its streets-only set from this city's Financials
             // data (materialsStreets): redraw it if it drew before this landed.
@@ -4850,7 +4715,7 @@
             destroyCharts(materialsCharts);
         }
 
-        // Reactive reload for city/scope/snapshot changes, and for this city's
+        // Reactive reload for a scope change, and for the city's
         // Financials data landing (Materials' streets-only set is drawn from
         // it). Only the active tab refreshes; opening the tab (selectTab /
         // deep link) reloads unconditionally, so a change made while
@@ -5277,7 +5142,7 @@
         // the loaded city's snapshot_date, so the page names the same years
         // whenever it is viewed. Without a meta.json it is the viewer's year.
         function forecastYearOne() {
-            const d = lastCityMeta && lastCityMeta.snapshot_date;
+            const d = cityMeta && cityMeta.snapshot_date;
             const y = typeof d === 'string' && /^\d{4}-/.test(d) ? parseInt(d.slice(0, 4), 10) : NaN;
             return y > 0 ? y : new Date().getFullYear();
         }
@@ -5325,7 +5190,7 @@
         // and the headline's forecast, whichever has landed.
         function renderSummaryFacts() {
             elementById('summary-city-name').textContent = CITY_NAME;
-            const meta = lastCityMeta;
+            const meta = cityMeta;
             let html = '';
             const pop = meta ? metaPopulation(meta) : 0;
             if (meta) {
@@ -5645,11 +5510,8 @@
 
         // The shipped track (min/max/step) of each seeded range input, captured
         // the first time that input is seeded. Every sync restores it before
-        // deciding whether this city's seed needs the track widened. Without the
-        // restore the widening ACCUMULATES across city switches: a city seeded
-        // at 4x leaves max=4 for every city after it, and a city seeded at 0.83
-        // leaves a step ladder of 0.83/0.88/.../0.98/1.03 on which the default
-        // 1.0 is not reachable at all.
+        // deciding whether the seed needs the track widened, since a drag may
+        // have moved it (snapToShippedStep).
         const shippedTracks = new WeakMap();
 
         // Whether v lands on the input's step ladder, which starts at its min
@@ -5759,7 +5621,7 @@
         // slider makes. Like the multiplier slider it always goes through
         // seedRangeInput, which restores the shipped track: a seed with no
         // usable initial_pci falls back to the markup default (seededPCI)
-        // rather than keeping the previous city's track and value.
+        // rather than keeping the last value.
         function syncPCISliderFromSeed() {
             const slider = inputById('pci-slider');
             if (!slider) return;
@@ -5931,7 +5793,6 @@
 
         function onWasmReady() {
             wasmReady = true;
-            elementById('forecast-controls').classList.add('visible');
             // Run the first simulation, which fills the cohort table. The
             // reference lines came from scenarios.json until now, which covers
             // parking and sidewalks too and knows nothing of a link's

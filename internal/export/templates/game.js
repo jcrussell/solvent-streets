@@ -543,7 +543,6 @@
                 note.textContent = cited ? '' : 'No cited street budget is on file for this city, so the budget starts at what holding its streets steady would take.';
             }
             const hwrap = elementById('horizon-buttons');
-            offerHorizon(hwrap, gameConfig.horizon_years);
             const markActive = () => markPressed(queryAll('.btn', hwrap), b => {
                 const h = b.dataset.horizon;
                 return (h === 'endless') ? !!gameConfig.endless
@@ -580,26 +579,6 @@
 
             refreshProjection(); // initial preview for the default budget + horizon
             elementById('start-btn').addEventListener('click', startGame);
-        }
-
-        /**
-         * offerHorizon adds a button for the city's own horizon when the
-         * rendered start screen lacks one: the page renders its horizons from
-         * the page's settings, which on a multi-city site are the region's.
-         * The button goes in ascending order, before Endless.
-         * @param {HTMLElement} wrap
-         * @param {number} years
-         */
-        function offerHorizon(wrap, years) {
-            const buttons = queryAll('.btn', wrap);
-            if (!(years > 0) || buttons.some(b => Number(b.dataset.horizon) === years)) return;
-            const btn = document.createElement('button');
-            btn.className = 'btn';
-            btn.type = 'button';
-            btn.dataset.horizon = String(years);
-            btn.textContent = years + 'y';
-            const after = buttons.find(b => b.dataset.horizon === 'endless' || Number(b.dataset.horizon) > years);
-            wrap.insertBefore(btn, after || null);
         }
 
         // ---- Pregame insolvency projection preview ---------------------------
@@ -722,10 +701,7 @@
 
             // 1. Fetch the board (hexgrid.geojson: geometry, road area, k), the
             //    budget (forecast.json) and the forecast inputs
-            //    (forecast_seed.json), all three from the SAME city. The page
-            //    carries no seed of its own: on a multi-city site the only one it
-            //    could carry is the region's, whose cohorts sum every city and
-            //    would price this city's budget against the whole region.
+            //    (forecast_seed.json).
             /** @type {[PvmtHexGrid | null, PvmtForecastEntry[] | null, PvmtForecastSeed | null]} */
             const [hexgrid, forecast, seed] = await Promise.all([
                 loadJSON(PvmtCommon.dataURL(CITY, 'hexgrid.geojson')),

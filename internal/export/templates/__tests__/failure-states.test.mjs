@@ -122,21 +122,6 @@ for (const [tab, note, file, start] of [
   });
 }
 
-test('a city switch mid-load keeps the map loading note up until the newer load is in', async () => {
-  const h = load({ data: fullData });
-  await h.flush();
-  const release = h.hold('hexgrid.geojson');
-  const first = h.win.loadCityData();
-  await h.flush();
-  const second = h.win.loadCityData();
-  await h.flush();
-  assert.equal(h.$('#map-loading').hidden, false);
-  release();
-  await Promise.all([first, second]);
-  await h.flush();
-  assert.ok(h.$('#map-loading').hidden);
-});
-
 test('on Play, a browser that cannot draw the map gets a message and no loading note', async () => {
   const h = load({ url: '/cities/alpha-ca/play/', data: fullData, before: noWebGL });
   await h.flush();

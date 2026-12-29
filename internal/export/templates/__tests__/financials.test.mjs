@@ -122,37 +122,12 @@ test('the All-Roads scope simulates over the seeded all-scope area', async () =>
     'the bridge did not receive the seeded all-scope road cohorts');
 });
 
-// loadFinancials strips .visible from #forecast-controls on every teardown,
-// and onWasmReady fires only once per page load, so something else must put
-// it back on a city switch — or the PCI slider and cost-tier inputs vanish for
-// the rest of the session.
-test('forecast controls survive a city switch', async () => {
-  const { win, $, flush } = await ready();
-  assert.ok($('#forecast-controls').classList.contains('visible'),
-    'controls should be visible once WASM is up');
-
-  await win.loadFinancials();   // the teardown-and-refetch path a city switch takes
-  await flush();
-
-  assert.ok($('#forecast-controls').classList.contains('visible'),
-    'controls vanished after a city switch and nothing re-reveals them');
-
-  // Twice, because the bug only bit on switches AFTER the one-shot onWasmReady.
-  await win.loadFinancials();
-  await flush();
-  assert.ok($('#forecast-controls').classList.contains('visible'),
-    'controls vanished on the second city switch');
-});
-
-// The controls must stay hidden when this city's seed did not load:
-// FORECAST_SEED and the inputs still describe the PREVIOUS city, so showing
-// them would invite edits against the wrong parameters.
+// The controls must stay hidden when the city's seed file did not load: they
+// would invite edits the simulator never runs.
 test('forecast controls stay hidden when the seed is missing', async () => {
   const noSeed = { ...fullData };
   delete noSeed['forecast_seed.json'];
   const h = await withSimulator({ data: noSeed });
-  await h.win.loadFinancials();
-  await h.flush();
 
   assert.equal(h.$('#forecast-controls').classList.contains('visible'), false,
     'controls revealed without this city\'s seed');
@@ -254,48 +229,26 @@ test('the Financials charts are built without the entry animation', async () => 
 // hold back the other two requests, and the tab still renders only when the
 // last one arrives.
 test('the Financials files are fetched together and render once all land', async () => {
-  const { win, $$, flush, hold, release, fetches } = load({ data: fullData });
+  const { $$, flush, release, fetches } = load({ data: fullData, url: '/cities/alpha-ca/?tab=forecast', hold: ['scenarios.json'] });
   await flush();
-  win.selectTab('forecast-tab');
-  await flush();
-
-  // Clear the first load's charts, so what is drawn below is this load's.
-  win.document.getElementById('charts').innerHTML = '';
-  hold('scenarios.json');
-  const before = fetches().length;
-  const loading = win.loadFinancials();
-  await flush();
-  const asked = fetches().slice(before);
   for (const f of ['scenarios.json', 'forecast_seed.json', 'forecast.json']) {
-    assert.ok(asked.some((p) => p.endsWith(f)), `${f} was not requested while scenarios.json was in flight: ${asked}`);
+    assert.ok(fetches().some((p) => p.endsWith(f)), `${f} was not requested while scenarios.json was in flight: ${fetches()}`);
   }
   assert.equal($$('#charts h3').length, 0, 'Financials rendered before scenarios.json landed');
 
   release('scenarios.json');
-  await loading;
   await flush();
   assert.equal($$('#charts h3').length, 4, 'Financials did not render once every file landed');
 });
 
-// A city with no scenarios shows the no-data message, and the previous
-// city's charts are destroyed with it rather than left alive behind it.
-test('a city without scenarios destroys the previous city\'s charts', async () => {
+test('a city without scenarios says so, and draws no chart', async () => {
   for (const scenarios of [undefined, { all: [] }]) {
-    const data = { ...fullData };
-    const { win, get, flush } = await ready({ data });
-    const before = get('currentCharts').slice();
-    assert.ok(before.length > 0, 'the first city drew no Financials charts');
-    let destroyed = 0;
-    for (const c of before) c.destroy = () => { destroyed++; };
-
-    if (scenarios === undefined) delete data['scenarios.json'];
-    else data['scenarios.json'] = scenarios;
-    await win.loadFinancials();
-    await flush();
+    const data = { ...fullData, 'scenarios.json': scenarios };
+    if (!scenarios) delete data['scenarios.json'];
+    const { win, get } = await ready({ data });
     const charts = win.document.getElementById('charts');
     assert.ok(charts.querySelector('.no-data').textContent.trim().length > 0, 'no no-data message');
-    assert.equal(charts.querySelector('canvas'), null, 'a chart card outlived the data');
-    assert.equal(destroyed, before.length, 'the previous charts were not destroyed');
+    assert.equal(charts.querySelector('canvas'), null);
     assert.equal(get('currentCharts').length, 0);
   }
 });
