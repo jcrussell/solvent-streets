@@ -27,7 +27,7 @@ function refSim(input) {
 }
 
 function ready(url, data = fullData) {
-  return withSimulator({ data, simulate: refSim, url: 'https://example.test/index.html?tab=forecast' + (url || '') });
+  return withSimulator({ data, simulate: refSim, url: '/cities/alpha-ca/?tab=forecast' + (url || '') });
 }
 
 const custom = (win) => win.__simCalls.filter((c) => !c.solvency && !c.scenarios).at(-1);
@@ -133,7 +133,7 @@ test('under the city scope the headline and the slider price the same streets', 
 });
 
 test('the heads-up that parking is left out waits for the simulator, which leaves it out', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=forecast' });
+  const h = load({ data: fullData, url: '/cities/alpha-ca/?tab=forecast' });
   await h.flush();
   assert.equal(h.$('#financials-roads-note').hidden, true, 'the exported set covers parking and sidewalks');
   h.win.onWasmReady();

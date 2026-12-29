@@ -25,7 +25,7 @@ import (
 func TestPinNewest_PinsNewestAnyHash(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Config{}
-	c := newSQLiteCity(t, cfg, "Test City", exportBoundaryA)
+	c := newSQLiteCity(t, cfg, "Test City")
 	hash := cfg.CityHash(&c.city)
 	roads := func(h string, area float64) int64 {
 		t.Helper()

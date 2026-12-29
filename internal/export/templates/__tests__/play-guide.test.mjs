@@ -9,31 +9,17 @@ import { fullData, seedJSON, hexgridJSON } from './fixtures.mjs';
 
 const mapLinks = ($$) => $$('a.map-link').map((a) => a.getAttribute('href'));
 
-test('play: the Map link carries the active city and tag filters', async () => {
-  const { $$, flush } = load({ page: 'play', data: {},
-    url: 'https://example.test/play.html?city=beta-ca&tag=state:CA' });
+test('play: the Map link carries the city and the filters, until they are cleared', async () => {
+  const { $, $$, flush } = load({ url: '/cities/beta-ca/play/?tag=group:Top%2050' });
   await flush();
-  assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca&tag=state%3ACA']);
-});
-
-test('play: the Map link carries the filters until they are cleared', async () => {
-  const { $, $$, flush } = load({ page: 'play', data: {},
-    url: 'https://example.test/play.html?city=beta-ca&tag=group:Top%2050' });
-  await flush();
-  assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca&tag=group%3ATop+50']);
+  assert.deepEqual(mapLinks($$), ['../../../cities/beta-ca/?tab=map&tag=group%3ATop+50']);
   $('#filter-chip').click();
-  assert.deepEqual(mapLinks($$), ['index.html?city=beta-ca']);
-});
-
-test('play (live server): the Map link names the served city', () => {
-  const { $$ } = load({ page: 'play-live', data: {}, navigate: () => {},
-    url: 'https://example.test/play?city=gamma-or' });
-  assert.deepEqual(mapLinks($$), ['/?city=gamma-or']);
+  assert.deepEqual(mapLinks($$), ['../../../cities/beta-ca/?tab=map']);
 });
 
 // endBanner shows the end-of-game banner for a final state.
 function endBanner(state, status = 'lost') {
-  const h = load({ page: 'play', data: {}, url: 'https://example.test/play.html?city=beta-ca' });
+  const h = load({ data: {}, url: '/cities/beta-ca/play/' });
   h.win.__finalState = state;
   h.get('lastState = window.__finalState');
   h.win.onStatusChange(status);
@@ -60,7 +46,7 @@ test('play: a backlog loss with the treasury untouched says it went unspent', ()
   // The same kind of loss, so the same headline.
   assert.ok(headlineOf(h).trim().length > 0);
   assert.equal(headlineOf(h), headlineOf(endBanner(SPENT)));
-  assert.ok(mapLinks(h.$$).includes('index.html?city=beta-ca'), 'the banner Map link must carry the city');
+  assert.ok(mapLinks(h.$$).some((l) => l.includes('cities/beta-ca/?tab=map')), 'the banner Map link must carry the city');
 });
 
 test('play: a backlog loss with a year of budget banked says it went unspent', () => {
@@ -84,7 +70,7 @@ test('play: a backlog loss at a $0 budget does not call $0 unspent', () => {
 // Peer review: Play again re-seeds a 'running' engine behind the start
 // overlay, so painting must also require the in-game UI to be up.
 test('play: the board does not take treatments behind the start overlay', () => {
-  const h = load({ page: 'play', data: {}, url: 'https://example.test/play.html?city=beta-ca' });
+  const h = load({ data: {}, url: '/cities/beta-ca/play/' });
   h.win.setInGameUI(true);
   assert.equal(h.get('playing'), true);
   h.win.setInGameUI(false);
@@ -137,7 +123,7 @@ const running = (extra = {}) => JSON.stringify({ status: 'running', year: 0, tre
 
 // startBoard boots the board with stub engine exports and presses Start.
 async function startBoard({ coarse = false, before } = {}) {
-  const h = load({ page: 'play', wasm: true, data: boardData, before(win) {
+  const h = load({ url: '/cities/alpha-ca/play/', wasm: true, data: boardData, before(win) {
     win.matchMedia = (q) => ({ matches: coarse && q === '(pointer: coarse)', media: q });
     win.gameInit = () => running();
     win.gameTick = () => running();

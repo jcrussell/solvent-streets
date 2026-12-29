@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -17,184 +18,68 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/results"
 )
 
-// TestMergeCohortSeeds_KeysOnResourceAndClassification pins the invariant
-// that cross-resource classification collisions stay as separate cohorts
-// (matching collectCohortSeeds' single-city shape): "default" roads and
-// "default" parking must not collapse into one summed cohort.
-func TestMergeCohortSeeds_KeysOnResourceAndClassification(t *testing.T) {
-	rtRoads := resource.TypeRoads
-	rtParking := resource.TypeParking
-
-	cityA := CityEntry{
-		Config: &config.Config{},
-		Slug:   "city-a",
-		Store: &dbtest.MockStore{
-			CityMetrics: cohortsFixture(map[resource.Type][]results.Cohort{
-				rtRoads: {
-					{Class: "primary", Area: 1000},
-					{Class: "default", Area: 500},
-				},
-				rtParking: {
-					{Class: "default", Area: 300},
-				},
-			}),
-		},
-	}
-	cityB := CityEntry{
-		Config: &config.Config{},
-		Slug:   "city-b",
-		Store: &dbtest.MockStore{
-			CityMetrics: cohortsFixture(map[resource.Type][]results.Cohort{
-				rtRoads: {
-					{Class: "primary", Area: 200},
-				},
-				rtParking: {
-					{Class: "default", Area: 100},
-				},
-			}),
-		},
-	}
-
-	fc := &config.ForecastConfig{}
-	got, _, _ := mergeCohortSeeds(context.Background(), []CityEntry{cityA, cityB}, fc, false)
-
-	// Three distinct (resource, classification) pairs across both cities:
-	// roads/primary, roads/default, parking/default. Keying on classification
-	// alone would collapse the two "default" entries into one.
-	// Order is first-seen: resource.All order, then each resource's cohorts
-	// by class, as the store returns them.
-	want := []CohortSeed{
-		{ResourceType: "roads", Classification: "default", Area: 500},   // roads "default" only
-		{ResourceType: "roads", Classification: "primary", Area: 1200},  // roads: 1000 + 200
-		{ResourceType: "parking", Classification: "default", Area: 400}, // parking "default": 300 + 100
-	}
-	if diff := cmp.Diff(want, got, cmpopts.IgnoreFields(CohortSeed{}, "DecayRate")); diff != "" {
-		t.Errorf("mergeCohortSeeds (-want +got):\n%s", diff)
-	}
-}
-
-// TestMergeCohortSeeds_PerCityDecayRate: a city whose
-// own forecast overrides decay_rate keeps its road cohorts at that rate in the
-// regional seed — the rate its forecast.json uses — rather than taking the
-// region's. Cities that resolve to the same rate still merge.
-func TestMergeCohortSeeds_PerCityDecayRate(t *testing.T) {
-	cfg := &config.Config{}
-	roads := func(area float64) *dbtest.MockStore {
-		return &dbtest.MockStore{CityMetrics: cohortsFixture(map[resource.Type][]results.Cohort{
-			resource.TypeRoads: {{Class: "primary", Area: area}},
-		})}
-	}
-	plainA := CityEntry{Config: cfg, City: config.CityConfig{Name: "A"}, Slug: "a", Store: roads(100)}
-	plainB := CityEntry{Config: cfg, City: config.CityConfig{Name: "B"}, Slug: "b", Store: roads(50)}
-	override := CityEntry{
-		Config: cfg,
-		City:   config.CityConfig{Name: "C", Forecast: &config.ForecastConfig{DecayRate: 0.05}},
-		Slug:   "c",
-		Store:  roads(30),
-	}
-
-	got, _, err := mergeCohortSeeds(context.Background(), []CityEntry{plainA, override, plainB}, &config.ForecastConfig{}, false)
+// TestCohortSeeds_KeepResourcesApart: a class two resources share ("default"
+// roads and "default" parking) stays two cohorts, each priced and worn as its
+// own pavement.
+func TestCohortSeeds_KeepResourcesApart(t *testing.T) {
+	store := &dbtest.MockStore{CityMetrics: cohortsFixture(map[resource.Type][]results.Cohort{
+		resource.TypeRoads:   {{Class: "primary", Area: 1000}, {Class: "default", Area: 500}},
+		resource.TypeParking: {{Class: "default", Area: 300}},
+	})}
+	got, err := collectCohortSeeds(context.Background(), store, &config.ForecastConfig{})
 	if err != nil {
-		t.Fatalf("mergeCohortSeeds: %v", err)
+		t.Fatal(err)
 	}
+	// resource.All order, then each resource's cohorts by class.
 	want := []CohortSeed{
-		{ResourceType: "roads", Classification: "primary", Area: 150, DecayRate: forecast.ClassDecayRate("primary", 0)},
-		{ResourceType: "roads", Classification: "primary", Area: 30, DecayRate: forecast.ClassDecayRate("primary", 0.05)},
+		{ResourceType: "roads", Classification: "default", Area: 500},
+		{ResourceType: "roads", Classification: "primary", Area: 1000},
+		{ResourceType: "parking", Classification: "default", Area: 300},
 	}
-	if want[0].DecayRate == want[1].DecayRate {
-		t.Fatal("fixture: the override must change the primary rate")
-	}
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("mergeCohortSeeds (-want +got):\n%s", diff)
+	if diff := cmp.Diff(want, got.All, cmpopts.IgnoreFields(CohortSeed{}, "DecayRate")); diff != "" {
+		t.Errorf("cohorts (-want +got):\n%s", diff)
 	}
 }
 
-// TestBuildMultiCityForecastSeed_CarriesTreatmentCycleYears: the region seed
-// must carry the resolved treatment_cycle_years so the multi-city landing's
-// interactive Custom Scenario line uses the same cycle N as the per-city
-// static lines. A missing field decodes as 0, which the WASM bridge silently
-// resolves to the default 12 — discarding a configured non-default value.
-func TestBuildMultiCityForecastSeed_CarriesTreatmentCycleYears(t *testing.T) {
-	entry := CityEntry{
-		Config: &config.Config{},
-		Slug:   "city-a",
-		Store:  &dbtest.MockStore{},
-	}
-
-	t.Run("configured value survives", func(t *testing.T) {
-		fc := &config.ForecastConfig{TreatmentCycleYears: 8}
-		seed := decodeSeed(t, entry, fc)
-		if seed.TreatmentCycleYears != 8 {
-			t.Errorf("TreatmentCycleYears = %v; want 8 (configured value must survive)", seed.TreatmentCycleYears)
-		}
-	})
-
-	t.Run("unset resolves to default", func(t *testing.T) {
-		fc := &config.ForecastConfig{}
-		seed := decodeSeed(t, entry, fc)
-		if seed.TreatmentCycleYears != forecast.DefaultTreatmentCycleYears {
-			t.Errorf("TreatmentCycleYears = %v; want %v (default) when unset", seed.TreatmentCycleYears, forecast.DefaultTreatmentCycleYears)
-		}
-	})
-}
-
-// TestForecastSeeds_CarryMaterialTiers pins that both the per-city seed
-// (BuildForecastSeed, consumed by the Materials view) and the region seed
-// (BuildMultiCityForecastSeed) ship the default material tiers, label-aligned
-// with the cost tiers. Without them the Materials view has no per-tier intensity
-// to multiply treated area by.
-func TestForecastSeeds_CarryMaterialTiers(t *testing.T) {
-	fc := &config.ForecastConfig{}
-
-	assertMaterialTiers := func(t *testing.T, seed ForecastSeedJSON) {
-		t.Helper()
-		if len(seed.MaterialTiers) == 0 {
-			t.Fatalf("MaterialTiers is empty; want the default asphalt tiers")
-		}
-		// The binder→oil factor must ship so the Materials view shares the Go
-		// model's constant instead of its own duplicated literal.
-		if seed.BarrelsPerTonBinder != forecast.BarrelsPerTonBinder {
-			t.Errorf("BarrelsPerTonBinder = %v, want %v", seed.BarrelsPerTonBinder, forecast.BarrelsPerTonBinder)
-		}
-		// Every cost tier must have a same-labeled material tier.
-		for _, ct := range seed.CostTiers {
-			found := false
-			for _, mt := range seed.MaterialTiers {
-				if mt.Label == ct.Label {
-					found = true
-					break
-				}
-			}
-			if !found {
-				t.Errorf("no material tier for cost tier %q", ct.Label)
-			}
+// TestForecastSeed_CarriesTreatmentCycleYears: the seed carries the resolved
+// treatment_cycle_years, so the interactive scenario line uses the same cycle
+// N as the static lines. A missing field decodes as 0, which the WASM bridge
+// silently resolves to the default, discarding a configured value.
+func TestForecastSeed_CarriesTreatmentCycleYears(t *testing.T) {
+	for configured, want := range map[float64]float64{8: 8, 0: forecast.DefaultTreatmentCycleYears} {
+		seed := decodeSeed(t, &config.ForecastConfig{TreatmentCycleYears: configured})
+		if seed.TreatmentCycleYears != want {
+			t.Errorf("configured %v: TreatmentCycleYears = %v, want %v", configured, seed.TreatmentCycleYears, want)
 		}
 	}
-
-	t.Run("per-city seed", func(t *testing.T) {
-		js, err := BuildForecastSeed(context.Background(), fc, &dbtest.MockStore{})
-		if err != nil {
-			t.Fatalf("BuildForecastSeed: %v", err)
-		}
-		var seed ForecastSeedJSON
-		if err := json.Unmarshal([]byte(js), &seed); err != nil {
-			t.Fatalf("unmarshal seed: %v", err)
-		}
-		assertMaterialTiers(t, seed)
-	})
-
-	t.Run("region seed", func(t *testing.T) {
-		entry := CityEntry{Config: &config.Config{}, Slug: "city-a", Store: &dbtest.MockStore{}}
-		assertMaterialTiers(t, decodeSeed(t, entry, fc))
-	})
 }
 
-// decodeSeed builds the multi-city seed for a single entry and unmarshals it.
-func decodeSeed(t *testing.T, entry CityEntry, fc *config.ForecastConfig) ForecastSeedJSON {
+// TestForecastSeed_CarriesMaterialTiers: the seed ships the default material
+// tiers, label-aligned with the cost tiers. Without them the Materials view has
+// no per-tier intensity to multiply treated area by.
+func TestForecastSeed_CarriesMaterialTiers(t *testing.T) {
+	seed := decodeSeed(t, &config.ForecastConfig{})
+	if len(seed.MaterialTiers) == 0 {
+		t.Fatalf("MaterialTiers is empty; want the default asphalt tiers")
+	}
+	// The binder→oil factor must ship so the Materials view shares the Go
+	// model's constant instead of its own duplicated literal.
+	if seed.BarrelsPerTonBinder != forecast.BarrelsPerTonBinder {
+		t.Errorf("BarrelsPerTonBinder = %v, want %v", seed.BarrelsPerTonBinder, forecast.BarrelsPerTonBinder)
+	}
+	for _, ct := range seed.CostTiers {
+		if !slices.ContainsFunc(seed.MaterialTiers, func(mt MaterialTierSeed) bool { return mt.Label == ct.Label }) {
+			t.Errorf("no material tier for cost tier %q", ct.Label)
+		}
+	}
+}
+
+// decodeSeed is the seed of a city with no results, under fc.
+func decodeSeed(t *testing.T, fc *config.ForecastConfig) ForecastSeedJSON {
 	t.Helper()
-	js, err := BuildMultiCityForecastSeed(context.Background(), fc, []CityEntry{entry})
+	js, err := BuildForecastSeed(context.Background(), fc, &dbtest.MockStore{})
 	if err != nil {
-		t.Fatalf("BuildMultiCityForecastSeed: %v", err)
+		t.Fatalf("BuildForecastSeed: %v", err)
 	}
 	var seed ForecastSeedJSON
 	if err := json.Unmarshal([]byte(js), &seed); err != nil {
@@ -203,31 +88,26 @@ func decodeSeed(t *testing.T, entry CityEntry, fc *config.ForecastConfig) Foreca
 	return seed
 }
 
-// TestMergeCohortSeeds_CityScopeReadsCityLabels verifies cityScope=true
-// drives the ":city"-suffixed cohort label, not the all label.
-func TestMergeCohortSeeds_CityScopeReadsCityLabels(t *testing.T) {
-	var seen []string
-	entry := CityEntry{
-		Config: &config.Config{},
-		Slug:   "city-a",
-		Store: &dbtest.MockStore{
-			ListCityMetricsFunc: func(_ context.Context, subjects []string) ([]db.CityMetric, error) {
-				seen = append(seen, subjects...)
-				return nil, nil
-			},
-		},
-	}
-	if _, _, err := mergeCohortSeeds(context.Background(), []CityEntry{entry}, &config.ForecastConfig{}, true); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, subject := range seen {
-		if resource.Type(subject).Scope() != resource.ScopeCity {
-			t.Errorf("cityScope=true read subject %q; want every subject to be city-scoped", subject)
+// TestCohortSeeds_ScopeReadsItsOwnSubjects: each scope's cohorts are read under
+// that scope's subjects alone.
+func TestCohortSeeds_ScopeReadsItsOwnSubjects(t *testing.T) {
+	for _, scope := range []resource.Scope{resource.ScopeAll, resource.ScopeCity} {
+		var seen []string
+		store := &dbtest.MockStore{ListCityMetricsFunc: func(_ context.Context, subjects []string) ([]db.CityMetric, error) {
+			seen = append(seen, subjects...)
+			return nil, nil
+		}}
+		if _, _, err := scopeCohortSeeds(context.Background(), store, &config.ForecastConfig{}, scope); err != nil {
+			t.Fatal(err)
 		}
-	}
-	if len(seen) == 0 {
-		t.Errorf("expected the cohort split to be read for each resource type")
+		if len(seen) == 0 {
+			t.Errorf("scope %q read no cohorts", scope)
+		}
+		for _, subject := range seen {
+			if resource.Type(subject).Scope() != scope {
+				t.Errorf("scope %q read subject %q", scope, subject)
+			}
+		}
 	}
 }
 
@@ -308,28 +188,6 @@ func TestForecastSeed_AsphaltShareIsOneWithoutCohorts(t *testing.T) {
 	}
 }
 
-// TestMergeCohortSeeds_AsphaltShareIsRegionWide: a region's asphalt share is
-// the region's asphalt area over its total area, NOT the average of its
-// cities' shares — a large sidewalk-heavy city and a small one must not carry
-// equal weight. Cities here are deliberately different sizes with different
-// internal splits so an averaging implementation gives a different number.
-func TestMergeCohortSeeds_AsphaltShareIsRegionWide(t *testing.T) {
-	entry := func(roads, sidewalks float64) CityEntry {
-		stats := map[resource.Type][]results.Cohort{
-			resource.TypeRoads:     {{Class: "residential", Area: roads}},
-			resource.TypeSidewalks: {{Class: "sidewalks", Area: sidewalks}},
-		}
-		return CityEntry{Store: &dbtest.MockStore{CityMetrics: cohortsFixture(stats)}}
-	}
-	// big: 900/1000 asphalt (0.9). small: 10/100 asphalt (0.1).
-	// Region-wide: 910/1100. Averaging the two would give 0.5.
-	entries := []CityEntry{entry(900, 100), entry(10, 90)}
-	_, share, _ := mergeCohortSeeds(context.Background(), entries, &config.ForecastConfig{}, false)
-	if want := 910.0 / 1100.0; share != want {
-		t.Errorf("region asphalt share = %v; want %v (area-weighted, not the 0.5 average of 0.9 and 0.1)", share, want)
-	}
-}
-
 // TestSeedDecayRate_MatchesForecastCohorts: the
 // seed cohorts the dashboard and WASM simulate, and the game's hexes, resolve
 // each class's decay (forecast.ClassDecayRate) exactly as forecast.json's
@@ -352,49 +210,13 @@ func TestSeedDecayRate_MatchesForecastCohorts(t *testing.T) {
 	}
 }
 
-// A failed cohort read fails the multi-city seed, as it fails a single city's:
-// a seed quietly missing one city's cohorts would publish a region forecast
-// that undercounts the network.
-func TestBuildMultiCityForecastSeed_CohortReadErrorIsReturned(t *testing.T) {
-	ok := &dbtest.MockStore{}
-	failing := &dbtest.MockStore{ListCityMetricsFunc: func(_ context.Context, subjects []string) ([]db.CityMetric, error) {
-		return nil, errors.New("db unavailable")
-	}}
-	cfg := &config.Config{Cities: []config.CityConfig{{Name: "A"}, {Name: "B"}}}
-	entries := []CityEntry{
-		{Config: cfg, City: cfg.Cities[0], Store: ok, Slug: "a"},
-		{Config: cfg, City: cfg.Cities[1], Store: failing, Slug: "b"},
-	}
-	if _, err := BuildMultiCityForecastSeed(context.Background(), &config.ForecastConfig{}, entries); err == nil {
-		t.Fatal("expected the failed read to be returned")
-	}
-	if _, _, err := mergeCohortSeeds(context.Background(), entries, &config.ForecastConfig{}, true); err == nil {
-		t.Fatal("mergeCohortSeeds must return a failed cohort read")
-	}
-}
-
-// One city's seed and a one-city region's seed are the same document: both are
-// assembled by marshalForecastSeed from the same settings, areas and cohorts.
-func TestForecastSeed_SingleAndMultiCityAgree(t *testing.T) {
-	var rows []db.CityMetric
-	rows = append(rows, results.TotalRows(resource.TypeRoads, results.Totals{Area: 900})...)
-	rows = append(rows, results.CohortRows(resource.TypeRoads, []results.Cohort{{Class: "primary", Area: 400}, {Class: "residential", Area: 500}})...)
-	rows = append(rows, results.CohortRows(resource.TypeSidewalks, []results.Cohort{{Class: "sidewalks", Area: 100}})...)
-	store := &dbtest.MockStore{CityMetrics: rows}
-	cfg := &config.Config{Cities: []config.CityConfig{{Name: "A"}}}
-	entry := CityEntry{Config: cfg, City: cfg.Cities[0], Store: store, Slug: "a"}
-	fc := cfg.ResolvedForecast(&entry.City)
-
-	single, err := BuildForecastSeed(context.Background(), &fc, store)
-	if err != nil {
-		t.Fatal(err)
-	}
-	multi, err := BuildMultiCityForecastSeed(context.Background(), &fc, []CityEntry{entry})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if single != multi {
-		t.Errorf("seeds differ:\nsingle %s\n multi %s", single, multi)
+// TestForecastSeed_CohortReadErrorIsReturned: a seed quietly missing its
+// cohorts would publish a forecast of an empty network.
+func TestForecastSeed_CohortReadErrorIsReturned(t *testing.T) {
+	down := errors.New("db unavailable")
+	store := &dbtest.MockStore{ListCityMetricsFunc: func(context.Context, []string) ([]db.CityMetric, error) { return nil, down }}
+	if _, err := BuildForecastSeed(context.Background(), &config.ForecastConfig{}, store); !errors.Is(err, down) {
+		t.Errorf("err = %v, want the read error", err)
 	}
 }
 

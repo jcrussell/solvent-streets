@@ -58,12 +58,10 @@ test('urlTags serializes in dimension order using the normalized form', () => {
   assert.deepEqual(plain(S.urlTags({}, dims)), []);
 });
 
-test('linkQuery carries the city and filters to the other page', () => {
+test('tagQuery is the filters as the pairs of a link', () => {
   const { S } = loadSelectors();
-  assert.equal(S.linkQuery('oakland-ca', { state: ['state:CA'], group: ['Bay Area'] }, dims),
-    '?city=oakland-ca&tag=group%3ABay+Area&tag=state%3ACA');
-  assert.equal(S.linkQuery(null, { state: ['state:TX'] }, dims), '?tag=state%3ATX');
-  assert.equal(S.linkQuery('', {}, dims), '');
+  assert.deepEqual(plain(S.tagQuery({ state: ['state:CA'], group: ['Bay Area'] }, dims)), [['tag', 'group:Bay Area'], ['tag', 'state:CA']]);
+  assert.deepEqual(plain(S.tagQuery({}, dims)), []);
 });
 
 test('matches ORs within a dimension and ANDs across them', () => {
@@ -108,8 +106,7 @@ test('tagCounts counts the cities each value would show', () => {
 test('rebuildCitySelect groups the cities by tag, untagged ones last', () => {
   const { S, doc } = loadSelectors('<body><select id="city-select"></select></body>');
   const sel = doc.getElementById('city-select');
-  const picked = S.rebuildCitySelect(sel, cities, dims, {});
-  assert.equal(picked, 'oakland-ca', 'first option of the first group (sorted by name) wins when nothing was selected');
+  S.rebuildCitySelect(sel, cities, dims, {}, 'oakland-ca');
   const groups = Array.from(sel.querySelectorAll('optgroup')).map((g) => g.label);
   assert.deepEqual(plain(groups), ['Bay Area', 'Top 50']);
   const bayArea = Array.from(sel.querySelectorAll('optgroup')[0].querySelectorAll('option')).map((o) => o.value);
@@ -124,28 +121,25 @@ test('rebuildCitySelect keeps the city in view, listing it first when the filter
   const sel = doc.getElementById('city-select');
   const groups = () => Array.from(sel.querySelectorAll('optgroup')).map((g) => g.label);
   const listed = () => Array.from(sel.options).map((o) => o.value);
-  assert.equal(S.rebuildCitySelect(sel, cities, dims, { group: ['Top 50'] }, 'austin-tx'), 'austin-tx');
+  S.rebuildCitySelect(sel, cities, dims, { group: ['Top 50'] }, 'austin-tx');
+  assert.equal(sel.value, 'austin-tx');
   assert.ok(!groups().includes('In view'), 'a city that passes is not set apart');
-  assert.equal(S.rebuildCitySelect(sel, cities, dims, { state: ['state:CA'] }, 'austin-tx'), 'austin-tx');
+  S.rebuildCitySelect(sel, cities, dims, { state: ['state:CA'] }, 'austin-tx');
   assert.equal(sel.value, 'austin-tx');
   assert.equal(groups()[0], 'In view');
   assert.equal(listed()[0], 'austin-tx');
-  assert.equal(S.rebuildCitySelect(sel, cities, dims, { state: ['state:CA'] }), 'oakland-ca', 'no city in view: the first listed');
-  // Filters no city passes still leave one to look at.
-  assert.equal(S.rebuildCitySelect(sel, cities, dims, { group: ['Bay Area'], state: ['state:TX'] }), 'austin-tx');
+  // Filters no city passes still leave the one in view.
+  S.rebuildCitySelect(sel, cities, dims, { group: ['Bay Area'], state: ['state:TX'] }, 'austin-tx');
   assert.deepEqual(plain(listed()), ['austin-tx']);
 });
 
-test('openOn settles the filters and the city from the URL', () => {
+test('rebuildCitySelect on a page about no city asks for one', () => {
   const { S, doc } = loadSelectors('<body><select id="city-select"></select></body>');
   const sel = doc.getElementById('city-select');
-  const open = (qs, fallback) => S.openOn(sel, cities, dims, new URLSearchParams(qs), fallback);
-  assert.deepEqual(plain(open('city=austin-tx&tag=state:CA')), { filters: { state: ['state:CA'] }, slug: 'austin-tx' },
-    'a linked city outside the filters is shown, with the filters kept');
-  assert.equal(open('tag=state:CA', 'san-jose-ca').slug, 'san-jose-ca', 'the served city, when it passes');
-  assert.equal(open('tag=state:TX', 'san-jose-ca').slug, 'austin-tx', 'else the first that does');
-  assert.equal(open('tag=state:TX&tag=group:Bay%20Area', 'reno-nv').slug, 'reno-nv', 'the served city, when none passes');
-  assert.equal(open('city=nowhere', 'reno-nv').slug, 'reno-nv', 'an unknown city is no city');
+  S.rebuildCitySelect(sel, cities, dims, { state: ['state:TX'] }, '');
+  assert.deepEqual(Array.from(sel.options).map((o) => o.value), ['', 'austin-tx']);
+  assert.equal(sel.value, '');
+  assert.ok(sel.options[0].textContent.trim().length > 0);
 });
 
 test('the filter chip says how many cities are shown and hides with no filter', () => {
@@ -168,7 +162,7 @@ test('byName sorts by the place before ", ST", then the state', () => {
   const list = names.map((name, i) => ({ slug: 's' + i, name }));
   assert.deepEqual(list.slice().sort(S.byName).map((c) => c.name),
     ['Bell', 'Bell, CA', 'Bell Gardens, CA', 'Bellflower, CA', 'Portland, ME', 'Portland, OR']);
-  S.rebuildCitySelect(doc.getElementById('city-select'), list, [], {});
+  S.rebuildCitySelect(doc.getElementById('city-select'), list, [], {}, 's0');
   assert.deepEqual(Array.from(doc.querySelectorAll('#city-select option')).map((o) => o.textContent).slice(0, 3),
     ['Bell', 'Bell, CA', 'Bell Gardens, CA']);
 });

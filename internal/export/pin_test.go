@@ -26,17 +26,15 @@ type sqliteCity struct {
 	id    int64
 }
 
-// newSQLiteCity opens an in-memory database holding one city with boundary
+// newSQLiteCity opens an in-memory database holding one city, its boundary
 // stored.
-func newSQLiteCity(t *testing.T, cfg *config.Config, name, boundary string) *sqliteCity {
+func newSQLiteCity(t *testing.T, cfg *config.Config, name string) *sqliteCity {
 	t.Helper()
 	ctx := context.Background()
 	city := config.CityConfig{Name: name}
 	root, id, store := dbtest.OpenCity(t, city.Slug(), name, "test")
-	if boundary != "" {
-		if err := store.SaveBoundary(ctx, boundary, "test"); err != nil {
-			t.Fatal(err)
-		}
+	if err := store.SaveBoundary(ctx, exportBoundaryA, "test"); err != nil {
+		t.Fatal(err)
 	}
 	return &sqliteCity{t: t, cfg: cfg, city: city, store: store, root: root, id: id}
 }
@@ -72,7 +70,7 @@ func (c *sqliteCity) entry() CityEntry {
 func TestExport_PinnedSnapshotDeletedFails(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Config{}
-	c := newSQLiteCity(t, cfg, "Gone City", exportBoundaryA)
+	c := newSQLiteCity(t, cfg, "Gone City")
 	c.commitRoads(100)
 	newest := c.commitRoads(200)
 
@@ -87,7 +85,7 @@ func TestExport_PinnedSnapshotDeletedFails(t *testing.T) {
 
 	dir := t.TempDir()
 	e := New([]CityEntry{pinned}, cfg, dir, "metric", testAssets(t))
-	if _, _, err := e.exportCityData(ctx, pinned, dir); !errors.Is(err, db.ErrSnapshotGone) {
+	if _, err := e.exportCityData(ctx, pinned, dir); !errors.Is(err, db.ErrSnapshotGone) {
 		t.Errorf("exportCityData error = %v, want ErrSnapshotGone", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, MetaFileName)); !errors.Is(err, os.ErrNotExist) {
@@ -95,12 +93,5 @@ func TestExport_PinnedSnapshotDeletedFails(t *testing.T) {
 	}
 	if _, err := BuildMeta(ctx, pinned, 0); !errors.Is(err, db.ErrSnapshotGone) {
 		t.Errorf("BuildMeta error = %v, want ErrSnapshotGone", err)
-	}
-
-	// The multi-city aggregates fail too, rather than leaving the city out.
-	other := newSQLiteCity(t, cfg, "Other City", exportBoundaryB)
-	other.commitRoads(50)
-	if _, err := BuildMultiCityMeta(ctx, []CityEntry{other.entry(), pinned}, "Region"); !errors.Is(err, db.ErrSnapshotGone) {
-		t.Errorf("BuildMultiCityMeta error = %v, want ErrSnapshotGone", err)
 	}
 }

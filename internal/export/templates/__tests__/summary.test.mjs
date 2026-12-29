@@ -31,7 +31,7 @@ const button = (h, name) => h.$$('#summary-tab button').find((b) => !b.closest('
 test('a visit opens on Summary, which leads with the headline', async () => {
   const h = await ready();
   assert.equal(h.$('.tab-content.active').id, 'summary-tab');
-  assert.equal(params(h.win).get('tab'), 'summary');
+  assert.equal(h.win.location.search, '', 'the opening page is spelled out in the address');
   assert.equal(h.$('#nav-here').textContent, 'Summary');
   assert.ok(visible(h.$('#solvency-headline')), 'the headline is not on the opening page');
   assert.match(h.$('#solvency-headline .lead').textContent, /funds \d+% of its streets/);
@@ -82,7 +82,7 @@ test('Summary offers today\'s budget, twice it, and hold steady', async () => {
 });
 
 test('a link to Summary with a budget opens on that budget', async () => {
-  const h = await ready({ url: 'https://example.test/index.html?tab=summary&budget=6000000' });
+  const h = await ready({ url: '/cities/alpha-ca/?tab=summary&budget=6000000' });
   assert.match(tile(h, 'Street condition'), /→ 46 /);
   assert.equal(params(h.win).get('budget'), '6000000');
 });
@@ -125,14 +125,15 @@ test('a boundary of very many points still draws, outline and map', async () => 
   assert.ok(h.win._map.getSource('boundary'), 'the outline kept the map from drawing the city');
 });
 
-test('Summary\'s links open their pages and carry the city', async () => {
+test('Summary\'s links lead to the city\'s other views and to the pages of every city', async () => {
   const h = await ready();
   const links = h.$$('#summary-tab a[data-page-link]').filter((a) => !a.closest('[hidden]'));
   assert.ok(links.length >= 3);
   for (const a of links) {
     const u = new URL(a.href);
-    assert.equal(u.searchParams.get('tab') + '-tab', a.dataset.pageLink, a.textContent + ' links elsewhere');
-    assert.equal(u.searchParams.get('city'), params(h.win).get('city'), a.textContent + ' drops the city');
+    const name = a.dataset.pageLink.replace('-tab', '');
+    const want = ['map', 'forecast', 'data'].includes(name) ? '/cities/alpha-ca/?tab=' + name : '/' + name + '/';
+    assert.ok((u.pathname + u.search).startsWith(want), a.textContent + ' links to ' + u);
   }
   h.$$('#summary-tab a[data-page-link="forecast-tab"]')[0].click();
   assert.equal(h.$('.tab-content.active').id, 'forecast-tab');

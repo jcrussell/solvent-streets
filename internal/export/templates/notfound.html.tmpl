@@ -22,13 +22,12 @@
     </style>
 </head>
 <body>
-    <!-- GitHub Pages and most static hosts serve this for a path the site
-         does not have, at that path: the link is relative to the site root
-         only for a path one level down, which a mistyped page name is. -->
+    <!-- A host serves this at whatever address was asked for, so it cannot
+         link home by a relative one: with no HomeURL it has no link. -->
     <main>
         <h1>Page not found</h1>
-        <p>This site has no page at that address. The dashboard has every city&rsquo;s map, forecast and comparison.</p>
-        <a href="index.html">Go to the dashboard</a>
+        <p>This site has no page at that address.</p>
+        {{with .HomeURL}}<a href="{{.}}">Go to the first page</a>{{end}}
     </main>
 </body>
 </html>

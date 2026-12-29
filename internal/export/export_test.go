@@ -376,10 +376,9 @@ func roadEntry(t *testing.T, cfg *config.Config, name, slug, boundary string) Ci
 	return entry
 }
 
-// TestRunSingleCity_WritesPlayPage: the static export must emit a play.html at
-// the site root and a data/hexgrid.geojson carrying the board's k, so /play
-// works on a plain static host. Single-city has no city selector and an empty
-// DATA_PREFIX.
+// TestRunSingleCity_WritesPlayPage: a single-city export carries its Play page,
+// with no city selector, and a data/hexgrid.geojson carrying the board's k, so
+// the game works on a plain static host.
 func TestRunSingleCity_WritesPlayPage(t *testing.T) {
 	cfg := &config.Config{}
 	entry := roadEntry(t, cfg, "Solo City", "solo-city", exportBoundaryA)
@@ -397,15 +396,12 @@ func TestRunSingleCity_WritesPlayPage(t *testing.T) {
 		t.Errorf("index.html says pvmt %q exported it, want %q", got, want)
 	}
 
-	play, err := os.ReadFile(filepath.Join(dir, "play.html"))
+	play, err := os.ReadFile(filepath.Join(dir, "play", IndexFileName))
 	if err != nil {
-		t.Fatalf("read play.html: %v", err)
-	}
-	if !strings.Contains(string(play), `"data_prefix":""`) {
-		t.Errorf("single-city play.html should set data_prefix to empty in PVMT_CONFIG")
+		t.Fatalf("read the Play page: %v", err)
 	}
 	if strings.Contains(string(play), `id="city-select"`) {
-		t.Errorf("single-city play.html should not render a city selector")
+		t.Errorf("a single city's Play page should not render a city selector")
 	}
 	assertBoardHexgrid(t, filepath.Join(dir, "data"))
 }
@@ -433,8 +429,8 @@ func assertBoardHexgrid(t *testing.T, dataDir string) {
 	t.Errorf("%s: no hexgrid feature carries k; the /play board would be empty", dataDir)
 }
 
-// TestRunMultiCity_WritesPlayPageAndHexes: multi-city export emits one root
-// play.html (with a city selector) and, per city, a hexgrid.geojson under
+// TestRunMultiCity_WritesPlayPageAndHexes: multi-city export emits, per
+// city, a Play page (with a city selector) and a hexgrid.geojson under
 // cities/<slug>/data/ that carries the board's k.
 func TestRunMultiCity_WritesPlayPageAndHexes(t *testing.T) {
 	cfg := &config.Config{}
@@ -448,14 +444,14 @@ func TestRunMultiCity_WritesPlayPageAndHexes(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	play, err := os.ReadFile(filepath.Join(dir, "play.html"))
-	if err != nil {
-		t.Fatalf("read play.html: %v", err)
-	}
-	if !strings.Contains(string(play), `id="city-select"`) {
-		t.Errorf("multi-city play.html should render a city selector")
-	}
 	for _, slug := range []string{"alpha", "bravo"} {
+		play, err := os.ReadFile(filepath.Join(dir, "cities", slug, "play", IndexFileName))
+		if err != nil {
+			t.Fatalf("read %s's Play page: %v", slug, err)
+		}
+		if !strings.Contains(string(play), `<option value="`+slug+`" selected>`) {
+			t.Errorf("%s's Play page has no city selector open on it", slug)
+		}
 		assertBoardHexgrid(t, filepath.Join(dir, "cities", slug, "data"))
 	}
 }
@@ -630,10 +626,10 @@ func TestExportOneCity_SkippedCityLeavesNoDirectory(t *testing.T) {
 
 	e := New([]CityEntry{kept, ghost}, cfg, outDir, "imperial", testAssets(t))
 
-	if _, ok, err := e.exportOneCity(ctx, kept); err != nil || !ok {
+	if _, _, ok, err := e.exportOneCity(ctx, kept); err != nil || !ok {
 		t.Fatalf("exportOneCity(kept) = ok %v, err %v; want ok true, nil", ok, err)
 	}
-	info, ok, err := e.exportOneCity(ctx, ghost)
+	info, _, ok, err := e.exportOneCity(ctx, ghost)
 	if err != nil {
 		t.Fatalf("exportOneCity(ghost) = %v; want nil error (a skip is not a failure)", err)
 	}
@@ -655,7 +651,7 @@ func TestExportOneCity_SkippedCityLeavesNoDirectory(t *testing.T) {
 
 // TestRun_WritesPublishReadyRoot pins what both layouts leave at the site
 // root, which check-site and a static host need: a zero-byte .nojekyll (or
-// GitHub Pages runs Jekyll and drops "_"-prefixed files), both pages, and
+// GitHub Pages runs Jekyll and drops "_"-prefixed files), the first page, and
 // exactly the assets the exporter was given. Multi-city also writes
 // cities.json in selector order; the sort itself is TestSortCitiesByName.
 func TestRun_WritesPublishReadyRoot(t *testing.T) {
@@ -682,10 +678,8 @@ func TestRun_WritesPublishReadyRoot(t *testing.T) {
 			} else if info.Size() != 0 {
 				t.Errorf(".nojekyll is %d bytes; must be zero-byte", info.Size())
 			}
-			for _, page := range []string{"index.html", "play.html"} {
-				if _, err := os.Stat(filepath.Join(dir, page)); err != nil {
-					t.Errorf("%s: %v", page, err)
-				}
+			if _, err := os.Stat(filepath.Join(dir, IndexFileName)); err != nil {
+				t.Error(err)
 			}
 			for _, name := range assets.Names() {
 				got, err := os.ReadFile(filepath.Join(dir, name))

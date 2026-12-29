@@ -35,7 +35,7 @@ test('the stats panel shows no feature count', async () => {
 });
 
 test('Compare shows no feature count', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   const { win, doc, flush } = h;
   await flush();
   const city = (slug, name) => ({ slug, name, meta: metaWithCounts(), scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'] });

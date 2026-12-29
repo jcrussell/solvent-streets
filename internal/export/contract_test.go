@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io/fs"
 	"math"
 	"os"
@@ -554,35 +555,38 @@ func TestCityResolvedTOML_OneCity(t *testing.T) {
 	}
 }
 
-// TestNewTemplateData_MultiCityOmitsWholeConfig: a multi-city page renders
-// neither the combined file nor its resolved form (the city in view's
-// settings come from meta.json); a single-city page keeps the resolved one.
-func TestNewTemplateData_MultiCityOmitsWholeConfig(t *testing.T) {
+// TestCityPage_ShowsOnlyItsOwnSettings: a multi-city site's page renders neither
+// the combined file nor its resolved form (the city's settings come from
+// meta.json), and a single-city site's renders its resolved config.
+func TestCityPage_ShowsOnlyItsOwnSettings(t *testing.T) {
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "A, CA"}, {Name: "B, CA"}}}
-	cities := []CityInfo{{Slug: "a-ca", Name: "A, CA"}, {Slug: "b-ca", Name: "B, CA"}}
-	multi, err := NewTemplateData(cfg, MetaJSON{}, "", cities, "imperial", nil)
-	if err != nil {
-		t.Fatal(err)
+	cityPage := func(cfg *config.Config, cities []CityInfo, meta MetaJSON) string {
+		t.Helper()
+		site, err := NewSite(cfg, cities, SiteOptions{UnitSystem: "imperial"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := site.CityPage(CityDocs{Meta: meta})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return html.UnescapeString(string(page))
 	}
-	if multi.RawTOML != "" || multi.ResolvedTOML != "" {
-		t.Errorf("multi-city page carries the whole config: raw %d bytes, resolved %d bytes", len(multi.RawTOML), len(multi.ResolvedTOML))
-	}
-	single, err := NewTemplateData(&config.Config{Cities: cfg.Cities[:1]}, MetaJSON{}, "", nil, "imperial", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(single.ResolvedTOML, `name = "A, CA"`) {
-		t.Errorf("single-city page lost its resolved config:\n%s", single.ResolvedTOML)
-	}
+	settings := CityResolvedTOML(cfg, cfg.Cities[0], 0)
 
-	// One city's page from a multi-city config (export --city, a one-city
-	// serve) shows that city's settings only, not every [[cities]] entry.
-	one, err := NewTemplateData(cfg, MetaJSON{SettingsTOML: CityResolvedTOML(cfg, cfg.Cities[0], 0)}, "", nil, "imperial", nil)
-	if err != nil {
-		t.Fatal(err)
+	multi := cityPage(cfg, []CityInfo{{Slug: "a-ca", Name: "A, CA"}, {Slug: "b-ca", Name: "B, CA"}}, MetaJSON{Name: "A, CA", City: "a-ca", SettingsTOML: settings})
+	if strings.Contains(multi, "[[cities]]") {
+		t.Error("a multi-city site's page carries settings inline")
 	}
-	if one.RawTOML != "" || strings.Count(one.ResolvedTOML, "[[cities]]") != 1 || strings.Contains(one.ResolvedTOML, `"B, CA"`) {
-		t.Errorf("one city of a multi-city config shows other cities: raw %d bytes, resolved:\n%s", len(one.RawTOML), one.ResolvedTOML)
+	single := cityPage(&config.Config{Cities: cfg.Cities[:1]}, nil, MetaJSON{Name: "A, CA"})
+	if !strings.Contains(single, `name = "A, CA"`) {
+		t.Error("a single-city site's page lost its resolved config")
+	}
+	// One city's site from a multi-city config (export --city, a one-city
+	// serve) shows that city's settings only, not every [[cities]] entry.
+	one := cityPage(cfg, nil, MetaJSON{Name: "A, CA", SettingsTOML: settings})
+	if strings.Count(one, "[[cities]]") != 1 || strings.Contains(one, `"B, CA"`) {
+		t.Error("one city of a multi-city config shows other cities' settings")
 	}
 }
 

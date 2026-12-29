@@ -12,7 +12,7 @@ import { fullData, seedJSON, forecastJSON, hexgridJSON, readFixture } from './fi
 // bootBoard loads the play page with a working WASM and the board files, then
 // fires the map 'load' event boot() waits for.
 async function bootBoard(data) {
-  const h = load({ page: 'play', wasm: true, data });
+  const h = load({ url: '/cities/alpha-ca/play/', wasm: true, data });
   await h.flush();
   h.fireMap('load');
   await h.flush(12);
@@ -111,7 +111,7 @@ test('play: the board and the projection carry the seed cost multiplier', async 
 // On a phone the HUD is a strip across the top of the map and the dock one
 // across the bottom, so the fit Start makes pads both by what they cover.
 test('play: Start frames the board clear of the HUD and the dock', async () => {
-  const h = load({ page: 'play', wasm: true, data: boardData(seedJSON), before(win) {
+  const h = load({ url: '/cities/alpha-ca/play/', wasm: true, data: boardData(seedJSON), before(win) {
     const state = JSON.stringify({ status: 'running', year: 0, treasury: 1, annual_budget: 1, changed: [] });
     win.gameInit = () => state;
     win.gameTick = () => state;
@@ -224,7 +224,7 @@ test('play: a hexgrid of another format is refused', async () => {
 // basemap tile has settled, so a tile server that errors or never answers
 // held "Loading board…" up for good. The board needs only the style.
 test('play: the board boots on style readiness when the basemap tiles never load', async () => {
-  const h = load({ page: 'play', wasm: true, data: boardData(seedJSON) });
+  const h = load({ url: '/cities/alpha-ca/play/', wasm: true, data: boardData(seedJSON) });
   await h.flush();
   // The tile source errors and 'load' never comes; only the style is ready.
   h.fireMap('error');
@@ -236,7 +236,7 @@ test('play: the board boots on style readiness when the basemap tiles never load
 });
 
 test('play: a map load after style.load does not boot the board twice', async () => {
-  const h = load({ page: 'play', wasm: true, data: boardData(seedJSON) });
+  const h = load({ url: '/cities/alpha-ca/play/', wasm: true, data: boardData(seedJSON) });
   await h.flush();
   h.fireMap('style.load');
   await h.flush(12);

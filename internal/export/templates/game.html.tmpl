@@ -14,9 +14,9 @@
     {{template "error_banner" .}}
 
     <div id="topbar">
-        <span class="brand">Solvent Streets</span>
-        <a class="navlink map-link" href="{{if .IsLiveServer}}/{{else}}index.html{{end}}">&larr; Map</a>
-        <a class="navlink about-link" href="{{if .IsLiveServer}}/{{else}}index.html{{end}}?tab=about">About</a>
+        {{if .Cities}}<a class="brand" href="{{.Link ""}}">{{.SiteName}}</a>{{else}}<span class="brand">{{.SiteName}}</span>{{end}}
+        <a class="navlink map-link" href="{{.TabHref "map"}}">&larr; Map</a>
+        <a class="navlink about-link" href="{{.TabHref "about"}}">About</a>
         <span class="spacer"></span>
         {{if .Cities}}
         {{template "filter_chip" .}}

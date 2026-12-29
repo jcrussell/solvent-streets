@@ -92,8 +92,8 @@ func TestDataFiles_ShareOneDrawnGrid(t *testing.T) {
 			t.Fatalf("%s: status %d: %s", file, w.Code, w.Body.String())
 		}
 	}
-	if _, err := srv.buildIndexData(context.Background(), entry); err != nil {
-		t.Fatalf("buildIndexData: %v", err)
+	if _, err := srv.cityDocs(entry, 0); err != nil {
+		t.Fatalf("cityDocs: %v", err)
 	}
 	n := 0
 	srv.grids.Range(func(key, _ any) bool {

@@ -149,41 +149,13 @@ test('while a tier is invalid the budget still follows the scope', async () => {
 
 test('back from a scope with no streets, an invalid tier still has its controls', async () => {
   const seed = { ...seedJSON, city_cohorts: seedJSON.city_cohorts.filter((c) => c.resource_type !== 'roads') };
-  const { win, $ } = await withSimulator({ data: { ...fullData, 'forecast_seed.json': seed }, url: 'https://example.test/index.html?city=alpha-ca&tab=forecast&scope=all' });
+  const { win, $ } = await withSimulator({ data: { ...fullData, 'forecast_seed.json': seed }, url: '/cities/alpha-ca/?tab=forecast&scope=all' });
   type(win, input($, 0, 'cost_per_sqm'), -5);
   win.selectScope('city');
   const sections = ['#whatif-section', '#summary-whatif', '#headlines', '#cohort-section'];
   for (const s of sections) assert.equal($(s).hidden, true, 'fixture: the city has no streets');
   win.selectScope('all');
   for (const s of sections) assert.equal($(s).hidden, false, s);
-});
-
-test('an invalid tier brings up no other city\'s table', async () => {
-  // Beta has one type of street, so no table by type; Alpha has two.
-  const only = (cohorts) => cohorts.filter((c) => c.resource_type === 'roads').slice(0, 1);
-  const beta = { ...seedJSON, cohorts: only(seedJSON.cohorts), city_cohorts: only(seedJSON.city_cohorts) };
-  const { win, $, flush } = await withSimulator({ data: { 'cities/beta-ca/data/forecast_seed.json': beta, ...fullData },
-    url: 'https://example.test/index.html?city=alpha-ca&tab=forecast' });
-  assert.equal($('#cohort-section').hidden, false, 'fixture: Alpha has a table');
-  win.selectCity('beta-ca');
-  await flush(12);
-  assert.equal($('#cohort-section').hidden, true, 'fixture: Beta has none');
-  type(win, input($, 0, 'cost_per_sqm'), -5);
-  assert.equal($('#cohort-section').hidden, true);
-});
-
-test('an invalid tier in one city does not mark the next one out of date', async () => {
-  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?city=alpha-ca&scope=all' });
-  type(h.win, input(h.$, 0, 'cost_per_sqm'), -5);
-  assert.equal(h.$('#summary-stale').hidden, false, 'fixture: the tier is refused');
-  h.hold('cities/beta-ca/data/scenarios.json');
-  h.win.selectCity('beta-ca');
-  await h.flush();
-  assert.equal(h.$('#summary-stale').hidden, true);
-  assert.equal(h.$$('.forecast-stale').length, 0);
-  h.release('cities/beta-ca/data/scenarios.json');
-  await h.flush(12);
-  assert.equal(h.$('#summary-stale').hidden, true);
 });
 
 test('a cleared cost box takes the new unit in its name', async () => {

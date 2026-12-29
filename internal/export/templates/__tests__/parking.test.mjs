@@ -40,7 +40,7 @@ test('extractMetrics reads parkingSpaces and defaults to 0 when absent', async (
 });
 
 test('Compare shows the parking spaces, and a dash without the estimate', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const city = (meta) => ({ name: 'c', meta, scenarios: fullData['scenarios.json'], seed: fullData['forecast_seed.json'], forecast: fullData['forecast.json'] });
   const noSpaces = (stats) => stats.map((s) => ({ ...s, parking_spaces: undefined }));
@@ -50,7 +50,7 @@ test('Compare shows the parking spaces, and a dash without the estimate', async 
 });
 
 test('no parking is a zero that medians count; no data stays a dash', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const city = (areas, extra = {}) => ({ name: 'c', scenarios: null, seed: null, forecast: [],
     meta: { ...metaJSON, ...extra, city_stats: metaJSON.city_stats.filter((s) => areas[s.resource_type] !== null)
@@ -66,7 +66,7 @@ test('no parking is a zero that medians count; no data stays a dash', async () =
 });
 
 test('a sliver of parking does not read as none', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const fmt = h.get("figures(30).find((f) => f.key === 'parking').fmt");
   assert.equal(fmt(0.2, 30), 'under 1');

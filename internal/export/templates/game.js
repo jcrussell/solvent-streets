@@ -7,30 +7,22 @@
         // omits. The seed itself is the city's forecast_seed.json, fetched at
         // boot; every forecast setting the board uses comes from it.
         const FORECAST_DEFAULTS = PVMT_CONFIG.forecast_defaults;
-        // Single-city: data files are at data/<file> (DATA_PREFIX ''). Multi-city:
-        // the live server injects the active city's slug (it re-renders per
-        // ?city=<slug>); a static host leaves ActiveSlug empty, so the block below
-        // resolves the city client-side from ?city= against the selector options.
-        let DATA_PREFIX = /** @type {string} */ (PVMT_CONFIG.data_prefix);
-        // Back-to-map target: absolute on the live server, relative on a static
-        // host so navigation stays inside the exported tree wherever it is
-        // mounted (e.g. a project subpath like /solvent-streets/).
-        const MAP_HREF = PVMT_CONFIG.map_href;
-        // mapHref is MAP_HREF carrying the active city and tag filters, so
-        // the Map links (top bar and end banner) land on the dashboard's view
-        // of the same selection — the reverse of the dashboard's Play link
-        // (syncPlayLink in app.js). syncMapLinks keeps both in step, and the
-        // About link, which opens the dashboard's About tab on the same
-        // selection.
-        let mapHref = MAP_HREF;
-        /** @param {string} slug @param {PvmtFilters} filters */
-        function syncMapLinks(slug, filters) {
-            const query = PvmtSelectors.linkQuery(slug, filters, PvmtSelectors.site().tag_dimensions);
-            mapHref = MAP_HREF + query;
-            for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', mapHref);
-            const about = new URLSearchParams(query);
-            about.set('tab', 'about');
-            for (const a of document.querySelectorAll('a.about-link')) a.setAttribute('href', MAP_HREF + '?' + about);
+        // The page's city, '' on a single-city site.
+        const CITY = PVMT_CONFIG.city;
+        // The tag filters the reader came with, which only the chip here
+        // changes: every link off the page carries them on.
+        /** @type {PvmtFilters} */
+        let filters = {};
+        const { tag_dimensions: TAG_DIMS, cities: CITIES } = PvmtSelectors.site();
+        /** @param {string} name @param {string} [slug] */
+        function linkTo(name, slug) {
+            return PvmtCommon.pageLink(name, slug || CITY, PvmtSelectors.tagQuery(filters, TAG_DIMS));
+        }
+        // syncLinks points the links to the dashboard, which are in the top
+        // bar and the end banner, at the same city and filters.
+        function syncLinks() {
+            for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', linkTo('map'));
+            for (const a of document.querySelectorAll('a.about-link')) a.setAttribute('href', linkTo('about'));
         }
         // Number and money formatting, the error banner and the JSON fetch
         // wrapper are the shared ones from common.js, which the page loads
@@ -41,80 +33,33 @@
         const { elementById, inputById, selectById, queryAll } = PvmtCommon;
         const { roadsForecast, citedBudget, fundedShareText, inYearsText, hexgridReadable, hexScope } = PvmtCommon;
 
-        // City dropdown (multi-city only). PvmtSelectors.openOn settles the
-        // ?tag= filters and the city as it does on the dashboard; this page
-        // has no control to change the filters, only the chip that clears
-        // them. Changing the city reloads to <current-path>?city=<slug> — a
-        // full reload is the clean reset for the stateful board (MapLibre
-        // source + WASM game state + timers), and using location.href keeps
-        // us on play.html (static) or /play (server). Clearing the filters
-        // keeps the city, so it only rewrites the URL.
-        // navigateTo is the one place the play page leaves for another URL; a
-        // function declaration so the jsdom specs can observe it (jsdom cannot
-        // navigate).
-        /** @param {URL} u */
-        function navigateTo(u) {
-            // Test seam: jsdom cannot navigate, so the harness installs
-            // window.__pvmtNavigate to observe where the page would have gone.
-            if (typeof window.__pvmtNavigate === 'function') { window.__pvmtNavigate(u); return; }
-            location.assign(u);
-        }
-        {
+        // The menu of cities (multi-city only) goes to another city's board.
+        // The filters narrow it, and the chip beside it clears them.
+        if (CITY) {
+            PvmtCommon.rememberCity(CITY);
             const sel = selectById('city-select');
-            if (sel) {
-                const { cities, tag_dimensions: dims } = PvmtSelectors.site();
-                // On the live server the page was rendered FOR one city: its
-                // data prefix, HUD title and seed are baked in.
-                const served = PvmtCommon.slugOfPrefix(DATA_PREFIX);
-                let { slug, filters } = PvmtSelectors.openOn(sel, cities, dims, new URLSearchParams(location.search), served || sel.value);
-                /** @param {string} city */
-                const urlFor = (city) => {
-                    const u = new URL(location.href);
-                    u.searchParams.delete('tag');
-                    PvmtSelectors.urlTags(filters, dims).forEach(t => u.searchParams.append('tag', t));
-                    u.searchParams.set('city', city);
-                    return u;
-                };
-                // When the URL asks for another city than the one served, the
-                // only consistent state is a re-render, so navigate to it. A
-                // static page loads the city's data itself.
-                if (served) {
-                    if (slug && slug !== served) navigateTo(urlFor(slug));
-                } else if (slug) {
-                    DATA_PREFIX = PvmtCommon.cityPrefix(slug);
-                }
-                // The heading names the city the board shows; on a static host
-                // that can be a ?city= other than the one the page was built
-                // to open on.
-                const heading = document.getElementById('hud-city');
-                const shown = sel.selectedOptions[0];
-                if (heading && shown) heading.textContent = shown.textContent;
-                const syncFilters = () => {
-                    PvmtSelectors.syncFilterChip(document, cities, filters, dims);
-                    syncMapLinks(slug, filters);
-                };
+            filters = PvmtSelectors.parseTags(new URLSearchParams(location.search), TAG_DIMS);
+            const syncFilters = () => {
+                PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, filters, CITY);
+                PvmtSelectors.syncFilterChip(document, CITIES, filters, TAG_DIMS);
+                syncLinks();
+            };
+            syncFilters();
+            PvmtSelectors.cityMenu(sel, CITY, slug => linkTo('play', slug));
+            const chip = document.getElementById('filter-chip');
+            if (chip) chip.addEventListener('click', () => {
+                filters = {};
                 syncFilters();
-                sel.addEventListener('change', () => { navigateTo(urlFor(sel.value)); });
-                // Back to this page restores the menu as it was left, on the
-                // city navigated to; the board is still this one's.
-                window.addEventListener('pageshow', () => { if (slug) sel.value = slug; });
-                const chip = document.getElementById('filter-chip');
-                if (chip) chip.addEventListener('click', () => {
-                    filters = {};
-                    slug = PvmtSelectors.rebuildCitySelect(sel, cities, dims, filters, slug);
-                    syncFilters();
-                    history.replaceState(null, '', urlFor(slug));
-                    sel.focus();
-                });
-            }
+                history.replaceState(null, '', linkTo('play'));
+                sel.focus();
+            });
         }
 
         // ---- The data's date ---------------------------------------------------
         // showDataDate dates the board's data under the city's name, as the
         // dashboard's panel does: "Snapshot of" and the city's
-        // snapshot_date, from its meta.json. The page is not rendered per
-        // city on a static host, so the date comes with the city's files; a
-        // city without one leaves the line hidden.
+        // snapshot_date, from its meta.json. A city without one leaves the
+        // line hidden.
         /** @param {{snapshot_date?: string} | null} meta */
         function showDataDate(meta) {
             const date = meta && meta.snapshot_date;
@@ -123,7 +68,7 @@
                 el.hidden = !date;
             }
         }
-        loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'meta.json'), { silent404: true }).then(showDataDate);
+        loadJSON(PvmtCommon.dataURL(CITY, 'meta.json'), { silent404: true }).then(showDataDate);
 
         // ---- Tunables --------------------------------------------------------
         // Real-time → sim-time conversion: 1 sim-year ~ 3 real seconds.
@@ -372,7 +317,7 @@
                 '</div>' +
                 '<div class="banner-actions">' +
                     '<button class="btn" type="button" id="play-again">Play again</button>' +
-                    '<a class="btn map-link" href="' + mapHref + '">&larr; Map</a>' +
+                    '<a class="btn map-link" href="' + linkTo('map') + '">&larr; Map</a>' +
                 '</div>';
             elementById('play-again').addEventListener('click', showStartScreen);
         }
@@ -783,9 +728,9 @@
             //    would price this city's budget against the whole region.
             /** @type {[PvmtHexGrid | null, PvmtForecastEntry[] | null, PvmtForecastSeed | null]} */
             const [hexgrid, forecast, seed] = await Promise.all([
-                loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'hexgrid.geojson')),
-                loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'forecast.json')),
-                loadJSON(PvmtCommon.dataURL(DATA_PREFIX, 'forecast_seed.json'))
+                loadJSON(PvmtCommon.dataURL(CITY, 'hexgrid.geojson')),
+                loadJSON(PvmtCommon.dataURL(CITY, 'forecast.json')),
+                loadJSON(PvmtCommon.dataURL(CITY, 'forecast_seed.json'))
             ]);
             if (!hexgrid || !hexgrid.features) {
                 showError('board data', 'missing hexgrid');

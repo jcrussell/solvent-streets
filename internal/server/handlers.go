@@ -5,10 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"net/http"
 	"path"
-	"path/filepath"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -17,251 +15,134 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/warn"
 )
 
-// handleIndex serves the rendered index page from the lifetime cache. The
-// first request builds it (choose city, build TemplateData, parse template,
-// render to bytes); every later request writes the cached bytes. See
-// renderIndex for the single-flight/caching mechanism and why HTML can't ride
-// serveJSONCached.
-func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
+// handleCityPage serves one of a city's pages, rendered by render: the city is
+// the path's {slug}, or a single-city server's one city. ?snapshot= picks the
+// snapshot shown, as it does for the data files.
+func (s *Server) handleCityPage(render func(*export.Site, export.CityDocs) ([]byte, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		entry := &s.cities[0]
+		if len(s.cities) > 1 {
+			if entry = s.cityBySlug(r.PathValue("slug")); entry == nil {
+				s.handleNotFound(w, r)
+				return
+			}
+		}
+		view, snapshotID, ok := s.snapshotView(w, r, *entry)
+		if !ok {
+			return
+		}
+		page, err := s.pages.get(cacheKey(r.Pattern, entry.Slug, snapshotID), func() ([]byte, error) {
+			site, err := s.buildSite()
+			if err != nil {
+				return nil, err
+			}
+			docs, err := s.cityDocs(view, snapshotID)
+			if err != nil {
+				return nil, err
+			}
+			return render(site, docs)
+		})
+		if err != nil {
+			code := http.StatusInternalServerError
+			if errors.Is(err, export.ErrNoBoundary) {
+				// The city is configured but not ingested: there is no page to
+				// serve for it, now or on a retry.
+				code = http.StatusNotFound
+			}
+			s.httpErrMsg(w, err, code, fmt.Sprintf(pageBuildFailedMessage, entry.City.Name))
+			return
+		}
+		writePage(w, http.StatusOK, page)
 	}
+}
 
-	if len(s.cities) == 0 {
-		http.Error(w, "no cities configured", http.StatusInternalServerError)
-		return
+// cityDocs are the documents the city's pages are rendered from. They share
+// the drawn grid of the data files the page then loads.
+func (s *Server) cityDocs(entry export.CityEntry, snapshotID int64) (export.CityDocs, error) {
+	docs, err := s.withDrawnGrid(entry, snapshotID, func(grid *export.DrawnGrid) (any, error) {
+		ctx := context.Background()
+		return export.BuildCityDocs(ctx, export.NewCitySource(ctx, entry, snapshotID, grid))
+	})
+	if err != nil {
+		return export.CityDocs{}, err
 	}
+	return docs.(export.CityDocs), nil //nolint:forcetypeassert // the build above returns one
+}
 
-	page, err := s.renderIndex()
+// handleSitePage serves a page about no one city, cached as key.
+func (s *Server) handleSitePage(key string, render func(*export.Site) ([]byte, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		page, err := s.sitePage(key, render)
+		if err != nil {
+			s.httpErr(w, err, http.StatusInternalServerError)
+			return
+		}
+		writePage(w, http.StatusOK, page)
+	}
+}
+
+// handleNotFound answers an address the site does not have with its 404 page.
+func (s *Server) handleNotFound(w http.ResponseWriter, _ *http.Request) {
+	page, err := s.sitePage(export.NotFoundFileName, (*export.Site).NotFound)
 	if err != nil {
 		s.httpErr(w, err, http.StatusInternalServerError)
 		return
 	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.Write(page)
+	writePage(w, http.StatusNotFound, page)
 }
 
-// renderIndex returns the rendered index HTML, building it at most once for
-// the server's lifetime. The render pipeline — firstRenderableCity (which
-// picks the first city whose buildIndexData succeeds), s.indexTemplate (the
-// lifetime-cached parse), and tmpl.Execute into a buffer — is deterministic
-// under the restart-after-changes invariant: cities iterate in fixed order and
-// the data is immutable, so the first successful render is the canonical page.
-//
-// HTML can't ride serveJSONCached (that marshals JSON and sets
-// application/json), so this caches the page in s.indexPages. A single fixed key suffices because the chosen slug is
-// deterministic; storing under the chosen slug after the fact would still
-// collapse to one entry. Errors and panics evict so the next request retries
-// rather than serving a stale failure — only a successful render is cached, so
-// a broken first city still falls through to a healthy one (firstRenderableCity
-// handles that), and the all-cities-broken path returns the error to handleIndex
-// for s.httpErr.
-//
-// BuildMeta's SnapshotDate is the date of the data (the snapshot's, or the
-// latest compute's newest run), so the cached page shows when the city was
-// computed, whenever it is first requested.
-func (s *Server) renderIndex() ([]byte, error) {
-	if len(s.cities) > 1 {
-		return s.renderCachedPage("index", &s.indexPages, s.indexTemplate, s.buildSiteIndexData)
-	}
-	return s.renderCachedPage("index", &s.indexPages, s.indexTemplate, s.firstRenderableCity)
-}
-
-// renderCachedPage is the shared engine behind renderIndex and renderGame: it
-// renders the chosen template against the resolver's TemplateData and caches the
-// resulting bytes under key in pages (onceCache: single-flight, evicted on
-// error or panic). pages, parse, and resolve are the only things that differ between
-// the index and game pages.
-//
-// resolve picks the city (and its TemplateData) the page renders against; it is
-// the only thing that differs between the index (always firstRenderableCity)
-// and the game's per-?city= render (a chosen entry with firstRenderableCity
-// fallback). It runs against context.Background() — the first arriver's build
-// outlives their request and is shared.
-func (s *Server) renderCachedPage(key string, pages *onceCache[[]byte], parse func() (*template.Template, error), resolve func(context.Context) (export.CityEntry, export.TemplateData, error)) ([]byte, error) {
-	return pages.get(key, func() ([]byte, error) {
-		_, td, err := resolve(context.Background())
+func (s *Server) sitePage(key string, render func(*export.Site) ([]byte, error)) ([]byte, error) {
+	return s.pages.get(key, func() ([]byte, error) {
+		site, err := s.buildSite()
 		if err != nil {
 			return nil, err
 		}
-		return export.RenderPage(parse, td)
+		return render(site)
 	})
 }
 
-// handleGame serves the /play game page. Unlike handleIndex (which renders one
-// canonical page and switches cities client-side via DATA_PREFIX), the game
-// renders per-city: the page injects a city's FORECAST_SEED, CENTER, and project
-// name as scalars used to *seed* the simulation, so each city must be rendered
-// against its own TemplateData. The selected city comes from ?city=<slug>; the
-// dropdown navigates there. It rides the same lifetime-cache + shared
-// /pvmt.wasm + per-city /data endpoints — only the template differs.
-func (s *Server) handleGame(w http.ResponseWriter, r *http.Request) {
+// buildSite is the export.Site every page is rendered by, built once: which
+// cities it lists and at what hex edges changes only with a restart.
+func (s *Server) buildSite() (*export.Site, error) {
 	if len(s.cities) == 0 {
-		http.Error(w, "no cities configured", http.StatusInternalServerError)
-		return
+		return nil, errors.New("no cities configured")
 	}
-
-	page, err := s.renderGame(r.URL.Query().Get("city"))
-	if err != nil {
-		code := http.StatusInternalServerError
-		if errors.Is(err, export.ErrNoBoundary) {
-			// The city is configured but not ingested: there is no page to
-			// serve for it, now or on a retry.
-			code = http.StatusNotFound
+	return s.site.get("site", func() (*export.Site, error) {
+		ctx := context.Background()
+		cfg := s.cities[0].Config
+		opts := export.SiteOptions{UnitSystem: s.unitSystem(cfg), Assets: s.assets, Live: true}
+		var cities []export.CityInfo
+		var err error
+		if len(s.cities) > 1 {
+			cities, err = s.listedCities(ctx)
+		} else {
+			opts.HexEdges, err = export.HexEdges(ctx, s.cities)
 		}
-		name := "the default city"
-		if entry := s.cityBySlug(r.URL.Query().Get("city")); entry != nil {
-			name = entry.City.Name
+		if err == nil && len(s.cities) > 1 && len(cities) == 0 {
+			err = fmt.Errorf("none of the %d cities can be listed: %w", len(s.cities), export.ErrNoBoundary)
 		}
-		s.httpErrMsg(w, err, code, fmt.Sprintf(playBuildFailedMessage, name))
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.Write(page) //nolint:gosec // G705: page is html/template output (auto-escaped); ?city only selects a pre-configured city via cityBySlug, it is never written into the page.
-}
-
-// renderGame renders (and caches per slug) the /play page for the requested
-// city. A known slug renders that city or returns its build error: serving
-// another city's page under the requested city's URL would show the wrong
-// figures with nothing saying so. An empty or unknown slug names no city, so
-// it renders defaultGameCity under the shared "game" key. Each city's page is
-// cached under its own key, and a failed build is never cached (the cache
-// evicts errors), so once a city's store recovers the next request renders it.
-func (s *Server) renderGame(slug string) ([]byte, error) {
-	entry := s.cityBySlug(slug)
-	if entry == nil {
-		return s.renderCachedPage("game", &s.gamePages, s.gameTemplate, s.defaultGameCity)
-	}
-	page, err := s.renderCachedPage("game:"+slug, &s.gamePages, s.gameTemplate,
-		func(ctx context.Context) (export.CityEntry, export.TemplateData, error) {
-			td, err := s.buildIndexData(ctx, *entry)
-			if err != nil {
-				return export.CityEntry{}, export.TemplateData{}, err
-			}
-			return *entry, td, nil
-		})
-	if err != nil {
-		return nil, fmt.Errorf("rendering /play for %s: %w", entry.City.Name, err)
-	}
-	return page, nil
-}
-
-// defaultGameCity is the city /play opens on when the request names none: the
-// one a static export's play.html opens on (export.DefaultCitySlug). A city that fails to build, or a list that cannot
-// be read, falls back to firstRenderableCity.
-func (s *Server) defaultGameCity(ctx context.Context) (export.CityEntry, export.TemplateData, error) {
-	if cities, err := s.listedCities(ctx); err == nil {
-		if entry := s.cityBySlug(export.DefaultCitySlug(s.cities[0].Config, cities)); entry != nil {
-			if td, err := s.buildIndexData(ctx, *entry); err == nil {
-				return *entry, td, nil
-			}
-		}
-	}
-	return s.firstRenderableCity(ctx)
-}
-
-// firstRenderableCity returns the first city entry whose buildIndexData
-// succeeds, along with its assembled TemplateData. Returns the last build error only when no city renders, so a
-// single broken city does not 500 the entire site.
-func (s *Server) firstRenderableCity(ctx context.Context) (export.CityEntry, export.TemplateData, error) {
-	var lastErr error
-	for _, entry := range s.cities {
-		td, err := s.buildIndexData(ctx, entry)
 		if err != nil {
-			lastErr = err
-			fmt.Fprintf(s.ios.ErrOut, "server: skipping city %s for index: %v\n", entry.Slug, err)
-			continue
+			return nil, err
 		}
-		return entry, td, nil
-	}
-	if lastErr == nil {
-		lastErr = errors.New("no cities configured")
-	}
-	return export.CityEntry{}, export.TemplateData{}, lastErr
-}
-
-// buildIndexData assembles the TemplateData for one city's pages: the /play
-// page of any city, and the index of a single-city server. The cities list is
-// populated only when len(s.cities) > 1 so the single-city DATA_PREFIX wiring
-// keeps matching the /data/{file} routes.
-func (s *Server) buildIndexData(ctx context.Context, entry export.CityEntry) (export.TemplateData, error) {
-	// The pages always render the pinned view; other snapshots, and the
-	// latest compute, are served via /data/meta.json?snapshot=<name>|latest
-	// (meta.json). The pinned view's drawn grid is the one its
-	// /data/meta.json, hexgrid.geojson and hex-metrics.json share.
-	type page struct {
-		meta export.MetaJSON
-		seed template.JS
-	}
-	built, err := s.withDrawnGrid(entry, 0, func(grid *export.DrawnGrid) (any, error) {
-		meta, seed, err := export.CityPageMetaAndSeed(ctx, entry.Config, entry, grid)
-		return page{meta, seed}, err
+		return export.NewSite(cfg, cities, opts)
 	})
-	if err != nil {
-		return export.TemplateData{}, err
-	}
-	meta, seed := built.(page).meta, built.(page).seed //nolint:forcetypeassert // the build above returns a page
-	var cities []export.CityInfo
-	var activeSlug string
-	if len(s.cities) > 1 {
-		activeSlug = entry.Slug
-		if cities, err = s.listedCities(ctx); err != nil {
-			return export.TemplateData{}, err
-		}
-	}
-	return s.templateData(ctx, entry.Config, meta, seed, cities, activeSlug)
 }
 
-// buildSiteIndexData assembles the TemplateData for a multi-city index: the
-// config-wide meta and forecast seed a static export's index.html carries,
-// rather than any one city's. The index switches cities client-side, so it
-// has no active city.
-func (s *Server) buildSiteIndexData(ctx context.Context) (export.CityEntry, export.TemplateData, error) {
-	cfg := s.cities[0].Config
-	title := "pvmt"
-	if cfg.SourcePath != "" {
-		title = filepath.Base(filepath.Dir(cfg.SourcePath))
+func writePage(w http.ResponseWriter, code int, page []byte) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if code == http.StatusOK {
+		w.Header().Set("Cache-Control", "public, max-age=300")
 	}
-	meta, seed, err := export.PageMetaAndSeed(ctx, cfg, s.cities, export.SiteTitle(cfg, title))
-	if err != nil {
-		return export.CityEntry{}, export.TemplateData{}, err
-	}
-	cities, err := s.listedCities(ctx)
-	if err != nil {
-		return export.CityEntry{}, export.TemplateData{}, err
-	}
-	td, err := s.templateData(ctx, cfg, meta, seed, cities, "")
-	return export.CityEntry{}, td, err
+	w.WriteHeader(code)
+	w.Write(page)
 }
 
-// listedCities is the page's CITIES array. export.CityInfos leaves out a city
-// with no boundary ingested (logged, since the rendered HTML is
-// lifetime-cached) and returns any other error, so renderCachedPage evicts and
-// the next request retries rather than baking a missing city into the page.
+// listedCities is the pages' city list. export.CityInfos leaves out a city
+// with no boundary ingested (logged, since what is built from the list is
+// cached for the server's lifetime) and returns any other error, so the caches
+// evict and the next request retries rather than losing a city for good.
 func (s *Server) listedCities(ctx context.Context) ([]export.CityInfo, error) {
-	return export.CityInfos(ctx, s.cities, s.logUnlisted("the index dropdown"))
-}
-
-// templateData is export.NewTemplateData marked as a live-server render. The
-// Settings tab shows each city's pinned snapshot's hex edge.
-func (s *Server) templateData(ctx context.Context, cfg *config.Config, meta export.MetaJSON, seed template.JS, cities []export.CityInfo, activeSlug string) (export.TemplateData, error) {
-	hexEdges, err := export.HexEdges(ctx, s.cities)
-	if err != nil {
-		return export.TemplateData{}, err
-	}
-	td, err := export.NewTemplateData(cfg, meta, seed, cities, s.unitSystem(cfg), hexEdges)
-	if err != nil {
-		return export.TemplateData{}, err
-	}
-	td.ActiveSlug = activeSlug
-	td.IsLiveServer = true
-	td.Assets = s.assets
-	return td, nil
+	return export.CityInfos(ctx, s.cities, s.logUnlisted("the city list"))
 }
 
 // unitSystem is the display unit system the pages open in: s.UnitSystem when
@@ -299,9 +180,9 @@ func (s *Server) httpErrMsg(w http.ResponseWriter, err error, code int, msg stri
 	http.Error(w, msg, code)
 }
 
-// playBuildFailedMessage is the /play body when the requested city's page
-// cannot be built; %s is the city's configured name.
-const playBuildFailedMessage = "the /play page for %s could not be built (the cause is in the 'pvmt serve' log); " +
+// pageBuildFailedMessage is the body when a city's page cannot be built; %s is
+// the city's configured name.
+const pageBuildFailedMessage = "the page for %s could not be built (the cause is in the 'pvmt serve' log); " +
 	"a city is served once 'pvmt all ingest', 'pvmt all compute' and 'pvmt snapshots create <name>' have run for it"
 
 // snapshotGoneMessage is the 410 body for a read of a deleted snapshot.
@@ -399,21 +280,30 @@ func (s *Server) handleCitySnapshotsList(w http.ResponseWriter, r *http.Request)
 	s.serveSnapshotsJSON(w, r, *entry)
 }
 
-func (s *Server) serveDataFile(w http.ResponseWriter, r *http.Request, file string, entry export.CityEntry) {
+// snapshotView is entry as the request's ?snapshot= asks to see it, and that
+// snapshot's id (parseSnapshotParam, which answers the request when it returns
+// false).
+//
+// Any snapshot renders on its own lattice: a pinned store reads the snapshot's
+// hex edge and frozen boundary (CityEntry.HexEdge, GetBoundary), so a snapshot
+// computed under other settings, at another hex_edge_m say, draws its stored
+// hex ids on the hexes they were computed for.
+func (s *Server) snapshotView(w http.ResponseWriter, r *http.Request, entry export.CityEntry) (export.CityEntry, int64, bool) {
 	snapshotID, ok := s.parseSnapshotParam(r.Context(), w, r, entry.Store)
-	if !ok {
-		return
-	}
-	// Any snapshot renders on its own lattice: a pinned store reads the
-	// snapshot's hex edge and frozen boundary (CityEntry.HexEdge,
-	// GetBoundary), so a snapshot computed under other settings, at another
-	// hex_edge_m say, draws its stored hex ids on the hexes they were
-	// computed for.
 	switch {
+	case !ok:
 	case snapshotID == latestSnapshot:
 		entry = export.LatestComputeEntry(entry, entry.Latest)
 	case snapshotID > 0:
 		entry = entry.WithSnapshot(snapshotID, r.URL.Query().Get("snapshot"))
+	}
+	return entry, snapshotID, ok
+}
+
+func (s *Server) serveDataFile(w http.ResponseWriter, r *http.Request, file string, entry export.CityEntry) {
+	entry, snapshotID, ok := s.snapshotView(w, r, entry)
+	if !ok {
+		return
 	}
 	serve, ok := s.dataFiles()[file]
 	if !ok {
@@ -511,7 +401,7 @@ func (s *Server) serveJSONCached(w http.ResponseWriter, key string, build func()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	w.Write(data) //nolint:gosec // G705: data is json.Marshal output served as application/json, not HTML.
+	w.Write(data)
 }
 
 // withDrawnGrid runs build on the city's drawn hex grid for snapshotID

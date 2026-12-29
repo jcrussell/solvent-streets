@@ -26,9 +26,17 @@ function city(name, edit) {
 
 /** @param {any[]} cities @param {string} [query] */
 async function page(cities, query = '') {
-  const h = load({ data: fullData, url: 'https://example.test/index.html' + query });
+  const h = load({ data: fullData, url: '/totals/' + query });
   await h.flush();
   h.win.renderAggregate(cities);
+  return h;
+}
+
+/** comparePage is Compare over the same cities. @param {any[]} cities @param {string} [query] */
+async function comparePage(cities, query = '') {
+  const h = load({ data: fullData, url: '/compare/' + query });
+  await h.flush();
+  compareCities(h, cities);
   return h;
 }
 
@@ -162,9 +170,9 @@ test('the per-area card and Compare show the denominator and scope they divide b
     assert.ok(sub.includes(win.PvmtCommon.fmtNum(denominator) + ' ' + win.areaLargeUnit()), query + ': ' + sub);
     assert.ok(sub.includes(win.scopeName()), query + ': ' + sub);
 
-    compareCities(h, cities);
+    const compare = await comparePage(cities, query);
     ms.forEach((m, i) => {
-      const text = figure(h, 'need', i).textContent;
+      const text = figure(compare, 'need', i).textContent;
       assert.ok(text.startsWith(win.PvmtCommon.fmtMoney(m.year1PerAreaUnit)), query + ': ' + text);
       assert.ok(text.includes(win.PvmtCommon.fmtNum(m.year1AreaLarge) + ' ' + win.areaLargeUnit()), query + ': ' + text);
     });
@@ -208,8 +216,7 @@ test('the Aggregate footnote renders and counts the cities without forecasts', a
 // which the Data tab reads, does not.
 test('Compare shows the residents the Data tab does', async () => {
   const withPeople = city('Alpha', (c) => { c.meta.metrics = { population: { total: 94829.12 } }; });
-  const h = await page([withPeople]);
-  compareCities(h, [withPeople]);
+  const h = await comparePage([withPeople]);
   assert.equal(figure(h, 'population', 0).textContent.trim(), '94,829');
 });
 

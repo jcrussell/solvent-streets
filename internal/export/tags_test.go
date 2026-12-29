@@ -434,10 +434,8 @@ func TestSiteDataJS_EmitsTagDimensions(t *testing.T) {
 // TestSiteDataURL: only a multi-city page loads the list, and its URL changes
 // with the contents.
 func TestSiteDataURL(t *testing.T) {
-	a := citySelectFixture("")
-	b := a
-	b.Cities = a.Cities[1:]
-	if a.SiteDataURL() == b.SiteDataURL() {
+	a := citySelectFixture()
+	if siteDataURL(a.Cities) == siteDataURL(a.Cities[1:]) {
 		t.Error("two different city lists share a URL")
 	}
 	for _, parse := range []func() (*template.Template, error){ParseIndexTemplate, ParseGameTemplate} {

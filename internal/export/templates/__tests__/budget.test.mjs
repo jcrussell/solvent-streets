@@ -4,7 +4,7 @@
 // simulates; the headline follows the live Initial PCI and cost multiplier.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withSimulator, defaultSimulate, drag, params } from './harness.mjs';
+import { withSimulator, defaultSimulate, drag, params, served } from './harness.mjs';
 import { fullData, forecastJSON } from './fixtures.mjs';
 
 const roads = forecastJSON.find((f) => f.resource_type === 'roads');
@@ -87,7 +87,7 @@ test('the dollar budget stays put when Initial PCI or the multiplier move', asyn
 });
 
 test('?budget= seeds the slider and a drag writes it back', async () => {
-  const { win } = await ready({ url: 'https://example.test/index.html?tab=forecast&budget=7500000' });
+  const { win } = await ready({ url: '/cities/alpha-ca/?tab=forecast&budget=7500000' });
   assert.equal(lastScenario(win).annual_budget, 7_500_000);
 
   drag(win, '#budget-slider', budgetAt(9_000_000));
@@ -132,25 +132,13 @@ test('the solvency headline stays on the city\'s data and a line follows the cos
 // year the repairs put off add up to a full cycle of upkeep.
 const detailFigures = (doc) => Array.from(doc.querySelectorAll('#solvency-headline .detail .num'), (n) => n.textContent);
 
-// The tipping point links to its definition on the About tab, and following
-// the link opens that tab at that heading.
-test('the tipping point links to the About tab', async () => {
+test('the tipping point links to its definition on the About page', async () => {
   const { doc, win } = await ready();
   const link = doc.querySelector('#solvency-headline a[data-page-link="about-tab"]');
   assert.ok(link, 'the fixture crosses within the forecast, yet no link');
-  // The address opens the same place in a new tab: page, city and heading.
   const to = new URL(link.getAttribute('href'), win.location.href);
-  assert.equal(to.searchParams.get('tab'), 'about');
-  assert.equal(to.searchParams.get('city'), params(win).get('city'));
-  const heading = doc.querySelector('#about-tab ' + to.hash);
-  assert.ok(heading, 'the link names no heading on the About tab: ' + to.hash);
-  const scrolled = [];
-  win.Element.prototype.scrollIntoView = function () { scrolled.push(this); };
-  link.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
-  assert.ok(!doc.getElementById('about-tab').classList.contains('active'), 'a click for a new tab also moved this one');
-  link.click();
-  assert.ok(doc.getElementById('about-tab').classList.contains('active'), 'the link did not open the About tab');
-  assert.deepEqual(scrolled, [heading]);
+  assert.equal(to.pathname, '/about/');
+  assert.ok(served('/about/').querySelector('#about-tab ' + to.hash), 'the link names no heading on the About page: ' + to.hash);
 });
 
 // The share funded rounds down under 100%, so a city short of need never
@@ -200,7 +188,7 @@ test('dragging to the top of the range does not grow it', async () => {
 });
 
 test('a ?budget= beyond the range widens it to fit', async () => {
-  const { win, $ } = await ready({ url: 'https://example.test/index.html?tab=forecast&budget=200000000' });
+  const { win, $ } = await ready({ url: '/cities/alpha-ca/?tab=forecast&budget=200000000' });
   assert.equal(lastScenario(win).annual_budget, 200_000_000);
   assert.ok(parseFloat($('#budget-slider').max) >= parseFloat(budgetAt(200_000_000)), 'the thumb cannot show the linked budget');
   assert.equal(parseFloat($('#budget-slider').max) % 250, 0, 'the range grows in whole notches');
@@ -212,7 +200,7 @@ test('a ?budget= beyond the range widens it to fit', async () => {
 // millions of DOM nodes and freeze the tab.
 test('a huge ?budget= is clamped and the slider keeps a bounded number of notches', async () => {
   for (const linked of ['1e15', '1e300', '900000000']) {
-    const { win, $$ } = await ready({ url: 'https://example.test/index.html?tab=forecast&budget=' + linked });
+    const { win, $$ } = await ready({ url: '/cities/alpha-ca/?tab=forecast&budget=' + linked });
     assert.equal(lastScenario(win).annual_budget, 10 * HOLD, 'budget=' + linked + ' was not clamped');
     const notches = $$('#budget-scale .budget-notch').length;
     assert.ok(notches <= 41, 'budget=' + linked + ': ' + notches + ' notches');
@@ -221,42 +209,27 @@ test('a huge ?budget= is clamped and the slider keeps a bounded number of notche
 });
 
 test('a budget at the clamp is kept as linked', async () => {
-  const { win } = await ready({ url: 'https://example.test/index.html?tab=forecast&budget=' + (10 * HOLD) });
+  const { win } = await ready({ url: '/cities/alpha-ca/?tab=forecast&budget=' + (10 * HOLD) });
   assert.equal(lastScenario(win).annual_budget, 10 * HOLD);
 });
 
 // The boot replaceState ran before the budget was
 // applied and stripped ?budget= from the address bar.
 test('a linked ?budget= stays in the address bar', async () => {
-  const { win } = await ready({ url: 'https://example.test/index.html?tab=forecast&budget=7500000' });
+  const { win } = await ready({ url: '/cities/alpha-ca/?tab=forecast&budget=7500000' });
   assert.equal(params(win).get('budget'), '7500000');
 });
 
-test('a city switch drops the previous city\'s budget from the URL', async () => {
-  const { win, flush } = await ready({ url: 'https://example.test/index.html?tab=forecast' });
-  drag(win, '#budget-slider', budgetAt(9_000_000));
-  assert.equal(params(win).get('budget'), '9000000');
-
-  // Read the pushed entry before the load settles: a later replaceState can
-  // tidy the address bar, but the history entry keeps what push wrote.
-  win.selectCity('beta-ca');
-  assert.equal(params(win).get('city'), 'beta-ca');
-  assert.equal(params(win).get('budget'), null, 'beta-ca\'s history entry carries alpha\'s budget');
-  await flush();
-  assert.equal(params(win).get('budget'), null);
-});
-
 test('back/forward restores the budget of the history entry', async () => {
-  const { win, flush } = await ready({ url: 'https://example.test/index.html?tab=forecast' });
+  const { win, flush } = await ready({ url: '/cities/alpha-ca/?tab=forecast' });
   drag(win, '#budget-slider', budgetAt(9_000_000));
-  const city = params(win).get('city');
   win.dispatchEvent(new win.PopStateEvent('popstate', {
-    state: { city, tab: 'forecast-tab', budget: '5000000', tags: {} },
+    state: { tab: 'forecast-tab', budget: '5000000', tags: {} },
   }));
   await flush();
   assert.equal(lastScenario(win).annual_budget, 5_000_000);
 
-  win.dispatchEvent(new win.PopStateEvent('popstate', { state: { city, tab: 'forecast-tab', tags: {} } }));
+  win.dispatchEvent(new win.PopStateEvent('popstate', { state: { tab: 'forecast-tab', tags: {} } }));
   await flush();
   assert.equal(lastScenario(win).annual_budget, TODAY, 'an entry without a budget must restore the default');
 });
@@ -272,7 +245,7 @@ test('a drag close to Today or Hold steady lands on it exactly', async () => {
 });
 
 test('a range grown past 150% labels the ends and 100% without crowding', async () => {
-  const { win } = await ready({ url: 'https://example.test/index.html?tab=forecast&budget=100000000' });
+  const { win } = await ready({ url: '/cities/alpha-ca/?tab=forecast&budget=100000000' });
   const labels = Array.from(win.document.querySelectorAll('.budget-notch:not(.quiet)'), (n) => n.textContent);
   assert.equal(labels[0], '0%');
   assert.ok(win.document.querySelector('.budget-notch.hold:not(.quiet)'), '100% must keep its notch');

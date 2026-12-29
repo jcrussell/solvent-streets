@@ -32,6 +32,7 @@ func AssetFiles() map[string][]byte {
 		"common.css":   []byte("/* fake common.css */\n"),
 		"index.css":    []byte("/* fake index.css */\n"),
 		"narrow.css":   []byte("/* fake narrow.css */\n"),
+		"landing.css":  []byte("/* fake landing.css */\n"),
 		"game.css":     []byte("/* fake game.css */\n"),
 	}
 }

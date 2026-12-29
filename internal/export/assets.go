@@ -21,7 +21,7 @@ import (
 // these names, so this list is the one definition `pvmt export` writes,
 // `pvmt serve` routes and `pvmt check-site` verifies.
 var assetNames = []string{"pvmt.wasm", "wasm_exec.js", "app.js", "game.js", "selectors.js", "table.js", "common.js",
-	"common.css", "index.css", "narrow.css", "game.css"}
+	"common.css", "index.css", "narrow.css", "game.css", "landing.css"}
 
 // Assets is the set of site-root browser files: the forecast WASM, the Go
 // runtime shim that loads it, and the pages' JavaScript and stylesheets. Production code gets
@@ -184,6 +184,9 @@ var narrowCSS []byte
 //go:embed templates/game.css
 var gameCSS []byte
 
+//go:embed templates/landing.css
+var landingCSS []byte
+
 // ErrNoWasm means this binary was built without the forecast WASM, so it
 // cannot write, serve or verify a site.
 var ErrNoWasm = errors.New("this pvmt binary was built without the forecast WASM")
@@ -220,6 +223,7 @@ func loadEmbeddedAssets(wasm, vendor fs.FS) (*Assets, error) {
 		"index.css":    indexCSS,
 		"narrow.css":   narrowCSS,
 		"game.css":     gameCSS,
+		"landing.css":  landingCSS,
 	}
 	for _, name := range vendoredFileNames() {
 		if b, err := fs.ReadFile(vendor, "vendor/"+name); err == nil {

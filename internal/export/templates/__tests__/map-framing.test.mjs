@@ -56,14 +56,6 @@ test('a panel too big to leave room for the city leaves the plain padding', asyn
   assert.deepEqual(opts.padding, { top: 40, right: 40, bottom: 40, left: 40 });
 });
 
-test('switching cities pads the provisional fit the same way', async () => {
-  const { page } = await fitAfterLoad((win) => layout(win, rect(0, 0, 1440, 800), rect(1070, 10, 360, 590)));
-  const before = page.win.__fitOptions.length;
-  page.win.selectCity('beta-ca');
-  assert.ok(page.win.__fitOptions.length > before, 'selectCity did not fit the map');
-  assert.deepEqual(plain(page.win.__fitOptions[before]).padding, { top: 40, right: 410, bottom: 40, left: 40 });
-});
-
 // San Francisco's boundary carries the Farallon Islands, 40 km out to sea:
 // part of the city and county, but framing them drew the city as a sliver at
 // the map's edge. The fit frames the parts that make
@@ -96,14 +88,6 @@ test('a single-polygon boundary is framed whole', async () => {
   assert.deepEqual(plain(page.win.__fitBounds.at(-1)), [[-121.85, 37.63], [-121.7, 37.73]]);
 });
 
-test('the first city is framed at once, the next is flown to', async () => {
-  const { page } = await fitAfterLoad(() => {});
-  assert.equal(page.win.__fitOptions[0].animate, false);
-  page.win.selectCity('beta-ca');
-  await page.flush(12);
-  assert.notEqual(page.win.__fitOptions.at(-1).animate, false);
-});
-
 // A visit opens on Summary, so the city is framed on a map with no size.
 test('a city framed with the map out of view is framed again when the map opens', async () => {
   const { page } = await fitAfterLoad((win) => layout(win, rect(0, 0, 1440, 800), rect(1070, 10, 360, 590)));
@@ -119,20 +103,11 @@ test('a city framed with the map out of view is framed again when the map opens'
   assert.equal(page.win.__fitBounds.length, framed + 1);
 });
 
-// A city with no boundary is framed by the box the city list gives it, and
-// that frame too is taken with the map out of view.
-test('a city with no boundary, chosen from another page, is framed by its own box when the map opens', async () => {
-  const data = { ...fullData, 'boundary.geojson': boundary([square(-122.3, 37.7, -122.2, 37.8)]) };
-  const page = load({ data });
+test('a city with no boundary is framed by its own box when the map opens', async () => {
+  const page = load({ data: fullData, url: '/cities/beta-ca/' });
   await page.flush();
   page.fireMap('style.load');
   await page.flush(12);
-  delete data['boundary.geojson'];
-  const before = page.win.__fitBounds.length;
-  page.win.selectCity('beta-ca');
-  await page.flush(12);
-  const own = plain(page.win.__fitBounds[before]);
-  assert.notDeepEqual(own, [[-122.3, 37.7], [-122.2, 37.8]]);
   page.win.selectTab('map-tab');
-  assert.deepEqual(plain(page.win.__fitBounds.at(-1)), own, 'the map opened on the city left behind');
+  assert.deepEqual(plain(page.win.__fitBounds.at(-1)), [[-121.8, 37.6], [-121.7, 37.7]]);
 });

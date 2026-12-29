@@ -24,7 +24,7 @@ body { overscroll-behavior: none; }
     padding: 0 14px; background: var(--header-bg); color: var(--header-fg);
     border-bottom: 1px solid var(--header-border);
 }
-#topbar .brand { font-size: 0.875rem; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+#topbar .brand { color: inherit; text-decoration: none; font-size: 0.875rem; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
 #topbar a.navlink { color: var(--header-muted); text-decoration: none; font-size: 0.8125rem; padding: 5px 10px; border-radius: 6px; }
 #topbar a.navlink:hover { color: var(--header-fg); background: var(--header-border); }
 #topbar .city-label { font-size: 0.75rem; color: var(--header-muted); }

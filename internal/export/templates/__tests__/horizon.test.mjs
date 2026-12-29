@@ -67,12 +67,15 @@ function city(name, years) {
   };
 }
 
-async function tabs(cities) {
-  const h = load({ data: fullData });
-  await h.flush();
-  compareCities(h, cities);
-  h.win.renderAggregate(cities);
-  return h;
+// pages draws Compare and Totals over the same cities.
+async function pages(cities) {
+  const compare = load({ data: fullData, url: '/compare/' });
+  const totals = load({ data: fullData, url: '/totals/' });
+  await compare.flush();
+  await totals.flush();
+  compareCities(compare, cities);
+  totals.win.renderAggregate(cities);
+  return { compare, totals };
 }
 
 const full = baselineYears[HORIZON - 1];
@@ -81,21 +84,22 @@ const short = baselineYears[11];
 test('Compare and Aggregate label the config horizon when one city stops short', async () => {
   assert.notEqual(HORIZON, 12, 'fixture: the short city must stop short of the horizon');
   const cities = [city('Full'), city('Short', 12)];
-  const { doc } = await tabs(cities);
-  for (const sel of ['#compare-cost-title', '#compare-need-title', '#agg-backlog-title', '#aggregate-contrib-table button[data-sort="backlog"]']) {
+  const { compare, totals } = await pages(cities);
+  for (const [doc, sel] of [[compare.doc, '#compare-cost-title'], [compare.doc, '#compare-need-title'], [totals.doc, '#agg-backlog-title'], [totals.doc, '#aggregate-contrib-table button[data-sort="backlog"]']]) {
     assert.match(doc.querySelector(sel).textContent, namesNumber(HORIZON), sel + ' does not name the horizon');
     assert.doesNotMatch(doc.querySelector(sel).textContent, namesNumber(12), sel + ' names the short city\'s last year');
   }
-  assert.match(doc.querySelector('#compare-table tr[data-figure="backlog"] th').textContent, namesNumber(HORIZON));
-  const card = backlogCard(doc);
+  assert.match(compare.doc.querySelector('#compare-table tr[data-figure="backlog"] th').textContent, namesNumber(HORIZON));
+  const card = backlogCard(totals.doc);
   assert.match(card.querySelector('.label').textContent, namesNumber(HORIZON));
   assert.match(card.querySelector('.sub').textContent, namesNumber(HORIZON));
 });
 
 test('a city that stops short shows its last year on both pages, flagged', async () => {
   const cities = [city('Full'), city('Short', 12)];
-  const h = await tabs(cities);
-  const { win, doc, chartsOn } = h;
+  const { compare: h, totals } = await pages(cities);
+  const { win, chartsOn } = h;
+  const { doc } = totals;
 
   // Compare: the horizon-year bars beside the year-1 bars.
   const need = chartsOn('#compare-need-chart').at(-1);
@@ -125,15 +129,15 @@ test('a city that stops short shows its last year on both pages, flagged', async
   // The region headline is the sum of the rows and the chart's last point.
   const region = full.deferred_backlog + short.deferred_backlog;
   assert.equal(backlogCard(doc).querySelector('.value').textContent, win.PvmtCommon.fmtMoney(region));
-  const chart = chartsOn('#aggregate-backlog-chart').at(-1);
+  const chart = totals.chartsOn('#aggregate-backlog-chart').at(-1);
   assert.equal(chart.data.labels.length, HORIZON);
   assert.equal(chart.data.datasets[0].data.at(-1), region);
 });
 
 test('with every city at the horizon nothing is flagged', async () => {
   const cities = [city('A'), city('B')];
-  const h = await tabs(cities);
+  const { compare, totals } = await pages(cities);
   // Only the per-area denominator's note on Compare; none on Aggregate.
-  for (const i of [0, 1]) assert.equal(figure(h, 'backlog', i).querySelectorAll('.fig-note').length, 1);
-  assert.equal(h.$$('#aggregate-contrib-table tbody .fig-note').length, 0);
+  for (const i of [0, 1]) assert.equal(figure(compare, 'backlog', i).querySelectorAll('.fig-note').length, 1);
+  assert.equal(totals.$$('#aggregate-contrib-table tbody .fig-note').length, 0);
 });

@@ -9,6 +9,8 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/forecast"
+	"github.com/jcrussell/solvent-streets/internal/resource"
+	"github.com/jcrussell/solvent-streets/internal/results"
 )
 
 // CohortSeed holds per-cohort data for interactive controls.
@@ -103,10 +105,9 @@ func BuildForecastSeed(ctx context.Context, fc *config.ForecastConfig, store db.
 	return marshalForecastSeed(fc, areas, cohorts)
 }
 
-// marshalForecastSeed is the one place a forecast seed is assembled, for one
-// city (BuildForecastSeed) and for a whole config
-// (BuildMultiCityForecastSeed): the resolved forecast settings plus the
-// maintained areas and cohorts the caller read.
+// marshalForecastSeed is the one place a forecast seed is assembled: for a
+// city (BuildForecastSeed), and with no areas or cohorts for a page about no
+// city (Site.SitePage).
 func marshalForecastSeed(fc *config.ForecastConfig, areas scenarioAreas, cohorts cohortSet) (template.JS, error) {
 	costTiers := fc.ForecastCostTiers()
 	if len(costTiers) == 0 {
@@ -196,22 +197,37 @@ func (a *areaSplit) add(area float64, asphalt bool) {
 // footprint are deduped union geometry — a different basis — and a share
 // taken from those would leave a residual error in the Materials figures.
 func collectCohortSeeds(ctx context.Context, store db.Store, fc *config.ForecastConfig) (cohortSet, error) {
-	// One city is a region of one: a lone entry with no config of its own
-	// (so fc's decay rate) sums nothing, since a store holds each (type,
-	// class) once.
-	return cohortsFor(ctx, []CityEntry{{Store: store}}, fc)
-}
-
-// cohortsFor is both scopes' cohort seeds and asphalt shares across entries
-// (mergeCohortSeeds).
-func cohortsFor(ctx context.Context, entries []CityEntry, fc *config.ForecastConfig) (cohortSet, error) {
 	var out cohortSet
 	var err error
-	if out.All, out.AllAsphaltShare, err = mergeCohortSeeds(ctx, entries, fc, false); err != nil {
+	if out.All, out.AllAsphaltShare, err = scopeCohortSeeds(ctx, store, fc, resource.ScopeAll); err != nil {
 		return cohortSet{}, err
 	}
-	if out.City, out.CityAsphaltShare, err = mergeCohortSeeds(ctx, entries, fc, true); err != nil {
+	if out.City, out.CityAsphaltShare, err = scopeCohortSeeds(ctx, store, fc, resource.ScopeCity); err != nil {
 		return cohortSet{}, err
 	}
 	return out, nil
+}
+
+// scopeCohortSeeds is one scope's cohorts, in resource.All order, and the
+// asphalt share of their area. A classification can recur across resources
+// (roads "default" and parking "default"): those are separate cohorts.
+func scopeCohortSeeds(ctx context.Context, store db.Store, fc *config.ForecastConfig, scope resource.Scope) ([]CohortSeed, float64, error) {
+	statsByType, err := results.LoadCohortsByType(ctx, store, resource.AllTypes(scope))
+	if err != nil {
+		return nil, 0, fmt.Errorf("list cohort stats: %w", err)
+	}
+	var out []CohortSeed
+	var split areaSplit
+	for _, rt := range resource.All {
+		for _, st := range statsByType[rt.Type().With(scope)] {
+			split.add(st.Area, rt.AsphaltSurfaced())
+			out = append(out, CohortSeed{
+				ResourceType:   string(rt.Type()),
+				Classification: st.Class,
+				DecayRate:      forecast.ClassDecayRate(st.Class, fc.DecayRate),
+				Area:           st.Area,
+			})
+		}
+	}
+	return out, split.share(), nil
 }

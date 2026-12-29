@@ -21,7 +21,7 @@ function city(edit) {
 
 /** @param {string} [query] */
 async function page(query = '') {
-  const h = load({ data: fullData, url: 'https://example.test/index.html' + query });
+  const h = load({ data: fullData, url: '/compare/' + query });
   await h.flush();
   return h;
 }

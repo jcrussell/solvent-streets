@@ -15,8 +15,8 @@ function withRoads(meta) {
   return { ...meta, stats: add(meta.stats, 1), city_stats: add(meta.city_stats, 0.6) };
 }
 
-function open(meta = withRoads(metaJSON), query = '?city=alpha-ca&tab=data') {
-  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query, units: 'metric' });
+function open(meta = withRoads(metaJSON), query = '?tab=data') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: '/cities/alpha-ca/' + query, units: 'metric' });
 }
 
 const tiles = ($$) => Object.fromEntries($$('#data-header-tiles .headline-card').map(c => [c.querySelector('.label').textContent, c]));

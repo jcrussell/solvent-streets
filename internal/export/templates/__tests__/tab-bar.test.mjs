@@ -35,11 +35,12 @@ test('the pages come in three named groups, Play among them as a link', async ()
 });
 
 test('the page in view is marked, and named on the sidebar button', async () => {
-  const h = await page('https://example.test/index.html?tab=about');
-  const state = () => [h.$$('[aria-current="page"]').map((b) => b.dataset.tab), h.$('#nav-here').textContent];
-  assert.deepEqual(state(), [['about-tab'], 'About']);
+  const state = (h) => [h.$$('[aria-current="page"]').map((b) => b.dataset.tab), h.$('#nav-here').textContent];
+  assert.deepEqual(state(await page('/about/')), [['about-tab'], 'About']);
+  const h = await page();
+  assert.deepEqual(state(h), [['summary-tab'], 'Summary']);
   h.$('#data-tab-btn').click();
-  assert.deepEqual(state(), [['data-tab'], 'Data']);
+  assert.deepEqual(state(h), [['data-tab'], 'Data']);
 });
 
 test('the sidebar closes on a page, Escape, a click outside and a hidden button', async () => {
@@ -49,9 +50,9 @@ test('the sidebar closes on a page, Escape, a click outside and a hidden button'
   const open = () => { h.$(btn).click(); assert.ok(isOpen(h, btn, panel), 'did not open'); };
 
   open();
-  h.$('#about-tab-btn').click();
+  h.$('#data-tab-btn').click();
   assert.equal(isOpen(h, btn, panel), false, 'stayed open over the page picked');
-  assert.equal(h.doc.activeElement.id, 'about-tab', 'the page picked did not take the focus');
+  assert.equal(h.doc.activeElement.id, 'data-tab', 'the page picked did not take the focus');
 
   open();
   h.doc.dispatchEvent(new h.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -95,7 +96,7 @@ test('Back closes the sidebar over the page it returns to', async () => {
 });
 
 test('the skip link goes to the page in view and leaves the address alone', async () => {
-  const h = await page('https://example.test/index.html?tab=data');
+  const h = await page('/cities/alpha-ca/?tab=data');
   const before = h.win.location.href;
   assert.equal(h.$('a, button, select, input'), h.$('#skip-link'), 'something comes before the skip link');
   h.$('#skip-link').click();
@@ -104,7 +105,7 @@ test('the skip link goes to the page in view and leaves the address alone', asyn
 });
 
 test('the sidebar opens with the focus on the page in view', async () => {
-  const h = await page('https://example.test/index.html?tab=data');
+  const h = await page('/cities/alpha-ca/?tab=data');
   h.$('#nav-btn').click();
   assert.equal(h.doc.activeElement.id, 'data-tab-btn');
 });
@@ -125,7 +126,7 @@ test('the gear is a disclosure, not a menu', async () => {
 // Each page's entry is a link, so it can be opened in a new tab or copied:
 // its address names the page and keeps the city in view.
 test('a page entry is a link to that page for the city in view', async () => {
-  const h = await page('https://example.test/index.html?city=alpha-ca');
+  const h = await page('/cities/alpha-ca/');
   const link = h.$('#data-tab-btn');
   assert.equal(link.tagName, 'A');
   const to = new URL(link.href);

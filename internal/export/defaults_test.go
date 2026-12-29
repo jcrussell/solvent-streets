@@ -65,7 +65,7 @@ func TestGameHorizons(t *testing.T) {
 // TestPageConfigCarriesGoDefaults pins that both pages' PVMT_CONFIG carry the
 // forecast defaults and the data-file versions they read. The play page's
 // defaults are the package ones, not the page seed's: the board reads the
-// city's own seed, and on a multi-city page the page seed is the region's.
+// city's own seed file.
 func TestPageConfigCarriesGoDefaults(t *testing.T) {
 	td := TemplateData{ForecastSeed: `{"horizon_years":25}`}
 	for name, payload := range map[string]template.JS{"index": td.IndexConfigJSON(), "play": td.GameConfigJSON()} {
@@ -115,13 +115,16 @@ func TestStaticMarkupFollowsForecastDefaults(t *testing.T) {
 		name  string
 		td    TemplateData
 		index []string
+		cmp   string // on the Compare page
 		play  []string
 	}{
 		{"go defaults", plain,
-			[]string{`id="hl-spend-label">30-year spend`, `id="hl-deficit-label">30-year backlog`, `id="compare-need-title">Year 1 vs year 30 need<`, `id="pci-slider" min="50" max="100" value="70"`, `aria-valuenow="70"`, `id="pci-value">70<`},
+			[]string{`id="hl-spend-label">30-year spend`, `id="hl-deficit-label">30-year backlog`, `id="pci-slider" min="50" max="100" value="70"`, `aria-valuenow="70"`, `id="pci-value">70<`},
+			`id="compare-need-title">Year 1 vs year 30 need<`,
 			[]string{`data-horizon="20">20y<`, `data-horizon="30">30y<`, `data-horizon="50">50y<`, `data-horizon="endless"`}},
 		{"seeded", seeded,
-			[]string{`id="hl-spend-label">25-year spend`, `id="hl-deficit-label">25-year backlog`, `id="compare-cost-title">25-year backlog<`, `id="pci-slider" min="50" max="100" value="62"`, `id="pci-value">62<`},
+			[]string{`id="hl-spend-label">25-year spend`, `id="hl-deficit-label">25-year backlog`, `id="pci-slider" min="50" max="100" value="62"`, `id="pci-value">62<`},
+			`id="compare-cost-title">25-year backlog<`,
 			[]string{`data-horizon="20">20y<`, `data-horizon="25">25y<`, `data-horizon="30">30y<`, `data-horizon="50">50y<`}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,6 +133,11 @@ func TestStaticMarkupFollowsForecastDefaults(t *testing.T) {
 				if !strings.Contains(index, want) {
 					t.Errorf("index.html lacks %s", want)
 				}
+			}
+			compare := tc.td
+			compare.SitePage = sitePage("compare")
+			if !strings.Contains(render(ParseIndexTemplate, compare), tc.cmp) {
+				t.Errorf("the Compare page lacks %s", tc.cmp)
 			}
 			for _, want := range tc.play {
 				if !strings.Contains(play, want) {

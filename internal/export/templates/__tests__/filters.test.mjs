@@ -5,7 +5,7 @@
 // "state" one (CA, OR) and the data-quality ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, cityOptions } from './harness.mjs';
+import { load, served, cityOptions } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
 const tags = (h) => new URLSearchParams(h.win.location.search).getAll('tag');
@@ -19,10 +19,10 @@ async function add(h, root, tag) {
 }
 
 test('the filters are on the pages they scope, not in the gear menu or the top bar', async () => {
-  const h = load({ data: fullData });
+  assert.ok(served('/explore/').querySelector('#explore-tab .filter-control'));
+  assert.ok(served('/totals/').querySelector('#totals-tab .filter-control'));
+  const h = load({ data: fullData, url: '/explore/' });
   await h.flush();
-  assert.ok(h.$('#explore-tab .filter-control'));
-  assert.ok(h.$('#totals-tab .filter-control'));
   assert.equal(h.$('#gear-menu .filter-control'), null);
   assert.equal(h.$('.tab-bar .filter-control'), null);
   assert.equal(h.$('#filter-chip').hidden, true, 'the chip shows with no filter set');
@@ -49,21 +49,21 @@ test('the bar\'s controls sit at its right edge, with or without the chip', asyn
 });
 
 test('a filter narrows the city selector and Aggregate, and every control shows it', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=totals' });
+  const h = load({ data: fullData, url: '/totals/' });
   await h.flush(12);
   assert.match(h.$('#aggregate-scope').textContent, /all 3 cities/i);
 
-  await add(h, '#explore-tab', 'Metro');
-  assert.deepEqual(cityOptions(h.$('#city-select')), ['alpha-ca', 'beta-ca']);
+  await add(h, '#totals-tab', 'Metro');
+  assert.deepEqual(cityOptions(h.$('#city-select')), ['', 'alpha-ca', 'beta-ca']);
   assert.equal(h.$$('#aggregate-contrib-table tbody tr').length, 2);
   assert.match(h.$('#aggregate-scope').textContent, /the 2 cities/i);
   assert.deepEqual(tags(h), ['group:Metro']);
   assert.match(h.$('#filter-chip').textContent, /2 of 3/);
-  for (const root of ['#explore-tab', '#totals-tab']) assert.deepEqual(pills(h, root), ['Metro'], root);
+  assert.deepEqual(pills(h, '#totals-tab'), ['Metro']);
 });
 
 test('the list counts the cities each value would show, and offers none that shows nothing', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tag=group:Top%2050' });
+  const h = load({ data: fullData, url: '/explore/?tag=group:Top%2050' });
   await h.flush();
   const option = (tag) => h.$$('#explore-tab .filter-add option').find((o) => o.value === tag);
   assert.equal(option('Top 50'), undefined, 'a filter in force is still offered');
@@ -73,7 +73,7 @@ test('the list counts the cities each value would show, and offers none that sho
 });
 
 test('a pill removes its own filter, and Clear and the chip remove them all', async () => {
-  const h = load({ data: fullData, url: 'https://example.test/index.html?tab=explore&tag=group:Metro&tag=state:CA' });
+  const h = load({ data: fullData, url: '/explore/?tag=group:Metro&tag=state:CA' });
   await h.flush(12);
   h.$('#explore-tab .pill[data-tag="Metro"]').click();
   await h.flush();
@@ -114,18 +114,19 @@ test('a data-quality pill explains itself', async () => {
 
 test('a tag every city has is plain text beside a city, and left out of Explore rows', async () => {
   // Every city's widths are measured, so that tag filters nothing.
-  const h = load({ data: fullData, config: (_cfg, site) => {
+  const everyCity = (_cfg, site) => {
     site.cities.forEach((city) => { city.tags = (city.tags || []).filter((t) => !t.startsWith('widths:')).concat('widths:Measured widths'); });
     site.tag_dimensions = site.tag_dimensions.filter((d) => d.name !== 'widths')
       .concat({ name: 'widths', label: 'Widths', values: [{ tag: 'widths:Measured widths', label: 'Measured widths' }] });
-  } });
+  };
+  const h = load({ data: fullData, config: everyCity });
   await h.flush();
   const pills = h.$('#headline-pills');
   assert.match(pills.querySelector('.tag-facts').textContent, /Measured widths/);
   assert.equal(pills.querySelector('[data-tag="widths:Measured widths"]'), null);
   assert.equal(pills.querySelector('.pill-lead').textContent, 'Filter cities by:');
-  h.win.selectTab('explore-tab');
-  await h.flush(12);
-  assert.ok(h.$('#explore-table .pill'));
-  assert.doesNotMatch(h.$('#explore-table').textContent, /Measured widths/);
+  const explore = load({ data: fullData, url: '/explore/', config: everyCity });
+  await explore.flush(12);
+  assert.ok(explore.$('#explore-table .pill'));
+  assert.doesNotMatch(explore.$('#explore-table').textContent, /Measured widths/);
 });

@@ -1,15 +1,10 @@
 package export
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
-	"html/template"
-	"maps"
 	"math"
-	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -161,102 +156,6 @@ func TestCostMultiplier_SeedShipsUnscaledTiers(t *testing.T) {
 				tier.Label, tier.CostPerSqM, want[i].CostPerSqM)
 		}
 	}
-}
-
-// TestCostMultiplier_MultiCitySeedMatchesSingleCity pins the two seed builders to one
-// contract.
-//
-// The seed is the documented contract for what the browser prices with. A
-// builder that left CostMultiplier out of its literal would ship
-// "cost_multiplier":0 inline in the regional site/index.html (the field has no
-// omitempty) while every cities/<slug>/data/forecast_seed.json carried the
-// real multiplier.
-//
-// The key-set comparison is the part that earns its keep: it catches the NEXT
-// field added to ForecastSeedJSON and wired into only one of the two builders,
-// which is the actual failure mode here. Area and cohort fields are compared
-// too, but only because a single-entry region is by definition the same network
-// as the city it contains — that equality is what makes the region's headline
-// tiles trustworthy at all.
-func TestCostMultiplier_MultiCitySeedMatchesSingleCity(t *testing.T) {
-	entry := fixtureEntry(t)
-	fc := exporttest.ForecastConfig()
-	fc.CostMultiplier = 1.75
-	// The region reads each city's cohort decay rate from that city's own
-	// resolved forecast, so the entry's config must
-	// state the same forecast the single-city builder is handed.
-	entry.Config = &config.Config{Forecast: fc}
-
-	single := buildSeedMap(t, func() (template.JS, error) {
-		return BuildForecastSeed(context.Background(), &fc, entry.Store)
-	})
-	multi := buildSeedMap(t, func() (template.JS, error) {
-		return BuildMultiCityForecastSeed(context.Background(), &fc, []CityEntry{entry})
-	})
-
-	if got := multi["cost_multiplier"]; got != 1.75 {
-		t.Errorf("multi-city seed cost_multiplier = %v, want 1.75 — the browser would price the region bare", got)
-	}
-
-	singleKeys := slices.Sorted(maps.Keys(single))
-	multiKeys := slices.Sorted(maps.Keys(multi))
-	if !slices.Equal(singleKeys, multiKeys) {
-		t.Errorf("seed key sets diverge:\n single: %v\n  multi: %v\nevery ForecastSeedJSON field must be populated by BOTH builders",
-			singleKeys, multiKeys)
-	}
-
-	// One entry means one network, so the two builders must agree on all of it.
-	// Cohort order is not part of the contract; compare them order-insensitively.
-	for _, key := range singleKeys {
-		want, got := single[key], multi[key]
-		if key == "cohorts" || key == "city_cohorts" {
-			want, got = sortedCohorts(want), sortedCohorts(got)
-		}
-		if !reflect.DeepEqual(want, got) {
-			t.Errorf("seed %q: single-city %v, multi-city %v", key, want, got)
-		}
-	}
-}
-
-func buildSeedMap(t *testing.T, build func() (template.JS, error)) map[string]any {
-	t.Helper()
-	seed, err := build()
-	if err != nil {
-		t.Fatalf("build seed: %v", err)
-	}
-	var out map[string]any
-	if err := json.Unmarshal([]byte(seed), &out); err != nil {
-		t.Fatalf("unmarshal seed: %v", err)
-	}
-	return out
-}
-
-// sortedCohorts orders a decoded cohort array so two builders that visit the
-// same cohorts in a different order still compare equal.
-//
-// Classification alone is NOT a unique key: mergeCohortSeeds buckets on
-// (resource_type, classification) and keeps cross-resource collisions as
-// separate cohorts, so two entries can share a classification. Sorting on it
-// alone with an unstable sort would let tied entries swap and fail the test for
-// no reason, so break ties on the remaining fields.
-func sortedCohorts(v any) any {
-	list, ok := v.([]any)
-	if !ok {
-		return v
-	}
-	field := func(x any, name string) string {
-		m, _ := x.(map[string]any)
-		return fmt.Sprint(m[name])
-	}
-	out := slices.Clone(list)
-	slices.SortStableFunc(out, func(a, b any) int {
-		return cmp.Or(
-			strings.Compare(field(a, "classification"), field(b, "classification")),
-			strings.Compare(field(a, "area"), field(b, "area")),
-			strings.Compare(field(a, "decay_rate"), field(b, "decay_rate")),
-		)
-	})
-	return out
 }
 
 // TestCostMultiplier_ResolvedTOMLReportsIt: the Settings tab renders ResolvedTOML, so a

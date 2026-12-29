@@ -134,7 +134,7 @@ test('the Play page holds no color of its own', () => {
 for (const name of Object.keys(THEMES)) {
   test(`${name}: the Play bands read in order, and gravel passes for none of them`, async () => {
     const h = load({
-      page: 'play', wasm: true,
+      url: '/cities/alpha-ca/play/', wasm: true,
       data: { ...fullData, 'forecast_seed.json': seedJSON, 'hexgrid.geojson': hexgridJSON },
       before: (win) => { win.document.documentElement.dataset.theme = name; },
     });
@@ -191,7 +191,7 @@ test('a scenario line is colored by what it is, and follows the theme', async ()
 
 // The interactive lines take the other two scenario colors, the what-if dashed.
 test('today\'s budget and the what-if have scenario colors of their own', async () => {
-  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=forecast' });
+  const h = await withSimulator({ data: fullData, url: '/cities/alpha-ca/?tab=forecast' });
   // A budget off today's draws the what-if beside the status quo.
   const slider = h.$('#budget-slider');
   drag(h.win, '#budget-slider', slider.value === slider.min ? slider.max : slider.min);

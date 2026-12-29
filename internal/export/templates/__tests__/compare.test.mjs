@@ -24,12 +24,18 @@ function files(shares) {
 const data = files({ 'alpha-ca': 0.5, 'beta-ca': 0.8, 'gamma-or': null });
 
 async function page(query = '', opts = {}) {
-  const h = load({ data, url: 'https://example.test/index.html?tab=compare' + query, ...opts });
+  const h = load({ data, url: '/compare/?' + query, ...opts });
   await h.flush(20);
   return h;
 }
 const columns = (h) => h.$$('#compare-table [data-unpick]').map((b) => b.dataset.unpick);
 const picked = (h) => params(h.win).getAll('vs');
+// vsOf is the columns a link to Compare opens it on.
+const vsOf = (h, sel) => {
+  const u = new URL(h.$(sel).href);
+  assert.equal(u.pathname, '/compare/');
+  return u.searchParams.getAll('vs');
+};
 async function click(h, sel) {
   assert.ok(h.$(sel), 'nothing matches ' + sel);
   h.$(sel).click();
@@ -50,40 +56,35 @@ const crowd = (_cfg, site) => {
 };
 
 test('with nothing picked the city in view is set against its own tags', async () => {
-  const h = await page('&city=alpha-ca', { config: crowd });
+  const h = await page('', { config: crowd });
   assert.deepEqual(columns(h), ['alpha-ca', 'group:Metro', 'state:CA'], 'a tag too small to be typical is left out');
-  assert.deepEqual(picked(h), [], 'the opening set is in the URL');
+  assert.deepEqual(picked(h), columns(h), 'the address does not say what is compared');
   assert.ok(h.$('#compare-scope').textContent.includes('Alpha, CA'));
+});
 
-  // It follows the city in view, until something is picked.
-  h.win.selectCity('beta-ca');
-  await h.flush(12);
+test('with nothing picked the city last viewed is compared', async () => {
+  const h = await page('', { before: (win) => win.sessionStorage.setItem('pvmtCity', 'beta-ca') });
   assert.equal(columns(h)[0], 'beta-ca');
 });
 
 test('a city whose tags are all small is set against every city', async () => {
-  const h = await page('&city=alpha-ca');
+  const h = await page('');
   assert.deepEqual(columns(h), ['alpha-ca', 'all']);
 });
 
 test('columns are added and dropped, kept in the URL, and Back undoes it', async () => {
-  const h = await page('&city=alpha-ca');
+  const h = await page('');
   await add(h, 'gamma-or');
   assert.deepEqual(columns(h), ['alpha-ca', 'all', 'gamma-or']);
   assert.deepEqual(picked(h), ['alpha-ca', 'all', 'gamma-or']);
   await click(h, '[data-unpick="all"]');
   assert.deepEqual(picked(h), ['alpha-ca', 'gamma-or']);
-  // The picks stay when the city in view changes.
-  h.win.selectCity('beta-ca');
-  await h.flush(12);
-  assert.deepEqual(columns(h), ['alpha-ca', 'gamma-or']);
-
-  h.win.history.go(-2);
+  h.win.history.back();
   await h.flush(20);
   assert.deepEqual(columns(h), ['alpha-ca', 'all', 'gamma-or']);
 
   await click(h, '#compare-reset');
-  assert.deepEqual(picked(h), []);
+  assert.deepEqual(picked(h), ['alpha-ca', 'all']);
   assert.deepEqual(columns(h), ['alpha-ca', 'all']);
 });
 
@@ -97,7 +98,7 @@ test('?vs= keeps what names a city or a tag, once each, and stops at six', async
 });
 
 test('Compare ignores the tag filters', async () => {
-  const h = await page('&city=alpha-ca&vs=gamma-or&vs=all&tag=group:Metro');
+  const h = await page('&vs=gamma-or&vs=all&tag=group:Metro');
   assert.deepEqual(columns(h), ['gamma-or', 'all']);
   assert.match(h.$('#compare-table thead').textContent, /typical of 3 cities/);
 });
@@ -145,10 +146,10 @@ test('a budget over three times the hold-steady cost is not scored, but its doll
   assert.equal(figure(h, 'hold', 0).querySelector('.no-figure'), null);
   assert.equal(figure(h, 'score', 1).textContent, '100', 'a surplus under three times is capped');
 
-  h.win.selectTab('forecast-tab');
-  await h.flush(12);
-  assert.match(h.$('#solvency-headline').textContent, /3× the hold-steady cost/);
-  assert.doesNotMatch(h.$('#solvency-headline .lead').textContent, /fully funds/);
+  const city = load({ data: files({ 'alpha-ca': 3.5 }) });
+  await city.flush(12);
+  assert.match(city.$('#solvency-headline').textContent, /3× the hold-steady cost/);
+  assert.doesNotMatch(city.$('#solvency-headline .lead').textContent, /fully funds/);
 });
 
 test('the charts draw a line, a pair of bars and a full stack for each column', async () => {
@@ -186,7 +187,7 @@ test('a surplus is put in words, and a shortfall is signed', async () => {
     Object.assign(fe, { current_budget: fe.break_even_budget / (1 + gap), funding_gap: gap });
     return { name: 'c' + gap, meta: readFixture('meta.json'), scenarios: readFixture('scenarios.json'), seed: readFixture('forecast_seed.json'), forecast };
   };
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   compareCities(h, [at(-0.6), at(0.83), at(0)]);
   assert.match(figure(h, 'gap', 0).textContent, /^60%/);
@@ -203,7 +204,7 @@ test('a city missing a layer is left out of the per-area charts by name', async 
 });
 
 test('Explore picks cities for Compare, up to six', async () => {
-  const h = load({ data, url: 'https://example.test/index.html?tab=explore' });
+  const h = load({ data, url: '/explore/' });
   await h.flush(20);
   assert.equal(h.$('#pick-bar').hidden, true);
   for (const slug of ['alpha-ca', 'gamma-or']) await click(h, `.row-pick[data-pick="${slug}"]`);
@@ -212,22 +213,19 @@ test('Explore picks cities for Compare, up to six', async () => {
   // A redraw keeps the boxes.
   await click(h, '#explore-table [data-sort="city"]');
   assert.deepEqual(h.$$('.row-pick').filter((b) => b.checked).map((b) => b.dataset.pick).sort(), ['alpha-ca', 'gamma-or']);
-  await click(h, '#pick-go');
-  assert.ok(h.$('#compare-tab').classList.contains('active'));
-  assert.deepEqual(picked(h), ['alpha-ca', 'gamma-or']);
+  assert.deepEqual(vsOf(h, '#pick-go'), ['alpha-ca', 'gamma-or']);
 });
 
 test('the filters in force become columns', async () => {
-  const h = load({ data, url: 'https://example.test/index.html?tab=explore&tag=group:Metro&tag=state:CA' });
+  const h = load({ data, url: '/explore/?tag=group:Metro&tag=state:CA' });
   await h.flush(20);
-  await click(h, '#compare-tags');
-  assert.deepEqual(columns(h), ['group:Metro', 'state:CA']);
+  assert.deepEqual(vsOf(h, '#compare-tags'), ['group:Metro', 'state:CA']);
 });
 
 // Compare's per-area figures depend on the scope, so the scope toggle must
 // re-render it, and a units round trip must not change it.
 test('Compare follows the scope toggle and Back, and a units round trip leaves it unchanged', async () => {
-  const h = await page('&city=alpha-ca');
+  const h = await page('');
   const text = () => h.$('#compare-tab').textContent.replace(/\s+/g, ' ');
   const city = text();
   h.win.selectScope('all'); await h.flush(12);
@@ -248,7 +246,7 @@ test('a tipping point past the forecast names the horizon, explained in a toolti
     Object.assign(roadsOf(forecast), { current_budget: 1e6, tipping_point_year: year });
     return { name: 'c' + year, meta: readFixture('meta.json'), scenarios: readFixture('scenarios.json'), seed: readFixture('forecast_seed.json'), forecast };
   };
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const horizon = compareCities(h, [at(null), at(12)]);
   const never = figure(h, 'tipping', 0);
@@ -262,7 +260,7 @@ test('a tipping point past the forecast names the horizon, explained in a toolti
 
 test('the road width shows the range it probably lies in and what map tags give', async () => {
   const c = (widths) => ({ name: 'c', meta: { ...readFixture('meta.json'), widths }, scenarios: null, seed: null, forecast: [] });
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   h.win.selectUnits('metric');
   compareCities(h, [
@@ -276,7 +274,7 @@ test('the road width shows the range it probably lies in and what map tags give'
 });
 
 test('the range of a city never measured is centered below the width used', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   h.win.selectUnits('metric');
   compareCities(h, [{ name: 'c', scenarios: null, seed: null, forecast: [], meta: { ...readFixture('meta.json'), widths: {
@@ -312,13 +310,12 @@ test('the focus stays on the page when the sixth column closes the list', async 
 
 test('"Compare these tags" keeps the cities picked and says when they do not all fit', async () => {
   const tags = ['group:Metro', 'state:CA', 'state:OR'];
-  const h = load({ data, url: 'https://example.test/index.html?tab=explore&' + tags.map((t) => 'tag=' + t).join('&') });
+  const h = load({ data, url: '/explore/?' + tags.map((t) => 'tag=' + t).join('&') });
   await h.flush(20);
   assert.equal(h.$('#compare-tags').textContent, 'Compare these tags');
   h.win.eval("comparePicks = ['alpha-ca', 'beta-ca', 'gamma-or', 'all']; syncPicks()");
   assert.doesNotMatch(h.$('#compare-tags').textContent, /first/, 'three cities and three tags fit');
-  await click(h, '#compare-tags');
-  assert.deepEqual(columns(h), ['alpha-ca', 'beta-ca', 'gamma-or', ...tags]);
+  assert.deepEqual(vsOf(h, '#compare-tags'), ['alpha-ca', 'beta-ca', 'gamma-or', ...tags]);
   // The fixture has no fourth tag to filter by, so repeat one.
   h.win.eval("selectedTags = { ...selectedTags, group: ['Metro', 'Metro'] }; syncPicks()");
   assert.match(h.$('#compare-tags').textContent, /first 6/);

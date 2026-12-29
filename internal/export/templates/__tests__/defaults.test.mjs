@@ -31,10 +31,13 @@ test('the fixture horizon is not the default, and the page carries the seed sett
 const namesNumber = (n) => new RegExp('(^|[^\\d.])' + n + '([^\\d.]|$)');
 
 test('the static markup names the configured horizon and initial PCI before any script runs', () => {
-  const doc = served('index.html');
+  const doc = served('/cities/alpha-ca/');
   const text = (id) => doc.getElementById(id).textContent;
-  for (const id of ['hl-spend-label', 'hl-deficit-label', 'compare-cost-title', 'compare-need-title']) {
+  for (const id of ['hl-spend-label', 'hl-deficit-label']) {
     assert.match(text(id), namesNumber(seedJSON.horizon_years), id + ' does not name the horizon');
+  }
+  for (const id of ['compare-cost-title', 'compare-need-title']) {
+    assert.match(served('/compare/').getElementById(id).textContent, namesNumber(seedJSON.horizon_years), id + ' does not name the horizon');
   }
 
   const pci = String(Math.round(seedJSON.initial_pci));
@@ -126,7 +129,7 @@ test('Financials and Materials plot whatever scenarios the set describes', async
 
 async function bootBoard(seed, config) {
   const data = { ...fullData, 'forecast_seed.json': seed, 'hexgrid.geojson': hexgridJSON };
-  const h = load({ page: 'play', wasm: true, data, config });
+  const h = load({ url: '/cities/alpha-ca/play/', wasm: true, data, config });
   await h.flush();
   h.fireMap('load');
   await h.flush(12);
@@ -160,9 +163,9 @@ test("play: the start screen offers the city's own horizon and opens on it", asy
 test('play: the start screen offers the configured horizon and opens on it', async () => {
   // Precondition: opening on the seed's horizon is distinguishable from
   // opening on the page default only while the two differ.
-  assert.notEqual(load({ page: 'play' }).win.PVMT_CONFIG.forecast_defaults.horizon_years, seedJSON.horizon_years,
+  assert.notEqual(load({ url: '/cities/alpha-ca/play/' }).win.PVMT_CONFIG.forecast_defaults.horizon_years, seedJSON.horizon_years,
     'the play page defaults follow the seed');
-  const offered = Array.from(served('play.html').querySelectorAll('#horizon-buttons .btn')).map((b) => b.dataset.horizon);
+  const offered = Array.from(served('/cities/alpha-ca/play/').querySelectorAll('#horizon-buttons .btn')).map((b) => b.dataset.horizon);
   assert.ok(offered.includes(String(seedJSON.horizon_years)), 'the configured horizon is not offered: ' + offered);
   assert.equal(offered.at(-1), 'endless');
   const years = offered.slice(0, -1).map(Number);
@@ -173,7 +176,7 @@ test('play: the start screen offers the configured horizon and opens on it', asy
 });
 
 test('the About tab links the full methodology on GitHub, in a new tab', () => {
-  const link = served('index.html').querySelector('#about-tab a[href$="/docs/methodology.md"]');
+  const link = served('/about/').querySelector('#about-tab a[href$="/docs/methodology.md"]');
   assert.ok(link, 'the About tab has no link to docs/methodology.md');
   assert.match(link.getAttribute('href'),
     /^https:\/\/github\.com\/jcrussell\/solvent-streets\/blob\/[^/]+\/docs\/methodology\.md$/);

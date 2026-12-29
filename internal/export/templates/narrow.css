@@ -32,7 +32,7 @@
     display: block; position: fixed; inset: calc(var(--tabbar-h) + var(--banner-h)) 0 0;
     background: rgba(0,0,0,0.4);
 }
-.nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 1rem; font-weight: 700; }
+.nav-title { display: block; padding: 4px 20px 8px; color: var(--text-strong); font-size: 1rem; font-weight: 700; text-decoration: none; }
 /* At the foot of the sidebar; About shows it at every width. */
 .nav-version { display: block; margin-top: auto; padding: 8px 20px 0; border-top: 1px solid var(--border-strong); color: var(--text-muted); font-size: 0.75rem; }
 .nav-version a { color: inherit; }

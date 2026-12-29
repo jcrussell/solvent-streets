@@ -31,7 +31,7 @@ const pciOf = (budget, strategy = 'worst_first', initial = SEED_PCI) =>
   40 + budget / 1e6 + (strategy === 'preventive_first' ? 1 : 0) + (initial - SEED_PCI);
 
 function ready(opts = {}) {
-  return withSimulator({ data: fullData, simulate: sim, url: 'https://example.test/index.html?tab=forecast', ...opts });
+  return withSimulator({ data: fullData, simulate: sim, url: '/cities/alpha-ca/?tab=forecast', ...opts });
 }
 
 // The slider runs in tenths of a percent of hold steady ($30M above).
@@ -153,7 +153,7 @@ test('the expert settings and the table by street type start closed', async () =
 });
 
 test('a link that carries an expert setting opens them', async () => {
-  const { $ } = await ready({ url: 'https://example.test/index.html?tab=forecast&pci=' + (SEED_PCI - 5) });
+  const { $ } = await ready({ url: '/cities/alpha-ca/?tab=forecast&pci=' + (SEED_PCI - 5) });
   assert.equal($('#pci-slider').closest('details').open, true);
 });
 
@@ -183,7 +183,7 @@ test('without a cited budget, the reset goes back to hold steady once the contro
 });
 
 test('under every owner\'s scope the way back shows only once the budget moved', async () => {
-  const { win, $ } = await ready({ url: 'https://example.test/index.html?tab=forecast&scope=all' });
+  const { win, $ } = await ready({ url: '/cities/alpha-ca/?tab=forecast&scope=all' });
   assert.equal($('#whatif-reset').hidden, true, 'a way back to where the page already is');
   drag(win, '#budget-slider', budgetAt(6_000_000));
   assert.equal($('#whatif-reset').hidden, false);

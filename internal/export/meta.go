@@ -91,22 +91,22 @@ type TemplateData struct {
 	// other dimensions in name order; every dimension renders as one filter.
 	// Built alongside Cities.
 	TagDimensions []TagDimension
-	// ActiveSlug is the slug of the city this page was rendered against, set
-	// only in multi-city mode (empty single-city). The game page (/play) renders
-	// per-city and uses it to emit DATA_PREFIX ('cities/<slug>/') and pre-select
-	// the city dropdown; the index ignores it (it switches cities client-side).
-	ActiveSlug string
-	// DefaultSlug is the city the selector opens on when ActiveSlug names
-	// none: the config's export.default_city, or "" for the first option.
-	// Unlike ActiveSlug it says nothing about which city's data the page was
-	// rendered with.
-	DefaultSlug string
+	// SitePage is the page about every city, or about the site, this one is;
+	// nil for a city's pages.
+	SitePage *SitePage
+	// Path is the page's address relative to the site root ("" for the page
+	// there; see PagePaths).
+	Path string
+	// DefaultCity is the city a page about no city leads to: the config's
+	// export.default_city, else the first in the selector (defaultCity). Nil
+	// on a single-city site.
+	DefaultCity *CityInfo
 	AboutHTML   template.HTML
-	// Root is the relative path from the page back to the site root, "" for a
-	// page there and "../../" for one two folders down. Every address the
-	// page and its scripts use starts with it, so a site works at any mount
-	// point (a GitHub project page's is /<repository>/).
-	Root string
+	// HomeURL is the 404 page's link to the site's first page, "" for none: a
+	// host serves that page at any address, so only a full one works.
+	HomeURL     string
+	siteName    string // SiteName, when the config sets one
+	siteDataURL string // SiteDataURL, from the site root
 	// IsLiveServer is true when rendered by pvmt serve; false for static
 	// export. Gates server-only UI (e.g. the snapshot picker) that depends
 	// on live /api endpoints absent from the static output.
@@ -134,7 +134,7 @@ func (d TemplateData) AssetURL(name string) string {
 	if d.Assets != nil {
 		name = d.Assets.URL(name)
 	}
-	return d.Root + name
+	return d.Root() + name
 }
 
 // scriptAssets are the assets common.js loads itself rather than through a
@@ -161,51 +161,164 @@ func (d TemplateData) CityGroups() []CityGroup {
 	return d.TagDimensions[0].Groups
 }
 
-// SelectedCity is the city the page opens on: ActiveSlug's, else
-// DefaultSlug's, or the first in CityGroups' order when neither names a listed
-// city. It is the one option the city_select partial renders; selectors.js
-// adds the rest from the site's city list (SiteDataJS). Nil when the page
-// lists no city.
-func (d TemplateData) SelectedCity() *CityInfo {
-	for _, slug := range []string{d.ActiveSlug, d.DefaultSlug} {
-		i := slices.IndexFunc(d.Cities, func(c CityInfo) bool { return slug != "" && c.Slug == slug })
-		if i >= 0 {
-			return &d.Cities[i]
+// Root is the relative path from the page back to the site root, "" for the
+// page there. Every address the page and its scripts use starts with it, so a
+// site works at any mount point (a GitHub project page's is /<repository>/).
+func (d TemplateData) Root() string { return rootOf(d.Path) }
+
+// Link is the relative address of the page at path, from the site root.
+func (d TemplateData) Link(path string) string {
+	if to := d.Root() + path; to != "" {
+		return to
+	}
+	return "./"
+}
+
+// CityPath and SitePages are for the templates (layout.go).
+func (TemplateData) CityPath(slug string) string { return CityPath(slug) }
+
+// SitePages lists the site's pages about no one city.
+func (TemplateData) SitePages() []SitePage { return SitePages }
+
+// CitySlug is the slug of the city the page is about: "" on a page about no
+// city, and on a single-city site, which keeps its city at the root.
+func (d TemplateData) CitySlug() string {
+	if len(d.Cities) == 0 || d.SitePage != nil {
+		return ""
+	}
+	return d.City
+}
+
+// NavCity is the city the page's "This city" links lead to: its own, or
+// DefaultCity on a page about none (app.js then prefers the city the reader
+// viewed last).
+func (d TemplateData) NavCity() CityInfo {
+	if d.SitePage != nil && d.DefaultCity != nil {
+		return *d.DefaultCity
+	}
+	return CityInfo{Slug: d.CitySlug(), Name: d.Name}
+}
+
+// cityTabs are the dashboard's tabs about one city, the first the one its page
+// opens on, which needs no ?tab=.
+var cityTabs = []string{"summary", "map", "forecast", "data"}
+
+// HeadingName is the city the page's city sections are headed with, before
+// any script runs.
+func (d TemplateData) HeadingName() string { return d.NavCity().Name }
+
+// TabHref is the address of the dashboard's tab name: a tab of NavCity's page,
+// or a site page's own address. app.js tabHref is the same rule, with what the
+// reader has in view added.
+func (d TemplateData) TabHref(name string) string {
+	if len(d.Cities) > 0 && !slices.Contains(cityTabs, name) {
+		return d.Link(name + "/")
+	}
+	page := d.Link(CityPath(d.NavCity().Slug))
+	if name == cityTabs[0] {
+		return page
+	}
+	return page + "?tab=" + name
+}
+
+// PlayHref is the address of NavCity's Play page.
+func (d TemplateData) PlayHref() string { return d.Link(PlayPath(d.NavCity().Slug)) }
+
+// Opens reports whether the dashboard page opens on the tab name.
+func (d TemplateData) Opens(name string) bool { return d.OpenTab() == name }
+
+// Holds reports whether the dashboard page has the tab name's section. A page
+// of a multi-city site has no other site page's: those are pages of their own.
+func (d TemplateData) Holds(name string) bool {
+	if len(d.Cities) == 0 {
+		return name == "about"
+	}
+	return d.Opens(name)
+}
+
+// OpenTab is the name of the tab the dashboard page opens on.
+func (d TemplateData) OpenTab() string {
+	if d.SitePage != nil {
+		return d.SitePage.Name
+	}
+	return cityTabs[0]
+}
+
+// OpenTitle is what the page calls what it opens on.
+func (d TemplateData) OpenTitle() string { return capitalized(d.OpenTab()) }
+
+// TabLink is a tab's entry in the nav.
+type TabLink struct {
+	Name, Label, Href string
+	Open              bool // the page opens on it
+}
+
+// Tab is the tab name's entry in the page's nav.
+func (d TemplateData) Tab(name string) TabLink {
+	return TabLink{Name: name, Label: capitalized(name), Href: d.TabHref(name), Open: d.Opens(name)}
+}
+
+// Region is a heading of the landing page's city list and the links under it.
+type Region struct {
+	Name   string
+	Cities []RegionCity
+}
+
+// RegionCity is a link to a city's page.
+type RegionCity struct{ Name, Href string }
+
+// Regions lists the site's cities for the landing page: by state when every
+// city has one, each named without it, else by the selector's groups. A city in
+// two groups is under the first.
+func (d TemplateData) Regions() []Region {
+	groups, byState := d.CityGroups(), false
+	for _, dim := range d.TagDimensions {
+		n := 0
+		for _, g := range dim.Groups {
+			n += len(g.Cities)
+		}
+		if dim.Name == config.StateTagDimension && n == len(d.Cities) {
+			groups, byState = dim.Groups, true
 		}
 	}
-	for _, g := range d.CityGroups() {
+	out := make([]Region, 0, len(groups))
+	listed := make(map[string]bool, len(d.Cities))
+	for _, g := range groups {
+		r := Region{Name: cmp.Or(g.Label, "Other cities")}
+		for _, c := range g.Cities {
+			if listed[c.Slug] {
+				continue
+			}
+			listed[c.Slug] = true
+			name := c.Name
+			if byState {
+				name, _ = splitCityName(name)
+			}
+			r.Cities = append(r.Cities, RegionCity{Name: name, Href: d.Link(CityPath(c.Slug))})
+		}
+		if len(r.Cities) > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// defaultCity is the city a multi-city site features: the config's
+// export.default_city when it is listed, else the selector's first option,
+// which follows the tag groups rather than the config order. Nil when no city
+// is listed.
+func defaultCity(cfg *config.Config, cities []CityInfo) *CityInfo {
+	if slug := cfg.DefaultCitySlug(); slug != "" {
+		if i := slices.IndexFunc(cities, func(c CityInfo) bool { return c.Slug == slug }); i >= 0 {
+			return &cities[i]
+		}
+	}
+	for _, g := range (TemplateData{TagDimensions: GroupCitiesByDimension(cities)}).CityGroups() {
 		if len(g.Cities) > 0 {
 			return &g.Cities[0]
 		}
 	}
 	return nil
-}
-
-// HeadingName is the name the page title and panel heading show before any
-// script runs: in multi-city mode the city the selector opens on
-// (SelectedCity), else Name. The pages then keep it in step with the
-// selected city.
-func (d TemplateData) HeadingName() string {
-	if c := d.SelectedCity(); c != nil {
-		return c.Name
-	}
-	return d.Name
-}
-
-// DefaultCitySlug is the city a multi-city page opens on when none is asked
-// for: the config's export.default_city when it is listed, else the selector's
-// first option, which follows the tag groups rather than the config order.
-// Empty when no city is listed.
-func DefaultCitySlug(cfg *config.Config, cities []CityInfo) string {
-	c := TemplateData{
-		Cities:        cities,
-		TagDimensions: GroupCitiesByDimension(cities),
-		DefaultSlug:   cfg.DefaultCitySlug(),
-	}.SelectedCity()
-	if c == nil {
-		return ""
-	}
-	return c.Slug
 }
 
 // HasTagFilters reports whether any dimension offers a real choice (two or
@@ -376,7 +489,15 @@ func rawOrNull(js template.JS) json.RawMessage {
 // json.Marshal's default HTML escaping renders a city name containing
 // "</script>" as an escaped fragment, so the template.JS blob is safe inside an
 // inline <script> — the same guarantee LayerColors/ForecastSeed already rely on.
+//
+// city is the slug of the page's city ("" on a single-city site, and on a page
+// about no city), site_page the SitePage's name on one of those, and nav_city
+// and city_name the city its "This city" links lead to.
 func (d TemplateData) IndexConfigJSON() template.JS {
+	sitePage := ""
+	if d.SitePage != nil {
+		sitePage = d.SitePage.Name
+	}
 	cfg := struct {
 		Center       [2]float64        `json:"center"`
 		LayerColors  json.RawMessage   `json:"layer_colors"`
@@ -389,6 +510,10 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		CompareV     int               `json:"compare_version"`
 		MaxCoverage  int               `json:"max_scored_coverage"`
 		Root         string            `json:"root"`
+		City         string            `json:"city"`
+		SitePage     string            `json:"site_page"`
+		NavCity      string            `json:"nav_city"`
+		CityName     string            `json:"city_name"`
 		Parking      parkingConfig     `json:"parking"`
 		Assets       map[string]string `json:"assets"`
 	}{
@@ -405,7 +530,11 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		HexMetricsV: HexMetricsFileVersion,
 		CompareV:    CompareFileVersion,
 		MaxCoverage: forecast.MaxScoredCoverage,
-		Root:        d.Root,
+		Root:        d.Root(),
+		City:        d.CitySlug(),
+		SitePage:    sitePage,
+		NavCity:     d.NavCity().Slug,
+		CityName:    d.HeadingName(),
 		Parking:     parkingPageConfig,
 		Assets:      d.scriptAssetURLs(),
 	}
@@ -413,55 +542,39 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 	return template.JS(data)
 }
 
-// GameConfigJSON is the window.PVMT_CONFIG payload for play.html, consumed by
-// templates/game.js. data_prefix is empty when there is no ActiveSlug (the
-// client resolves the city itself); map_href is the back-to-map link, relative
-// on a static host. It carries no forecast seed: the board fetches the active
-// city's forecast_seed.json, and the only seed a multi-city page could embed
-// is the region's. For the same reason its forecast_defaults are the package
-// defaults alone, the fallback for a value the city's seed omits, never the
-// page seed's. hexgrid_version is the hexgrid.geojson
-// "v" the board reads (HexGridFileVersion), as on the index page.
+// GameConfigJSON is the window.PVMT_CONFIG payload for the Play page, consumed
+// by templates/game.js. city is the page's city, as on the dashboard. It
+// carries no forecast seed: the board fetches the city's forecast_seed.json.
+// Its forecast_defaults are the package defaults alone, the fallback for a
+// value the city's seed omits. hexgrid_version is the hexgrid.geojson "v" the
+// board reads (HexGridFileVersion), as on the dashboard.
 func (d TemplateData) GameConfigJSON() template.JS {
-	dataPrefix := ""
-	if d.ActiveSlug != "" {
-		dataPrefix = CityDataPrefix(d.ActiveSlug)
-	}
-	mapHref := IndexFileName
-	if d.IsLiveServer {
-		mapHref = "/"
-	}
 	cfg := struct {
-		Center     [2]float64        `json:"center"`
-		Defaults   ForecastDefaults  `json:"forecast_defaults"`
-		DataPrefix string            `json:"data_prefix"`
-		MapHref    string            `json:"map_href"`
-		BandCount  int               `json:"band_count"`
-		HexGridV   int               `json:"hexgrid_version"`
-		Assets     map[string]string `json:"assets"`
-		Root       string            `json:"root"`
+		Center    [2]float64        `json:"center"`
+		Defaults  ForecastDefaults  `json:"forecast_defaults"`
+		City      string            `json:"city"`
+		BandCount int               `json:"band_count"`
+		HexGridV  int               `json:"hexgrid_version"`
+		Assets    map[string]string `json:"assets"`
+		Root      string            `json:"root"`
 	}{
-		Assets:     d.scriptAssetURLs(),
-		Root:       d.Root,
-		Center:     d.Center,
-		Defaults:   TemplateData{}.ForecastDefaults(),
-		DataPrefix: dataPrefix,
-		MapHref:    mapHref,
-		BandCount:  d.BandCount(),
-		HexGridV:   HexGridFileVersion,
+		Assets:    d.scriptAssetURLs(),
+		Root:      d.Root(),
+		Center:    d.Center,
+		Defaults:  TemplateData{}.ForecastDefaults(),
+		City:      d.CitySlug(),
+		BandCount: d.BandCount(),
+		HexGridV:  HexGridFileVersion,
 	}
 	data, _ := json.Marshal(cfg)
 	return template.JS(data)
 }
 
 type MetaJSON struct {
-	// Name is the display name: the city's, or the multi-city
-	// page's title.
-	Name string `json:"name"`
-	// City is the city's slug; omitted on a multi-city page's own meta.
-	City         string     `json:"city,omitempty"`
-	BBox         [4]float64 `json:"bbox"`   // [west, south, east, north]
-	Center       [2]float64 `json:"center"` // [lon, lat]
+	Name         string     `json:"name"`           // display name
+	City         string     `json:"city,omitempty"` // slug
+	BBox         [4]float64 `json:"bbox"`           // [west, south, east, north]
+	Center       [2]float64 `json:"center"`         // [lon, lat]
 	SnapshotDate string     `json:"snapshot_date"`
 	// Snapshot names the snapshot the city's data comes from; omitted for a
 	// latest compute, which LatestCompute marks instead (pvmt serve shows it
@@ -474,7 +587,7 @@ type MetaJSON struct {
 	PavedShare    float64    `json:"paved_share,omitempty"` // total_paved / city_area, 0..1
 	// CityStats, CityTotalPaved and CityPavedShare are Stats, TotalPaved and
 	// PavedShare over the pavement the city maintains. Omitted for a city
-	// with no city-maintained view, and on a multi-city page's own meta.
+	// with no city-maintained view.
 	CityStats      []StatJSON `json:"city_stats,omitempty"`
 	CityTotalPaved float64    `json:"city_total_paved,omitempty"`
 	CityPavedShare float64    `json:"city_paved_share,omitempty"`
@@ -485,8 +598,8 @@ type MetaJSON struct {
 	// city's compute had no features for (or never computed): a layer whose
 	// ingest failed or never ran, not a real zero. The dashboard says the
 	// data is unavailable and keeps the city out of rankings that need the
-	// layer; check-site lists such cities. Omitted when
-	// every resource has data, and on a multi-city page's own meta.
+	// layer; check-site lists such cities. Omitted when every resource has
+	// data.
 	MissingResources []string `json:"missing_resources,omitempty"`
 	// FailingSources maps a resource to the configured sources whose newest
 	// ingest attempt failed and that hold none of its rows (no earlier
@@ -514,7 +627,7 @@ type MetaJSON struct {
 	Widths *WidthsJSON `json:"widths,omitempty"`
 	// Sources says when the city's results were computed and where the
 	// layers behind them were fetched from (SourcesJSON). Omitted for a city
-	// with no results, and on a multi-city page's own meta.
+	// with no results.
 	Sources *SourcesJSON `json:"sources,omitempty"`
 }
 
@@ -578,16 +691,16 @@ func GroupCitiesByDimension(cities []CityInfo) []TagDimension {
 	for _, name := range names {
 		dims = append(dims, TagDimension{
 			Name:   name,
-			Label:  dimensionLabel(name),
+			Label:  capitalized(name),
 			Groups: groupCitiesInDimension(cities, name),
 		})
 	}
 	return dims
 }
 
-// dimensionLabel is the selector heading for a dimension name: the name with
-// its first letter upper-cased ("group" → "Group", "state" → "State").
-func dimensionLabel(name string) string {
+// capitalized is an identifier as a label: a tab's name ("map" → "Map"), or a
+// tag dimension's ("state" → "State").
+func capitalized(name string) string {
 	if name == "" {
 		return ""
 	}

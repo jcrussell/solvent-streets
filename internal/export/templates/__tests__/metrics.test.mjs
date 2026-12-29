@@ -5,7 +5,7 @@
 // the Map tab, and falls back to coverage when the city lacks the metric.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bandPaint, openCity, plain, params, hexFC, hexMetricsFile } from './harness.mjs';
+import { bandPaint, openCity, plain, params, hexFC } from './harness.mjs';
 import { metaJSON, fullData, readFixture } from './fixtures.mjs';
 
 // REAL exporter output (BuildHexMetrics / BuildMeta over the harness fixture,
@@ -50,7 +50,7 @@ function fireRows(h) {
   };
 }
 
-function loadWithMetrics(url = 'https://example.test/index.html?tab=map') {
+function loadWithMetrics(url = '/cities/alpha-ca/?tab=map') {
   return openCity({ data, url });
 }
 
@@ -174,7 +174,7 @@ test('?metric= rides the URL only on the Map tab and restores on load', async ()
   assert.equal(params(win).get('metric'), 'fire_response_s');
   get('Router.push()');
 
-  const deep = await loadWithMetrics('https://example.test/index.html?metric=fire_response_s');
+  const deep = await loadWithMetrics('/cities/alpha-ca/?metric=fire_response_s');
   assert.equal(deep.get('hexMetric'), 'fire_response_s');
   assert.equal(deep.$('#hex-metric').value, 'fire_response_s');
   assert.equal(plain(deep.win.hexFillColor())[0], 'case', 'a deep-linked metric must paint on first load');
@@ -182,7 +182,7 @@ test('?metric= rides the URL only on the Map tab and restores on load', async ()
 
 test('a city without the requested metric falls back to coverage, leaves it off the selector, and drops ?metric=', async () => {
   const noMetrics = { ...fullData, 'meta.json': { ...metaJSON, metrics: undefined } };
-  const h = await openCity({ data: noMetrics, url: 'https://example.test/index.html?metric=fire_response_s' });
+  const h = await openCity({ data: noMetrics, url: '/cities/alpha-ca/?metric=fire_response_s' });
   assert.equal(h.get('hexMetric'), 'maintained_share');
   // The derived pavement colorings exist for every city, so the selector
   // shows whenever more than one is available, and never offers the absent
@@ -223,27 +223,9 @@ test('an unknown hex-metrics.json version is refused with the error banner', asy
 });
 
 test('a prototype key in ?metric= does not resolve to a metric', async () => {
-  const h = await loadWithMetrics('https://example.test/index.html?metric=constructor');
+  const h = await loadWithMetrics('/cities/alpha-ca/?metric=constructor');
   assert.equal(h.get('hexMetric'), 'maintained_share');
   assert.ok(bandPaint(h.win).edges.length > 0);
-});
-
-test('Back across a city change restores the metric for the returned-to city', async () => {
-  const h = await loadWithMetrics();
-  h.win.selectHexMetric('fire_response_s');
-  // The fetch stub reads `data` live: hide the metrics file while the second
-  // city loads so it lacks the metric, then restore it before going Back.
-  const saved = data['hex-metrics.json'];
-  data['hex-metrics.json'] = hexMetricsFile({});
-  h.win.selectCity('beta-ca');
-  await h.flush();
-  assert.equal(h.get('hexMetric'), 'maintained_share', 'the city without the metric falls back');
-  data['hex-metrics.json'] = saved;
-  h.win.history.back();
-  await h.flush();
-  await h.flush();
-  assert.equal(params(h.win).get('metric'), 'fire_response_s');
-  assert.equal(h.get('hexMetric'), 'fire_response_s', 'the metric must be restored, not collapsed to coverage by the empty map mid-load');
 });
 
 // Goldens: % Paved and fire paint and label through the same band path.

@@ -221,10 +221,11 @@ func (c *Config) UnitSystem() units.System {
 }
 
 type ExportConfig struct {
+	// Title names the site; empty is the export's own default.
 	Title string `toml:"title"`
-	// DefaultCity is the city a multi-city site opens on, by name or slug.
-	// Resolve via Config.DefaultCitySlug(); unset leaves the choice to the
-	// city selector, which opens on its first option.
+	// DefaultCity is the city a multi-city site features, by name or slug.
+	// Resolve via Config.DefaultCitySlug(); unset, it is the first city in
+	// the city menu.
 	DefaultCity string `toml:"default_city,omitempty"`
 	// CoordinateDecimals sets the precision of emitted GeoJSON
 	// coordinates — the hex grid and the display boundary. Resolve via
@@ -238,7 +239,7 @@ type ExportConfig struct {
 	BoundarySimplifyM float64 `toml:"boundary_simplify_m"`
 }
 
-// DefaultCitySlug is the slug of the city a multi-city site opens on, or ""
+// DefaultCitySlug is the slug of the city a multi-city site features, or ""
 // when export.default_city is unset.
 func (c *Config) DefaultCitySlug() string {
 	return Slugify(c.Export.DefaultCity)

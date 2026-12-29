@@ -8,8 +8,8 @@
 // controls simply never appeared.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { load, openCity } from './harness.mjs';
-import { fullData, readFixture } from './fixtures.mjs';
+import { load, openCity, plain } from './harness.mjs';
+import { fullData, readFixture, seedJSON } from './fixtures.mjs';
 
 // noWebGL makes every canvas refuse a WebGL context, as a browser with WebGL
 // turned off does, while 2d contexts (the charts) still work.
@@ -67,13 +67,6 @@ for (const [name, before] of [['WebGL is off', noWebGL], ['the map constructor t
     h.win.selectTab('data-tab');
     await h.flush();
     assert.notEqual(h.$('#data-view-overview').textContent.trim(), '', 'the Data tab stayed empty');
-
-    h.win.selectTab('compare-tab');
-    await h.flush();
-    assert.ok(h.$('#compare-tab').classList.contains('active'), 'Compare did not open');
-
-    h.win.selectTab('about-tab');
-    assert.ok(h.$('#about-tab').classList.contains('active'), 'About did not open');
   });
 }
 
@@ -93,7 +86,7 @@ test('a tile error is not mistaken for a map that cannot draw', async () => {
 });
 
 test('without WebAssembly, Financials says the interactive forecast cannot run', async () => {
-  const h = load({ data: fullData, before: noWasm, url: 'https://example.test/index.html?tab=map' });
+  const h = load({ data: fullData, before: noWasm, url: '/cities/alpha-ca/?tab=map' });
   await h.flush();
   assert.ok(h.$('#no-wasm-note').hidden, 'the note showed before a forecast tab opened');
   h.win.selectTab('forecast-tab');
@@ -145,7 +138,7 @@ test('a city switch mid-load keeps the map loading note up until the newer load 
 });
 
 test('on Play, a browser that cannot draw the map gets a message and no loading note', async () => {
-  const h = load({ page: 'play', data: fullData, before: noWebGL });
+  const h = load({ url: '/cities/alpha-ca/play/', data: fullData, before: noWebGL });
   await h.flush();
   assert.match(h.$('#map .map-unavailable').textContent, /Play/);
   assert.equal(h.$('#loading').style.display, 'none');
@@ -155,7 +148,7 @@ test('on Play, a browser that cannot draw the map gets a message and no loading 
 });
 
 test('on Play, a browser with no WebAssembly is told so instead of left loading', async () => {
-  const h = load({ page: 'play', data: fullData, before: noWasm });
+  const h = load({ url: '/cities/alpha-ca/play/', data: fullData, before: noWasm });
   await h.flush();
   assert.match(h.$('#loading').textContent, /WebAssembly/);
 });
@@ -181,45 +174,30 @@ test('a forecast that did not load is not called one the city does not have', as
   assert.match(none.$('#summary-none').textContent, /^There is no forecast for this city yet\./);
 });
 
-test('when compare.json fails, the pages of every city say so, and the next visit tries again', async () => {
-  const names = ['compare.json'];
-  const h = load({ data: { ...fullData, 'compare.json': readFixture('compare.json') }, before: failing(names) });
-  await h.flush();
-  for (const [tab, note, content] of [['explore-tab', '#explore-loading', '#explore-content'], ['compare-tab', '#compare-loading', '#compare-content'], ['totals-tab', '#aggregate-loading', '#aggregate-content']]) {
-    h.win.selectTab(tab);
-    await h.flush();
-    assert.match(h.$(note).textContent, /could not be loaded/, tab);
-    assert.equal(h.$(content).hidden, true, tab);
+test('when compare.json fails, the pages of every city say so, and fetch nothing city by city', async () => {
+  for (const [url, note, content] of [['/explore/', '#explore-loading', '#explore-content'], ['/compare/', '#compare-loading', '#compare-content'], ['/totals/', '#aggregate-loading', '#aggregate-content']]) {
+    const h = load({ url, data: { ...fullData, 'compare.json': readFixture('compare.json') }, before: failing(['compare.json']) });
+    await h.flush(12);
+    assert.match(h.$(note).textContent, /could not be loaded/, url);
+    assert.equal(h.$(content).hidden, true, url);
+    assert.ok(!h.fetches().some((f) => /beta-ca\/data\/meta\.json$/.test(f)), url + ': a failed rollup set off four files a city');
   }
-  assert.ok(!h.fetches().some((f) => /beta-ca\/data\/meta\.json$/.test(f)), 'a failed rollup set off four files a city');
-  names.length = 0;
-  h.win.selectTab('explore-tab');
-  await h.flush();
-  assert.equal(h.$('#explore-loading').hidden, true);
-  assert.equal(h.$('#explore-content').hidden, false);
 });
 
-// The page's own seed adds up every city. Simulated for want of the city's,
-// it showed all of them as one city's budget.
-test('the simulator waits for the city\'s own seed, and never runs on the whole region\'s', async () => {
-  const names = ['scenarios.json', 'forecast_seed.json', 'forecast.json'];
-  const h = load({ data: fullData, before: failing(names) });
+// A page carries its own city's seed, so the simulator can start on it. A page
+// about no city carries none of the streets.
+test('until the forecast files land the simulator runs on the city\'s own streets', async () => {
+  const h = load({ data: fullData, hold: ['forecast_seed.json'] });
   await h.flush(12);
   h.win.onWasmReady();
-  assert.equal(h.simCalls(), 0);
-  assert.equal(h.$('#summary-whatif').hidden, true);
-  assert.equal(h.$('#forecast-controls').classList.contains('visible'), false);
-  assert.match(h.$('#summary-none').textContent, /could not be loaded/);
-
-  const slow = load({ data: fullData, hold: ['forecast_seed.json'] });
-  await slow.flush(12);
-  slow.win.onWasmReady();
-  assert.equal(slow.simCalls(), 0);
-  slow.release('forecast_seed.json');
-  await slow.flush(12);
-  assert.ok(slow.simCalls() > 0);
-  assert.equal(slow.$('#summary-whatif').hidden, false);
-  assert.ok(slow.$('#forecast-controls').classList.contains('visible'));
+  assert.ok(h.simCalls() > 0);
+  const areas = (cohorts) => cohorts.filter((c) => c.resource_type === 'roads').map((c) => c.area);
+  const run = h.win.__simCalls.at(-1);
+  assert.deepEqual(plain(areas(run.cohorts)), areas(seedJSON.city_cohorts));
+  h.release('forecast_seed.json');
+  await h.flush(12);
+  assert.equal(h.$('#summary-whatif').hidden, false);
+  assert.ok(h.$('#forecast-controls').classList.contains('visible'));
 });
 
 test('one forecast file failing is a failure too', async () => {
@@ -229,9 +207,9 @@ test('one forecast file failing is a failure too', async () => {
 });
 
 test('without its meta.json the map panel still names the city in view', async () => {
-  const h = await openCity({ data: fullData, before: failing(['meta.json']), url: 'https://example.test/index.html?city=beta-ca&tab=map' });
-  const name = h.get('currentCityName()');
+  const h = await openCity({ data: fullData, before: failing(['meta.json']), url: '/cities/beta-ca/?tab=map' });
+  const name = h.get('CITY_NAME');
   assert.match(name, /^Beta/);
   assert.equal(h.$('#panel h2').textContent, name);
-  assert.ok(h.doc.title.endsWith(name));
+  assert.ok(h.doc.title.includes(name));
 });

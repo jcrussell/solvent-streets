@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/jcrussell/solvent-streets/internal/config"
 )
 
 // TestDashboardNavAria asserts the navigation's ARIA in the rendered
@@ -13,17 +15,8 @@ import (
 // in view marked with aria-current, each page is a region named by its
 // button, and the Data tab's sections are a tablist.
 func TestDashboardNavAria(t *testing.T) {
-	tmpl := parseDashboardTemplates(t)
-
-	var buf bytes.Buffer
-	// Cities populated so the optional Compare tab also renders and is
-	// covered by the assertions below.
-	if err := tmpl.Execute(&buf, TemplateData{
-		Cities: []CityInfo{{Slug: "x", Name: "X"}},
-	}); err != nil {
-		t.Fatalf("execute index: %v", err)
-	}
-	out := buf.String()
+	pages := sitePages(t, &config.Config{}, []CityInfo{{Slug: "x", Name: "X"}})
+	out := pages[CityPath("x")]
 
 	// The pages are buttons in a named nav, not a tablist: on a narrow
 	// screen they are a menu. The one in view is marked with aria-current.
@@ -41,8 +34,16 @@ func TestDashboardNavAria(t *testing.T) {
 		if !strings.Contains(out, btn) {
 			t.Errorf("page button %q missing expected attributes (looking for %q)", name, btn)
 		}
+		// A site-wide section is on its own page, where its link is current.
+		page := out
+		if site, ok := pages[name+"/"]; ok {
+			page = site
+			if !strings.Contains(page, `id="`+name+`-tab-btn" aria-current="page"`) {
+				t.Errorf("the %s page's own link is not marked current", name)
+			}
+		}
 		panel := regexp.MustCompile(`id="` + name + `-tab" class="tab-content[^"]*" role="region" tabindex="-1" aria-labelledby="` + name + `-tab-btn"`)
-		if !panel.MatchString(out) {
+		if !panel.MatchString(page) {
 			t.Errorf("panel %q is not a focusable region named by its button", name)
 		}
 	}
@@ -161,7 +162,7 @@ func TestDashboardCompareChartLabels(t *testing.T) {
 
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, TemplateData{
-		Cities: []CityInfo{{Slug: "x", Name: "X"}},
+		Cities: []CityInfo{{Slug: "x", Name: "X"}}, SitePage: sitePage("compare"),
 	}); err != nil {
 		t.Fatalf("execute index: %v", err)
 	}
@@ -182,8 +183,8 @@ func TestDashboardCompareChartLabels(t *testing.T) {
 	}
 }
 
-// TestFilterControls: the gear menu carries the tag filters, and the top bar
-// only the chip that says they are on.
+// TestFilterControls: a page the tag filters scope carries their control, and
+// the top bar only the chip that says they are on.
 func TestFilterControls(t *testing.T) {
 	tmpl := parseDashboardTemplates(t)
 
@@ -196,19 +197,18 @@ func TestFilterControls(t *testing.T) {
 	if err := tmpl.Execute(&buf, TemplateData{
 		Cities:        cities,
 		TagDimensions: GroupCitiesByDimension(cities),
+		SitePage:      sitePage("explore"),
 	}); err != nil {
 		t.Fatalf("execute index: %v", err)
 	}
 	out := buf.String()
 
-	// The filters are edited in the gear menu and on the tabs they scope; the
-	// top bar has only the chip that says they are on.
-	bar, gear := strings.Index(out, `id="filter-chip"`), strings.Index(out, `id="gear-menu"`)
-	if bar < 0 || gear < 0 || bar > gear {
-		t.Error("the filter chip is not in the top bar, ahead of the gear menu")
+	bar, main := strings.Index(out, `id="filter-chip"`), strings.Index(out, `<main`)
+	if bar < 0 || main < 0 || bar > main {
+		t.Error("the filter chip is not in the top bar")
 	}
-	if !strings.Contains(out[gear:], `class="filter-control"`) {
-		t.Error("the gear menu has no filter control")
+	if !strings.Contains(out[main:], `class="filter-control"`) {
+		t.Error("the page has no filter control")
 	}
 	if strings.Count(out, `class="filter-control"`) != strings.Count(out, `class="filter-add" aria-label=`) {
 		t.Error("a filter control's list has no accessible name")
@@ -239,7 +239,7 @@ func TestCitySelector_NoFilterRowWithoutChoice(t *testing.T) {
 		{Slug: "b", Name: "Berkeley, CA", Tags: []string{"state:CA"}},
 	}
 	var buf bytes.Buffer
-	td := TemplateData{Cities: oneValue, TagDimensions: GroupCitiesByDimension(oneValue)}
+	td := TemplateData{Cities: oneValue, TagDimensions: GroupCitiesByDimension(oneValue), SitePage: sitePage("explore")}
 	if td.HasTagFilters() {
 		t.Error("HasTagFilters() = true for a single-value dimension")
 	}
@@ -257,7 +257,7 @@ func TestCitySelector_NoFilterRowWithoutChoice(t *testing.T) {
 		{Slug: "b", Name: "Boulder, CA", Tags: []string{"Front Range", "state:CA"}},
 	}
 	buf.Reset()
-	td = TemplateData{Cities: mixed, TagDimensions: GroupCitiesByDimension(mixed)}
+	td = TemplateData{Cities: mixed, TagDimensions: GroupCitiesByDimension(mixed), SitePage: sitePage("explore")}
 	if !td.HasTagFilters() {
 		t.Error("HasTagFilters() = false although the group dimension has two values")
 	}

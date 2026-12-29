@@ -2,9 +2,12 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -67,6 +70,7 @@ func TestAssets_ServedAtSiteRoot(t *testing.T) {
 		"index.css":            "text/css; charset=utf-8",
 		"narrow.css":           "text/css; charset=utf-8",
 		"game.css":             "text/css; charset=utf-8",
+		"landing.css":          "text/css; charset=utf-8",
 		"maplibre-gl.css":      "text/css; charset=utf-8",
 		"maplibre-gl.js":       "application/javascript",
 		"chart.umd.js":         "application/javascript",
@@ -121,7 +125,7 @@ func TestSiteData_ServedAsThePageNamesIt(t *testing.T) {
 		}
 		return w
 	}
-	url := regexp.MustCompile(export.SiteDataFileName + `\?v=[0-9a-f]+`).FindString(get("/").Body.String())
+	url := regexp.MustCompile(export.SiteDataFileName + `\?v=[0-9a-f]+`).FindString(get("/explore/").Body.String())
 	if url == "" {
 		t.Fatal("the page does not load the city list")
 	}
@@ -136,7 +140,7 @@ func TestSiteData_ServedAsThePageNamesIt(t *testing.T) {
 	if want := export.SiteDataJS(cities); w.Body.String() != string(want) {
 		t.Errorf("body = %s, want %s", w.Body.String(), want)
 	}
-	if want := (export.TemplateData{Cities: cities}).SiteDataURL(); url != want {
-		t.Errorf("the page names %s, the served list is %s", url, want)
+	if sum := fmt.Sprintf("%x", sha256.Sum256(w.Body.Bytes())); !strings.HasPrefix(sum, strings.TrimPrefix(url, export.SiteDataFileName+"?v=")) {
+		t.Errorf("the page names %s, the served list hashes to %s", url, sum)
 	}
 }

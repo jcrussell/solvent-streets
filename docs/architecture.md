@@ -303,7 +303,7 @@ a selected region counts them too.
 of its road classes' decay rates, weighted by in-hex class area, at no
 `decay_rate` override. The exporter scales it by the override (every class
 scales linearly, so the blend does too) and writes it as the hex's `k` in
-`hexgrid.geojson`, which is where the `/play` board reads its hexes. Export
+`hexgrid.geojson`, which is where the Play board reads its hexes. Export
 never reads road features.
 
 **The drawn grid.** `hexgrid.geojson` carries every hex the export draws,
@@ -396,6 +396,17 @@ file is a README, so a build without the generated WASM still compiles. That
 keeps `go install` working, at the cost of the commands that ship the
 forecast ([building](../CONTRIBUTING.md#build-test-lint)).
 
+**Page addresses.** A page's path says what it is about, and its query how it
+is viewed. A city has `/cities/<slug>/` and its game `/cities/<slug>/play/`; a
+site of many cities adds a first page listing them, `/explore/`, `/compare/`,
+`/totals/` and `/about/`, and a one-city site has just `/` and `/play/`
+(`internal/export/layout.go`). The city's tabs are `?tab=`, next to the
+filters, scope, budget and model settings, so they switch in place; another
+city or a page about them all is an ordinary page load. Each page is a folder
+holding an `index.html`, addressed with a trailing slash. `pvmt serve` answers
+the same addresses, and every link is relative to the page (`TemplateData.Root`
+and `PVMT_CONFIG.root`), so a site works at any mount point.
+
 **Asset URLs.** The pages load their scripts, the vendored libraries and the
 WASM by a URL that carries a hash of the file's bytes (`app.js?v=3f2a…`,
 `export.Assets.URL`), so a deploy cannot pair a new page with a browser's
@@ -411,9 +422,9 @@ its address carries a hash the same way.
 **The Data tab.** Everything on it comes from `meta.json`. Its sub-tabs have
 classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
 code selects `.tab-btn` and `.tab-content` across the whole document. They
-are an ARIA tablist; the page tabs are not, but buttons in a `<nav>`, because
-on a narrow screen they are a menu, in a sidebar. What
-the parking view needs from compute comes in the page config, so the page
+are an ARIA tablist; the page tabs are not, but links in a `<nav>`: each has
+an address of its own, and on a narrow screen they are a menu, in a sidebar.
+What the parking view needs from compute comes in the page config, so the page
 holds no copy of it.
 
 **One rollup for every city.** Explore, Compare and Totals read a small slice

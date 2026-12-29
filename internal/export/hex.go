@@ -74,7 +74,7 @@ type hexAgg struct {
 // of its road classes' decay rates under the config's decay_rate override (see
 // roadDecayRates). It is a city-scope value that sits beside "all" and
 // "city"/"city_same" rather than inside the city object, so it does not defeat
-// the city_same dedup. The /play board reads it with the city-scope roads area.
+// the city_same dedup. The Play board reads it with the city-scope roads area.
 //
 // Returns (nil, nil) when no per-hex coverage exists (a legitimate empty
 // state), but propagates any real coverage-read DB error so callers can evict and retry
@@ -348,7 +348,7 @@ func filterHexSlivers(hexes []geo.Hex, minArea float64) []geo.Hex {
 }
 
 // cityHexGrid builds the boundary-clipped, sliver-filtered hex grid for entry:
-// the grid of the served hexgrid.geojson, which the map and the /play board
+// the grid of the served hexgrid.geojson, which the map and the Play board
 // both draw (DrawnGrid). BuildHexGeoJSONOn forces it only after its
 // no-hex-stats early return, so a city with no hex stats pays for no
 // lattice+clip, and a cityHexGrid error there is "skip this file" rather

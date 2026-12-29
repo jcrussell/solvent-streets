@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -153,61 +153,44 @@ func (e *Exporter) Run(ctx context.Context) (err error) {
 
 func (e *Exporter) runSingleCity(ctx context.Context) error {
 	entry := e.entries[0]
-	dataDir := filepath.Join(e.outputDir, DataDirName)
 	if err := e.writeNojekyll(); err != nil {
 		return err
 	}
-
-	// exportCityData already builds the MetaJSON and forecast seed it writes to
-	// data/meta.json + data/forecast_seed.json; reuse them for index.html rather
-	// than recomputing both (a second round of DB queries and boundary parses).
-	meta, seed, err := e.exportCityData(ctx, entry, dataDir)
+	docs, err := e.exportCityData(ctx, entry, filepath.Join(e.outputDir, DataDirName))
 	if err != nil {
 		return err
 	}
-
 	if err := e.assets.WriteTo(e.outputDir, e.site.write); err != nil {
 		return err
 	}
-
-	return e.renderHTML(ctx, meta, seed, nil)
+	return e.writePages(ctx, nil, map[string]CityDocs{"": docs})
 }
 
 // exportOneCity writes one sub-city's data directory and returns its
-// CityInfo. Skips (kept=false, no error) WITHOUT creating the directory when
-// the city has no boundary stored — typically because ingest tripped a hard error like NYC's
-// water-strip backstop or Nominatim returning a Point. The regional
-// aggregation helpers (regionBBox, summedBoundaryArea, etc.) already
-// tolerate missing boundaries via continue-on-error.
-func (e *Exporter) exportOneCity(ctx context.Context, entry CityEntry) (CityInfo, bool, error) {
+// CityInfo and the documents its pages are written from. Skips (kept=false,
+// no error) WITHOUT creating the directory when the city has no boundary
+// stored — typically because ingest tripped a hard error like NYC's
+// water-strip backstop or Nominatim returning a Point.
+func (e *Exporter) exportOneCity(ctx context.Context, entry CityEntry) (info CityInfo, docs CityDocs, kept bool, err error) {
 	// Decide whether to skip BEFORE writing anything; the writer creates a
 	// file's directories only as it writes the file. A skipped city that left
 	// cities/<slug>/data/ behind, empty, would break check-site: its
 	// discover.go enumerates every directory under cities/ regardless of what
 	// cities.json lists, so `pvmt check-site` would fail on a city the
 	// exporter had deliberately dropped.
-	//
-	// Info is the same BBoxAndCenter lookup exportCityData does first, and it
-	// is where ErrNoBoundary originates (entry.go:178) — before anything is
-	// written. Doing it up front also means ErrNoBoundary is handled in one
-	// branch.
 	info, listed, err := entry.listedInfo(ctx)
 	if err != nil {
-		return CityInfo{}, false, err
+		return CityInfo{}, CityDocs{}, false, err
 	}
 	if !listed {
 		warn.Fprintf(e.warnOut(), "skipping %s: no boundary stored", entry.City.Name)
-		return CityInfo{}, false, nil
+		return CityInfo{}, CityDocs{}, false, nil
 	}
-
-	cityDataDir := CityDataDir(e.outputDir, entry.Slug)
-	// Multi-city discards the per-city meta/seed: the dashboard renders
-	// config-wide aggregates (BuildMultiCityMeta / BuildMultiCityForecastSeed),
-	// and exportOneCity only needs the per-city bbox/center via entry.Info.
-	if _, _, err := e.exportCityData(ctx, entry, cityDataDir); err != nil {
-		return CityInfo{}, false, fmt.Errorf("export %s: %w", entry.Slug, err)
+	docs, err = e.exportCityData(ctx, entry, CityDataDir(e.outputDir, entry.Slug))
+	if err != nil {
+		return CityInfo{}, CityDocs{}, false, fmt.Errorf("export %s: %w", entry.Slug, err)
 	}
-	return info, true, nil
+	return info, docs, true, nil
 }
 
 // writeCompareRollup writes compare.json for the exported cities, built from
@@ -232,22 +215,21 @@ func (e *Exporter) runMultiCity(ctx context.Context) error {
 		return err
 	}
 
+	// Pin refused a config with no boundary at all, so this lists a city.
 	var cities []CityInfo
+	docs := make(map[string]CityDocs, len(e.entries))
 	for _, entry := range e.entries {
-		info, kept, err := e.exportOneCity(ctx, entry)
+		info, cityDocs, kept, err := e.exportOneCity(ctx, entry)
 		if err != nil {
 			return err
 		}
 		if kept {
 			cities = append(cities, info)
+			docs[info.Slug] = cityDocs
 		}
 	}
 
-	// Write cities.json, in the order and with the [] (never null) that
-	// /api/cities serves through CityInfos.
-	if cities == nil {
-		cities = []CityInfo{}
-	}
+	// cities.json, in the order /api/cities serves through CityInfos.
 	sortCitiesByName(cities)
 	if err := e.site.writeJSON(filepath.Join(e.outputDir, CitiesFileName), cities); err != nil {
 		return fmt.Errorf("write %s: %w", CitiesFileName, err)
@@ -263,13 +245,7 @@ func (e *Exporter) runMultiCity(ctx context.Context) error {
 		return err
 	}
 
-	// Render the dashboard index against the config-wide meta and forecast
-	// seed (PageMetaAndSeed).
-	meta, seed, err := PageMetaAndSeed(ctx, e.cfg, e.entries, SiteTitle(e.cfg, filepath.Base(e.outputDir)))
-	if err != nil {
-		return err
-	}
-	return e.renderHTML(ctx, meta, seed, cities)
+	return e.writePages(ctx, cities, docs)
 }
 
 // listedInfo is the one rule for which cities a multi-city site lists: a city
@@ -337,25 +313,23 @@ func splitCityName(name string) (place, state string) {
 	return name, ""
 }
 
-// exportCityData writes a city's data directory and returns the MetaJSON and
-// forecast seed it built along the way, so a caller rendering index.html for
-// the same city (runSingleCity) reuses them instead of recomputing — each
-// rebuild is a fresh round of DB queries plus boundary re-parsing.
-func (e *Exporter) exportCityData(ctx context.Context, entry CityEntry, dataDir string) (MetaJSON, template.JS, error) {
+// exportCityData writes a city's data directory and returns the documents its
+// pages are written from, so writing the pages builds neither again.
+func (e *Exporter) exportCityData(ctx context.Context, entry CityEntry, dataDir string) (CityDocs, error) {
 	snap, err := entry.Store.ViewSnapshot(ctx)
 	if err != nil {
-		return MetaJSON{}, "", fmt.Errorf("snapshot for %s: %w", entry.City.Name, err)
+		return CityDocs{}, fmt.Errorf("snapshot for %s: %w", entry.City.Name, err)
 	}
 	if err := RequirePavement(entry, snap); err != nil {
-		return MetaJSON{}, "", err
+		return CityDocs{}, err
 	}
 	bbox, lon, lat, err := entry.BBoxAndCenter(ctx)
 	if err != nil {
-		return MetaJSON{}, "", fmt.Errorf("city bbox: %w", err)
+		return CityDocs{}, fmt.Errorf("city bbox: %w", err)
 	}
 	proj := geo.NewUTMProjector(lon, lat)
 	if err := e.warnGrid(ctx, entry, bbox, proj); err != nil {
-		return MetaJSON{}, "", err
+		return CityDocs{}, err
 	}
 	// One lattice and clip for the three files that describe the drawn grid:
 	// hexgrid.geojson draws it, and meta.json's metric summaries and
@@ -368,30 +342,24 @@ func (e *Exporter) exportCityData(ctx context.Context, entry CityEntry, dataDir 
 	// checker by AllDataFileNames (checkassets.go): keep it in sync with
 	// CityFiles and the boundary when adding or removing a file.
 	if err := e.writeBoundary(ctx, entry, proj, dataDir); err != nil {
-		return MetaJSON{}, "", err
+		return CityDocs{}, err
 	}
 	src := NewCitySource(ctx, entry, 0, grid)
-	var meta MetaJSON
-	var seed template.JS
+	var docs CityDocs
 	for _, f := range CityFiles {
 		doc, written, err := f.Build(ctx, src)
 		if err != nil {
-			return MetaJSON{}, "", fmt.Errorf("build %s: %w", f.Name, err)
+			return CityDocs{}, fmt.Errorf("build %s: %w", f.Name, err)
 		}
-		switch d := doc.(type) {
-		case MetaJSON:
-			meta = d
-		case json.RawMessage:
-			seed = template.JS(d)
-		}
+		docs.keep(doc)
 		if !written {
 			continue
 		}
 		if err := e.site.writeJSON(filepath.Join(dataDir, f.Name), doc); err != nil {
-			return MetaJSON{}, "", fmt.Errorf("write %s: %w", f.Name, err)
+			return CityDocs{}, fmt.Errorf("write %s: %w", f.Name, err)
 		}
 	}
-	return meta, seed, nil
+	return docs, nil
 }
 
 // warnGrid warns about a city whose map will be distorted or empty.
@@ -668,41 +636,52 @@ func (e *Exporter) writeNojekyll() error {
 	return nil
 }
 
-func (e *Exporter) renderHTML(ctx context.Context, meta MetaJSON, seed template.JS, cities []CityInfo) error {
-	hexEdges, err := HexEdges(ctx, e.entries)
-	if err != nil {
-		return err
-	}
-	// IsLiveServer and ActiveSlug stay zero: this is the static export, so the
-	// game page resolves the active city client-side from ?city=.
-	td, err := NewTemplateData(e.cfg, meta, seed, cities, e.unitSystem, hexEdges)
-	if err != nil {
-		return err
-	}
-	td.Assets = e.assets
-
-	// Render every page before writing any, so a template failure can't
-	// leave a partial site (index.html present, play.html missing).
-	pages := []struct {
-		name  string
-		parse func() (*template.Template, error)
-	}{
-		{IndexFileName, ParseIndexTemplate},
-		{PlayFileName, ParseGameTemplate},
-		{NotFoundFileName, ParseNotFoundTemplate},
-	}
-	rendered := make([][]byte, len(pages))
-	for i, p := range pages {
-		if rendered[i], err = RenderPage(p.parse, td); err != nil {
+// writePages writes the site's pages (PagePaths) and its 404 page. cities is
+// the site's city list, nil for a single-city site, and docs each city's
+// documents by slug, a single city's under "".
+func (e *Exporter) writePages(ctx context.Context, cities []CityInfo, docs map[string]CityDocs) error {
+	opts := SiteOptions{UnitSystem: e.unitSystem, Assets: e.assets}
+	if len(cities) == 0 {
+		var err error
+		if opts.HexEdges, err = HexEdges(ctx, e.entries); err != nil {
 			return err
 		}
 	}
-	for i, p := range pages {
-		if err := e.site.write(filepath.Join(e.outputDir, p.name), rendered[i]); err != nil {
+	site, err := NewSite(e.cfg, cities, opts)
+	if err != nil {
+		return err
+	}
+	write := func(name string, page []byte, err error) error {
+		if err != nil {
+			return fmt.Errorf("render %s: %w", name, err)
+		}
+		return e.site.write(filepath.Join(e.outputDir, filepath.FromSlash(name)), page)
+	}
+	for _, slug := range slices.Sorted(maps.Keys(docs)) {
+		d := docs[slug]
+		page, err := site.CityPage(d)
+		if err := write(CityPath(slug)+IndexFileName, page, err); err != nil {
+			return err
+		}
+		page, err = site.PlayPage(d)
+		if err := write(PlayPath(slug)+IndexFileName, page, err); err != nil {
 			return err
 		}
 	}
-	return nil
+	if len(cities) > 0 {
+		page, err := site.Landing()
+		if err := write(IndexFileName, page, err); err != nil {
+			return err
+		}
+		for _, p := range SitePages {
+			page, err := site.SitePage(p)
+			if err := write(p.Path()+IndexFileName, page, err); err != nil {
+				return err
+			}
+		}
+	}
+	page, err := site.NotFound()
+	return write(NotFoundFileName, page, err)
 }
 
 // writeJSON writes minified JSON (no indentation). Indentation is pure weight

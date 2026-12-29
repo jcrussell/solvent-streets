@@ -21,7 +21,7 @@ func (d TemplateData) GameHorizons() []int {
 	return slices.Compact(out)
 }
 
-// ParseGameTemplate returns the parsed template tree for the /play game page:
+// ParseGameTemplate returns the parsed template tree for the Play page:
 // templates/game.html.tmpl plus the partials it shares with the index page
 // (theme: the stored light or dark theme and its colors; selectors: the city
 // selector's tag filters; common: the error and work-in-progress banners and

@@ -222,6 +222,27 @@ func TestCheckSite_HashedReferences(t *testing.T) {
 	assertFails(t, dir, chkReferences, "demo-ca", "gone.js")
 }
 
+// Every city the site lists has its page and its Play page, and a site of many
+// the pages about them all.
+func TestCheckSite_MissingPageFails(t *testing.T) {
+	for _, page := range export.PagePaths([]export.CityInfo{{Slug: "demo"}})[1:] { // the first is a SiteRootFile
+		dir := buildValidRootSite(t)
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(page), "index.html")); err != nil {
+			t.Fatal(err)
+		}
+		assertFails(t, dir, chkStructure, page+"index.html")
+	}
+}
+
+// A page reached only by a link to it is as broken for the reader as a
+// missing script.
+func TestCheckSite_LinkToAMissingPage(t *testing.T) {
+	dir := buildValidRootSite(t)
+	writeFile(t, filepath.Join(dir, "cities", "demo", "index.html"),
+		`<html><a href="../gone-ca/?tab=map">Gone</a><a href="play/">Play</a></html>`)
+	assertFails(t, dir, chkReferences, "cities/demo/index.html", "../gone-ca/")
+}
+
 func TestCheckSite_TamperedWasm(t *testing.T) {
 	dir := buildValidSite(t)
 	writeFile(t, filepath.Join(dir, "pvmt.wasm"), "tampered")
@@ -527,6 +548,7 @@ func TestCheckSite_SizeBudgetIsWorstCityNotMean(t *testing.T) {
 	writeFile(t, filepath.Join(ex2, "index.html"),
 		`<html><head><script src="../wasm_exec.js"></script>`+
 			`<script>script.src = '..\/pvmt.wasm';</script></head><body>map</body></html>`)
+	writePlayPage(t, ex2)
 	writeDataDir(t, filepath.Join(ex2, "data"), 0.525, 50000)
 
 	budget := sizeBudgets["scenarios.json"]
@@ -685,7 +707,6 @@ func buildValidSite(t *testing.T) string {
 		writeFile(t, filepath.Join(dir, name), string(assets.Bytes(name)))
 	}
 	writeFile(t, filepath.Join(dir, "index.html"), `<html><body>landing</body></html>`)
-	writeFile(t, filepath.Join(dir, "play.html"), `<html><body>play</body></html>`)
 	writeFile(t, filepath.Join(dir, "404.html"), `<html><body>not found</body></html>`)
 	if err := os.WriteFile(filepath.Join(dir, ".nojekyll"), nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -698,13 +719,33 @@ func buildValidSite(t *testing.T) string {
 	writeFile(t, filepath.Join(exDir, "index.html"),
 		`<html><head><script src="../wasm_exec.js"></script>`+
 			`<script>script.src = '..\/pvmt.wasm';</script></head><body>map</body></html>`)
+	writePlayPage(t, exDir)
 	writeDataDir(t, filepath.Join(exDir, "data"), 0.525, 50000)
 
 	return dir
 }
 
+// writePlayPage writes a city's Play page, linked back to its own.
+func writePlayPage(t *testing.T, cityDir string) {
+	t.Helper()
+	writeFile(t, filepath.Join(cityDir, "play", "index.html"), `<html><body><a href="../?tab=map">Map</a></body></html>`)
+}
+
+// writeManyCityPages writes the pages of a site at dir listing the city slug,
+// each linking the others.
+func writeManyCityPages(t *testing.T, dir, slug string) {
+	t.Helper()
+	for _, p := range export.PagePaths([]export.CityInfo{{Slug: slug}}) {
+		root := strings.Repeat("../", strings.Count(p, "/"))
+		writeFile(t, filepath.Join(dir, filepath.FromSlash(p), "index.html"),
+			`<html><head><script src="`+root+`app.js?v=0123456789ab"></script></head><body>`+
+				`<a href="`+root+`explore/?scope=all">Explore</a><a href="`+root+`cities/`+slug+`/play/">Play</a>`+
+				`<a href="#top">Top</a><a href="https://example.org/">Elsewhere</a></body></html>`)
+	}
+}
+
 // buildValidRootSite builds the single-root layout a lone `pvmt export` emits:
-// index.html, WASM, cities.json and cities/<slug>/data all at the site root
+// the pages, WASM, cities.json and cities/<slug>/data all under the site root
 // (no per-example subdirectory). discoverSite must treat the root itself as the
 // sole example, or the whole audit runs vacuously.
 func buildValidRootSite(t *testing.T) string {
@@ -715,13 +756,7 @@ func buildValidRootSite(t *testing.T) string {
 	for _, name := range assets.Names() {
 		writeFile(t, filepath.Join(dir, name), string(assets.Bytes(name)))
 	}
-	// Root index.html references its scripts in the same directory, by
-	// their content-hashed URLs, exactly as the consolidated dashboard does.
-	writeFile(t, filepath.Join(dir, "index.html"),
-		`<html><head><script src="app.js?v=0123456789ab"></script>`+
-			`<script src="wasm_exec.js"></script>`+
-			`<script>script.src = 'pvmt.wasm';</script></head><body>map</body></html>`)
-	writeFile(t, filepath.Join(dir, "play.html"), `<html><body>play</body></html>`)
+	writeManyCityPages(t, dir, "demo")
 	writeFile(t, filepath.Join(dir, "404.html"), `<html><body>not found</body></html>`)
 	if err := os.WriteFile(filepath.Join(dir, ".nojekyll"), nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -782,8 +817,8 @@ func TestCheckSite_RootShadowsChildren(t *testing.T) {
 func addMultiCityExample(t *testing.T, dir, exSlug, citySlug string, totalPaved, pavedShare float64) {
 	t.Helper()
 	exDir := filepath.Join(dir, exSlug)
-	writeFile(t, filepath.Join(exDir, "index.html"),
-		`<html><head><script src="../wasm_exec.js"></script></head><body>map</body></html>`)
+	writeManyCityPages(t, exDir, citySlug)
+	writeFile(t, filepath.Join(exDir, "app.js"), "// app")
 	writeFile(t, filepath.Join(exDir, "cities.json"), `[{"slug":"`+citySlug+`","name":"Demo"}]`)
 	writeFile(t, filepath.Join(exDir, "compare.json"), fmt.Sprintf(`{"v":%d,"cities":[]}`, export.CompareFileVersion))
 	writeFile(t, filepath.Join(exDir, "site-data.js"), "window.PVMT_SITE={};")
@@ -925,7 +960,7 @@ func TestCheckDataDir_OptionalFiles(t *testing.T) {
 }
 
 // check-site requires every file the exporter writes at a site root
-// (export.SiteRootFiles), the /play page included.
+// (export.SiteRootFiles).
 func TestCheckSite_MissingRootFileFails(t *testing.T) {
 	for _, name := range export.SiteRootFiles() {
 		dir := buildValidSite(t)

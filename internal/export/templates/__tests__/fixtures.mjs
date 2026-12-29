@@ -4,7 +4,7 @@
 // builds them with the actual exporter entry points (BuildMeta,
 // BuildForecastsForCity, BuildScenariosData, BuildForecastSeed) over the same
 // deterministic DB-free fixture the golden tests use, and drops them in
-// PVMT_FIXTURE_DIR next to the rendered index.html. See
+// PVMT_FIXTURE_DIR next to the rendered pages. See
 // js_harness_test.go:writeJSFixtureTree.
 //
 // Hand-written literals would drift from the Go json tags with nothing to

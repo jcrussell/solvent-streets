@@ -8,7 +8,7 @@ import { withSimulator, params, slide } from './harness.mjs';
 import { fullData } from './fixtures.mjs';
 
 function ready() {
-  return withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=forecast' });
+  return withSimulator({ data: fullData, url: '/cities/alpha-ca/?tab=forecast' });
 }
 const pciParam = (win) => params(win).get('pci');
 

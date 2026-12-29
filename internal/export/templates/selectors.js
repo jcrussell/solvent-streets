@@ -258,40 +258,40 @@ window.PvmtSelectors = (function () {
      * restricted to filters: one <optgroup> per default-dimension value in
      * dims[0] order (a multi-tag city appears under each), then untagged
      * cities as bare <option>s, cities sorted case-insensitively by name
-     * within each. The option the selector lands on carries `selected`. The
-     * page is served with only the city it opens on (the city_select partial).
+     * within each. The page is served with only its own city in it (the
+     * city_select partial).
      *
-     * inView is the city to keep selected. When filters leave it out it is
-     * listed first, under "In view", since filtering narrows the choice of
-     * cities without changing the one on screen. Without one the first city
-     * listed is selected, or the first of all when no city passes. Returns
-     * the selected slug.
+     * inView is the page's city, which stays selected. When filters leave it
+     * out it is listed first, under "In view", since filtering narrows the
+     * choice of cities without changing the one on screen. A page about no
+     * city passes '', and a prompt to pick one stands in its place.
      * @param {HTMLSelectElement} sel
      * @param {PvmtCity[]} cities
      * @param {PvmtTagDimension[] | undefined} dims
      * @param {PvmtFilters} filters
-     * @param {string} [inView]
-     * @returns {string}
+     * @param {string} inView
      */
     function rebuildCitySelect(sel, cities, dims, filters, inView) {
         const visible = filterCities(cities, filters);
         const doc = sel.ownerDocument;
         sel.textContent = '';
-        /** @param {PvmtCity} c */
-        function makeOption(c) {
+        /** @param {string} slug @param {string} name */
+        function makeOption(slug, name) {
             const o = doc.createElement('option');
-            o.value = c.slug;
-            o.textContent = c.name;
+            o.value = slug;
+            o.textContent = name;
             return o;
         }
-        const kept = cities.find((c) => { return c.slug === inView; }) || (visible.length === 0 ? cities.slice().sort(byName)[0] : undefined);
-        if (kept && visible.indexOf(kept) === -1) {
+        /** @param {string} label @param {PvmtCity[]} members */
+        function addGroup(label, members) {
             const og = doc.createElement('optgroup');
-            og.label = 'In view';
-            og.dataset.inView = '';
-            og.appendChild(makeOption(kept));
+            og.label = label;
+            members.forEach((c) => { og.appendChild(makeOption(c.slug, c.name)); });
             sel.appendChild(og);
         }
+        const kept = cities.find((c) => { return c.slug === inView; });
+        if (!kept) sel.appendChild(makeOption('', 'Go to a city…'));
+        else if (visible.indexOf(kept) === -1) addGroup('In view', [kept]);
         const groupDim = dims && dims.length > 0 && dims[0].name === DEFAULT_DIM ? dims[0] : null;
         const grouped = new Set();
         if (groupDim) {
@@ -300,43 +300,60 @@ window.PvmtSelectors = (function () {
                     return (c.tags || []).indexOf(v.tag) !== -1;
                 }).sort(byName);
                 if (members.length === 0) return;
-                const og = doc.createElement('optgroup');
-                og.label = v.label;
-                members.forEach((c) => { og.appendChild(makeOption(c)); grouped.add(c.slug); });
-                sel.appendChild(og);
+                members.forEach((c) => { grouped.add(c.slug); });
+                addGroup(v.label, members);
             });
         }
         visible.filter((c) => { return !grouped.has(c.slug); }).sort(byName).forEach((c) => {
-            sel.appendChild(makeOption(c));
+            sel.appendChild(makeOption(c.slug, c.name));
         });
-        if (sel.options.length === 0) return '';
-        const picked = kept ? kept.slug : sel.options[0].value;
-        sel.value = picked;
-        // Mark the landed-on option (the first, for a city listed under
-        // several groups) as the default, as the served option is.
+        sel.value = kept ? kept.slug : '';
+        // Mark the option in view (the first, for a city listed under several
+        // groups) as the default, as the served option is.
         sel.options[sel.selectedIndex].defaultSelected = true;
-        return picked;
     }
 
     /**
-     * openOn settles what a page opens on from its URL: the ?tag= filters, and
-     * the city. That is ?city= when it names one, even outside the filters;
-     * else fallback, the city the page was served for, unless they leave it out
-     * and let others through; else the first city that passes. It rebuilds sel to match.
-     * @param {HTMLSelectElement} sel
-     * @param {PvmtCity[]} cities
-     * @param {PvmtTagDimension[] | undefined} dims
-     * @param {URLSearchParams} params
-     * @param {string} [fallback]
-     * @returns {{slug: string, filters: PvmtFilters}}
+     * onChoose runs fn with the value the reader chooses from a list that
+     * otherwise shows rest: an "Add" list's prompt, or the city in view. In a
+     * closed list some browsers change the value on every arrow key or
+     * letter, so a change made that way waits for Enter, and is dropped when
+     * the focus leaves without it.
+     * @param {HTMLSelectElement} select
+     * @param {string} rest
+     * @param {(value: string) => void} fn
      */
-    function openOn(sel, cities, dims, params, fallback) {
-        const filters = parseTags(params, dims);
-        /** @param {string | null | undefined} slug */
-        const find = (slug) => { return cities.find((c) => { return c.slug === slug; }); };
-        const visible = filterCities(cities, filters);
-        const city = find(params.get('city')) || find(visible.length === 0 || visible.some((c) => { return c.slug === fallback; }) ? fallback : '');
-        return { filters: filters, slug: rebuildCitySelect(sel, cities, dims, filters, city && city.slug) };
+    function onChoose(select, rest, fn) {
+        let browsing = false;
+        select.addEventListener('pointerdown', () => { browsing = false; });
+        select.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && browsing && select.value !== rest) {
+                // Or the key press would land on what fn focuses.
+                e.preventDefault();
+                browsing = false;
+                fn(select.value);
+                return;
+            }
+            // Alt+arrow, F4 and Space open the list; a space can also be
+            // part of a name being typed.
+            const opens = e.altKey || e.key === 'F4' || (e.key === ' ' && select.value === rest);
+            browsing = !opens && e.key !== 'Enter';
+        });
+        select.addEventListener('change', () => { if (!browsing && select.value !== rest) fn(select.value); });
+        select.addEventListener('blur', () => { browsing = false; select.value = rest; });
+    }
+
+    /**
+     * cityMenu makes sel go to the city the reader picks from it, at the
+     * address href gives. The page is about inView alone ('' for none), so
+     * the menu shows that again when Back returns to the page.
+     * @param {HTMLSelectElement} sel
+     * @param {string} inView
+     * @param {(slug: string) => string} href
+     */
+    function cityMenu(sel, inView, href) {
+        onChoose(sel, inView, (slug) => { PvmtCommon.navigateTo(href(slug)); });
+        window.addEventListener('pageshow', () => { sel.value = inView; });
     }
 
     /**
@@ -366,20 +383,13 @@ window.PvmtSelectors = (function () {
     }
 
     /**
-     * linkQuery is the query string a link to the other page carries so it
-     * opens on the same selection: "?city=<slug>&tag=dim:value…", or '' when
-     * there is neither a city nor a filter.
-     * @param {string | null} city
+     * tagQuery is filters as the ?tag= pairs of a link's query.
      * @param {PvmtFilters} filters
      * @param {PvmtTagDimension[] | undefined} dims
-     * @returns {string}
+     * @returns {string[][]}
      */
-    function linkQuery(city, filters, dims) {
-        const p = new URLSearchParams();
-        if (city) p.set('city', city);
-        urlTags(filters || {}, dims).forEach((t) => { p.append('tag', t); });
-        const qs = p.toString();
-        return qs ? '?' + qs : '';
+    function tagQuery(filters, dims) {
+        return urlTags(filters, dims).map((t) => { return ['tag', t]; });
     }
 
     return {
@@ -400,9 +410,10 @@ window.PvmtSelectors = (function () {
         tagCounts: tagCounts,
         sameFilters: sameFilters,
         rebuildCitySelect: rebuildCitySelect,
-        openOn: openOn,
+        onChoose: onChoose,
+        cityMenu: cityMenu,
         syncFilterChip: syncFilterChip,
         byName: byName,
-        linkQuery: linkQuery,
+        tagQuery: tagQuery,
     };
 })();

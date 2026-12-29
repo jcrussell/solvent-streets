@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
-function open(meta = metaJSON, query = '?city=alpha-ca&tab=data&view=sources') {
-  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
+function open(meta = metaJSON, query = '?tab=data&view=sources') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: '/cities/alpha-ca/' + query });
 }
 const rows = ($$, id) => $$('#' + id + ' tbody tr').map(tr => Array.from(tr.children).map(td => td.textContent));
 

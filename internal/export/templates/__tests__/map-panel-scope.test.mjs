@@ -20,7 +20,7 @@ function scoped(meta) {
 }
 
 function open(meta) {
-  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html?city=alpha-ca', units: 'metric' });
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: '/cities/alpha-ca/', units: 'metric' });
 }
 
 const rows = ($$) => Object.fromEntries($$('#stats .stat-card').flatMap(card => {

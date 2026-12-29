@@ -25,7 +25,7 @@ function cityFiles(shares) {
 const files = cityFiles({ 'alpha-ca': 0.5, 'beta-ca': null, 'gamma-or': 0.8 });
 
 async function explore(query = '', data = files) {
-  const h = load({ data, url: 'https://example.test/index.html?tab=explore' + query });
+  const h = load({ data, url: '/explore/?' + query });
   await h.flush(20);
   return h;
 }
@@ -67,9 +67,8 @@ test('the sort, columns and search are in the URL and come back from it', async 
   assert.equal(again.$('#explore-search').value, 'a, ca');
   assert.ok(again.$('#explore-table th[aria-sort="descending"] [data-sort="population"]'));
 
-  // They are Explore's: another tab's URL carries none of them.
-  h.win.selectTab('map-tab');
-  for (const k of ['cols', 'sort', 'q']) assert.equal(params(h.win).get(k), null, k);
+  // They are Explore's: a link to another page carries none of them.
+  assert.equal(new URL(h.$('#map-tab-btn').href).search, '?tab=map');
 });
 
 test('an unknown sort or column set in the URL is ignored', async () => {
@@ -101,14 +100,15 @@ test('a row opens to every figure, whatever the columns', async () => {
   const labels = Array.from(detail.querySelectorAll('dt')).map((d) => d.textContent);
   assert.equal(labels.length, h.get('figures(20)').length);
   assert.equal(new Set(labels).size, labels.length, 'a figure is listed twice');
-  assert.ok(detail.querySelector('[data-open-tab="map-tab"]'));
 });
 
-test('a city name opens its summary', async () => {
-  const h = await explore();
-  await click(h, '#explore-table [data-open-city="gamma-or"]');
-  assert.equal(params(h.win).get('city'), 'gamma-or');
-  assert.ok(h.$('#summary-tab').classList.contains('active'));
+test('a row links to its city\'s page, and its details to the city\'s tabs', async () => {
+  const h = await explore('tag=state:OR');
+  const href = (sel) => { const u = new URL(h.$(sel).href); return u.pathname + u.search; };
+  assert.equal(href('#explore-table a.city-link[data-city="gamma-or"]'), '/cities/gamma-or/?tag=state%3AOR');
+  await click(h, '#explore-table tr[data-key="gamma-or"] .row-toggle');
+  assert.deepEqual(h.$$('#explore-table .table-detail .row-actions a').map((a) => new URL(a.href).pathname + new URL(a.href).search).slice(0, 2),
+    ['/cities/gamma-or/?tag=state%3AOR', '/cities/gamma-or/?tab=map&tag=state%3AOR']);
 });
 
 test('a figure that reads a layer the city lacks is a dash, not a zero', async () => {
@@ -119,19 +119,16 @@ test('a figure that reads a layer the city lacks is a dash, not a zero', async (
   assert.equal(cell(h, 'gamma-or', 'maintained').querySelector('.no-figure'), null);
 });
 
-test('Forecast shows the tags about the city\'s data; one opens the cities that share it', async () => {
-  const h = load({ data: files, url: 'https://example.test/index.html?city=gamma-or' });
+test('a city\'s page shows the tags about its data, each linking the cities that share it', async () => {
+  const h = load({ data: files, url: '/cities/gamma-or/' });
   await h.flush(12);
   const pill = h.$('#headline-pills a.pill[data-tag="budget:No budget"]');
   assert.match(pill.getAttribute('aria-label'), /^No budget.*Explore$/);
-  // The link stands on its own, for a new tab.
   const link = new URL(pill.href);
-  assert.equal(link.searchParams.get('tab'), 'explore');
-  assert.equal(link.searchParams.get('city'), 'gamma-or');
+  assert.equal(link.pathname, '/explore/');
   assert.deepEqual(link.searchParams.getAll('tag'), ['budget:No budget']);
-  await click(h, '#headline-pills .pill[data-tag="budget:No budget"]');
-  assert.ok(h.$('#explore-tab').classList.contains('active'));
-  assert.deepEqual(rows(h), ['gamma-or']);
+  const there = await explore(link.search.slice(1));
+  assert.deepEqual(rows(there), ['gamma-or']);
 });
 
 test('budgets past hold steady tie at 100 but sort by how far past', async () => {
@@ -140,28 +137,24 @@ test('budgets past hold steady tie at 100 but sort by how far past', async () =>
   assert.deepEqual(rows(h), ['beta-ca', 'gamma-or', 'alpha-ca']);
 });
 
-test('a Forecast pill is one step of history, and one already in force still leads to Explore', async () => {
-  const h = load({ data: files, url: 'https://example.test/index.html?city=gamma-or' });
+test('a pill for a filter already in force says so, and its link keeps it', async () => {
+  const h = load({ data: files, url: '/cities/gamma-or/?tag=budget:No%20budget' });
   await h.flush(12);
-  const before = h.win.history.length;
-  await click(h, '#headline-pills .pill[data-tag="budget:No budget"]');
-  assert.equal(h.win.history.length, before + 1);
-  h.win.selectTab('forecast-tab');
-  assert.match(h.$('#headline-pills .pill[data-tag="budget:No budget"]').getAttribute('aria-label'), /filter on/);
-  await click(h, '#headline-pills .pill[data-tag="budget:No budget"]');
-  assert.ok(h.$('#explore-tab').classList.contains('active'));
-  assert.deepEqual(params(h.win).getAll('tag'), ['budget:No budget'], 'a link dropped the filter');
+  const pill = h.$('#headline-pills .pill[data-tag="budget:No budget"]');
+  assert.match(pill.getAttribute('aria-label'), /filter on/);
+  assert.deepEqual(new URL(pill.href).searchParams.getAll('tag'), ['budget:No budget']);
 });
 
-test('a click for a new tab is left to the browser', async () => {
-  const h = load({ data: files, url: 'https://example.test/index.html?city=gamma-or' });
+test('a click for a new tab is left to the browser, as is one for another page', async () => {
+  const h = load({ data: files, url: '/cities/gamma-or/' });
   await h.flush(12);
-  const e = new h.win.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
   // jsdom would try to follow it.
   h.win.addEventListener('click', (ev) => { h.taken = ev.defaultPrevented; ev.preventDefault(); });
-  h.$('#headline-pills .pill').dispatchEvent(e);
-  assert.equal(h.taken, false);
-  assert.ok(h.$('#summary-tab').classList.contains('active'), 'the click changed the page');
+  for (const [sel, ctrlKey, taken] of [['#map-tab-btn', true, false], ['#explore-tab-btn', false, false], ['#map-tab-btn', false, true]]) {
+    h.$(sel).dispatchEvent(new h.win.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey }));
+    assert.equal(h.taken, taken, sel);
+    assert.equal(h.$('#map-tab').classList.contains('active'), taken, sel + ' changed the page');
+  }
 });
 
 test('the focus stays on a row pill when its click redraws the table', async () => {
@@ -172,11 +165,12 @@ test('the focus stays on a row pill when its click redraws the table', async () 
   assert.equal(h.doc.activeElement, h.$(sel));
 });
 
-test('leaving a tab with the focus in it moves the focus to the new page', async () => {
-  const h = await explore();
-  h.$('#explore-table [data-open-city="gamma-or"]').focus();
-  await click(h, '#explore-table [data-open-city="gamma-or"]');
-  assert.equal(h.doc.activeElement.id, 'summary-tab');
+test('leaving a tab with the focus in it moves the focus to the new one', async () => {
+  const h = load({ data: files });
+  await h.flush(12);
+  h.$$('#summary-tab a[data-page-link="map-tab"]').find((a) => !a.closest('[hidden]')).focus();
+  h.win.selectTab('data-tab');
+  assert.equal(h.doc.activeElement.id, 'data-tab');
 });
 
 // Some browsers change a closed list's value on every arrow key.
@@ -202,9 +196,9 @@ test('an arrow key in the closed filter list picks nothing until Enter', async (
   assert.deepEqual(params(h.win).getAll('tag'), ['group:Metro']);
 });
 
-test('the page of rows survives a redraw and a visit to another tab, not a search', async () => {
+test('the page of rows survives a redraw, not a search', async () => {
   const h = load({
-    data: files, url: 'https://example.test/index.html?tab=explore',
+    data: files, url: '/explore/',
     config: (_cfg, site) => { for (let i = 0; i < 30; i++) site.cities.push({ slug: 'x' + i, name: 'X' + i, tags: [] }); },
   });
   await h.flush(40);
@@ -214,10 +208,6 @@ test('the page of rows survives a redraw and a visit to another tab, not a searc
   h.win.selectUnits(h.get('UNIT_SYSTEM') === 'metric' ? 'imperial' : 'metric');
   await h.flush(12);
   assert.match(page(), /^Page 2/, 'the units moved it');
-  h.win.selectTab('about-tab');
-  h.win.selectTab('explore-tab');
-  await h.flush(12);
-  assert.match(page(), /^Page 2/, 'another tab moved it');
   h.$('#explore-search').value = 'x';
   h.$('#explore-search').dispatchEvent(new h.win.Event('input'));
   await h.flush(12);
@@ -226,7 +216,7 @@ test('the page of rows survives a redraw and a visit to another tab, not a searc
 
 test('cities sort by name as the city menu lists them', async () => {
   const names = { 'alpha-ca': 'Bell Gardens, CA', 'beta-ca': 'Bell, CA', 'gamma-or': 'Bend, OR' };
-  const h = load({ data: files, url: 'https://example.test/index.html?tab=explore',
+  const h = load({ data: files, url: '/explore/',
     config: (_cfg, site) => { for (const c of site.cities) c.name = names[c.slug]; } });
   await h.flush(20);
   await click(h, '#explore-table [data-sort="city"]');
@@ -252,8 +242,8 @@ test('under every owner\'s scope, figures about the city\'s own streets say so',
   assert.deepEqual(marked(await explore('&scope=city')), []);
   const h = await explore('&scope=all');
   assert.deepEqual(marked(h), ['score', 'budget', 'hold', 'gap', 'tipping']);
-  h.win.selectTab('compare-tab');
-  await h.flush(12);
-  const lines = h.$$('#compare-table tr[data-figure]').filter((r) => /city streets only/.test(r.querySelector('th').textContent)).map((r) => r.dataset.figure);
+  const compare = load({ data: files, url: '/compare/?scope=all' });
+  await compare.flush(20);
+  const lines = compare.$$('#compare-table tr[data-figure]').filter((r) => /city streets only/.test(r.querySelector('th').textContent)).map((r) => r.dataset.figure);
   assert.deepEqual(lines, ['score', 'budget', 'hold', 'gap', 'tipping', 'width']);
 });

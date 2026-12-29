@@ -201,41 +201,76 @@ window.PvmtCommon = (function () {
         return (window.PVMT_CONFIG.root || '') + path;
     }
 
-    // The site's data layout, mirroring internal/export/layout.go: a city's
-    // files sit under its data prefix ("cities/<slug>/" on a multi-city site,
-    // "" on a single-city one), in data/.
-    const CITIES_DIR = 'cities/';
+    // The site's addresses, as internal/export/layout.go lays them out. The
+    // path says what a page is about and the query how it is viewed: a city's
+    // page is at cities/<slug>/ (the site root on a single-city site), its
+    // Play page and its data files are under that, and a multi-city site's
+    // pages about no one city are folders at the root.
+    const SITE_PAGES = ['explore', 'compare', 'totals', 'about'];
 
     /**
-     * cityPrefix is the data prefix of a multi-city site's city
-     * (CityDataPrefix on the Go side).
+     * cityPath is a city's folder from the site root (CityPath on the Go
+     * side), '' for a single-city site's one city.
      * @param {string} slug
      * @returns {string}
      */
-    function cityPrefix(slug) {
-        return CITIES_DIR + slug + '/';
+    function cityPath(slug) {
+        return slug ? 'cities/' + slug + '/' : '';
     }
 
     /**
-     * slugOfPrefix is the city slug a data prefix names, '' for a
-     * single-city site's empty prefix.
-     * @param {string} prefix
+     * pageLink is the address of a page: a tab of the city slug's page, its
+     * Play page ('play'), or one of a multi-city site's own pages, which the
+     * slug does not touch. query is what else it carries. A city's page opens
+     * on Summary, so that tab goes without saying. Every link and every
+     * address the scripts write comes from here (TemplateData.TabHref is the
+     * same rule for the page as served).
+     * @param {string} name
+     * @param {string} slug
+     * @param {string[][]} [query]
      * @returns {string}
      */
-    function slugOfPrefix(prefix) {
-        return prefix.startsWith(CITIES_DIR) ? prefix.slice(CITIES_DIR.length, -1) : '';
+    function pageLink(name, slug, query) {
+        const siteWide = !!window.PVMT_SITE && SITE_PAGES.includes(name);
+        const path = siteWide ? name + '/' : cityPath(slug) + (name === 'play' ? 'play/' : '');
+        const tab = siteWide || name === 'play' || name === 'summary' ? [] : [['tab', name]];
+        const qs = new URLSearchParams(tab.concat(query || [])).toString();
+        return (siteURL(path) || './') + (qs ? '?' + qs : '');
     }
 
     /**
      * dataURL is the URL of one of a city's data files, asking for the
      * named snapshot's copy when snapshot is non-empty.
-     * @param {string} prefix the city's data prefix
+     * @param {string} slug
      * @param {string} file
      * @param {string} [snapshot]
      * @returns {string}
      */
-    function dataURL(prefix, file, snapshot) {
-        return siteURL(prefix + 'data/' + file) + (snapshot ? '?snapshot=' + encodeURIComponent(snapshot) : '');
+    function dataURL(slug, file, snapshot) {
+        return siteURL(cityPath(slug) + 'data/' + file) + (snapshot ? '?snapshot=' + encodeURIComponent(snapshot) : '');
+    }
+
+    /**
+     * navigateTo is the one place a script leaves the page for another.
+     * @param {string} href
+     */
+    function navigateTo(href) {
+        // Test seam: jsdom cannot navigate, so the harness installs
+        // window.__pvmtNavigate to see where the page would have gone.
+        if (typeof window.__pvmtNavigate === 'function') window.__pvmtNavigate(new URL(href, location.href));
+        else location.assign(href);
+    }
+
+    // The city last viewed in this browser tab, which the pages about no one
+    // city lead back to. Storage can be turned off, which costs only that.
+    const LAST_CITY_KEY = 'pvmtCity';
+    /** @param {string} slug */
+    function rememberCity(slug) {
+        try { sessionStorage.setItem(LAST_CITY_KEY, slug); } catch (e) { /* storage disabled */ }
+    }
+    /** @returns {string | null} */
+    function lastCity() {
+        try { return sessionStorage.getItem(LAST_CITY_KEY); } catch (e) { return null; }
     }
 
     /**
@@ -864,9 +899,11 @@ window.PvmtCommon = (function () {
         shownPCI: shownPCI,
         markPressed: markPressed,
         siteURL: siteURL,
-        cityPrefix: cityPrefix,
-        slugOfPrefix: slugOfPrefix,
+        pageLink: pageLink,
         dataURL: dataURL,
+        navigateTo: navigateTo,
+        rememberCity: rememberCity,
+        lastCity: lastCity,
         eachPolygon: eachPolygon,
         ringsBounds: ringsBounds,
         fitPadding: fitPadding,

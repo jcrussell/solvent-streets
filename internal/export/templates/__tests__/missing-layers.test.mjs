@@ -69,7 +69,7 @@ function withheld(h, cities, key) {
 }
 
 test('Compare shows no figure that reads a layer the city is missing', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const cities = [city('alpha-ca', 'Alpha, CA', noSidewalks), city('beta-ca', 'Beta, CA', metaJSON)];
   assert.deepEqual(Array.from(h.win.extractMetrics(cities[0]).missing), ['sidewalks']);
@@ -136,7 +136,7 @@ test('a missing layer no source has says none is mapped, not not ingested', asyn
 });
 
 test('Compare treats partial roads as missing ones, and says which it is', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const cities = [city('alpha-ca', 'Alpha, CA', partialRoads), city('beta-ca', 'Beta, CA', metaJSON)];
   const alpha = h.win.extractMetrics(cities[0]);

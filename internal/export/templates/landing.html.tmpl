@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="generator" content="pvmt {{.BuildVersion}}">
+    {{template "theme_boot" .}}
+    {{template "page_meta" .LandingMeta}}
+    <link rel="stylesheet" href="{{.AssetURL "common.css"}}">
+    <link rel="stylesheet" href="{{.AssetURL "landing.css"}}">
+</head>
+<body>
+    <!-- The site's first page: links only, so it needs no script. -->
+    <main>
+        <h1>{{.SiteName}}</h1>
+        <p class="purpose">What it costs to keep a city&rsquo;s streets in repair, and whether its budget covers it, worked out the same way for {{len .Cities}} cities.</p>
+        {{with .DefaultCity}}
+        <a class="featured" href="{{$.Link ($.CityPath .Slug)}}"><span>Start with one city</span><strong>{{.Name}}</strong></a>
+        {{end}}
+        <nav class="everywhere" aria-label="Every city">
+            {{range .SitePages}}<a href="{{$.Link .Path}}"><strong>{{.Title}}</strong><span>{{.Description}}</span></a>
+            {{end}}
+        </nav>
+        <h2>Choose a city</h2>
+        {{with .Regions}}
+        {{if gt (len .) 1}}<nav class="jump" aria-label="Jump to a group of cities">{{range $i, $r := .}}<a href="#region-{{$i}}">{{$r.Name}}</a> {{end}}</nav>{{end}}
+        {{range $i, $r := .}}
+        <section id="region-{{$i}}" aria-labelledby="region-{{$i}}-h">
+            <h3 id="region-{{$i}}-h">{{$r.Name}}</h3>
+            <ul>{{range $r.Cities}}
+                <li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}
+            </ul>
+        </section>
+        {{end}}
+        {{end}}
+    </main>
+    {{template "site_footer" .}}
+</body>
+</html>

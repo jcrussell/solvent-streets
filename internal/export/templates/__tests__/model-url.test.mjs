@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { withSimulator, params } from './harness.mjs';
 import { fullData, seedJSON } from './fixtures.mjs';
 
-const BASE = 'https://example.test/index.html?tab=forecast';
+const BASE = '/cities/alpha-ca/?tab=forecast';
 
 function ready(query = '') {
   return withSimulator({ data: fullData, url: BASE + query });
@@ -116,25 +116,13 @@ test('the settings are written on the Forecast page only', async () => {
 });
 
 test('settings linked on another tab are not applied, as that tab never writes them', async () => {
-  const h = await withSimulator({ data: fullData, url: 'https://example.test/index.html?tab=map&pci=' + PCI + '&cost=' + COST + '&budget=1000' });
+  const h = await withSimulator({ data: fullData, url: '/cities/alpha-ca/?tab=map&pci=' + PCI + '&cost=' + COST + '&budget=1000' });
   assert.equal(params(h.win).get('budget'), null);
   h.win.selectTab('forecast-tab');
   await h.flush();
   assert.deepEqual(model(h.win), seedModel);
   assert.deepEqual(modelParams(h.win), [null, null, null, null]);
   assert.equal(params(h.win).get('budget'), null);
-});
-
-test('a city switch resets the settings to the new city\'s seed and drops them from the URL', async () => {
-  const { win, $, flush } = await ready();
-  setByHand(win);
-  win.selectCity('beta-ca');
-  assert.equal(params(win).get('city'), 'beta-ca');
-  assert.deepEqual(modelParams(win), [null, null, null, null], 'beta-ca\'s entry carries alpha\'s settings');
-  await flush();
-  assert.deepEqual(model(win), seedModel);
-  assert.deepEqual(modelParams(win), [null, null, null, null]);
-  assert.ok($('#strategy-buttons button[data-strategy="worst_first"]').classList.contains('active'));
 });
 
 test('malformed settings are ignored and fall back to the seed', async () => {
@@ -169,18 +157,6 @@ test('back/forward restores the settings of the history entry', async () => {
   assert.deepEqual(model(win), seedModel, 'an entry without settings must restore the seed');
 });
 
-test('back/forward to another city applies the entry\'s settings over that city\'s seed', async () => {
-  const { win, flush } = await ready();
-  win.dispatchEvent(new win.PopStateEvent('popstate', {
-    state: { city: 'beta-ca', tab: 'forecast-tab', tags: {}, strategy: 'preventive_first', pci: String(PCI) },
-  }));
-  await flush();
-  assert.equal(params(win).get('city') || win.document.getElementById('city-select').value, 'beta-ca');
-  const m = model(win);
-  assert.equal(m.strategy, 'preventive_first');
-  assert.equal(m.initial_pci, PCI);
-});
-
 // Only Financials entries carry the model settings and
 // budget, so Back onto another tab's entry must leave them as they are rather
 // than reset them to the seed; returning to Financials then shows them again.
@@ -192,7 +168,7 @@ test('Back through a non-Financials entry keeps the model settings and budget', 
   const before = params(win);
   assert.ok(before.get('budget'), 'the drag did not write ?budget=');
   win.selectTab('map-tab');
-  win.selectTab('about-tab');
+  win.selectTab('data-tab');
   win.history.back();
   await flush();
   assert.equal(params(win).get('tab'), 'map');

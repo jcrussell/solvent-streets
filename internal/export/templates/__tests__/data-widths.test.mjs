@@ -86,7 +86,7 @@ const bare = Object.fromEntries(Object.entries(metaJSON).filter(([key]) => key !
 function open(widths) {
   const meta = widths ? { ...bare, widths } : bare;
   const data = { ...fullData, 'meta.json': meta };
-  return openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=roads' });
+  return openCity({ data, url: '/cities/alpha-ca/?tab=data&view=roads' });
 }
 
 const tiles = ($$) => $$('#widths-tiles .headline-card').map(c => [c.querySelector('.label').textContent, c.querySelector('.value').textContent]);
@@ -243,14 +243,10 @@ test('a class whose only readings are beside another direction\'s sample still g
 });
 
 test('a city whose data did not load names the city in view over an empty tab', async () => {
-  const beta = { ...bare, name: 'Beta, CA' };
-  const data = { 'beta-ca/data/meta.json': beta, ...fullData, 'meta.json': { ...bare, widths: measured } };
-  const { win, $, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
-  win.selectCity('beta-ca');
-  await flush();
+  const { win, $ } = await openCity({ data: fullData, url: '/cities/beta-ca/?tab=data' });
   win.renderDataTab(null);
   assert.equal($('#data-city-widths').innerHTML, '');
-  assert.equal($('#data-city-name').textContent, win.currentCityName());
+  assert.equal($('#data-city-name').textContent, 'Beta, CA');
 });
 
 test('map tags are explained where they are first leaned on, and a short class has a length', async () => {
@@ -267,18 +263,6 @@ test('a city with no stored width summary says none is published', async () => {
   const { $ } = await open(null);
   assert.match($('#data-city-widths').textContent, /have not been published for this city yet/);
   assert.equal($('#widths-table'), null);
-});
-
-test('a city switch replaces the last city\'s widths and its name', async () => {
-  const beta = { ...bare, name: 'Beta, CA' };
-  // Key order matters: the fetch stub takes the first key the path ends with.
-  const data = { 'beta-ca/data/meta.json': beta, ...fullData, 'meta.json': { ...bare, widths: measured } };
-  const { win, $, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
-  assert.ok($('#widths-table'));
-  win.selectCity('beta-ca');
-  await flush();
-  assert.equal($('#widths-table'), null);
-  assert.equal($('#data-city-name').textContent, 'Beta, CA');
 });
 
 test('a city that maintains no road says the widths are every owner\'s', async () => {

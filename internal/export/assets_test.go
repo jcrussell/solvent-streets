@@ -135,8 +135,8 @@ var localAssetRe = regexp.MustCompile(`<(?:script defer src|link rel="stylesheet
 // common.js, selectors.js and common.css.
 func TestPagesLoadOnlyListedScripts(t *testing.T) {
 	pages := map[string]func() (*template.Template, error){
-		IndexFileName: ParseIndexTemplate,
-		PlayFileName:  ParseGameTemplate,
+		"dashboard": ParseIndexTemplate,
+		"play":      ParseGameTemplate,
 	}
 	for name, parse := range pages {
 		html, err := RenderPage(parse, TemplateData{})

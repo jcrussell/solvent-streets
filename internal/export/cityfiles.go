@@ -60,7 +60,7 @@ var CityFiles = []CityFile{
 
 // buildHexGridFile is the single multi-scope hex grid: one feature per hex
 // with nested {all, city|city_same} coverage; a feature with neither city
-// key tells the client to hide the scope toggle. The /play board reads its
+// key tells the client to hide the scope toggle. The Play board reads its
 // road area and decay rate from it too. A city with no hex rows has none.
 func buildHexGridFile(ctx context.Context, src CitySource) (any, bool, error) {
 	fc, err := BuildHexGeoJSONOn(ctx, src.Entry, src.Grid)

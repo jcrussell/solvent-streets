@@ -52,7 +52,7 @@ type decaySeed struct {
 // roads decay. Each hex's "k" comes from the roads compute, which stores the
 // blend of its classes' decay rates; the seed's city cohorts carry the rates
 // the exporter resolves now. When the class rates change and a city is not
-// recomputed, the map (and /play, which reads k) runs on the old rates while
+// recomputed, the map (and Play, which reads k) runs on the old rates while
 // the forecast runs on the new ones. The check compares the road-area-weighted
 // mean of k with the seed's area-weighted cohort rate.
 func (r *runner) checkDecay(label, dir string) {

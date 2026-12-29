@@ -7,12 +7,13 @@ import assert from 'node:assert/strict';
 import { load, withSimulator } from './harness.mjs';
 import { fullData, forecastJSON, seedJSON, hexgridJSON } from './fixtures.mjs';
 
-const PAGES = ['index', 'play'];
+const [DASHBOARD, PLAY] = ['/cities/alpha-ca/', '/cities/alpha-ca/play/'];
+const PAGES = [DASHBOARD, PLAY];
 
 test('both pages load the city list and common.js before the selector and page scripts', () => {
-  for (const [page, scripts] of [['index', ['table.js', 'app.js']], ['play', ['game.js']]]) {
-    const { $$ } = load({ page });
-    const srcs = $$('body script[src]').map((s) => s.getAttribute('src').split('?')[0]);
+  for (const [page, scripts] of [[DASHBOARD, ['table.js', 'app.js']], [PLAY, ['game.js']]]) {
+    const { $$ } = load({ url: page });
+    const srcs = $$('body script[src]').map((s) => s.getAttribute('src').split('?')[0].replace(/^(\.\.\/)+/, ''));
     assert.deepEqual(srcs, ['site-data.js', 'common.js', 'selectors.js', ...scripts], page);
   }
 });
@@ -41,7 +42,7 @@ test('fmtMoney: one rounding rule per magnitude, on both pages', () => {
     [NaN, '$0'],
   ];
   for (const page of PAGES) {
-    const { win } = load({ page });
+    const { win } = load({ url: page });
     for (const [n, want] of cases) {
       assert.equal(win.PvmtCommon.fmtMoney(n), want, page + ': fmtMoney(' + n + ')');
     }
@@ -74,7 +75,7 @@ test('compact rolls over at a unit boundary, on both pages', () => {
     [-0.01, '0'],
   ];
   for (const page of PAGES) {
-    const { win } = load({ page });
+    const { win } = load({ url: page });
     for (const [n, want] of cases) {
       assert.equal(win.PvmtCommon.compact(n), want, page + ': compact(' + n + ')');
     }
@@ -92,7 +93,7 @@ test('the index legend shows an edge just under a million as 1M', () => {
 // browser must not turn 12,345.7 into "12.345,7".
 test('fmtNum and fmtNum1 ignore the browser locale', () => {
   for (const page of PAGES) {
-    const { win } = load({ page });
+    const { win } = load({ url: page });
     const proto = win.Number.prototype;
     const native = proto.toLocaleString;
     proto.toLocaleString = function (locale, opts) {
@@ -133,7 +134,7 @@ test('the hold-steady budget reads the same on Financials and on Play', async ()
   assert.doesNotMatch(detail, /\$/, 'a funding gap was priced without a cited budget');
   assert.doesNotMatch(index.$('#solvency-headline').innerHTML, /current_budget|<code>/);
 
-  const play = load({ page: 'play', wasm: true, data });
+  const play = load({ url: '/cities/alpha-ca/play/', wasm: true, data });
   await play.flush();
   play.fireMap('load');
   await play.flush(12);
@@ -154,7 +155,7 @@ test('the error banner is the same markup on both pages, hidden until an error',
   // The index page never reaches the WASM in this harness; on Play the boot is
   // held so its 404 has not been reported yet.
   const index = shape(load());
-  const play = shape(load({ page: 'play', hold: ['pvmt.wasm'] }));
+  const play = shape(load({ url: '/cities/alpha-ca/play/', hold: ['pvmt.wasm'] }));
   assert.ok(index.heading.trim().length > 0, 'the banner has no heading');
   assert.deepEqual(index, { role: 'alert', live: 'assertive', heading: index.heading, hidden: true, items: 0 });
   assert.deepEqual(play, index);
@@ -162,7 +163,7 @@ test('the error banner is the same markup on both pages, hidden until an error',
 
 test('showError lists the failure and reveals the banner; Dismiss hides it again', () => {
   for (const page of PAGES) {
-    const { win, $, $$ } = load({ page, hold: ['pvmt.wasm'] });
+    const { win, $, $$ } = load({ url: page, hold: ['pvmt.wasm'] });
     win.PvmtCommon.showError('data/x.json', 'HTTP 500');
     assert.equal($('#error-banner').hidden, false, page);
     assert.deepEqual($$('#error-banner-list li').map((li) => li.textContent), ['data/x.json (HTTP 500)'], page);
@@ -178,7 +179,7 @@ test('showError lists the failure and reveals the banner; Dismiss hides it again
 
 test('loadJSON: parsed JSON on success; a failure is reported and resolves to null', async () => {
   for (const page of PAGES) {
-    const { win, $$ } = load({ page, hold: ['pvmt.wasm'], data: { 'data/ok.json': { a: 1 } } });
+    const { win, $$ } = load({ url: page, hold: ['pvmt.wasm'], data: { 'data/ok.json': { a: 1 } } });
     // Only this spec's own requests: the page's boot loads report theirs too.
     const lines = () => $$('#error-banner-list li').map((li) => li.textContent).filter((l) => l.startsWith('data/'));
 
@@ -204,7 +205,7 @@ test('loadJSON: parsed JSON on success; a failure is reported and resolves to nu
 
 test('callWasm unwraps the result and reports an error envelope, a throw or a missing export', () => {
   for (const page of PAGES) {
-    const { win, $$ } = load({ page, hold: ['pvmt.wasm'] });
+    const { win, $$ } = load({ url: page, hold: ['pvmt.wasm'] });
     const lines = () => $$('#error-banner-list li').map((li) => li.textContent);
     const call = win.PvmtCommon.callWasm;
 
@@ -243,14 +244,14 @@ test('the dashboard reports a simulator error under one name', async () => {
 
 test('loadWasm fetches the Go runtime itself when the page has not loaded it', async () => {
   for (const page of PAGES) {
-    const { win, $$, flush } = load({ page, goRuntime: false });
+    const { win, $$, flush } = load({ url: page, goRuntime: false });
     await flush();
     // The dashboard boots the simulator when a tab that runs it opens.
-    if (page === 'index') { win.selectTab('forecast-tab'); await flush(); }
-    assert.equal($$('head script[src="wasm_exec.js"]').length, 1, page);
+    if (page === DASHBOARD) { win.selectTab('forecast-tab'); await flush(); }
+    assert.equal($$('head script[src*="wasm_exec.js"]').length, 1, page);
     // A second caller joins the same boot rather than starting another.
     win.PvmtCommon.loadWasm();
-    assert.equal($$('head script[src="wasm_exec.js"]').length, 1, page);
+    assert.equal($$('head script[src*="wasm_exec.js"]').length, 1, page);
   }
 });
 
@@ -263,7 +264,7 @@ test('loadWasm boots the WASM once and hands over to the page', async () => {
   await index.win.PvmtCommon.loadWasm();
   assert.equal(index.win.__goRuns, 1);
 
-  const play = load({ page: 'play', wasm: true });
+  const play = load({ url: '/cities/alpha-ca/play/', wasm: true });
   await play.flush();
   assert.equal(play.win.__goRuns, 1);
   assert.equal(play.$('#error-banner').hidden, true);
@@ -275,9 +276,9 @@ test('a WASM that fails to load is reported on both pages', async () => {
     // page's data files 404 too, so the WASM's line is the one a page whose
     // WASM loads does not list.
     const lines = async (wasm) => {
-      const { win, $, $$, flush } = load({ page, goRuntime: true, wasm });
+      const { win, $, $$, flush } = load({ url: page, goRuntime: true, wasm });
       await flush();
-      if (page === 'index') { win.selectTab('forecast-tab'); await flush(); }
+      if (page === DASHBOARD) { win.selectTab('forecast-tab'); await flush(); }
       return { hidden: $('#error-banner').hidden, items: $$('#error-banner-list li').map((li) => li.textContent) };
     };
     const failed = await lines(false);
@@ -295,7 +296,7 @@ test('a WASM that fails to load is reported on both pages', async () => {
 test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab opens', async () => {
   const wasmFetched = (h) => h.fetches().some((p) => p.endsWith('pvmt.wasm'));
 
-  const onMap = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=map' });
+  const onMap = load({ data: fullData, goRuntime: true, wasm: true, url: '/cities/alpha-ca/?tab=map' });
   await onMap.flush();
   assert.equal(wasmFetched(onMap), false, 'the Map tab fetched pvmt.wasm before the map drew');
   onMap.fireMap('idle');
@@ -303,7 +304,7 @@ test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab open
   await onMap.flush();
   assert.equal(onMap.get('wasmReady'), true, 'the simulator did not boot once the map was idle');
 
-  const onTab = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=map' });
+  const onTab = load({ data: fullData, goRuntime: true, wasm: true, url: '/cities/alpha-ca/?tab=map' });
   await onTab.flush();
   onTab.win.selectTab('forecast-tab');
   await onTab.flush();
@@ -311,8 +312,8 @@ test('the dashboard fetches pvmt.wasm after the map draws or a forecast tab open
 
   // A deep link straight to a forecast tab boots it on first load, without
   // waiting for the map.
-  for (const tab of ['', 'summary', 'forecast', 'forecast&view=materials', 'compare', 'totals']) {
-    const deep = load({ data: fullData, goRuntime: true, wasm: true, url: 'https://example.test/index.html?tab=' + tab });
+  for (const tab of ['', 'summary', 'forecast', 'forecast&view=materials']) {
+    const deep = load({ data: fullData, goRuntime: true, wasm: true, url: '/cities/alpha-ca/?tab=' + tab });
     await deep.flush();
     assert.equal(deep.get('wasmReady'), true, 'a ?tab=' + tab + ' deep link did not boot the simulator');
   }
@@ -341,7 +342,7 @@ test('the WASM and wasm_exec.js are loaded by their content-hashed URLs', async 
   await bare.flush();
   bare.win.selectTab('forecast-tab');
   await bare.flush();
-  assert.ok(bare.fetchURLs().includes('pvmt.wasm'));
+  assert.ok(bare.fetchURLs().includes('../../pvmt.wasm'));
 });
 
 // A toggle group's pressed button is stated for assistive technology too:
@@ -361,7 +362,7 @@ test('toggle groups keep aria-pressed in step with the active button', async () 
     assert.ok(rows.some(([a]) => a) && agree(rows), sel + ': ' + JSON.stringify(rows));
   }
 
-  const play = load({ page: 'play', data: {}, url: 'https://example.test/play.html?city=beta-ca' });
+  const play = load({ data: {}, url: '/cities/beta-ca/play/' });
   play.win.setRate(0);
   const rows = pressed(play.doc, '#speed-buttons .btn');
   assert.ok(agree(rows), JSON.stringify(rows));
@@ -372,7 +373,7 @@ test('toggle groups keep aria-pressed in step with the active button', async () 
 // cohorts is priced on its own even for a resource it maintains none of, and
 // only a city with none at all falls back to every jurisdiction's.
 test('scopeCohorts: city scope falls back only when the city has no cohorts at all', () => {
-  const { win } = load({ page: 'play' });
+  const { win } = load({ url: '/cities/alpha-ca/play/' });
   const all = [{ resource_type: 'roads', area: 9 }, { resource_type: 'parking', area: 2 }];
   const parkingOnly = [{ resource_type: 'parking', area: 1 }];
   // Array.from: the page's arrays are another realm's, which deepEqual
@@ -394,9 +395,9 @@ test('a percentage never rounds a part to nothing or to all', async () => {
 
 test('a page in a folder asks for every file from the site root', async () => {
   for (const page of PAGES) {
-    const h = load({ page, config: (cfg) => { cfg.root = '../../'; delete cfg.assets; } });
+    const h = load({ url: page, config: (cfg) => { cfg.root = '../../'; delete cfg.assets; } });
     await h.flush(20);
-    if (page === 'index') { h.win.selectTab('explore-tab'); await h.flush(20); }
+    if (page === DASHBOARD) { h.win.selectTab('explore-tab'); await h.flush(20); }
     const asked = h.fetchURLs();
     assert.ok(asked.some((u) => u.startsWith('../../cities/alpha-ca/data/')), page + ' asked for no city file');
     assert.deepEqual(asked.filter((u) => !u.startsWith('../../')), [], page + ' asked for a file relative to its own folder');

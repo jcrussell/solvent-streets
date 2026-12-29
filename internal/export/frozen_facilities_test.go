@@ -22,7 +22,7 @@ import (
 func TestBuildHexMetrics_MarkersAndLegendFromTheRun(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Config{}
-	c := newSQLiteCity(t, cfg, "Fire City", exportBoundaryA)
+	c := newSQLiteCity(t, cfg, "Fire City")
 	h := drawnHexIDs(t, c.entry(), 2)
 
 	configID := services.ConfigFacilityID("fire", -122.45, 37.55)
@@ -110,7 +110,7 @@ func TestBuildHexMetrics_SourceStatesTheRunsTurnout(t *testing.T) {
 	} {
 		ctx := context.Background()
 		cfg := &config.Config{}
-		c := newSQLiteCity(t, cfg, "Fire City", exportBoundaryA)
+		c := newSQLiteCity(t, cfg, "Fire City")
 		h := drawnHexIDs(t, c.entry(), 1)
 		hash := cfg.CityHash(&c.city)
 		roads, err := c.store.CreateRun(ctx, "roads", hash, nil)

@@ -1,6 +1,5 @@
 // Data's Settings section on a multi-city page: it shows the
-// settings of the city in view, from that city's meta.json settings_toml, and
-// follows the city select, instead of dumping the whole combined config
+// settings of the page's city, from its meta.json settings_toml, instead of dumping the whole combined config
 // (hundreds of kilobytes) for every city.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,43 +14,20 @@ test('the fixture meta.json carries the city settings the exporter resolved', ()
   assert.equal((metaJSON.settings_toml.match(/\[\[cities\]\]/g) || []).length, 1, 'one city, not the whole file');
 });
 
-test('the Settings tab shows the city in view and switches with the city select', async () => {
-  const beta = { ...metaJSON, name: 'Beta, CA', settings_toml: '[[cities]]\n  name = "Beta, CA"\n' };
-  // Key order matters: the fetch stub takes the first key the path ends with.
-  const data = { 'beta-ca/data/meta.json': beta, ...fullData };
-  const { win, $, $$, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=settings' });
-
+test('the Settings tab shows the city\'s own settings, and only those', async () => {
+  const { $, $$ } = await openCity({ data: fullData, url: '/cities/alpha-ca/?tab=data&view=settings' });
   assert.equal($('#config-city-name').textContent, metaJSON.name);
   assert.equal($('#config-city-toml').textContent, metaJSON.settings_toml);
   assert.equal($$('#data-view-settings pre').length, 1, 'a multi-city page does not render the whole combined file');
-
-  win.selectCity('beta-ca');
-  await flush();
-  assert.equal($('#config-city-name').textContent, beta.name);
-  assert.equal($('#config-city-toml').textContent, beta.settings_toml);
 });
 
-test('a city whose meta.json fails to load keeps nothing of the previous city', async () => {
+test('a city whose meta.json fails to load says so in place of its settings', async () => {
   const data = { ...fullData };
-  const { win, $, flush, fireMap } = load({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=settings' });
-  fireMap('style.load'); await flush(10);
-  const before = $('#config-city-toml').textContent;
-  assert.notEqual($('#stats').innerHTML, '');
   delete data['meta.json'];
-  win.selectCity('beta-ca'); await flush(10);
-  assert.notEqual($('#config-city-toml').textContent, before);
-  // What stands in for the settings is a message, not anyone's TOML.
+  const { $, flush, fireMap } = load({ data, url: '/cities/beta-ca/?tab=data&view=settings' });
+  fireMap('style.load'); await flush(10);
+  // A message, not anyone's TOML.
   assert.ok($('#config-city-toml').textContent.trim().length > 0);
   assert.doesNotMatch($('#config-city-toml').textContent, /\[\[cities\]\]|=/);
   assert.equal($('#stats').innerHTML, '');
-});
-
-test('a failed meta.json leaves no previous-city date in the subtitle', async () => {
-  const data = { ...fullData, 'meta.json': { ...metaJSON, snapshot_date: '1999-01-01' } };
-  const { win, $, flush, fireMap } = load({ data, url: 'https://example.test/index.html?city=alpha-ca' });
-  fireMap('style.load'); await flush(10);
-  assert.match($('#panel .subtitle').textContent, /1999-01-01/);
-  delete data['meta.json'];
-  win.selectCity('beta-ca'); await flush(10);
-  assert.doesNotMatch($('#panel .subtitle').textContent, /1999-01-01/);
 });

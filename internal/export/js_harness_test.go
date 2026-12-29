@@ -3,7 +3,6 @@ package export
 import (
 	"context"
 	"encoding/json"
-	"html/template"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -217,8 +216,8 @@ const jsFixtureStationID = "osm:node:9"
 // parking stat carries (see jsFixtureEntry); parking.test.mjs asserts on it.
 const jsFixtureParkingSpaces = 4321
 
-// writeJSFixtureTree writes everything the JS specs read: index.html rendered
-// from the real Go template, and the four data files the fetch stub serves.
+// writeJSFixtureTree writes everything the JS specs read: the pages, rendered
+// from the real Go templates, and the data files the fetch stub serves.
 //
 // The data is NOT hand-written, for the same reason the DOM is not: it is built
 // by the real exporter entry points (BuildMeta, BuildForecastsForCity,
@@ -237,8 +236,6 @@ func writeJSFixtureTree(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatalf("build forecast seed: %v", err)
 	}
-	writeJSFixtureSite(t, dir, seed)
-
 	meta, err := BuildMeta(ctx, entry, jsFixtureSnapshotID)
 	if err != nil {
 		t.Fatalf("build meta: %v", err)
@@ -251,6 +248,8 @@ func writeJSFixtureTree(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatalf("build scenarios: %v", err)
 	}
+
+	writeJSFixtureSites(t, dir, CityDocs{Meta: meta, Seed: seed})
 
 	// Tripwires. Each of these is something the JS specs assert on; if the Go
 	// side stops producing it, fail HERE with a clear cause rather than leaving
@@ -402,11 +401,13 @@ func writeFixtureJSON(t *testing.T, dir, name string, v any) {
 	}
 }
 
-// writeJSFixtureSite renders index.html from the real template into dir, with
-// the same forecast seed the fetched forecast_seed.json carries — the inline
-// PVMT_CONFIG.forecast_seed and the per-city fetch must agree, or a spec that
-// reads one is describing the other.
-func writeJSFixtureSite(t *testing.T, dir string, seed template.JS) {
+// writeJSFixtureSites renders the three kinds of site the specs open, through
+// the same Site the exporter and the server use, each laid out by address
+// (PagePaths) in its own folder: "site" is an exported multi-city site, "live"
+// the same cities as pvmt serve renders them, and "single" a one-city site.
+// Every city has the documents its data files carry (docs), under its own
+// name.
+func writeJSFixtureSites(t *testing.T, dir string, docs CityDocs) {
 	t.Helper()
 
 	// Tags go through CityConfig.EffectiveTags exactly as CityEntry.Info does,
@@ -421,69 +422,53 @@ func writeJSFixtureSite(t *testing.T, dir string, seed template.JS) {
 		{Slug: "beta-ca", Name: "Beta, CA", BBox: [4]float64{-121.8, 37.6, -121.7, 37.7}, Center: [2]float64{-121.75, 37.65}, Tags: tagsFor("Beta, CA", "Metro", "Top 50", "condition:Assumed PCI", "budget:Partial budget"), Population: 20_000},
 		{Slug: "gamma-or", Name: "Gamma, OR", BBox: [4]float64{-122.8, 45.4, -122.5, 45.6}, Center: [2]float64{-122.65, 45.5}, Tags: tagsFor("Gamma, OR", "condition:Assumed PCI", "budget:No budget")},
 	}
-
-	about, err := AboutHTML()
-	if err != nil {
-		t.Fatalf("AboutHTML: %v", err)
-	}
-	td := TemplateData{
-		AboutHTML:     about,
-		Name:          "Harness",
-		ForecastSeed:  seed,
-		LayerColors:   ResourceColorsJS(),
-		UnitSystem:    "imperial",
-		Cities:        cities,
-		TagDimensions: GroupCitiesByDimension(cities),
-		BuildVersion:  "test",
-	}
-
 	if err := os.WriteFile(filepath.Join(dir, SiteDataFileName), SiteDataJS(cities), 0o644); err != nil {
 		t.Fatalf("write %s: %v", SiteDataFileName, err)
 	}
-	index, err := RenderPage(ParseIndexTemplate, td)
-	if err != nil {
-		t.Fatalf("render index: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "index.html"), index, 0o644); err != nil {
-		t.Fatalf("write index.html: %v", err)
-	}
-	// The play page too, so the game.js selector specs run against the real
-	// game template (static-host shape: ActiveSlug empty, city resolved from
-	// ?city= client-side).
-	play, err := RenderPage(ParseGameTemplate, td)
-	if err != nil {
-		t.Fatalf("render play: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "play.html"), play, 0o644); err != nil {
-		t.Fatalf("write play.html: %v", err)
-	}
-	// And the live-server shape (`pvmt serve` renders /play per city): the
-	// served city pre-selected with its data prefix injected, which is where
-	// a filter that excludes it must trigger a re-render rather than mismatch.
-	live := td
-	live.ActiveSlug = "gamma-or"
-	live.IsLiveServer = true
-	playLive, err := RenderPage(ParseGameTemplate, live)
-	if err != nil {
-		t.Fatalf("render play-live: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "play-live.html"), playLive, 0o644); err != nil {
-		t.Fatalf("write play-live.html: %v", err)
-	}
-	// The dashboard as `pvmt serve` renders it, with the snapshot picker and
-	// the latest-compute badge.
-	indexLive, err := RenderPage(ParseIndexTemplate, live)
-	if err != nil {
-		t.Fatalf("render index-live: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "index-live.html"), indexLive, 0o644); err != nil {
-		t.Fatalf("write index-live.html: %v", err)
-	}
-
-	// Tripwire: a page that stopped loading the city list would leave every
-	// city-switching spec below passing against an empty selector.
-	if !strings.Contains(string(index), SiteDataFileName) {
-		t.Fatal("rendered index.html does not load the city list; the JS fixtures would test nothing")
+	for _, kind := range []struct {
+		dir    string
+		cities []CityInfo
+		live   bool
+	}{{"site", cities, false}, {"live", cities, true}, {"single", nil, false}} {
+		site, err := NewSite(&config.Config{Forecast: config.ForecastConfig{HorizonYears: 20}}, kind.cities, SiteOptions{UnitSystem: "imperial", Assets: testAssets(t), Live: kind.live})
+		if err != nil {
+			t.Fatalf("NewSite: %v", err)
+		}
+		write := func(path string, render func() ([]byte, error)) {
+			page, err := render()
+			if err != nil {
+				t.Fatalf("render %s page %q: %v", kind.dir, path, err)
+			}
+			// Tripwire: a page that stopped loading the city list would leave
+			// every city-switching spec passing against an empty selector.
+			if len(kind.cities) > 0 && path != "" && !strings.Contains(string(page), SiteDataFileName) {
+				t.Fatalf("page %q does not load the city list; the JS fixtures would test nothing", path)
+			}
+			folder := filepath.Join(dir, kind.dir, filepath.FromSlash(path))
+			if err := os.MkdirAll(folder, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(folder, IndexFileName), page, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		writeCity := func(slug string, docs CityDocs) {
+			write(CityPath(slug), func() ([]byte, error) { return site.CityPage(docs) })
+			write(PlayPath(slug), func() ([]byte, error) { return site.PlayPage(docs) })
+		}
+		if len(kind.cities) == 0 {
+			writeCity("", docs)
+			continue
+		}
+		write("", site.Landing)
+		for _, p := range SitePages {
+			write(p.Path(), func() ([]byte, error) { return site.SitePage(p) })
+		}
+		for _, c := range kind.cities {
+			own := docs
+			own.Meta.City, own.Meta.Name = c.Slug, c.Name
+			writeCity(c.Slug, own)
+		}
 	}
 }
 

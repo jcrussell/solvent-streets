@@ -99,11 +99,12 @@ interface PvmtSelectorsAPI {
   filterCities<T extends { tags?: string[] }>(cities: T[], filters: PvmtFilters): T[];
   tagCounts(cities: { tags?: string[] }[], filters: PvmtFilters, dim: PvmtTagDimension): Map<string, number>;
   sameFilters(a: PvmtFilters, b: PvmtFilters): boolean;
-  rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, filters: PvmtFilters, inView?: string): string;
-  openOn(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, params: URLSearchParams, fallback?: string): { slug: string; filters: PvmtFilters };
+  rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, filters: PvmtFilters, inView: string): void;
+  onChoose(select: HTMLSelectElement, rest: string, fn: (value: string) => void): void;
+  cityMenu(sel: HTMLSelectElement, inView: string, href: (slug: string) => string): void;
   syncFilterChip(doc: Document, cities: { tags?: string[] }[], filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): void;
   byName(a: Record<string, any>, b: Record<string, any>): number;
-  linkQuery(city: string | null, filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string;
+  tagQuery(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string[][];
 }
 declare const PvmtSelectors: PvmtSelectorsAPI;
 
@@ -155,9 +156,11 @@ interface PvmtCommonAPI {
   shownPCI(pci: number): number;
   markPressed(buttons: Iterable<HTMLElement>, isOn: (b: HTMLElement) => boolean): void;
   siteURL(path: string): string;
-  cityPrefix(slug: string): string;
-  slugOfPrefix(prefix: string): string;
-  dataURL(prefix: string, file: string, snapshot?: string): string;
+  pageLink(name: string, slug: string, query?: string[][]): string;
+  navigateTo(href: string): void;
+  rememberCity(slug: string): void;
+  lastCity(): string | null;
+  dataURL(slug: string, file: string, snapshot?: string): string;
   eachPolygon(features: any[] | null | undefined, fn: (rings: number[][][]) => void): void;
   ringsBounds(rings: Iterable<number[][]>): [[number, number], [number, number]] | null;
   fitPadding(mapEl: Element | null, overlayEls: (Element | null)[]): { top: number; right: number; bottom: number; left: number };
@@ -202,8 +205,10 @@ interface PvmtConfig {
   // carrying its key.
   hex_metrics?: Array<PvmtHexMetric & { key: string }>;
   unit_system?: string;
-  data_prefix?: string;
-  map_href?: string;
+  city: string; // the page's city's slug, '' on a single-city site and a page about none
+  site_page: string; // index page only: explore, compare, totals or about on one of those, else ''
+  nav_city: string; // index page only: the city the page's city links lead to
+  city_name: string; // index page only: that city's name
   band_count?: number;
   hexgrid_version: number; // the hexgrid.geojson "v" both pages read (export.HexGridFileVersion)
   // The content-hashed URLs of the assets common.js loads itself, keyed by
@@ -239,7 +244,7 @@ interface Window {
   PvmtSelectors: PvmtSelectorsAPI;
   PvmtTable: PvmtTableAPI;
   PvmtCommon: PvmtCommonAPI;
-  // Test seam for the play page's navigation (see game.js navigateTo).
+  // Test seam for a script leaving the page (see common.js navigateTo).
   __pvmtNavigate?: (u: URL) => void;
   _map?: maplibregl.Map; // debug/resize handle to the live maplibre Map (app.js sets window._map = map)
   simulateForecast?: WasmFn;

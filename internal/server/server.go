@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
 	"net"
 	"net/http"
@@ -29,24 +28,8 @@ type Server struct {
 	forecasts onceCache[[]export.ForecastExport] // "<slug>:<snapshot>"; shared by the forecast files (serveCityFile)
 	grids     sync.Map                           // "grid:<slug>:<snapshot>" → *export.DrawnGrid; shared by meta.json, hex-metrics.json, hexgrid.geojson and the pages (withDrawnGrid)
 
-	// indexTemplate and gameTemplate lazily parse the (embedded, deterministic)
-	// page templates once for the server's lifetime. Templates do not depend
-	// on the unit system — display units are a client-side preference —
-	// so a single cached parse per page suffices.
-	indexTemplate func() (*template.Template, error)
-	gameTemplate  func() (*template.Template, error)
-
-	// indexPages caches the fully rendered index HTML bytes under a single
-	// fixed key (the chosen city is deterministic, so one entry suffices —
-	// see renderIndex). Same lifetime-cache invariant; HTML, so it can't ride
-	// serveJSONCached (which marshals JSON).
-	indexPages onceCache[[]byte]
-
-	// gamePages is the /play equivalent of indexPages: the rendered game HTML,
-	// cached the same way. Kept as a separate map (rather than reusing
-	// indexPages) because the game and index pages are distinct renders that
-	// would otherwise collide on the shared "index" key.
-	gamePages onceCache[[]byte] // "game" and "game:<slug>"
+	pages onceCache[[]byte]       // rendered HTML by pageKey; same lifetime as cache
+	site  onceCache[*export.Site] // "site": what every page is rendered by
 
 	// UnitSystem is the display unit system the pages open in ("metric" or
 	// "imperial"). Empty means the config's own.
@@ -68,13 +51,11 @@ type Server struct {
 // in production) at the site root, as a static export lays them out.
 func New(cities []export.CityEntry, host string, port int, ios *iostreams.IOStreams, assets *export.Assets) *Server {
 	return &Server{
-		cities:        cities,
-		assets:        assets,
-		host:          host,
-		port:          port,
-		ios:           ios,
-		indexTemplate: sync.OnceValues(export.ParseIndexTemplate),
-		gameTemplate:  sync.OnceValues(export.ParseGameTemplate),
+		cities: cities,
+		assets: assets,
+		host:   host,
+		port:   port,
+		ios:    ios,
 	}
 }
 
@@ -135,8 +116,10 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	}
 }
 
-// handler builds the routes: data and page endpoints for the single- or
-// multi-city layout, plus the site-root assets.
+// handler builds the routes: every address a static export of the site has
+// (export/layout.go), its data files read live, plus the API. A page's address
+// is a folder with a trailing slash; ServeMux redirects one asked for without
+// it, keeping the query.
 func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 	// The API has its own mux, so its 404s and 405s, like its handlers'
@@ -149,25 +132,29 @@ func (s *Server) handler() http.Handler {
 		entry := s.cities[0]
 		mux.HandleFunc("GET /"+export.DataDirName+"/{file}", s.handleDataFile(entry))
 		api.HandleFunc("GET "+apiPrefix+"snapshots", s.handleSnapshotsList(entry))
-		mux.HandleFunc("GET /play", s.handleGame) // DATA_PREFIX='' → /data/<file>
-		mux.HandleFunc("GET /", s.handleIndex)
+		mux.HandleFunc("GET /{$}", s.handleCityPage((*export.Site).CityPage))
+		mux.HandleFunc("GET /"+export.PlayPath("")+"{$}", s.handleCityPage((*export.Site).PlayPage))
 	} else {
 		// Multi-city mode
 		api.HandleFunc("GET "+apiPrefix+"cities", s.handleCitiesList)
 		api.HandleFunc("GET "+apiPrefix+"cities/{slug}/snapshots", s.handleCitySnapshotsList)
 		mux.HandleFunc("GET /"+export.SiteDataFileName, s.handleSiteData)
-		mux.HandleFunc("GET /"+export.CityDataPrefix("{slug}")+export.DataDirName+"/{file}", s.handleCityDataFile)
-		// /play renders per-city: the city comes from ?city=<slug> (the dropdown
-		// navigates there), defaulting to the first renderable city, and the page
-		// fetches its board under /cities/{slug}/data/. See handleGame.
-		mux.HandleFunc("GET /play", s.handleGame)
-		mux.HandleFunc("GET /", s.handleIndex)
+		mux.HandleFunc("GET /"+export.CityPath("{slug}")+export.DataDirName+"/{file}", s.handleCityDataFile)
+		mux.HandleFunc("GET /"+export.CityPath("{slug}")+"{$}", s.handleCityPage((*export.Site).CityPage))
+		mux.HandleFunc("GET /"+export.PlayPath("{slug}")+"{$}", s.handleCityPage((*export.Site).PlayPage))
+		mux.HandleFunc("GET /{$}", s.handleSitePage("", (*export.Site).Landing))
+		for _, p := range export.SitePages {
+			mux.HandleFunc("GET /"+p.Path()+"{$}", s.handleSitePage(p.Name,
+				func(site *export.Site) ([]byte, error) { return site.SitePage(p) }))
+		}
 	}
 
 	// Site-root browser assets: the same list `pvmt export` writes.
 	for _, name := range s.assets.Names() {
 		mux.HandleFunc("GET /"+name, s.handleAsset(name))
 	}
+
+	mux.HandleFunc("GET /", s.handleNotFound)
 
 	// Every /api/ request goes to the API mux, registered or not; a pattern
 	// "/api/" on mux would conflict with "GET /".

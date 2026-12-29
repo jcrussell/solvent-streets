@@ -23,8 +23,15 @@ func SiteDataJS(cities []CityInfo) []byte {
 	return append(append([]byte("window.PVMT_SITE="), data...), ";\n"...)
 }
 
-// SiteDataURL is the URL the page loads its site's city list by, versioned by
-// its contents as an asset's is (Assets.URL).
-func (d TemplateData) SiteDataURL() string {
-	return d.Root + SiteDataFileName + versionQuery(SiteDataJS(d.Cities))
+// siteDataURL is the URL cities' SiteDataFileName is loaded by, from the site
+// root, versioned by its contents as an asset's is (Assets.URL). "" for a
+// single-city site, which has none.
+func siteDataURL(cities []CityInfo) string {
+	if len(cities) == 0 {
+		return ""
+	}
+	return SiteDataFileName + versionQuery(SiteDataJS(cities))
 }
+
+// SiteDataURL is the URL the page loads its site's city list by.
+func (d TemplateData) SiteDataURL() string { return d.Root() + d.siteDataURL }

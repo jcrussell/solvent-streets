@@ -91,7 +91,7 @@ func TestSnapshot_RendersOnItsOwnEdgeAndBoundary(t *testing.T) {
 	ctx := context.Background()
 	oldCfg := &config.Config{Cities: []config.CityConfig{{Name: "Edge City", HexEdgeM: 150}}}
 	cfg := &config.Config{Cities: []config.CityConfig{{Name: "Edge City"}}} // 100 m now
-	c := newSQLiteCity(t, cfg, "Edge City", exportBoundaryA)
+	c := newSQLiteCity(t, cfg, "Edge City")
 	oldIDs := expectedGrid(t, exportBoundaryA, 150, cfg.ResolvedMinHexArea(&cfg.Cities[0]))
 	old := c.commitGrid(oldCfg, oldCfg.Cities[0], coverageFor(oldIDs))
 

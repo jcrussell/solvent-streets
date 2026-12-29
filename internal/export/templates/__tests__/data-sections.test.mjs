@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { openCity } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
-function open(meta = metaJSON, query = '?city=alpha-ca&tab=data') {
-  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query });
+function open(meta = metaJSON, query = '?tab=data') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: '/cities/alpha-ca/' + query });
 }
 // onShow lists the sub-tabs on show, in order.
 const onShow = ($$) => $$('#data-tab .subtab-btn').filter(b => !b.hidden).map(b => b.dataset.view);
@@ -39,7 +39,7 @@ test('each resource has its section: the overview, the roads with their widths, 
 
 test('?view=roads and ?view=parking open their sections', async () => {
   for (const view of ['roads', 'parking']) {
-    const { $, win } = await open(metaJSON, '?city=alpha-ca&tab=data&view=' + view);
+    const { $, win } = await open(metaJSON, '?tab=data&view=' + view);
     assert.equal($('#data-view-' + view).hidden, false);
     assert.equal($('#data-view-overview').hidden, true);
     assert.equal(new URLSearchParams(win.location.search).get('view'), view);
@@ -47,7 +47,7 @@ test('?view=roads and ?view=parking open their sections', async () => {
 });
 
 test('a city with no parking has no Parking section, and a link to it opens Pavement', async () => {
-  const { $, $$, win } = await open({ ...metaJSON, missing_resources: ['parking'] }, '?city=alpha-ca&tab=data&view=parking');
+  const { $, $$, win } = await open({ ...metaJSON, missing_resources: ['parking'] }, '?tab=data&view=parking');
   assert.equal($('#data-view-parking-btn').hidden, true);
   assert.equal($('#data-view-parking').innerHTML, '');
   assert.deepEqual(onShow($$).slice(0, 2), ['overview', 'roads']);

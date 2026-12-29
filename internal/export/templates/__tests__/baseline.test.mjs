@@ -23,7 +23,7 @@ test('the fixture lists the baseline first and funding changes the backlog', () 
 });
 
 test('Compare reads the baseline even when the set does not list it first', async () => {
-  const h = load({ data: fullData });
+  const h = load({ data: fullData, url: '/compare/' });
   await h.flush();
   const city = (name) => ({
     slug: name.toLowerCase(), name,
@@ -63,7 +63,7 @@ test('compare.json\'s stripped set is its only entry; a set with no baseline has
 });
 
 test('play: the legend ramp and gravel swatch are the map\'s colors', async () => {
-  const { $, get } = load({ page: 'play', data: {} });
+  const { $, get } = load({ url: '/cities/alpha-ca/play/', data: {} });
   const colors = get('BAND_COLORS');
   assert.equal(colors.length, 6);
 

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { openCity, params } from './harness.mjs';
 import { fullData, metaJSON } from './fixtures.mjs';
 
-function open(query = '?city=alpha-ca&tab=data') {
-  return openCity({ data: fullData, url: 'https://example.test/index.html' + query });
+function open(query = '?tab=data') {
+  return openCity({ data: fullData, url: '/cities/alpha-ca/' + query });
 }
 
 // shown is the sub-tab in view: the selected button's view, checked against
@@ -52,17 +52,17 @@ test('a sub-tab is not a page tab: opening one leaves the page\'s tab and its ta
 });
 
 test('?view= opens a section, and an unknown one opens Pavement', async () => {
-  let page = await open('?city=alpha-ca&tab=data&view=roads');
+  let page = await open('?tab=data&view=roads');
   assert.equal(shown(page.$$), 'roads');
   assert.equal(params(page.win).get('view'), 'roads', 'the boot replace dropped ?view=');
-  page = await open('?city=alpha-ca&tab=data&view=nonsense');
+  page = await open('?tab=data&view=nonsense');
   assert.equal(shown(page.$$), 'overview');
   assert.equal(params(page.win).get('view'), null);
 });
 
 test('?view= belongs to the Data tab: another tab neither reads nor writes it', async () => {
-  const { $, $$, win, flush } = await open('?city=alpha-ca&tab=compare&view=roads');
-  assert.equal(params(win).get('view'), null, 'Compare kept a ?view= it does nothing with');
+  const { $, $$, win, flush } = await open('?tab=map&view=roads');
+  assert.equal(params(win).get('view'), null, 'Map kept a ?view= it does nothing with');
   assert.equal(shown($$), 'overview');
   win.selectTab('data-tab');
   await flush();
@@ -117,7 +117,7 @@ const noParking = (every) => {
 
 test('a scope with no such section leaves the entry before it whole for Back', async () => {
   const { $, $$, win, flush } = await openCity({ data: { ...fullData, 'meta.json': noParking(false) },
-    url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=parking&scope=all' });
+    url: '/cities/alpha-ca/?tab=data&view=parking&scope=all' });
   assert.equal(shown($$), 'parking', 'fixture: every owner has parking');
   const entries = win.history.length;
   win.selectScope('city');
@@ -129,37 +129,4 @@ test('a scope with no such section leaves the entry before it whole for Back', a
   await flush();
   assert.equal(params(win).get('scope'), 'all', 'the entry left was written over');
   assert.equal(params(win).get('view'), 'parking');
-});
-
-test('Back to a city restores a section the city between has none of', async () => {
-  const { $$, win, flush } = await openCity({
-    data: { 'cities/beta-ca/data/meta.json': noParking(true), ...fullData },
-    url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=parking' });
-  assert.equal(shown($$), 'parking');
-  win.selectCity('beta-ca');
-  await flush(12);
-  assert.equal(shown($$), 'overview', 'fixture: Beta has parking');
-  win.history.back();
-  await flush(12);
-  assert.equal(params(win).get('city'), 'alpha-ca');
-  assert.equal(shown($$), 'parking');
-  assert.equal(params(win).get('view'), 'parking');
-});
-
-test('two Backs in a row keep the section of the entry they land on', async () => {
-  const h = await openCity({ data: { 'cities/beta-ca/data/meta.json': noParking(true), ...fullData },
-    url: 'https://example.test/index.html?city=alpha-ca&tab=data' });
-  h.win.selectSubtab('data-tab', 'parking');
-  h.win.selectSubtab('data-tab', 'overview');
-  h.win.selectCity('beta-ca');
-  await h.flush(12);
-  h.hold('cities/alpha-ca/data/meta.json');
-  h.win.history.back();
-  await h.flush();
-  h.win.history.back();
-  await h.flush();
-  h.release('cities/alpha-ca/data/meta.json');
-  await h.flush(12);
-  assert.equal(params(h.win).get('view'), 'parking', 'the entry was written over');
-  assert.equal(shown(h.$$), 'parking');
 });

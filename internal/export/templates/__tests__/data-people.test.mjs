@@ -16,8 +16,8 @@ const census = {
   city_stats: metaJSON.city_stats.map(s => s.resource_type === 'roads' ? { ...s, length_m: 90000 } : s),
 };
 
-function open(meta, query = '?city=alpha-ca&tab=data&view=people') {
-  return openCity({ data: { ...fullData, 'meta.json': meta }, url: 'https://example.test/index.html' + query, units: 'metric' });
+function open(meta, query = '?tab=data&view=people') {
+  return openCity({ data: { ...fullData, 'meta.json': meta }, url: '/cities/alpha-ca/' + query, units: 'metric' });
 }
 const table = ($$) => Object.fromEntries($$('#people-table tbody tr').map(tr => [tr.children[0].firstChild.textContent, tr.children[1].textContent]));
 
@@ -74,21 +74,15 @@ test('a city with no census figures has no People section, and a link to it open
   assert.equal(params(win).get('tab'), 'data');
 });
 
-test('switching to a city without census figures leaves People for Pavement', async () => {
-  const beta = { ...metaJSON, name: 'Beta, CA' };
-  // Key order matters: the fetch stub takes the first key the path ends with.
-  const data = { 'beta-ca/data/meta.json': beta, ...fullData, 'meta.json': census };
-  const { win, $, flush } = await openCity({ data, url: 'https://example.test/index.html?city=alpha-ca&tab=data&view=people' });
-  assert.equal($('#data-view-people').hidden, false);
-  win.selectCity('beta-ca');
-  await flush();
+test('a link to People for a city without census figures opens Pavement', async () => {
+  const { win, $ } = await open(metaJSON);
   assert.equal($('#data-view-people-btn').hidden, true);
   assert.equal($('#data-view-overview').hidden, false);
   assert.equal(params(win).get('view'), null);
 });
 
 test('the arrow keys skip a section that is not on show', async () => {
-  const { $, win, flush } = await open(metaJSON, '?city=alpha-ca&tab=data&view=roads');
+  const { $, win, flush } = await open(metaJSON, '?tab=data&view=roads');
   const last = Array.from(win.document.querySelectorAll('.subtab-btn')).filter(b => !b.hidden).pop();
   last.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   await flush();

@@ -1,6 +1,10 @@
 package checksite
 
 import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,7 +15,7 @@ import (
 )
 
 // checkStructure verifies the site root carries its shared assets and every
-// example carries the full set of per-city data files.
+// example carries every page of its site and each city's data files.
 func (r *runner) checkStructure(s *site) {
 	// Every file the exporter writes at a site root, alongside the city data.
 	for _, name := range export.SiteRootFiles() {
@@ -41,6 +45,7 @@ func (r *runner) checkStructure(s *site) {
 }
 
 func (r *runner) checkExampleStructure(ex example) {
+	r.checkPages(ex)
 	if ex.dataDir != "" {
 		r.checkDataDir(ex.slug, ex.dataDir)
 		return
@@ -61,6 +66,47 @@ func (r *runner) checkExampleStructure(ex example) {
 	for _, c := range ex.cities {
 		r.checkDataDir(ex.slug+"/"+c.slug, c.dataDir)
 	}
+}
+
+// checkPages confirms the example has a page at each of its addresses
+// (examplePages).
+func (r *runner) checkPages(ex example) {
+	pages := examplePages(ex)
+	var missing []string
+	for _, page := range pages {
+		if !fileExists(filepath.Join(ex.dir, filepath.FromSlash(page))) {
+			missing = append(missing, page)
+		}
+	}
+	if len(missing) > 0 {
+		r.failf(chkStructure, "%s is missing page(s): %s", ex.slug, strings.Join(missing, ", "))
+		return
+	}
+	r.passf(chkStructure, "%s has all %d pages", ex.slug, len(pages))
+}
+
+// examplePages are the example's page files, relative to it with forward
+// slashes: those of a site listing the cities its cities.json does, or the
+// ones it has a folder for when that file cannot be read.
+func examplePages(ex example) []string {
+	var cities []export.CityInfo
+	if ex.dataDir == "" {
+		data, err := os.ReadFile(filepath.Join(ex.dir, export.CitiesFileName))
+		if err == nil {
+			err = json.Unmarshal(data, &cities)
+		}
+		if err != nil {
+			cities = nil
+			for _, c := range ex.cities {
+				cities = append(cities, export.CityInfo{Slug: c.slug})
+			}
+		}
+	}
+	pages := export.PagePaths(cities)
+	for i, path := range pages {
+		pages[i] = path + export.IndexFileName
+	}
+	return pages
 }
 
 // checkDataDir confirms a data directory holds exactly the expected files:
@@ -111,12 +157,11 @@ func (r *runner) checkDataDir(label, dataDir string) {
 }
 
 // refAttrRe captures the value of an href= or src= attribute, single or double
-// quoted. checkReferences filters the captures down to local relative paths.
+// quoted. checkReferences filters the captures down to local addresses.
 var refAttrRe = regexp.MustCompile(`(?:href|src)\s*=\s*["']([^"']+)["']`)
 
-// checkReferences scans each example index.html for local asset references and
-// fails when a referenced path does not resolve on disk relative to that html.
-// Absolute-URL, protocol-relative, data:, and fragment references are ignored.
+// checkReferences scans every page for the local files and pages it links and
+// fails when one is not on disk.
 func (r *runner) checkReferences(s *site) {
 	for _, ex := range s.examples {
 		r.checkExampleReferences(ex)
@@ -124,62 +169,72 @@ func (r *runner) checkReferences(s *site) {
 }
 
 func (r *runner) checkExampleReferences(ex example) {
-	indexPath := filepath.Join(ex.dir, export.IndexFileName)
-	data, err := os.ReadFile(indexPath)
-	if err != nil {
-		r.failf(chkReferences, "%s: cannot read index.html: %v", ex.slug, err)
-		return
-	}
-
-	var dangling []string
-	checked := 0
-	for _, m := range refAttrRe.FindAllStringSubmatch(string(data), -1) {
-		ref := strings.TrimSpace(m[1])
-		if !isLocalAssetRef(ref) {
-			continue
-		}
-		checked++
-		// Resolve relative to the html file's directory. A reference can come
-		// from a JS string literal that injects a <script> (script.src =
-		// '..\/wasm_exec.js'), where the slash is JS-escaped — unescape it so
-		// the path resolves. Then strip any query or fragment suffix.
-		clean := strings.ReplaceAll(ref, `\/`, "/")
-		if i := strings.IndexAny(clean, "?#"); i >= 0 {
-			clean = clean[:i]
-		}
-		target := filepath.Join(ex.dir, filepath.FromSlash(clean))
-		if !fileExists(target) {
-			dangling = append(dangling, ref)
+	pages := examplePages(ex)
+	refs := refChecker{exists: map[string]bool{}}
+	broken := false
+	for _, page := range pages {
+		dangling, err := refs.dangling(filepath.Join(ex.dir, filepath.FromSlash(page)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist): // checkPages names it
+		case err != nil:
+			r.failf(chkReferences, "%s: cannot read %s: %v", ex.slug, page, err)
+			broken = true
+		case len(dangling) > 0:
+			r.failf(chkReferences, "%s/%s links missing file(s): %s", ex.slug, page, strings.Join(dangling, ", "))
+			broken = true
 		}
 	}
-
-	if len(dangling) > 0 {
-		r.failf(chkReferences, "%s/index.html references missing file(s): %s", ex.slug, strings.Join(dangling, ", "))
-		return
+	if !broken {
+		r.passf(chkReferences, "%s: %d local link(s) in %d page(s) resolve", ex.slug, refs.checked, len(pages))
 	}
-	r.passf(chkReferences, "%s/index.html — %d local asset reference(s) resolve", ex.slug, checked)
 }
 
-// isLocalAssetRef reports whether ref is a local relative path worth resolving:
-// not an absolute URL (http://, https://, //host), not a data: URI, not a bare
-// fragment, and pointing at a static asset we expect on disk (.wasm/.js/.css).
-func isLocalAssetRef(ref string) bool {
-	if ref == "" || strings.HasPrefix(ref, "#") || strings.HasPrefix(ref, "data:") {
-		return false
+// refChecker resolves pages' references, asking the disk about each file once:
+// a site's many thousand links lead to the same few hundred.
+type refChecker struct {
+	exists  map[string]bool
+	checked int
+}
+
+// dangling lists the references of the page at path to files not on disk, each
+// once.
+func (c *refChecker) dangling(path string) ([]string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
 	}
-	if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") || strings.HasPrefix(ref, "//") {
-		return false
+	var out []string
+	for _, m := range refAttrRe.FindAllStringSubmatch(string(data), -1) {
+		target, ok := localRef(filepath.Dir(path), m[1])
+		if !ok {
+			continue
+		}
+		c.checked++
+		if _, seen := c.exists[target]; !seen {
+			c.exists[target] = fileExists(target)
+		}
+		if !c.exists[target] && !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
 	}
-	if strings.HasPrefix(ref, "mailto:") || strings.HasPrefix(ref, "javascript:") {
-		return false
+	return out, nil
+}
+
+// localRef is the file that ref, found in a page in dir, names: a folder's
+// address names its IndexFileName. ok is false for a ref that leaves the site
+// (any URL with a scheme or host) or stays on the page (a fragment).
+func localRef(dir, ref string) (target string, ok bool) {
+	// A reference can come from a JS string literal (script.src =
+	// '..\/wasm_exec.js'), where the slash is escaped.
+	u, err := url.Parse(strings.ReplaceAll(strings.TrimSpace(ref), `\/`, "/"))
+	if err != nil || u.Scheme != "" || u.Host != "" || u.Path == "" {
+		return "", false
 	}
-	lower := strings.ToLower(ref)
-	if i := strings.IndexAny(lower, "?#"); i >= 0 {
-		lower = lower[:i]
+	target = filepath.Join(dir, filepath.FromSlash(u.Path))
+	if strings.HasSuffix(u.Path, "/") || isDir(target) {
+		target = filepath.Join(target, export.IndexFileName)
 	}
-	return strings.HasSuffix(lower, ".wasm") ||
-		strings.HasSuffix(lower, ".js") ||
-		strings.HasSuffix(lower, ".css")
+	return target, true
 }
 
 func fileExists(p string) bool {

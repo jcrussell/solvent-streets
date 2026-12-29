@@ -3,47 +3,43 @@ package export
 import (
 	"strings"
 	"testing"
+
+	"github.com/jcrussell/solvent-streets/internal/config"
 )
 
 // citySelectFixture has a city in two groups (San Jose), a single-group city
 // and an untagged one, so the selector has optgroups, a repeated option and
-// bare options.
-func citySelectFixture(activeSlug string) TemplateData {
+// bare options. The page is Oakland's.
+func citySelectFixture() TemplateData {
 	cities := []CityInfo{
 		{Slug: "san-jose", Name: "San Jose, CA", BBox: [4]float64{-122.05, 37.1, -121.6, 37.5}, Tags: []string{"Bay Area", "Top 50"}},
 		{Slug: "oakland", Name: "Oakland, CA", BBox: [4]float64{-122.4, 37.7, -122.1, 37.9}, Tags: []string{"Bay Area"}},
 		{Slug: "denver", Name: "Denver, CO", BBox: [4]float64{-105.1, 39.6, -104.6, 39.9}},
 	}
-	return TemplateData{Cities: cities, TagDimensions: GroupCitiesByDimension(cities), ActiveSlug: activeSlug}
+	return TemplateData{
+		Cities: cities, TagDimensions: GroupCitiesByDimension(cities), siteDataURL: siteDataURL(cities),
+		Name: "Oakland, CA", City: "oakland",
+	}
 }
 
-func TestSelectedCity(t *testing.T) {
-	tests := []struct {
-		name, active, def, want string
-	}{
-		{"no active city: the first option", "", "", "oakland"},
-		{"an unknown active city: the first option", "nowhere", "", "oakland"},
-		{"an untagged active city", "denver", "", "denver"},
-		{"a city in two groups: its first listing only", "san-jose", "", "san-jose"},
-		{"no active city: the default", "", "san-jose", "san-jose"},
-		{"the active city over the default", "denver", "san-jose", "denver"},
-		{"an unlisted default: the first option", "", "nowhere", "oakland"},
+// TestDefaultCity: the city a multi-city site features, and its site-wide pages
+// lead back to, is the config's, else the selector's first option.
+func TestDefaultCity(t *testing.T) {
+	for configured, want := range map[string]string{"": "oakland", "san-jose": "san-jose", "nowhere": "oakland"} {
+		cfg := &config.Config{Export: config.ExportConfig{DefaultCity: configured}}
+		if got := defaultCity(cfg, citySelectFixture().Cities); got == nil || got.Slug != want {
+			t.Errorf("default_city %q: got %+v, want %s", configured, got, want)
+		}
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			td := citySelectFixture(tc.active)
-			td.DefaultSlug = tc.def
-			if got := td.SelectedCity(); got == nil || got.Slug != tc.want {
-				t.Errorf("SelectedCity = %+v; want %s", got, tc.want)
-			}
-		})
+	if got := defaultCity(&config.Config{}, nil); got != nil {
+		t.Errorf("default city of a site with none = %+v, want nil", got)
 	}
 }
 
 // TestCitySelect_OnePartialForBothPages renders both pages over the same data
-// and checks the selector markup is byte-identical.
+// and checks the selector markup is byte-identical, opened on the page's city.
 func TestCitySelect_OnePartialForBothPages(t *testing.T) {
-	td := citySelectFixture("")
+	td := citySelectFixture()
 	cut := func(html []byte) string {
 		s := string(html)
 		a := strings.Index(s, `<select id="city-select"`)

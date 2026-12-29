@@ -97,15 +97,16 @@ func NewCmdCheckSite(f *cmdutil.Factory, runF func(context.Context, *Options) er
 files under the given directory (default "site"): no database, network or
 config.
 
-  - STRUCTURE: the site root has its shared assets (index.html, play.html,
-    404.html, .nojekyll, pvmt.wasm, wasm_exec.js, app.js, game.js,
-    selectors.js, table.js, common.js, common.css, index.css, narrow.css,
-    game.css); a multi-city tree has cities.json, site-data.js and the
-    compare.json rollup; and every city has its data files
-    (boundary.geojson, hexgrid.geojson, meta.json, forecast_seed.json,
-    forecast.json, hex-cost-summary.json, scenarios.json; hex-metrics.json
-    is optional).
-  - REFERENCES: every local asset index.html references is on disk (a
+  - STRUCTURE: the site root has its shared files (index.html, 404.html,
+    .nojekyll, pvmt.wasm, wasm_exec.js, app.js, game.js, selectors.js,
+    table.js, common.js, common.css, index.css, narrow.css, landing.css,
+    game.css); every city has its page and its Play page; a multi-city
+    tree has the pages about every city (explore/, compare/, totals/,
+    about/), cities.json, site-data.js and the compare.json rollup; and
+    every city has its data files (boundary.geojson, hexgrid.geojson,
+    meta.json, forecast_seed.json, forecast.json, hex-cost-summary.json,
+    scenarios.json; hex-metrics.json is optional).
+  - REFERENCES: every local file and page a page links is on disk (a
     reference's ?v= content-hash query is not part of the file name).
   - WASM FRESHNESS: the site's pvmt.wasm and wasm_exec.js are the copies
     embedded in this binary.

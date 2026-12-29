@@ -202,22 +202,23 @@ func TestPrepareOutput_RefusesForeignCollision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Drop play.html from the manifest and make it the user's.
+	// Drop the Play page from the manifest and make it the user's.
+	play := "play/" + IndexFileName
 	var kept []string
 	for _, f := range m.files {
-		if f != PlayFileName {
+		if f != play {
 			kept = append(kept, f)
 		}
 	}
 	writeFiles(t, dir, map[string]string{
 		ManifestFileName: manifestHeader + "\n" + manifestComplete + "\n" + strings.Join(kept, "\n") + "\n",
-		PlayFileName:     "mine",
+		play:             "mine",
 	})
 	_, err = runExport(t, dir, true, "a")
-	if err == nil || !strings.Contains(err.Error(), PlayFileName) {
-		t.Fatalf("PrepareOutput = %v, want a refusal naming %s", err, PlayFileName)
+	if err == nil || !strings.Contains(err.Error(), play) {
+		t.Fatalf("PrepareOutput = %v, want a refusal naming %s", err, play)
 	}
-	assertFiles(t, dir, map[string]string{PlayFileName: "mine"})
+	assertFiles(t, dir, map[string]string{play: "mine"})
 	if _, err := os.Stat(filepath.Join(dir, IndexFileName)); err != nil {
 		t.Errorf("a refused clean removed index.html: %v", err)
 	}

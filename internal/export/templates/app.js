@@ -6,15 +6,25 @@
         // before this script.
         const { fmtNum, fmtNum1, pct1, share, compact, fmtMoney, shownPCI, markPressed, showError, loadJSON } = PvmtCommon;
 
-        // Multi-city data prefix
-        const { cityPrefix, slugOfPrefix } = PvmtCommon;
+        const { pageLink } = PvmtCommon;
         const { storageGet, storageSet, cssVar } = PvmtCommon;
         const { roadsForecast, citedBudget, fundedShareText, inYearsText, hexgridReadable, hexScope } = PvmtCommon;
         // CITIES is the site's city list (site-data.js): [] on a single-city page.
         var CITIES = PvmtSelectors.site().cities;
-        var DATA_PREFIX = CITIES.length > 0 ? cityPrefix(CITIES[0].slug) : '';
         /** @param {string} slug */
         const cityBySlug = (slug) => CITIES.find(c => c.slug === slug) || null;
+        // SITE_PAGE is the page's name when it is about no one city (explore,
+        // compare, totals or about on a multi-city site), else ''.
+        const SITE_PAGE = PVMT_CONFIG.site_page;
+        // CITY is the city the page is about, '' on a single-city site. A page
+        // about none has the one its links lead back to: the last the reader
+        // viewed, else the config's.
+        const CITY = SITE_PAGE && cityBySlug(PvmtCommon.lastCity() || '') ? String(PvmtCommon.lastCity()) : PVMT_CONFIG.nav_city;
+        const CITY_NAME = (cityBySlug(CITY) || { name: PVMT_CONFIG.city_name }).name;
+        if (CITY && !SITE_PAGE) PvmtCommon.rememberCity(CITY);
+        // SNAPSHOT is the snapshot the city is shown at, '' for the one served:
+        // only pvmt serve has others, and the menu to pick one.
+        const SNAPSHOT = (document.getElementById('snapshot-picker') && new URLSearchParams(location.search).get('snapshot')) || '';
         // activeTab is the id of the tab in view (its button's data-tab), ''
         // before any is active.
         /** @returns {string} */
@@ -41,6 +51,9 @@
             ? 'more than ' + MAX_SCORED_COVERAGE + '×' : fundedShareText(budget, holdSteady) + ' of');
         const MISMATCH_NOTE = 'the budget is over ' + MAX_SCORED_COVERAGE + '× the hold-steady cost, so the two likely cover different streets';
 
+        // PAGE_TITLE is the page's title, which showTab puts a tab's name before.
+        const PAGE_TITLE = document.title;
+
         // PILL_NOTES says what each data-quality tag means (config's
         // ConditionTagValue, BudgetTagValue and WidthsTagValue values), and
         // marks the ones that make the city's figures less certain. Pills are
@@ -63,39 +76,30 @@
         // PILL_LEAD says what a city's pills do, before the first.
         const PILL_LEAD = 'Filter cities by:';
 
-        // The Play link in the tab bar carries the current city and tag
-        // filters so the game opens on the same selection. Captured before any
-        // query string is appended so re-syncs don't stack parameters.
-        const playLink = queryEl('a.nav-link');
-        const playLinkBase = playLink ? playLink.getAttribute('href') : '';
-        /** @param {{city: string | null, tags: PvmtFilters}} s */
-        function syncPlayLink(s) {
-            if (!playLink) return;
-            playLink.setAttribute('href', playLinkBase + PvmtSelectors.linkQuery(s.city, s.tags, TAG_DIMS));
-        }
-
         // cityLoading is true from a city's load starting until its data is
         // on the map. Until then no metric counts as available, and the map's
         // controls act on nothing.
-        let cityLoading = true;
+        let cityLoading = !SITE_PAGE;
         // financialsLoading is cityLoading for the forecast's files.
         let financialsLoading = false;
+        // allCitiesLoading is cityLoading for a page of every city's figures.
+        let allCitiesLoading = !!SITE_PAGE && SITE_PAGE !== 'about';
 
-        // URL state router: city, tab, tags, scope, snapshot. DOM is the source
-        // of truth; the router serializes DOM → URL and applies URL → DOM via
-        // the same selectX helpers the event handlers use. The snapshot slot
-        // is reserved for the snapshot-picker. `tags` is the tag filters in
-        // state and repeated ?tag=dim:value params in the URL
-        // (PvmtSelectors.parseTags/urlTags); it serializes on every tab
-        // because the filters narrow the city selector everywhere.
+        // URL state router: how the page is viewed (its path says what it is
+        // about). DOM is the source of truth; the router serializes DOM → URL
+        // and applies URL → DOM via the same selectX helpers the event
+        // handlers use. `tags` is the tag filters in state and repeated
+        // ?tag=dim:value params in the URL (PvmtSelectors.parseTags/tagQuery);
+        // it serializes on every tab because the filters narrow the city
+        // selector everywhere.
         // tabIdFromParam turns a ?tab= value into the tab's element id.
         /** @param {string | null} v @returns {string | null} */
         function tabIdFromParam(v) {
             return v ? v + '-tab' : null;
         }
         /**
-         * @typedef {{city: string | null, tab: string | null, tags: PvmtFilters,
-         *   scope: string | null | undefined, snapshot: string | null, metric: string | null,
+         * @typedef {{tab: string | null, tags: PvmtFilters,
+         *   scope: string | null | undefined, metric: string | null,
          *   view: string | null, budget: string | null, strategy: string | null,
          *   pci: string | null, cost: string | null, tiers: string | null,
          *   vs: string[], q: string | null, sort: string | null, cols: string | null}} RouterState
@@ -104,13 +108,11 @@
             read() {
                 const p = new URLSearchParams(location.search);
                 return {
-                    city:     p.get('city'),
                     // ?tab= names the tab without the element id's -tab
                     // suffix (?tab=forecast).
                     tab:      tabIdFromParam(p.get('tab')),
                     tags:     PvmtSelectors.parseTags(p, TAG_DIMS),
                     scope:    p.get('scope'),
-                    snapshot: p.get('snapshot'),
                     metric:   p.get('metric'),
                     view:     p.get('view'),
                     budget:   p.get('budget'),
@@ -129,11 +131,10 @@
                 const scopeBtn = queryEl('#scope-toggle button.active');
                 // The scope is in the URL only while its toggle shows, or
                 // while a load that may show it runs
-                // (maybeRevealScopeToggle).
+                // (maybeRevealScopeToggle). About, which has no figures,
+                // carries it for the links that lead on from there.
                 const scopeRow = document.getElementById('scope-toggle');
-                const scopeVis = scopeRow && (!scopeRow.hidden || cityLoading || financialsLoading);
-                const snapEl   = selectById('snapshot-picker');
-                const sel      = selectById('city-select');
+                const scopeVis = scopeRow && (!scopeRow.hidden || cityLoading || financialsLoading || allCitiesLoading || SITE_PAGE === 'about');
                 // The "Color by" metric lives on the Map tab; serializing it
                 // elsewhere would pin ?metric= to a tab where it does nothing
                 // (the same rule scope follows). Coverage is the default and is
@@ -142,42 +143,43 @@
                 // The Financials budget, likewise, only once the reader has
                 // set one: the default (today's budget) needs no URL.
                 const onFinancials = FORECAST_TABS.includes(tab);
-                // Compare's columns, likewise, once the reader has picked some.
-                const onCompare = tab === 'compare-tab';
                 // A page's sub-tab, likewise: its first is the default.
                 const view = tab && SUBTABS[tab] && subView[tab] !== SUBTABS[tab] ? subView[tab] : null;
                 return {
-                    city:     sel ? (sel.value || null) : null,
                     tab:      tab || null,
                     tags:     selectedTags,
                     // City-only is the default and is left out of the URL,
                     // like the metric and budget defaults: only ?scope=all
                     // is ever written.
                     scope:    (scopeVis && scopeBtn && scopeBtn.dataset.scope !== 'city') ? scopeBtn.dataset.scope : null,
-                    snapshot: snapEl ? snapEl.value : null,
                     metric:   (onMap && hexMetric !== DEFAULT_METRIC) ? hexMetric : null,
                     view:     view,
                     budget:   (onFinancials && budgetUserSet) ? String(Math.round(budgetDollars)) : null,
                     // And the model settings (strategy, Initial PCI, cost
                     // multiplier, tier costs) that differ from the city's seed.
                     ...modelURLState(onFinancials),
-                    // Compare's columns, when the reader picked them.
-                    vs:       onCompare ? comparePicks : [],
+                    // Compare's columns, and those picked for it on Explore.
+                    vs:       comparePicks,
                     // Explore's search, columns and sort, likewise.
                     ...exploreURLState(tab === 'explore-tab'),
                 };
             },
-            // url serializes a state object to this page's path + query string.
+            // query is a state as the ?key=value pairs of an address.
+            /** @param {Partial<RouterState>} s @returns {string[][]} */
+            query(s) {
+                /** @type {string[][]} */
+                const out = [];
+                for (const k of /** @type {const} */ (['view', 'scope', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'q', 'cols', 'sort'])) {
+                    const v = s[k];
+                    if (v) out.push([k, v]);
+                }
+                return out.concat(PvmtSelectors.tagQuery(s.tags || {}, TAG_DIMS), (s.vs || []).map(id => ['vs', id]));
+            },
+            // url is the address of this page in state s.
             /** @param {RouterState} s */
             url(s) {
-                const p = new URLSearchParams();
-                for (const k of /** @type {const} */ (['city', 'tab', 'view', 'scope', 'snapshot', 'metric', 'budget', 'strategy', 'pci', 'cost', 'tiers', 'q', 'cols', 'sort'])) {
-                    if (s[k]) p.set(k, k === 'tab' ? String(s[k]).replace(/-tab$/, '') : s[k]);
-                }
-                PvmtSelectors.urlTags(s.tags, TAG_DIMS).forEach(t => p.append('tag', t));
-                (s.vs || []).forEach(id => p.append('vs', id));
-                const qs = p.toString();
-                return location.pathname + (qs ? '?' + qs : '');
+                const snapshot = SNAPSHOT ? [['snapshot', SNAPSHOT]] : [];
+                return pageLink(pageName(s.tab), CITY, snapshot.concat(this.query(s)));
             },
             push() {
                 this.flushSoon();
@@ -205,12 +207,14 @@
                 this.pushFollows = true;
                 try { step(); } finally { this.pushFollows = false; }
             },
-            // syncLinks points the links to Play and to the other pages at
-            // the city, filters and scope of s, a state just made current.
+            // syncLinks points the links off this page, and between its tabs,
+            // at the filters and scope of s, a state just made current.
             /** @param {RouterState} s */
             syncLinks(s) {
-                syncPlayLink(s);
-                syncTabLinks(s);
+                if (playLink) playLink.setAttribute('href', pageLink('play', CITY, PvmtSelectors.tagQuery(s.tags, TAG_DIMS)));
+                queryAll('.tab-btn, a[data-page-link]').forEach(b => {
+                    b.setAttribute('href', tabLink(s, b.dataset.tab || b.dataset.pageLink || '', b.dataset.section));
+                });
             },
             // replaceSoon is replace for controls that fire on every input
             // event (the Financials sliders and tier inputs): it records the
@@ -243,6 +247,32 @@
             },
         };
         const REPLACE_DEBOUNCE_MS = 250;
+        const playLink = document.querySelector('a.nav-link');
+        // pageName is a tab's name in an address, its id without -tab.
+        /** @param {string | null} tab */
+        function pageName(tab) { return (tab || DEFAULT_TAB).replace(/-tab$/, ''); }
+        // tabLink is the address of a tab for the filters and scope in s, at
+        // a section's heading when one is named. The rest of a page's state
+        // stays with it, but for Compare's columns, which are picked on
+        // Explore: a link to Compare always names some.
+        /** @param {RouterState} s @param {string} tab @param {string} [section] */
+        function tabLink(s, tab, section) {
+            const name = pageName(tab);
+            const vs = name === 'compare' && s.vs.length === 0 ? peerColumns(CITY)
+                : name === 'compare' || (name === 'explore' && !isOpeningSet(s.vs)) ? s.vs : [];
+            const snapshot = SNAPSHOT && holdsTab(tab) ? [['snapshot', SNAPSHOT]] : [];
+            return pageLink(name, CITY, snapshot.concat(Router.query({ tags: s.tags, scope: s.scope, vs: vs }))) + (section ? '#' + section : '');
+        }
+        // cityLink is the address of another city's page: the tab in view, or
+        // tab, with the filters, scope, metric and sub-tab, none of which
+        // belong to one city as a budget or a snapshot does.
+        /** @param {string} slug @param {string} [tab] */
+        function cityLink(slug, tab) {
+            const s = Router.current();
+            const to = tab || (SITE_PAGE ? DEFAULT_TAB : activeTab());
+            const same = to === activeTab();
+            return pageLink(pageName(to), slug, Router.query({ tags: s.tags, scope: s.scope, metric: same ? s.metric : null, view: same ? s.view : null }));
+        }
         // Leaving the page inside the debounce window must not lose the last
         // edit: write it before the document goes (reload, link, tab close).
         window.addEventListener('pagehide', () => Router.flushSoon());
@@ -261,6 +291,8 @@
         // FORECAST_TABS are the pages with a budget control, Summary's and
         // Forecast's: both show the one what-if, and carry it in the URL.
         const FORECAST_TABS = ['summary-tab', 'forecast-tab'];
+        // DEFAULT_TAB is the one a city's page opens on.
+        const DEFAULT_TAB = 'summary-tab';
         // SUBTABS are the pages with sub-tabs, each with the view it opens
         // on; subView is each one's view on show (a .subtab-btn's
         // data-view). selectSubtab is the only function that changes it
@@ -276,13 +308,10 @@
         // moves the slider (budgetUserSet) it tracks the default — today's cited
         // budget, else the hold-steady budget — so it lands right whichever data
         // arrives first; after that it stays put while Initial PCI, the cost
-        // multiplier and the tiers move. budgetCity names the city the state
-        // belongs to: resetBudget settles it on boot, a city switch and
+        // multiplier and the tiers move. resetBudget settles it on boot and
         // back/forward.
         let budgetDollars = 0;
         let budgetUserSet = false;
-        /** @type {string | null} */
-        let budgetCity = null;
 
         // The Financials forecast covers streets only: the network the
         // solvency headline, the cited "Today" budget (a street budget) and
@@ -299,13 +328,11 @@
         const BUDGET_MAX_DOLLARS = 1e12;
         const BUDGET_MAX_ANCHOR_MULT = 10;
 
-        // resetBudget settles the budget state for the city DATA_PREFIX names:
-        // the dollars in `param` (a ?budget= value) when it parses as a
+        // resetBudget settles the budget state: the dollars in `param` (a ?budget= value) when it parses as a
         // non-negative number, else the default, which applyBudget fills in.
         /** @param {string | null | undefined} param */
         function resetBudget(param) {
             const v = param != null && param !== '' ? parseFloat(param) : NaN;
-            budgetCity = DATA_PREFIX;
             budgetUserSet = Number.isFinite(v) && v >= 0;
             if (budgetUserSet) budgetDollars = Math.min(v, BUDGET_MAX_DOLLARS);
         }
@@ -322,8 +349,7 @@
         // loadFinancials has seeded the controls and applies them over the
         // seed (applyModel). A null field means "the seed's". While a model is
         // pending, the URL serializes it rather than the controls, which still
-        // describe the seed or the previous city. A city switch pends the
-        // empty model: the new city starts from its own seed.
+        // describe the seed.
         // The strategies' names are forecast.Strategy's (snake_case).
         const STRATEGIES = ['worst_first', 'preventive_first'];
         const DEFAULT_STRATEGY = 'worst_first';
@@ -408,11 +434,17 @@
         // today's cited one and hold steady (0 for one the city lacks).
         let budgetAnchors = { today: 0, hold: 0 };
 
-        // Compare's columns as picked (see the Compare tab below), none for the
-        // city in view against its tags, and the --cat-* slot each column in
-        // view has.
+        // Compare's columns (see the Compare tab below), or the ones picked
+        // for it so far on Explore, and the --cat-* slot each column in view
+        // has.
         const COMPARE_MAX = 6;
         const COMPARE_ALL = 'all';
+        // COMPARE_PEER_DIMS are the dimensions the opening columns come from.
+        // The data-quality ones describe a city's data, not the city.
+        const COMPARE_PEER_DIMS = ['group', 'size', 'state'];
+        // COMPARE_PEERS_MIN is the fewest cities whose median says something
+        // about the city beside them.
+        const COMPARE_PEERS_MIN = 5;
         const COMPARE_FULL_NOTE = 'Compare holds ' + COMPARE_MAX + ' columns: remove one to add another.';
         /** @type {string[]} */
         let comparePicks = [];
@@ -446,10 +478,6 @@
         /** @type {PvmtFilters} */
         var selectedTags = {};
 
-        // A deep-linked ?snapshot=, read before the boot's Router.replace drops
-        // it: the picker holds no snapshot names until loadSnapshots fills it.
-        const bootSnapshot = Router.read().snapshot;
-
         // Apply URL state synchronously, before first render, to avoid flicker.
         // It loads nothing: that starts at the end of this file, once every
         // declaration has run.
@@ -458,30 +486,24 @@
         (function applyInitialState() {
             const init = Router.read();
             const sel = selectById('city-select');
-            // The data prefix follows the selector's city, not CITIES[0]: with
-            // no ?city= the page is served with export.default_city selected,
-            // or the first option, which follows the tag groups.
-            if (sel && CITIES.length > 0) {
-                const open = PvmtSelectors.openOn(sel, CITIES, TAG_DIMS, new URLSearchParams(location.search), sel.value);
-                selectedTags = open.filters;
-                DATA_PREFIX = cityPrefix(open.slug);
-                syncFilters();
+            if (sel) {
+                setFilters(init.tags);
+                PvmtSelectors.cityMenu(sel, SITE_PAGE ? '' : CITY, slug => cityLink(slug));
             }
             // Only a tab counts: a ?tab= naming any other element is ignored.
             setExploreState(init);
-            comparePicks = parsePicks(init.vs);
+            if (SITE_PAGE === 'explore' || SITE_PAGE === 'compare') setPickState(init.vs);
             const unknown = (init.vs || []).filter((/** @type {string} */ id) => parsePicks([id]).length === 0);
-            if (unknown.length > 0) console.warn('Ignoring ?vs=' + unknown.join(', ') + ': no such city or tag');
-            const initTabBtn = tabButton(init.tab);
-            const initTab = document.getElementById(/** @type {string} */ (init.tab));
-            if (init.tab && !(initTabBtn && initTab && initTab.classList.contains('tab-content'))) {
+            if (SITE_PAGE && unknown.length > 0) console.warn('Ignoring ?vs=' + unknown.join(', ') + ': no such city or tag');
+            if (init.tab && !holdsTab(init.tab)) {
                 // Said once, as an unknown ?tag= is, rather than landing on
-                // Map with no word why.
-                console.warn('Ignoring ?tab=' + new URLSearchParams(location.search).get('tab') +
-                    ': no such tab; the tabs are ' + queryAll('.tab-btn').map(b => (b.dataset.tab || '').replace(/-tab$/, '')).join(', '));
-            } else if (initTabBtn && initTab) {
-                showTab(initTabBtn, initTab);
+                // the first tab with no word why.
+                console.warn('Ignoring ?tab=' + new URLSearchParams(location.search).get('tab') + (SITE_PAGE ? ': this page has no tabs'
+                    : ': no such tab; the tabs are ' + queryAll('.tab-btn').filter(b => holdsTab(b.dataset.tab)).map(b => pageName(b.dataset.tab || '')).join(', ')));
+            } else if (init.tab) {
+                showTab(init.tab);
             }
+            if (SITE_PAGE) elementById('nav-city-heading').textContent = CITY_NAME;
             if (init.scope === 'city' || init.scope === 'all') {
                 currentScope = init.scope;
                 syncScopeToggle();
@@ -509,103 +531,54 @@
             resetBudget(fin.budget);
             pendingModel = parseModel(fin);
             // A link to a section of a page (aboutLink) opens at it. The
-            // address the Router writes has no fragment, so it is read first.
+            // address the Router writes has no fragment, so it is read first,
+            // and About, which has no state of its own, keeps its address.
             const section = document.getElementById(location.hash.slice(1));
-            Router.replace();
+            if (SITE_PAGE === 'about') Router.syncLinks(Router.current());
+            else Router.replace();
             if (section && section.closest('.tab-content.active')) section.scrollIntoView();
         })();
 
+        // Back and Forward within the page: its address differs only in how it
+        // is viewed, so nothing is loaded again.
         window.addEventListener('popstate', (e) => {
             // A state replaceSoon has not written yet belongs to the entry
             // just left; writing it now would land on this one.
             Router.cancelSoon();
-            const s = e.state || Router.read();
-            const sel = selectById('city-select');
-            const cityChanged = !!(s.city && sel && sel.value !== s.city);
-            // Set the snapshot picker value BEFORE selectCity so its data
-            // fetches use the right snapshot. dataURL reads the picker live.
-            const snapEl = selectById('snapshot-picker');
-            const targetSnap = s.snapshot == null ? '' : String(s.snapshot);
-            const snapshotChanged = !!(snapEl && snapEl.value !== targetSnap);
-            if (snapEl) snapEl.value = targetSnap;
-            // Update currentScope from URL state before kicking off reloads
-            // (selectCity → loadCityData → buildBlendedHexFC reads currentScope).
-            // No ?scope= is the default, city-only.
-            currentScope = s.scope === 'all' ? 'all' : 'city';
-            // A city with data in one scope only never writes ?scope= (its
-            // scope row is hidden), so on a same-city entry repair the scope
-            // the way the loaders do, or the map and Financials go blank. A
-            // city change repairs it in loadCityData/loadFinancials.
-            if (!cityChanged) {
-                currentScope = scopeWithHexes(currentScope);
-                if (scenarioData) currentScope = effectiveScope(scenarioData, currentScope);
-            }
-            syncScopeToggle();
-            // Only fire selectCity when the city actually changed. selectCity
-            // resets the snapshot picker (snapshots are per-city), so calling it
-            // on a same-city snapshot-only navigation would clobber targetSnap
-            // (set above) and reload against Latest. The snapshot-only branch
-            // below handles that case explicitly.
-            // Restore the tag filters before the tab switch below: selectTab
-            // kicks off loadCompareData/loadAggregateData, which read
-            // selectedTags via scopeCityData.
+            const s = /** @type {RouterState} */ (e.state || Router.read());
+            // No ?scope= is the default, city-only. A city with data in one
+            // scope only never writes ?scope= (its scope row is hidden), so
+            // repair the scope the way the loaders do, or the map and
+            // Financials go blank.
+            currentScope = scopeWithHexes(s.scope === 'all' ? 'all' : 'city');
+            if (scenarioData) currentScope = effectiveScope(scenarioData, currentScope);
+            // Before the tab, whose load reads the filters and the picks.
             const targetTags = s.tags || {};
-            const tagChanged = !PvmtSelectors.sameFilters(selectedTags, targetTags);
-            if (tagChanged) {
-                setFilters(targetTags, sel ? sel.value : '');
-            }
+            if (!PvmtSelectors.sameFilters(selectedTags, targetTags)) setFilters(targetTags);
             // Only an Explore entry carries its search, columns and sort.
-            if (s.tab === 'explore-tab') setExploreState(s);
-            // Nor does any but a Compare entry carry its columns.
-            if (s.tab === 'compare-tab') { comparePicks = parsePicks(s.vs); syncPicks(); }
-            if (cityChanged) selectCity(s.city, { push: false });
-            if (s.tab)  selectTab(s.tab,   { push: false });
+            if (SITE_PAGE === 'explore') setExploreState(s);
+            if (SITE_PAGE === 'explore' || SITE_PAGE === 'compare') setPickState(s.vs);
+            if (!SITE_PAGE) selectTab(holdsTab(s.tab) ? s.tab : DEFAULT_TAB, { push: false });
             // Only an entry for a page with sub-tabs carries one; another
             // page's entry leaves the ones in view alone.
             const shown = activeTab() || '';
-            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false, loading: cityChanged || snapshotChanged || cityLoading });
-            // A hand-edited URL can carry ?tag= with no ?tab=, so selectTab
-            // never fired and nothing re-rendered. Router.push always writes
-            // both, so this only guards that case.
-            if (tagChanged && !s.tab) rerenderTagScopedTabs();
-            // Snapshot-only change (no city change) needs an explicit reload —
-            // selectCity didn't fire.
-            if (!cityChanged && snapshotChanged) {
-                reloadCity();
-            }
-            // No city or snapshot change → the underlying data didn't reload,
-            // but currentScope did change. Repaint via selectScope.
-            if (!cityChanged && !snapshotChanged) {
-                selectScope(currentScope, { push: false });
-            }
-            // Restore the metric. When the city or snapshot changed,
-            // loadCityData has just reset hexMetrics and will honor (or fall
-            // back from) hexMetric once the reloaded files arrive — so set the
-            // key directly, as the deep-link path does; selectHexMetric would
-            // see an empty map and collapse to coverage.
-            // Only an entry with the same data in view repaints in place.
+            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false, loading: cityLoading });
+            selectScope(currentScope, { push: false });
             const targetMetric = s.metric || DEFAULT_METRIC;
-            if (cityChanged || snapshotChanged) hexMetric = targetMetric;
-            else if (targetMetric !== hexMetric) selectHexMetric(targetMetric, { push: false });
+            if (targetMetric !== hexMetric) selectHexMetric(targetMetric, { push: false });
             Router.syncLinks(Router.current());
-            // Only a Financials entry carries the budget
-            // and model settings (Router.current), so another tab's entry for
-            // the same city says nothing about them: keep the ones in force,
-            // or Financials -> Map -> About -> Back -> Financials would reset
-            // them to the seed. A city change has reset
-            // them in selectCity already.
-            if (!cityChanged && !FORECAST_TABS.includes(activeTab())) return;
-            // Restore the Financials budget. selectCity
-            // has already reset the budget for a new city; this puts the
-            // entry's own back. A city or snapshot change reloads Financials,
-            // which picks both up; otherwise repaint in place.
+            // Only a Financials entry carries the budget and model settings
+            // (Router.current), so another tab's entry says nothing about
+            // them: keep the ones in force, or Financials -> Map -> Data ->
+            // Back -> Financials would reset them to the seed.
+            if (SITE_PAGE || !FORECAST_TABS.includes(activeTab())) return;
             const budgetBefore = budgetUserSet ? budgetDollars : null;
             resetBudget(s.budget);
             const budgetAfter = budgetUserSet ? budgetDollars : null;
-            // The model settings likewise. A reload (city, snapshot, or a load
-            // still in flight) applies them when its seed lands; otherwise they
-            // go onto the seeded controls here.
-            const inPlace = !cityChanged && !snapshotChanged && pendingModel === null && forecastSeedReady;
+            // The model settings likewise. A load still in flight applies them
+            // when its seed lands; otherwise they go onto the seeded controls
+            // here.
+            const inPlace = pendingModel === null && forecastSeedReady;
             // Tiers that do not validate are in no entry: always put back.
             const modelBefore = inPlace && validateTierInputs() ? JSON.stringify(currentModel()) : '';
             pendingModel = parseModel(s);
@@ -615,20 +588,14 @@
                 if (modelChanged) applyModel(pendingModel);
                 pendingModel = null;
             }
-            if (!cityChanged && !snapshotChanged &&
-                (budgetAfter !== budgetBefore || modelChanged)) {
-                renderFinancialsFromCache();
-            }
+            if (budgetAfter !== budgetBefore || modelChanged) renderFinancialsFromCache();
         });
 
-        // dataURL builds a data/{file} request URL for the city in view,
-        // asking for the snapshot-picker's snapshot when it has one. The
-        // picker only exists in live-server mode; in static export this
-        // returns the bare URL.
-        /** @param {string} prefix @param {string} file */
-        function dataURL(prefix, file) {
-            const sel = selectById('snapshot-picker');
-            return PvmtCommon.dataURL(prefix, file, sel ? sel.value : '');
+        // dataURL is the URL of one of the city's data files, at the snapshot
+        // in view.
+        /** @param {string} file */
+        function dataURL(file) {
+            return PvmtCommon.dataURL(CITY, file, SNAPSHOT);
         }
 
         // safeSimulate runs the forecast simulator (the WASM's simulateForecast
@@ -651,29 +618,19 @@
                 elementById('nav-here').textContent = b.textContent;
             });
         }
-        // pageURL is the address of a page for the city, filters, scope and
-        // snapshot in s, at a section's heading when one is named.
-        /** @param {RouterState} s @param {string | null} tab @param {string} [section] */
-        function pageURL(s, tab, section) {
-            return Router.url({
-                city: s.city, tab: tab, tags: s.tags, scope: s.scope, snapshot: s.snapshot,
-                metric: null, view: null, budget: null, strategy: null, pci: null, cost: null, tiers: null,
-                vs: [], q: null, sort: null, cols: null,
-            }) + (section ? '#' + section : '');
-        }
-        // syncTabLinks points each page's link at that page for what is in
-        // view (s, a Router state).
-        /** @param {RouterState} s */
-        function syncTabLinks(s) {
-            queryAll('.tab-btn, a[data-page-link]').forEach(b => {
-                b.setAttribute('href', pageURL(s, b.dataset.tab || b.dataset.pageLink || null, b.dataset.section));
-            });
-        }
         // aboutLink is a link to a section of the About page, by its
         // heading's id.
         /** @param {string} section @param {string} text */
         function aboutLink(section, text) {
-            return '<a href="' + esc(pageURL(Router.current(), 'about-tab', section)) + '" data-page-link="about-tab" data-section="' + section + '">' + text + '</a>';
+            return '<a href="' + esc(tabLink(Router.current(), 'about-tab', section)) + '" data-page-link="about-tab" data-section="' + section + '">' + text + '</a>';
+        }
+        // holdsTab reports whether the page has the tab tabId to show. The other
+        // entries of the nav are pages of their own. A page about no one city
+        // shows only itself, though it holds the city's tabs, unused.
+        /** @param {string | null | undefined} tabId @returns {tabId is string} */
+        function holdsTab(tabId) {
+            if (!tabId || !tabButton(tabId)) return false;
+            return SITE_PAGE ? tabId === SITE_PAGE + '-tab' : !!document.getElementById(tabId);
         }
         /** The tab button for tabId, matched by value so a hostile ?tab= cannot break a selector. @param {string|null} tabId */
         function tabButton(tabId) {
@@ -681,7 +638,7 @@
         }
         // WASM_TABS are the tabs that run the forecast simulator (or show
         // what it computes); opening one boots it (bootWasm).
-        const WASM_TABS = ['summary-tab', 'forecast-tab', 'compare-tab', 'totals-tab'];
+        const WASM_TABS = ['summary-tab', 'forecast-tab'];
         let wasmBooting = false;
         // bootWasm starts the forecast simulator's one boot (PvmtCommon.loadWasm)
         // and runs onWasmReady once it is up; later calls do nothing.
@@ -711,10 +668,11 @@
             reloadMaterialsIfActive();
         }
 
-        // showTab marks btn and its panel content as the page in view. It
-        // loads nothing (loadTab).
-        /** @param {HTMLElement} btn @param {HTMLElement} content */
-        function showTab(btn, content) {
+        // showTab puts the tab tabId in view, and its name before the page's
+        // title. It loads nothing (loadTab).
+        /** @param {string} tabId */
+        function showTab(tabId) {
+            const btn = tabButton(tabId), content = elementById(tabId);
             queryAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
             const focused = document.activeElement;
             const from = focused && focused.closest('.tab-content');
@@ -726,15 +684,14 @@
             // slot for it (Summary and Forecast).
             const slot = content.querySelector('.headline-slot');
             if (slot) slot.appendChild(elementById('solvency-headline'));
+            document.title = (btn && tabId !== DEFAULT_TAB ? btn.textContent + ': ' : '') + PAGE_TITLE;
             syncNav();
         }
 
         /** @param {string} tabId @param {{push?: boolean}} [opts] */
         function selectTab(tabId, opts) {
-            const btn = tabButton(tabId);
-            const content = document.getElementById(tabId);
-            if (!btn || !content) return;
-            showTab(btn, content);
+            if (!holdsTab(tabId)) return;
+            showTab(tabId);
             if (tabId === 'map-tab' && window._map) {
                 window._map.resize();
                 if (hiddenFrame) window._map.fitBounds(hiddenFrame, { padding: mapFitPadding(), animate: false });
@@ -742,14 +699,7 @@
             }
             if (SUBTABS[tabId]) showSubtab(tabId);
             loadTab(tabId);
-            // The aggregate honors the region-wide scope, so re-evaluate the
-            // scope-toggle reveal whenever the active tab changes.
-            if (opts && opts.push === false) {
-                maybeRevealScopeToggle();
-            } else {
-                Router.beforePush(maybeRevealScopeToggle);
-                Router.push();
-            }
+            if (!opts || opts.push !== false) Router.push();
         }
         // isPlainClick reports a click meant for this page, not for a new tab
         // or window, which is the browser's to open.
@@ -758,15 +708,16 @@
             return e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
         }
         // Each page's entry is a link to it, so it can be opened in a new
-        // tab or copied; a plain click switches pages in place. A
-        // data-page-link link in a page's text does the same, and scrolls to
-        // the section it names.
+        // tab or copied. A plain click on one for a tab this page holds
+        // switches to it in place, and scrolls to the section it names; any
+        // other is the browser's to follow.
         document.addEventListener('click', (e) => {
             const a = e.target instanceof Element ? /** @type {HTMLElement | null} */ (e.target.closest('.tab-btn, a[data-page-link]')) : null;
-            if (!a || !isPlainClick(e)) return;
+            const tab = a && (a.dataset.tab || a.dataset.pageLink);
+            if (!a || !holdsTab(tab) || !isPlainClick(e)) return;
             e.preventDefault();
-            selectTab(/** @type {string} */ (a.dataset.tab || a.dataset.pageLink));
-            if (!a.classList.contains('tab-btn')) elementById(/** @type {string} */ (a.dataset.pageLink)).focus({ preventScroll: true });
+            selectTab(tab);
+            if (!a.classList.contains('tab-btn')) elementById(tab).focus({ preventScroll: true });
             if (a.dataset.section) elementById(a.dataset.section).scrollIntoView();
         });
         // Map
@@ -974,18 +925,17 @@
             return Math.abs(twice / 2) * Math.cos(ring[0][1] * Math.PI / 180);
         }
 
-        // mapFramed is whether the map has shown a city yet.
-        let mapFramed = false;
         // hiddenFrame is the city's frame when it was set with the map out
         // of view, for selectTab to set again; null once the map has it.
         /** @type {[[number, number], [number, number]] | null} */
         let hiddenFrame = null;
 
-        // frameMap fits the map to bounds. A map out of view has no size to
-        // frame in, so the frame is kept for selectTab to set when it shows.
-        /** @param {[[number, number], [number, number]]} bounds @param {boolean} [animate] */
-        function frameMap(bounds, animate) {
-            map.fitBounds(bounds, { padding: mapFitPadding(), animate: animate !== false });
+        // frameMap fits the map to bounds at once: flying in takes seconds. A
+        // map out of view has no size to frame in, so the frame is kept for
+        // selectTab to set when it shows.
+        /** @param {[[number, number], [number, number]]} bounds */
+        function frameMap(bounds) {
+            map.fitBounds(bounds, { padding: mapFitPadding(), animate: false });
             hiddenFrame = activeTab() !== 'map-tab' ? bounds : null;
         }
 
@@ -1192,7 +1142,7 @@
             const code = document.getElementById('config-city-toml');
             if (!code) return;
             const name = document.getElementById('config-city-name');
-            if (name) name.textContent = meta.name || currentCityName();
+            if (name) name.textContent = meta.name || CITY_NAME;
             code.textContent = meta.settings_toml || 'No settings were published for this city.';
         }
 
@@ -1703,7 +1653,7 @@
         function renderDataTab(meta) {
             // The heading names the city in view even when its data did not load.
             const cityName = document.getElementById('data-city-name');
-            if (cityName) cityName.textContent = (meta && meta.name) || currentCityName();
+            if (cityName) cityName.textContent = (meta && meta.name) || CITY_NAME;
             renderDataHeader(meta);
             renderDataPavement(meta);
             renderDataRoads(meta);
@@ -2554,14 +2504,12 @@
             const badgeEl = selectById('latest-compute-badge');
             if (badgeEl) badgeEl.hidden = !(meta && meta.latest_compute);
             if (meta) {
-                setCityHeading(meta.name);
                 lastCityMeta = meta;
                 renderCityStats(meta);
                 renderCitySettings(meta);
                 renderDataTab(meta);
             } else {
                 lastCityMeta = null;
-                setCityHeading(currentCityName());
                 const statsEl = document.getElementById('stats');
                 if (statsEl) statsEl.innerHTML = '';
                 savedPanelHTML = '';
@@ -2675,7 +2623,6 @@
 
         async function fetchCityData() {
             const gen = ++cityLoadGen; // bail stale loads after each await
-            const prefix = DATA_PREFIX; // snapshot to avoid mid-await mutation
             closeHexPopup(); // its hex belongs to the city being replaced
             resetCityMap();
             // Nor may the last city's facts stay under this one's name.
@@ -2693,12 +2640,12 @@
             // metricAvailable).
             {
                 const [meta, hm] = await Promise.all([
-                    loadJSON(dataURL(prefix, 'meta.json')),
-                    loadJSON(dataURL(prefix, 'hex-metrics.json'), { silent404: true }),
+                    loadJSON(dataURL('meta.json')),
+                    loadJSON(dataURL('hex-metrics.json'), { silent404: true }),
                 ]);
                 if (gen !== cityLoadGen) return; // a newer load superseded us
                 if (hm && hm.v !== PVMT_CONFIG.hex_metrics_version) {
-                    showError(dataURL(prefix, 'hex-metrics.json'),
+                    showError(dataURL('hex-metrics.json'),
                         'unsupported hex-metrics format (expected v' + PVMT_CONFIG.hex_metrics_version +
                         ') — re-export this site with a current pvmt');
                 } else if (hm && hm.metrics) hexMetrics = expandHexMetrics(hm);
@@ -2707,7 +2654,7 @@
 
             // Load and render boundary polygon
             {
-                const data = await loadJSON(dataURL(prefix, 'boundary.geojson'));
+                const data = await loadJSON(dataURL('boundary.geojson'));
                 if (gen !== cityLoadGen) return; // a newer load superseded us
                 renderSummaryOutline(data);
                 if (data) {
@@ -2718,12 +2665,11 @@
                             paint: { 'line-color': cssVar('--map-outline'), 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
                         });
                     }
-                    const frame = framingBounds(data);
-                    // The first city is framed at once: flying in from the
-                    // middle of all of them takes seconds.
-                    if (frame) frameMap(frame, mapFramed);
-                    mapFramed = true;
                 }
+                // A city with no boundary to frame is framed by its own box.
+                const box = (cityBySlug(CITY) || lastCityMeta || {}).bbox;
+                const frame = (data && framingBounds(data)) || (box && [[box[0], box[1]], [box[2], box[3]]]);
+                if (frame) frameMap(frame);
             }
 
             let toggles = '';
@@ -2741,7 +2687,7 @@
             // A city exported without one draws its map without the cost
             // colorings, so its absence is not reported.
             {
-                const cs = await loadJSON(dataURL(prefix, 'hex-cost-summary.json'), { silent404: true });
+                const cs = await loadJSON(dataURL('hex-cost-summary.json'), { silent404: true });
                 if (gen !== cityLoadGen) return; // a newer load superseded us
                 if (cs) {
                     costSummaryByScope.city = cs.city || {};
@@ -2767,7 +2713,7 @@
             // flag as "no city data" would silently drop them from the city
             // heatmap and every cost rollup built off it. The map would still
             // render — just under-reporting.
-            const hexData = await loadJSON(dataURL(prefix, 'hexgrid.geojson'), { silent404: true });
+            const hexData = await loadJSON(dataURL('hexgrid.geojson'), { silent404: true });
             if (gen !== cityLoadGen) return; // a newer load superseded us
             // Refuse a hexgrid whose property shape we don't know. `hexData` is
             // legitimately null for a city with no hex stats (the export skips
@@ -2780,7 +2726,7 @@
             // banner and render nothing than a plausible wrong map.
             // The version is the exporter's (export.HexGridFileVersion),
             // injected so the two cannot drift.
-            if (hexData && !hexgridReadable(hexData, dataURL(prefix, 'hexgrid.geojson'))) {
+            if (hexData && !hexgridReadable(hexData, dataURL('hexgrid.geojson'))) {
                 return;
             }
             // A hex the boundary clip left whole ships without geometry; rebuild
@@ -3629,7 +3575,7 @@
 
         // selectHexMetric switches "Color by": repaints the hex layer from the
         // same blended source, redraws the legend and the points layer, and
-        // records the choice in the URL (counterpart of selectCity/selectScope).
+        // records the choice in the URL (counterpart of selectScope).
         /** @param {string} key @param {{push?: boolean}} [opts] */
         function selectHexMetric(key, opts) {
             closeHexPopup();
@@ -3958,89 +3904,23 @@
             mapDataStarted = true;
             loadCityData();
         }
-        map.once('style.load', startMapData);
-        map.once('load', startMapData);
-
-        // setCityHeading names the shown city in the panel heading and the
-        // browser tab, so tabs, bookmarks, history and link previews follow
-        // the selected city rather than the first one in the config.
-        /** @param {string} name */
-        function setCityHeading(name) {
-            if (!name) return;
-            queryEl('#panel h2').textContent = name;
-            document.title = 'Solvent Streets \u2014 ' + name;
+        if (!SITE_PAGE) {
+            map.once('style.load', startMapData);
+            map.once('load', startMapData);
         }
 
-        // reloadCity loads every file of the city and snapshot in view again,
-        // after either changed.
-        function reloadCity() {
-            loadCityData();
-            loadFinancials();
-            reloadMaterialsIfActive();
-        }
-
-        // City switcher
-        /** @param {string} slug @param {{push?: boolean}} [opts] */
-        function selectCity(slug, opts) {
-            const sel = selectById('city-select');
-            if (!sel) return;
-            // A city the filters leave out has no option yet, and the one
-            // that was in view keeps its own only while it is.
-            if (sel.querySelector('optgroup[data-in-view]') || !Array.from(sel.options).some(o => o.value === slug)) {
-                PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, selectedTags, slug);
-            }
-            if (sel.value !== slug) sel.value = slug;
-            const city = cityBySlug(slug);
-            if (!city) return;
-            DATA_PREFIX = cityPrefix(slug);
-            // A budget belongs to one city: drop it before Router.push below
-            // writes the URL, so the new city's entry doesn't carry it.
-            resetBudget(null);
-            // So do the model settings: the new city starts from its own seed.
-            pendingModel = parseModel({});
-            setStrategy(DEFAULT_STRATEGY);
-            // bbox is [west, south, east, north], fitBounds' own order.
-            if (city.bbox) frameMap([[city.bbox[0], city.bbox[1]], [city.bbox[2], city.bbox[3]]]);
-            setCityHeading(city.name);
-            renderCityPills();
-            // Each city has its own snapshot list. Reset the picker on city
-            // change so a snapshot the new city lacks is never requested.
-            const snapEl = selectById('snapshot-picker');
-            if (snapEl) snapEl.value = '';
-            loadSnapshots(slug);
-            reloadCity();
-            // With no columns picked Compare follows the city in view.
-            if (activeTab() === 'compare-tab') loadCompareData();
-            if (!opts || opts.push !== false) Router.push();
-        }
-        const citySelect = selectById('city-select');
-        if (citySelect) {
-            citySelect.addEventListener('change', () => selectCity(citySelect.value));
-        }
-
-        // Snapshot picker (live server only). loadSnapshots fetches the list
-        // for the current city and populates options; selectSnapshot is the
-        // counterpart of selectCity / selectTab / selectScope.
+        // The snapshot menu (live server only): the city's snapshots, picking
+        // one of which loads the page again at it.
         //
         // The default option ("") is what the server pinned: the newest
         // snapshot, or for a city with none its latest compute. "latest"
         // (?snapshot=latest) is the latest compute, snapshotted or not.
         const LATEST_COMPUTE_LABEL = 'Latest compute (not snapshotted)';
-        // Bumped per call, so a list arriving for a city already left is
-        // dropped instead of replacing the new city's.
-        let snapshotListGen = 0;
-        /** @param {string} slug @param {string|null} [want] snapshot to select once the list lands */
-        async function loadSnapshots(slug, want) {
+        async function loadSnapshots() {
             const sel = selectById('snapshot-picker');
-            if (!sel) return; // static export
-            const gen = ++snapshotListGen;
-            const url = PvmtCommon.siteURL(slug ? 'api/cities/' + slug + '/snapshots' : 'api/snapshots');
+            if (!sel) return; // static export, or a page about no one city
             /** @type {PvmtSnapshotInfo[] | null} */
-            const list = await loadJSON(url);
-            if (gen !== snapshotListGen) return;
-            // Without an explicit want, the URL names the snapshot: a
-            // back/forward entry's, since popstate's selectCity passes none.
-            if (want == null) want = Router.read().snapshot;
+            const list = await loadJSON(PvmtCommon.siteURL(CITY ? 'api/cities/' + CITY + '/snapshots' : 'api/snapshots'));
             if (!list || list.length === 0) {
                 sel.innerHTML = '<option value="">' + LATEST_COMPUTE_LABEL + '</option>';
                 return;
@@ -4050,8 +3930,6 @@
                 try { return new Date(ts).toISOString().slice(0, 16).replace('T', ' '); }
                 catch (e) { return ts; }
             };
-            // Snapshots are named (`pvmt snapshots create <name>`); names are
-            // [A-Za-z0-9._-] only, so they need no escaping in URLs.
             // The default option is the snapshot the server pinned (`served`):
             // the newest, unless `pvmt serve --snapshot` named another.
             const served = list.find(s => s.served) || list[0];
@@ -4059,31 +3937,11 @@
             sel.innerHTML = '<option value="">' + label + ' (' + esc(served.name) + ', ' + esc(fmt(served.created_at).slice(0, 10)) + ')</option>' +
                 '<option value="latest">' + LATEST_COMPUTE_LABEL + '</option>' +
                 list.map(s => '<option value="' + esc(s.name) + '" title="' + esc((s.config_hash || '').slice(0, 12)) + '">' + esc(s.name) + ' ' + esc(fmt(s.created_at)) + '</option>').join('');
-            if (want && (String(want) === 'latest' || list.some(s => s.name === String(want)))) {
-                const prev = sel.value;
-                sel.value = String(want);
-                // Boot's initial loadCityData/loadFinancials ran with the picker
-                // empty, so reload once for the deep-linked snapshot and put it
-                // back in the URL the boot's replace wrote without it.
-                if (sel.value !== prev) {
-                    reloadCity();
-                    Router.replace();
-                }
-            }
-        }
-
-        /** @param {string | null | undefined} id @param {{push?: boolean}} [opts] */
-        function selectSnapshot(id, opts) {
-            const sel = selectById('snapshot-picker');
-            if (!sel) return;
-            const target = id == null ? '' : String(id);
-            if (sel.value !== target) sel.value = target;
-            reloadCity();
-            if (!opts || opts.push !== false) Router.push();
-        }
-        const snapshotPicker = selectById('snapshot-picker');
-        if (snapshotPicker) {
-            snapshotPicker.addEventListener('change', () => selectSnapshot(snapshotPicker.value));
+            sel.value = SNAPSHOT;
+            PvmtSelectors.onChoose(sel, SNAPSHOT, (name) => {
+                const s = Router.current();
+                PvmtCommon.navigateTo(pageLink(pageName(s.tab), CITY, (name ? [['snapshot', name]] : []).concat(Router.query(s))));
+            });
         }
 
         // Financials
@@ -4867,7 +4725,7 @@
         // the next asks again.
         /** @param {boolean} [fresh] */
         function cityForecastFiles(fresh) {
-            const urls = ['scenarios.json', 'forecast_seed.json', 'forecast.json'].map(f => dataURL(DATA_PREFIX, f));
+            const urls = ['scenarios.json', 'forecast_seed.json', 'forecast.json'].map(f => dataURL(f));
             if (fresh || !cityForecast || cityForecast.key !== urls[0]) {
                 const load = { key: urls[0], files: Promise.all(urls.map(u => loadJSON(u))) };
                 cityForecast = load;
@@ -5271,7 +5129,7 @@
             const todayMix = todayRun ? (function(ts) {
                 return ts.length ? ts.reduce((acc, r) => { return acc + r.mixTonnes; }, 0) / ts.length : 0;
             })(materialSeries(todayRun)) : 0;
-            elementById('materials-lead-text').innerHTML = 'Keeping ' + esc(currentCityName()) +
+            elementById('materials-lead-text').innerHTML = 'Keeping ' + esc(CITY_NAME) +
                 (streetsOnly ? '’s streets' : '’s pavement') + ' in repair takes about <span class="num">' + esc(fmtMass(avgMix)) + '</span> of asphalt mix a year' +
                 (todayRun ? '; at today’s budget it lays about <span class="num" id="materials-today-mix">' + esc(fmtMass(todayMix)) + '</span>.' : '.');
             elementById('materials-lead').hidden = false;
@@ -5405,22 +5263,20 @@
             return { scenarios: refs, today: run && hasMaterials([run]) ? run : null };
         }
 
-        // Set by renderAggregate once the region data loads: true when any
-        // city in the config carries both city- and all-scope scenarios.
-        var regionHasBothScopes = false;
+        // regionHasBothScopes is true once every city's data is in and any has
+        // both the city's own pavement and every owner's.
+        let regionHasBothScopes = false;
 
         // Reveal the scope toggle only when BOTH city and all-scope data are
-        // detectable in at least one data source (hex grid or scenarios).
-        // Idempotent — both loaders call this after their fetches settle.
-        // On the Totals page the toggle is region-wide, so honor whether
-        // ANY city has both scopes rather than just the selected dropdown city.
-        // While a city's map loads there is nothing to detect yet, so the row
-        // stays as it is.
+        // detectable in at least one data source: the city's hex grid or
+        // scenarios, or on a page of every city's figures any city's.
+        // Idempotent — the loaders call this after their fetches settle. While
+        // a city's map loads there is nothing to detect yet, so the row stays
+        // as it is.
         function maybeRevealScopeToggle() {
             const haveCity = hasHexes('city') || !!(scenarioData && scenarioData.city);
             const haveAll = hasHexes('all') || !!(scenarioData && scenarioData.all);
-            const aggActive = activeTab() === 'totals-tab';
-            const reveal = (haveCity && haveAll) || (aggActive && regionHasBothScopes);
+            const reveal = (haveCity && haveAll) || regionHasBothScopes;
             if (!reveal && cityLoading) return;
             const row = elementById('scope-toggle');
             const revealed = reveal && row.hidden;
@@ -5436,21 +5292,6 @@
         function settleScopeToggle() {
             maybeRevealScopeToggle();
             if (!cityLoading && !financialsLoading && elementById('scope-toggle').hidden && new URLSearchParams(location.search).has('scope')) Router.replace();
-        }
-
-        // Resolve the display name of the city currently in view from
-        // DATA_PREFIX (cities/<slug>/). Falls back gracefully for single-city
-        // exports or an unmatched slug.
-        function currentCityName() {
-            const slug = slugOfPrefix(DATA_PREFIX);
-            const c = cityBySlug(slug);
-            if (c) return c.name;
-            if (CITIES.length > 0) return CITIES[0].name;
-            // A single-city page lists no CITIES; the loaded meta.json names the
-            // city. The last resort is read mid-sentence
-            // ("At current funding, this city's ..."), so it is lower case.
-            if (lastCityMeta && lastCityMeta.name) return lastCityMeta.name;
-            return 'this city';
         }
 
         // forecastYearOne is the calendar year of forecast year 1: the year of
@@ -5509,7 +5350,7 @@
                 el.hidden = true;
                 return;
             }
-            const name = esc(currentCityName());
+            const name = esc(CITY_NAME);
             const breakEven = roads.break_even_budget;
             let lead, detail;
             const hasBudget = roads.current_budget > 0;
@@ -5547,7 +5388,7 @@
             const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
             const defaultPCI = !!fe && fe.initial_pci_source === 'default';
             el.innerHTML = '<div class="lead">' + lead + '</div><div class="detail">' + detail
-                + '</div><div class="city-pills" id="headline-pills" role="group" aria-label="The city\'s data">' + cityTagsHTML(currentCitySlug(), DATA_DIMS, PILL_LEAD) + '</div>'
+                + '</div><div class="city-pills" id="headline-pills" role="group" aria-label="The city\'s data">' + cityTagsHTML(CITY, DATA_DIMS, PILL_LEAD) + '</div>'
                 + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
                     + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
                 + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
@@ -5559,7 +5400,7 @@
         // it steady comes to for each of them. It reads the city's meta.json
         // and the headline's forecast, whichever has landed.
         function renderSummaryFacts() {
-            elementById('summary-city-name').textContent = currentCityName() || 'this city';
+            elementById('summary-city-name').textContent = CITY_NAME;
             const meta = lastCityMeta;
             let html = '';
             const pop = meta ? metaPopulation(meta) : 0;
@@ -5908,16 +5749,11 @@
             return div;
         }
 
-        // The forecast seed of the city in view, for the interactive controls:
-        // the page's own until fetchFinancials has the city's.
+        // The city's forecast seed, for the interactive controls: the page's own
+        // until fetchFinancials has the city's file. On a page about no one
+        // city it is the config's settings, with no streets to simulate.
         /** @type {PvmtForecastSeed} */
         let FORECAST_SEED = PVMT_CONFIG.forecast_seed;
-        // seedIsCitys reports whether that seed is the city in view's. On a page
-        // of many cities the page's own seed adds them all up, so nothing may be
-        // simulated from it.
-        function seedIsCitys() {
-            return forecastSeedReady || CITIES.length === 0;
-        }
 
         let wasmReady = false;
         /** @typedef {{pci: Chart | null, backlog: Chart | null, spending: Chart | null, tier: Chart | null}} ChartRefs */
@@ -6224,7 +6060,7 @@
 
         function onWasmReady() {
             wasmReady = true;
-            if (seedIsCitys()) elementById('forecast-controls').classList.add('visible');
+            elementById('forecast-controls').classList.add('visible');
             // Run the first simulation, which fills the cohort table. The
             // reference lines came from scenarios.json until now, which covers
             // parking and sidewalks too and knows nothing of a link's
@@ -6538,7 +6374,7 @@
         // at the city's own settings, as the headline prices the city's own
         // streets: whatever the controls say, and whether or not they are valid.
         function everyOwnerHold() {
-            if (!wasmReady || !seedIsCitys()) return 0;
+            if (!wasmReady) return 0;
             const streets = scopeSeedCohorts().filter(c => FORECAST_TYPES.includes(c.resource_type));
             return holdSteadyBudget(seedInput(streets, seededSettings()), everyOwnerCache);
         }
@@ -6581,13 +6417,11 @@
         // applyBudget settles the interactive budget for this run: follows the
         // default until the reader sets one (slider, anchor or ?budget=), then
         // re-ranges the slider and its anchors around it. Returns the dollars to
-        // simulate. resetBudget (boot, city switch, back/forward) owns the
-        // per-city reset; the guard here only covers a path that skipped it.
+        // simulate.
         /** @param {PvmtSimInput} input */
         function applyBudget(input) {
             const today = todayBudget();
             const hold = holdSteadyBudget(input);
-            if (budgetCity !== DATA_PREFIX) resetBudget(null);
             if (!budgetUserSet) budgetDollars = defaultBudget(today, hold);
             const cap = BUDGET_MAX_ANCHOR_MULT * Math.max(today, hold);
             if (budgetUserSet && cap > 0 && budgetDollars > cap) {
@@ -6776,7 +6610,7 @@
         let validTiers = null;
 
         function runCustomScenario() {
-            if (!wasmReady || !seedIsCitys()) return;
+            if (!wasmReady) return;
             const valid = validateTierInputs();
             const input = getControlValues();
             if (!input) {
@@ -7162,14 +6996,11 @@
                         });
                     }
                     return mapLimit(CITIES, ROLLUP_FALLBACK_CONCURRENCY, async (city) => {
-                        // Every city's latest data: the picker's snapshot is
-                        // the city in view's, so it is not asked for here.
-                        const prefix = cityPrefix(city.slug);
                         const [meta, scenarios, seed, forecast] = await Promise.all([
-                            loadJSON(PvmtCommon.dataURL(prefix, 'meta.json')),
-                            loadJSON(PvmtCommon.dataURL(prefix, 'scenarios.json')),
-                            loadJSON(PvmtCommon.dataURL(prefix, 'forecast_seed.json')),
-                            loadJSON(PvmtCommon.dataURL(prefix, 'forecast.json'))
+                            loadJSON(PvmtCommon.dataURL(city.slug, 'meta.json')),
+                            loadJSON(PvmtCommon.dataURL(city.slug, 'scenarios.json')),
+                            loadJSON(PvmtCommon.dataURL(city.slug, 'forecast_seed.json')),
+                            loadJSON(PvmtCommon.dataURL(city.slug, 'forecast.json'))
                         ]);
                         return { slug: city.slug, name: city.name, meta, scenarios, seed, forecast };
                     });
@@ -7185,7 +7016,10 @@
             if (CITIES.length === 0) return;
             const note = elementById(noteId);
             try {
-                await loadAllCityData();
+                const cities = await loadAllCityData();
+                allCitiesLoading = false;
+                regionHasBothScopes = cities.some(c => c.scenarios && c.scenarios.city && c.scenarios.all);
+                settleScopeToggle();
             } catch {
                 note.textContent = 'The cities’ figures could not be loaded. Reload the page to try again.';
                 return;
@@ -7269,7 +7103,7 @@
         // them. opts.link makes it a link to Explore filtered by the tag, for
         // the pages that show no list of cities to filter; opts.remove draws
         // it with an ×, for a list of the filters in force. The click handler
-        // below serves all three.
+        // below serves the buttons.
         /** @param {string} tag @param {{remove?: boolean, link?: boolean}} [opts] */
         function pillHTML(tag, opts) {
             const { remove = false, link = false } = opts || {};
@@ -7280,7 +7114,7 @@
             const attrs = ' class="pill' + (known && known.weak ? ' pill-weak' : '') + (on && !remove ? ' on' : '') + '" data-tag="' + esc(tag) + '"';
             const text = (on && !remove ? '<span aria-hidden="true">✓</span> ' : '') + esc(label);
             if (link) {
-                const href = '?tab=explore&' + PvmtSelectors.linkQuery(currentCitySlug(), PvmtSelectors.withTag(selectedTags, tag), TAG_DIMS).slice(1);
+                const href = tabLink({ ...Router.current(), tags: PvmtSelectors.withTag(selectedTags, tag) }, 'explore-tab');
                 const goes = 'show matching cities on Explore';
                 return '<a' + attrs + ' href="' + esc(href) + '" aria-label="' + esc(label + (on ? ' (filter on)' : '') + ': ' + goes) + '"' +
                     ' title="' + esc(note + capitalize(goes)) + '.">' + text + '</a>';
@@ -7292,16 +7126,8 @@
         }
         document.addEventListener('click', (e) => {
             const pill = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('.pill[data-tag]') : null);
-            if (!pill) return;
+            if (!pill || pill instanceof HTMLAnchorElement) return;
             const tag = pill.dataset.tag || '';
-            if (pill instanceof HTMLAnchorElement) {
-                if (!isPlainClick(e)) return;
-                e.preventDefault();
-                // applyFilters records both changes, as one step of history.
-                selectTab('explore-tab', { push: false });
-                applyFilters(PvmtSelectors.withTag(selectedTags, tag));
-                return;
-            }
             const drop = PvmtSelectors.hasTag(selectedTags, tag);
             // The pill is redrawn, so focus moves to the control it was in.
             const control = /** @type {HTMLElement | null} */ (pill.closest('.filter-control'));
@@ -7337,16 +7163,15 @@
         // under the Financials headline, once it is drawn.
         function renderCityPills() {
             const fin = document.getElementById('headline-pills');
-            if (fin) fin.innerHTML = cityTagsHTML(currentCitySlug(), DATA_DIMS, PILL_LEAD);
+            if (fin) fin.innerHTML = cityTagsHTML(CITY, DATA_DIMS, PILL_LEAD);
         }
 
-        // setFilters puts filters in force and shows them, keeping city, the
-        // one in view, selected. It re-renders no tab.
-        /** @param {PvmtFilters} filters @param {string} city */
-        function setFilters(filters, city) {
+        // setFilters puts filters in force and shows them. It re-renders no
+        // tab.
+        /** @param {PvmtFilters} filters */
+        function setFilters(filters) {
             selectedTags = filters;
-            const sel = selectById('city-select');
-            if (sel && CITIES.length > 0) PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, filters, city);
+            PvmtSelectors.rebuildCitySelect(selectById('city-select'), CITIES, TAG_DIMS, filters, SITE_PAGE ? '' : CITY);
             syncFilters();
         }
 
@@ -7354,8 +7179,7 @@
         // scope follows, and the URL records them.
         /** @param {PvmtFilters} filters */
         function applyFilters(filters) {
-            const sel = selectById('city-select');
-            setFilters(filters, sel ? sel.value : '');
+            setFilters(filters);
             rerenderTagScopedTabs();
             Router.push();
         }
@@ -7379,31 +7203,6 @@
                 ' as one fiscal entity: what does it cost to keep ' + (one ? 'it' : 'them') + ' solvent?';
         }
 
-        // onChoose runs fn with the value the reader chooses from an "Add"
-        // list. In a closed list some browsers change the value on every arrow
-        // key or letter, so a change made that way waits for Enter, and is
-        // dropped when the focus leaves without it.
-        /** @param {HTMLSelectElement} select @param {(value: string) => void} fn */
-        function onChoose(select, fn) {
-            let browsing = false;
-            select.addEventListener('pointerdown', () => { browsing = false; });
-            select.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' && browsing && select.value) {
-                    // Or the key press would land on what fn focuses.
-                    e.preventDefault();
-                    browsing = false;
-                    fn(select.value);
-                    return;
-                }
-                // Alt+arrow, F4 and Space open the list; a space can also be
-                // part of a name being typed.
-                const opens = e.altKey || e.key === 'F4' || (e.key === ' ' && !select.value);
-                browsing = !opens && e.key !== 'Enter';
-            });
-            select.addEventListener('change', () => { if (!browsing && select.value) fn(select.value); });
-            select.addEventListener('blur', () => { browsing = false; select.value = ''; });
-        }
-
         // renderFilterControl fills one filter control (the filter_control
         // partial): the filters in force as pills with a way to clear them,
         // and a list to add one from, each with the cities it would show. A
@@ -7423,7 +7222,7 @@
         }
         queryAll('.filter-control').forEach((control) => {
             const add = /** @type {HTMLSelectElement} */ (queryEl('.filter-add', control));
-            onChoose(add, tag => applyFilters(PvmtSelectors.withTag(selectedTags, tag)));
+            PvmtSelectors.onChoose(add, '', tag => applyFilters(PvmtSelectors.withTag(selectedTags, tag)));
             queryEl('.filter-pills', control).addEventListener('click', (e) => {
                 if (!(e.target instanceof Element) || !e.target.closest('.filter-clear')) return;
                 applyFilters({});
@@ -7935,7 +7734,7 @@
             if (sortKey && !columns.some(c => c.key === sortKey)) {
                 console.warn('Ignoring ?sort=' + sortKey + ': these columns have no such figure');
                 explore.sort = null;
-                if (activeTab() === 'explore-tab') Router.replace();
+                Router.replace();
             }
             if (!exploreTable) {
                 exploreTable = PvmtTable.create(/** @type {HTMLTableElement} */ (elementById('explore-table')), {
@@ -7962,7 +7761,7 @@
         /** @param {CityMetrics} m */
         function exploreCityHTML(m) {
             return '<div class="city-cell">' + pickBox(m) + '<button type="button" class="row-toggle" aria-label="Details of ' + esc(m.name) + '"></button>' +
-                '<div><button type="button" class="city-link" data-open-city="' + esc(m.slug) + '">' + esc(m.name) + '</button>' +
+                '<div><a class="city-link" data-city="' + esc(m.slug) + '" href="' + esc(cityLink(m.slug)) + '">' + esc(m.name) + '</a>' +
                 '<div class="city-pills">' + cityTags(m.slug, ROW_PILL_DIMS).filter(canFilter).map(t => pillHTML(t)).join('') + '</div></div></div>';
         }
 
@@ -7979,9 +7778,9 @@
                     '<div><dt' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + figureLabel(f) + '</dt><dd>' + figureHTML(f, m, horizon) +
                     (f.detail && figureOf(f, m) !== null ? f.detail(m, horizon) : '') + '</dd></div>').join('') + '</dl></div>').join('') + '</div>' +
                 '<ul class="row-notes">' + weak.map(t => '<li>' + esc(PILL_NOTES[t].note) + '.</li>').join('') + '</ul>' +
-                '<div class="row-actions"><button type="button" data-open-city="' + esc(m.slug) + '">Open its finances</button>' +
-                '<button type="button" data-open-city="' + esc(m.slug) + '" data-open-tab="map-tab">Show on map</button></div>';
-            loadJSON(PvmtCommon.dataURL(cityPrefix(m.slug), 'forecast.json')).then((forecast) => {
+                '<div class="row-actions"><a href="' + esc(cityLink(m.slug)) + '">Open its finances</a>' +
+                '<a href="' + esc(cityLink(m.slug, 'map-tab')) + '">Show on map</a></div>';
+            loadJSON(PvmtCommon.dataURL(m.slug, 'forecast.json')).then((forecast) => {
                 queryEl('.row-notes', into).insertAdjacentHTML('beforeend', sourceItems(roadsForecast(forecast)).join(''));
             });
         }
@@ -8001,26 +7800,14 @@
             }));
         }
 
-        // currentCitySlug is the slug of the city in view.
-        function currentCitySlug() {
-            return slugOfPrefix(DATA_PREFIX);
-        }
-
         // ── Compare tab ──
         // Up to COMPARE_MAX columns side by side, each a city or a tag, whose
         // column is its typical city: the median over its cities. A column is
         // named by an id: a city's slug, a tag in its URL form ("group:Bay
-        // Area"), or COMPARE_ALL for every city. comparePicks holds the ids
-        // the reader chose; with none chosen the city in view is set against
-        // its own tags. The tag filters do not touch it: it shows exactly the
-        // columns picked.
-
-        // COMPARE_PEER_DIMS are the dimensions the opening columns come from.
-        // The data-quality ones describe a city's data, not the city.
-        const COMPARE_PEER_DIMS = ['group', 'size', 'state'];
-        // COMPARE_PEERS_MIN is the fewest cities whose median says something
-        // about the city beside them.
-        const COMPARE_PEERS_MIN = 5;
+        // Area"), or COMPARE_ALL for every city. comparePicks holds the ids,
+        // which the address always names (?vs=); with none in it Compare opens
+        // on the city last viewed set against its own tags. Explore holds the
+        // ones picked there so far. The tag filters do not touch them.
 
         // tagID is a tag's column id; tagOfID the tag back, undefined when no
         // city carries it.
@@ -8058,9 +7845,19 @@
             return [slug].concat(peers.length > 0 ? peers : [COMPARE_ALL]).slice(0, COMPARE_MAX);
         }
 
-        // compareColumns is the ids in view.
-        function compareColumns() {
-            return comparePicks.length > 0 ? comparePicks : peerColumns(currentCitySlug());
+        // isOpeningSet reports whether ids are a city's opening set, rather
+        // than columns the reader chose.
+        /** @param {string[]} ids */
+        function isOpeningSet(ids) {
+            return ids.length > 0 && !!cityBySlug(ids[0]) && peerColumns(ids[0]).join('\n') === ids.join('\n');
+        }
+
+        // setPickState takes the picks from a URL or history entry.
+        /** @param {string[]} ids */
+        function setPickState(ids) {
+            comparePicks = parsePicks(ids);
+            if (SITE_PAGE === 'compare' && comparePicks.length === 0) comparePicks = peerColumns(CITY);
+            syncPicks();
         }
 
         // setPicks is a reader's change of the columns, from Compare or
@@ -8068,9 +7865,11 @@
         // resolves once they are drawn.
         /** @param {string[]} ids */
         async function setPicks(ids) {
-            comparePicks = parsePicks(ids);
-            syncPicks();
-            if (activeTab() !== 'compare-tab') return;
+            setPickState(ids);
+            if (SITE_PAGE !== 'compare') {
+                Router.replace();
+                return;
+            }
             Router.push();
             await loadCompareData();
         }
@@ -8081,7 +7880,7 @@
         function focusUnpick(list, i) {
             const left = /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('[data-unpick]'));
             const next = left[Math.min(i, left.length - 1)] ||
-                document.getElementById(activeTab() === 'compare-tab' ? 'compare-add' : 'explore-search');
+                document.getElementById(SITE_PAGE === 'compare' ? 'compare-add' : 'explore-search');
             if (next) next.focus();
         }
 
@@ -8119,8 +7918,11 @@
                 elementById('pick-full').textContent = full ? COMPARE_FULL_NOTE : '';
                 queryEl('.pick-list', bar).innerHTML = comparePicks.map(pickPill).join('');
             }
+            const go = document.getElementById('pick-go');
+            if (go) go.setAttribute('href', tabLink(Router.current(), 'compare-tab'));
             const tags = document.getElementById('compare-tags');
             if (tags) {
+                tags.setAttribute('href', tabLink({ ...Router.current(), vs: parsePicks(filterColumns()) }, 'compare-tab'));
                 tags.hidden = Object.keys(selectedTags).length === 0;
                 tags.textContent = filterColumns().length > COMPARE_MAX ? 'Compare these tags (first ' + COMPARE_MAX + ' columns)' : 'Compare these tags';
             }
@@ -8133,17 +7935,11 @@
         }
 
         document.addEventListener('click', (e) => {
-            const btn = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-unpick], [data-open-city]') : null);
+            const btn = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-unpick]') : null);
             if (!btn) return;
-            if (btn.dataset.unpick) {
-                const list = btn.closest('.pick-list') || elementById('compare-table');
-                const at = Array.from(list.querySelectorAll('[data-unpick]')).indexOf(btn);
-                setPicks(compareColumns().filter(id => id !== btn.dataset.unpick)).then(() => focusUnpick(list, at));
-                return;
-            }
-            const slug = btn.dataset.openCity || '';
-            if (slug !== currentCitySlug()) selectCity(slug, { push: false });
-            selectTab(btn.dataset.openTab || 'summary-tab');
+            const list = btn.closest('.pick-list') || elementById('compare-table');
+            const at = Array.from(list.querySelectorAll('[data-unpick]')).indexOf(btn);
+            setPicks(comparePicks.filter(id => id !== btn.dataset.unpick)).then(() => focusUnpick(list, at));
         });
         {
             const table = document.getElementById('explore-table');
@@ -8158,18 +7954,12 @@
                 const el = document.getElementById(id);
                 if (el) el.addEventListener('click', fn);
             };
-            onClick('pick-go', () => selectTab('compare-tab'));
             // Both buttons hide themselves.
             onClick('pick-clear', () => { setPicks([]); elementById('explore-search').focus(); });
             onClick('compare-reset', async () => { await setPicks([]); elementById('compare-add').focus(); });
-            onClick('compare-tags', () => {
-                comparePicks = parsePicks(filterColumns());
-                syncPicks();
-                selectTab('compare-tab');
-            });
             const add = selectById('compare-add');
-            if (add) onChoose(add, async (id) => {
-                await setPicks(compareColumns().concat(id));
+            if (add) PvmtSelectors.onChoose(add, '', async (id) => {
+                await setPicks(comparePicks.concat(id));
                 // The sixth column turns the list off under the focus.
                 if (add.disabled) focusUnpick(elementById('compare-table'), COMPARE_MAX);
             });
@@ -8210,7 +8000,7 @@
         // charts.
         /** @param {{list: CityMetrics[], horizon: number}} metrics */
         function renderCompare(metrics) {
-            const ids = compareColumns();
+            const ids = comparePicks;
             compareColors(ids);
             /** @type {CompareColumn[]} */
             const cols = ids.map((id) => {
@@ -8220,9 +8010,9 @@
                     members: metrics.list.filter(m => id === COMPARE_ALL || m.slug === id || (tag !== undefined && cityTagsForSlug(m.slug).includes(tag))),
                 };
             });
-            const chosen = comparePicks.length > 0;
+            const chosen = !isOpeningSet(ids);
             elementById('compare-scope').textContent = chosen ? (cols.length > 3 ? cols.length + ' columns' : cols.map(c => c.label).join(' · ')) + ', side by side'
-                : 'How does ' + currentCityName() + ' compare with cities like it?';
+                : 'How does ' + cols[0].label + ' compare with cities like it?';
             elementById('compare-reset').hidden = !chosen;
             renderCompareAdd(ids);
             elementById('compare-table').innerHTML = compareTableHTML(cols, metrics.horizon);
@@ -8257,7 +8047,7 @@
             /** @param {CompareColumn} c */
             const named = c => '<span class="cat-dot" style="background:var(' + c.token + ')"></span>' + esc(c.label);
             const head = cols.map(c => '<th scope="col"><div class="compare-head">' +
-                (c.isCity ? '<button type="button" class="city-link" data-open-city="' + esc(c.id) + '">' + named(c) + '</button>' : '<span>' + named(c) + '</span>') +
+                (c.isCity ? '<a class="city-link" href="' + esc(cityLink(c.id)) + '">' + named(c) + '</a>' : '<span>' + named(c) + '</span>') +
                 (cols.length > 1 ? '<button type="button" class="compare-drop" data-unpick="' + esc(c.id) + '" aria-label="Remove ' + esc(c.label) + '">×</button>' : '') + '</div>' +
                 (c.isCity ? '<div class="city-pills">' + cityTagsHTML(c.id, DATA_DIMS) + '</div>'
                     : '<small>typical of ' + fmtNum(c.members.length) + (c.members.length === 1 ? ' city' : ' cities') + '</small>') + '</th>').join('');
@@ -8387,13 +8177,6 @@
         function renderAggregate(cityData) {
             const allMetrics = cityData.map(extractMetrics);
             const fc = allMetrics.filter((m) => { return m.hasForecasts && m.baselineYears.length > 0; });
-
-            // Does the region as a whole support both scopes? Drives the
-            // region-wide scope-toggle reveal (maybeRevealScopeToggle).
-            regionHasBothScopes = cityData.some((city) => {
-                return city.scenarios && city.scenarios.city && city.scenarios.all;
-            });
-            maybeRevealScopeToggle();
 
             // The horizon and each city's figures at it, by the same call
             // Compare makes. The summed trajectories below run to it too, so
@@ -8568,15 +8351,15 @@
         // Start loading: the city's forecast, the page in view, the snapshot
         // list, and the forecast simulator. The city's map files start with the
         // map (startMapData).
-        loadFinancials();
+        if (!SITE_PAGE) loadFinancials();
         loadTab(activeTab());
-        loadSnapshots(currentCitySlug(), bootSnapshot);
-        // A page that runs the simulator has just booted it (loadTab). Elsewhere
-        // it waits until the map has drawn and the browser is idle, so its
-        // ~1 MB download does not compete with the hex grid on first paint.
+        // A tab that runs the simulator has just booted it (loadTab). On
+        // another it waits until the map has drawn and the browser is idle, so
+        // its ~1 MB download does not compete with the hex grid on first paint.
         // The page works without it (the static exports stand in), so a
         // browser with no WebAssembly is not an error.
-        {
+        if (!SITE_PAGE) {
+            loadSnapshots();
             const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 0));
             if (!window._map) bootWasm();
             else window._map.once('idle', () => idle(bootWasm));

@@ -9,8 +9,8 @@ import { fullData, metaJSON, readFixture } from './fixtures.mjs';
 // The exporter's hex-metrics.json, which titles each service's section.
 const metricsFile = readFixture('hex-metrics.json');
 
-function open(meta = metaJSON, query = '?city=alpha-ca&tab=data&view=services') {
-  return openCity({ data: { ...fullData, 'meta.json': meta, 'hex-metrics.json': metricsFile }, url: 'https://example.test/index.html' + query });
+function open(meta = metaJSON, query = '?tab=data&view=services') {
+  return openCity({ data: { ...fullData, 'meta.json': meta, 'hex-metrics.json': metricsFile }, url: '/cities/alpha-ca/' + query });
 }
 const fire = metaJSON.metrics.fire_response_s;
 const withFire = (over) => ({ ...metaJSON, metrics: { ...metaJSON.metrics, fire_response_s: { ...fire, ...over } } });
