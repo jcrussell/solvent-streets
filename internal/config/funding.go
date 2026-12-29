@@ -89,6 +89,27 @@ func (d *Funding) Grade() BudgetGrade {
 	return BudgetGradeA
 }
 
+// Caveat says what keeps d from being the city's budget for its whole
+// pavement program, to follow "it is": "" when it is that, or when the
+// config says nothing about it.
+func (d *Funding) Caveat() string {
+	switch {
+	case d == nil:
+		return ""
+	case d.OneOff:
+		return "one project’s or one year’s estimate, so the city may spend more"
+	case d.Partial:
+		return "one part of its pavement program, so the city may spend more"
+	case d.Reported:
+		return "what the city reported spending on its streets, not a budget it set, and can be well off"
+	case d.Scope == BudgetScopeStreets:
+		return "drawn from a program that also pays for sidewalks and curbs"
+	case d.Scope == BudgetScopeHighways:
+		return "all road spending, more than pavement alone"
+	}
+	return ""
+}
+
 // fundingSumTolerance is how far, in dollars, a budget's lines may add up from
 // current_budget: enough for cents, not for a mistyped digit.
 const fundingSumTolerance = 1

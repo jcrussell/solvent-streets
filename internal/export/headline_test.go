@@ -4,6 +4,7 @@ import (
 	"html"
 	"html/template"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -126,9 +127,9 @@ func TestHeadline_NamesTheCostBasis(t *testing.T) {
 		seed      string
 		want, not string
 	}{
-		{`"cost_multiplier":1`, "Calibrated against real city pavement budgets", "cost multiplier"},
-		{`"cost_multiplier":1.5`, "1.5× cost multiplier", "Calibrated against"},
-		{`"cost_multiplier":1.25`, "1.25× cost multiplier", "Calibrated against"},
+		{`"cost_multiplier":1`, "calibrated against real city pavement budgets", "cost multiplier"},
+		{`"cost_multiplier":1.5`, "1.5× cost multiplier", "calibrated against"},
+		{`"cost_multiplier":1.25`, "1.25× cost multiplier", "calibrated against"},
 	} {
 		td := TemplateData{Name: "Test City", ForecastSeed: template.JS(`{` + tc.seed + `}`),
 			Forecasts: []ForecastExport{{ResourceType: "roads", BreakEvenBudget: 2, CurrentBudget: 1}}}
@@ -136,11 +137,84 @@ func TestHeadline_NamesTheCostBasis(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		note := string(regexp.MustCompile(`(?s)id="cost-regime-note">.*?</div>`).Find(page))
+		note := string(regexp.MustCompile(`(?s)id="cost-regime-note">.*?</li>`).Find(page))
 		note = regexp.MustCompile(`<[^>]*>`).ReplaceAllString(note, "")
 		if !strings.Contains(note, tc.want) || strings.Contains(note, tc.not) {
 			t.Errorf("%s: note %q, want it to say %q and not %q", tc.seed, note, tc.want, tc.not)
 		}
+	}
+}
+
+// Beside the claim, the page says of each of the city's figures whether it
+// was cited, reported, assumed or estimated, and links what it came from.
+func TestHeadline_SaysWhereItsFiguresComeFrom(t *testing.T) {
+	cite := func(source string) CitationJSON {
+		return CitationJSON{Source: source, URL: "https://example.com/" + source}
+	}
+	for name, tc := range map[string]struct {
+		fe     ForecastExport
+		widths *WidthsJSON
+		want   []string
+	}{
+		"all given": {
+			ForecastExport{CurrentBudget: 4.8e6, InitialPCISource: config.SourceFile, InitialPCICite: new(cite("survey")),
+				Funding: &FundingJSON{Grade: config.BudgetGradeA, Years: []int{2024, 2027}, Lines: []FundingLineJSON{
+					{Amount: 4e6, CitationJSON: cite("resurfacing")}, {Amount: 8e5, CitationJSON: cite("slurry")}}}},
+			&WidthsJSON{Measured: true, Uncertainty: &WidthUncertaintyJSON{AreaError: 0.06, SamplingError: 0.08}},
+			[]string{
+				"City budget. Fiscal 2024–2027. Source: $4.0M, resurfacing; $800.0K, slurry.",
+				"Cited PCI. The forecast starts at 62. Source: survey.",
+				"Measured widths. Street widths were measured from aerial imagery. The total road area could be off by about 10%.",
+			},
+		},
+		"none given": {
+			ForecastExport{InitialPCISource: config.SourceDefault},
+			&WidthsJSON{},
+			[]string{
+				"No budget. No street budget is on file, so the city has no score.",
+				"Assumed PCI. No pavement survey is cited, so the forecast starts at the default PCI. The default is 62.",
+				"Estimated widths. No street here has been measured, so the road area is an estimate from other cities’ averages and map tags.",
+			},
+		},
+		"a cited budget for more than pavement": {
+			ForecastExport{CurrentBudget: 1, InitialPCISource: config.SourceDefault, Funding: newFundingJSON(&config.Funding{
+				Scope: config.BudgetScopeStreets, Lines: []config.FundingLine{{Amount: 1, Source: "CIP", URL: "https://example.com/cip"}}})},
+			nil,
+			[]string{
+				"City budget. The budget is drawn from a program that also pays for sidewalks and curbs. Source: CIP.",
+				"Assumed PCI. No pavement survey is cited, so the forecast starts at the default PCI. The default is 62.",
+			},
+		},
+		"one part of the program": {
+			ForecastExport{CurrentBudget: 1, InitialPCISource: config.SourceDefault,
+				Funding: newFundingJSON(&config.Funding{Scope: config.BudgetScopePavement, Partial: true, Years: []int{2026}})},
+			nil,
+			[]string{
+				"Partial budget. The budget is one part of its pavement program, so the city may spend more. Fiscal 2026.",
+				"Assumed PCI. No pavement survey is cited, so the forecast starts at the default PCI. The default is 62.",
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.fe.ResourceType, tc.fe.BreakEvenBudget = "roads", 1e7
+			page, err := RenderPage(ParseIndexTemplate, TemplateData{Name: "Test City", Widths: tc.widths,
+				ForecastSeed: `{"initial_pci":62}`, Forecasts: []ForecastExport{tc.fe}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			list := regexp.MustCompile(`(?s)<ul class="data-notes".*?</ul>`).Find(page)
+			for _, li := range regexp.MustCompile(`(?s)<li>.*?</li>`).FindAllString(string(list), -1) {
+				text := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(li, "")
+				got = append(got, strings.Join(strings.Fields(html.UnescapeString(text)), " "))
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("notes\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tc.want, "\n"))
+			}
+			if tc.fe.InitialPCICite != nil && !strings.Contains(string(list), `<a href="https://example.com/survey"`) {
+				t.Error("the condition's source is not linked")
+			}
+		})
 	}
 }
 

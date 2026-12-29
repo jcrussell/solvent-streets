@@ -54,24 +54,9 @@
         // PAGE_TITLE is the page's title, which showTab puts a tab's name before.
         const PAGE_TITLE = document.title;
 
-        // PILL_NOTES says what each data-quality tag means (config's
-        // ConditionTagValue, BudgetTagValue and WidthsTagValue values), and
-        // marks the ones that make the city's figures less certain. Pills are
-        // the one way the site says so.
-        /** @type {Record<string, {weak: boolean, note: string}>} */
-        const PILL_NOTES = {
-            'condition:Cited PCI': { weak: false, note: 'The starting condition is a figure given for this city, usually from its published pavement survey' },
-            'condition:Assumed PCI': { weak: true, note: 'No pavement survey is cited, so the forecast starts at the default PCI' },
-            'budget:City budget': { weak: false, note: 'The budget is a yearly figure given for this city, usually from its own published budget' },
-            'budget:Partial budget': { weak: true, note: 'The cited budget is one project or one part of the pavement program, so the city may spend more' },
-            'budget:Reported spending': { weak: true, note: 'No budget was found, so this is the average the city reported spending on its streets, and it can be well off' },
-            'budget:No budget': { weak: true, note: 'No street budget is on file, so the city has no score' },
-            'widths:Measured widths': { weak: false, note: 'Street widths were measured from aerial imagery' },
-            'widths:Estimated widths': { weak: true, note: 'No street here has been measured, so the road area is an estimate from other cities\u2019 averages and map tags' },
-        };
-
-        // DATA_DIMS are those tags' dimensions: they describe the city's data,
-        // not the city.
+        // DATA_DIMS are the data-quality tags' dimensions: they describe the
+        // city's data, not the city. Each of their values carries a note on
+        // what it means.
         const DATA_DIMS = ['condition', 'budget', 'widths'];
         // PILL_LEAD says what a city's pills do, before the first.
         const PILL_LEAD = 'Filter cities by:';
@@ -5318,23 +5303,20 @@
 
         // renderSolvencyHeadline follows the forecast in what the page adds to
         // the solvency headline, whose claim is written into the page
-        // (export.Headline) and no control changes: the city's tags, the
-        // sources, and the line for controls moved off the city's data.
+        // (export.Headline) and no control changes: the city's tags, the note
+        // on the scope, and the line for controls moved off the city's data.
         // Roads/streets only, as the headline is.
         function renderSolvencyHeadline() {
             renderSummaryFacts();
-            const notes = document.getElementById('headline-notes');
-            if (!notes) return; // a city with no forecast has no headline
+            const yours = document.getElementById('headline-your-settings');
+            if (!yours) return; // a city with no forecast has no headline
             renderCityPills();
             // It prices city-maintained streets whatever the scope
             // (headlineRoadCohorts); under every owner's scope the tiles
             // below do not, so say which is which.
             elementById('headline-scope-note').hidden = activeScopeName() !== 'all' || !FORECAST_SEED || (FORECAST_SEED.city_cohorts || []).length === 0;
-            const fe = roadsForecast(forecastData);
-            const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
-            const defaultPCI = !!fe && fe.initial_pci_source === 'default';
-            notes.innerHTML = sourcesHTML(fe) + yourSettingsHTML(headlineSolvency || fe) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
-                + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '');
+            yours.textContent = yourSettingsText(headlineSolvency || roadsForecast(forecastData));
+            yours.hidden = !yours.textContent;
         }
 
         // renderSummaryFacts fills Summary's key facts: how much road the
@@ -5404,26 +5386,6 @@
                 '" aria-hidden="true"><path d="' + d + '"/></svg><span>See it on the map</span>';
         }
 
-        // A grade C budget is one project or one line of the pavement program
-        // (config.Funding.Grade), so the city may spend more: what it funds is
-        // a lower bound.
-        /** @param {PvmtFunding | null | undefined} funding */
-        function isLowerBound(funding) { return !!funding && funding.grade === 'C'; }
-
-        // budgetCaveat says what keeps a budget from being the whole pavement
-        // program: '' when it is that, or when the config does not say.
-        /** @param {PvmtFunding | null | undefined} funding */
-        function budgetCaveat(funding) {
-            if (!funding) return '';
-            if (funding.one_off === undefined && funding.partial === undefined && isLowerBound(funding)) return 'one project or one part of its pavement program, so the city may spend more';
-            if (funding.one_off) return 'one project’s or one year’s estimate, so the city may spend more';
-            if (funding.partial) return 'one part of its pavement program, so the city may spend more';
-            if (funding.reported) return 'what the city reported spending on its streets, not a budget it set';
-            if (funding.scope === 'streets') return 'drawn from a program that also pays for sidewalks and curbs';
-            if (funding.scope === 'highways') return 'all road spending, more than pavement alone';
-            return '';
-        }
-
         // citationHTML links a cited figure's source. The config refuses a URL
         // that is not http(s); the check here covers a site exported by hand.
         /** @param {PvmtCitation} c */
@@ -5443,33 +5405,22 @@
             const funding = fe.funding;
             if (funding && funding.lines && funding.lines.length > 0) {
                 const lines = funding.lines;
-                const caveat = budgetCaveat(funding);
                 const years = (funding.years || []).map(String);
                 items.push('<li>' + (funding.reported ? 'Spending' : 'Budget') + (years.length > 0 ? ' (fiscal ' + years.join('–') + ')' : '') + ': '
                     + lines.map((l) => { return (lines.length > 1 ? fmtMoney(l.amount) + ', ' : '') + citationHTML(l); }).join('; ')
-                    + (caveat ? '. It is ' + caveat + '.' : '') + '</li>');
+                    + (funding.caveat ? '. It is ' + esc(funding.caveat) + '.' : '') + '</li>');
             }
             if (fe.initial_pci_cite) items.push('<li>Condition: ' + citationHTML(fe.initial_pci_cite) + '</li>');
             return items;
         }
 
-        // sourcesHTML is the Financials headline's citations, folded; ''
-        // when there are none.
-        /** @param {PvmtForecastEntry | null | undefined} fe */
-        function sourcesHTML(fe) {
-            const items = sourceItems(fe);
-            return items.length > 0
-                ? '<details class="detail headline-sources" id="headline-sources"><summary>Sources</summary><ul>' + items.join('') + '</ul></details>'
-                : '';
-        }
-
-        // yourSettingsHTML is the headline's line for controls moved off the
+        // yourSettingsText is the headline's line for controls moved off the
         // city's data: what holding its streets steady would take, and the
         // share its budget would fund, at the Initial PCI, multiplier and
         // tiers on the controls (liveSolvency, which runCustomScenario sets
         // only when they are off the seed). '' otherwise.
         /** @param {any} roads */
-        function yourSettingsHTML(roads) {
+        function yourSettingsText(roads) {
             if (!roads || !liveSolvency || !(liveSolvency.break_even_budget > 0)) return '';
             const be = liveSolvency.break_even_budget;
             let text = 'With your settings, holding the streets steady would take ' + fmtMoney(be) + ' a year';
@@ -5479,7 +5430,7 @@
             } else {
                 text += '.';
             }
-            return '<div class="detail your-settings" id="headline-your-settings">' + text + '</div>';
+            return text;
         }
 
         // The slider moves the interactive line's basis and the live headline, so
@@ -7028,9 +6979,9 @@
         function pillHTML(tag, opts) {
             const { remove = false, link = false } = opts || {};
             const label = PvmtSelectors.tagLabel(tag, TAG_DIMS);
-            const known = PILL_NOTES[tag];
+            const known = PvmtSelectors.tagValue(tag, TAG_DIMS);
             const on = PvmtSelectors.hasTag(selectedTags, tag);
-            const note = known ? known.note + '. ' : '';
+            const note = known && known.note ? known.note + '. ' : '';
             const attrs = ' class="pill' + (known && known.weak ? ' pill-weak' : '') + (on && !remove ? ' on' : '') + '" data-tag="' + esc(tag) + '"';
             const text = (on && !remove ? '<span aria-hidden="true">✓</span> ' : '') + esc(label);
             if (link) {
@@ -7072,15 +7023,15 @@
             const tags = cityTags(slug, dims);
             const pills = tags.filter(canFilter).map(t => pillHTML(t, { link: true })).join('');
             const facts = tags.filter(t => !canFilter(t)).map(t => {
-                const known = PILL_NOTES[t];
-                return '<span' + (known ? ' title="' + esc(known.note) + '."' : '') + '>' + esc(PvmtSelectors.tagLabel(t, TAG_DIMS)) + '</span>';
+                const known = PvmtSelectors.tagValue(t, TAG_DIMS);
+                return '<span' + (known && known.note ? ' title="' + esc(known.note) + '."' : '') + '>' + esc(PvmtSelectors.tagLabel(t, TAG_DIMS)) + '</span>';
             }).join(' <span aria-hidden="true">·</span> ');
             return (pills && lead ? '<span class="pill-lead">' + esc(lead) + '</span>' : '') + pills +
                 (facts ? '<span class="tag-facts">' + facts + '</span>' : '');
         }
 
         // renderCityPills shows the tags about the data of the city in view
-        // under the Financials headline, once it is drawn.
+        // under its headline.
         function renderCityPills() {
             const fin = document.getElementById('headline-pills');
             if (fin) fin.innerHTML = cityTagsHTML(CITY, DATA_DIMS, PILL_LEAD);
@@ -7247,10 +7198,6 @@
             return sqm > 0 ? toAreaLarge(sqm) : m.totalAreaLarge;
         }
 
-        // DEFAULT_PCI_NOTE is what Financials says of a city whose condition is
-        // the default PCI because its config cites no survey (forecast.json's
-        // initial_pci_source "default").
-        const DEFAULT_PCI_NOTE = 'Condition assumed: no cited pavement survey, so the forecast starts at the default PCI';
         // cityWidth is what Explore and Compare read of a city's road widths
         // (meta.json widths, the same object in compare.json): the average
         // width its roads are drawn to, the width map tags alone would give,
@@ -7692,12 +7639,12 @@
         function exploreDetail(m, into) {
             const horizon = cityMetricsCache ? cityMetricsCache.horizon : DEFAULT_HORIZON_YEARS;
             const all = figures(horizon);
-            const weak = cityTagsForSlug(m.slug).filter(t => PILL_NOTES[t] && PILL_NOTES[t].weak);
+            const weak = cityTagsForSlug(m.slug).map(t => PvmtSelectors.tagValue(t, TAG_DIMS)).filter(v => v && v.weak);
             into.innerHTML = '<div class="row-figures">' + FIGURE_GROUPS.map(g =>
                 '<div><h4>' + g.label + '</h4><dl>' + all.filter(f => f.group === g.key).map(f =>
                     '<div><dt' + (f.note ? ' title="' + esc(f.note) + '"' : '') + '>' + figureLabel(f) + '</dt><dd>' + figureHTML(f, m, horizon) +
                     (f.detail && figureOf(f, m) !== null ? f.detail(m, horizon) : '') + '</dd></div>').join('') + '</dl></div>').join('') + '</div>' +
-                '<ul class="row-notes">' + weak.map(t => '<li>' + esc(PILL_NOTES[t].note) + '.</li>').join('') + '</ul>' +
+                '<ul class="row-notes">' + weak.map(v => '<li>' + esc(v ? v.note : '') + '.</li>').join('') + '</ul>' +
                 '<div class="row-actions"><a href="' + esc(cityLink(m.slug)) + '">Open its finances</a>' +
                 '<a href="' + esc(cityLink(m.slug, 'map-tab')) + '">Show on map</a></div>';
             loadJSON(PvmtCommon.dataURL(m.slug, 'forecast.json')).then((forecast) => {

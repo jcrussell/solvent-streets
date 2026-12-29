@@ -98,7 +98,7 @@ test('the solvency headline stays on the city\'s data and a line follows the cos
   const { win, doc } = await ready();
   const claim = () => ['.lead', '.detail', '#cost-regime-note'].map((sel) => doc.querySelector('#solvency-headline ' + sel).textContent);
   const written = claim();
-  assert.equal(doc.getElementById('headline-your-settings'), null, 'at the city\'s settings there is no "your settings" line');
+  assert.equal(doc.getElementById('headline-your-settings').hidden, true, 'at the city\'s settings there is no "your settings" line');
   // The headline leaves the condition path to the first tile, which runs
   // from Initial PCI to the PCI of the run the tiles show, at the horizon.
   const tile = (id) => Number(doc.getElementById(id).textContent);

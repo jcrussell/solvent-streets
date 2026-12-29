@@ -152,17 +152,24 @@ window.PvmtSelectors = (function () {
     }
 
     /**
+     * tagValue is what dims say of a tag: its label, and what it means if it
+     * is about the city's data. undefined for one no city has.
+     * @param {string} tag
+     * @param {PvmtTagDimension[] | undefined} dims
+     */
+    function tagValue(tag, dims) {
+        return (dims || []).flatMap((d) => { return d.values; }).find((v) => { return v.tag === tag; });
+    }
+
+    /**
      * tagLabel is the text a tag is shown as: its value in dims' words, else
      * the part after the dimension.
      * @param {string} tag
      * @param {PvmtTagDimension[] | undefined} dims
      */
     function tagLabel(tag, dims) {
-        for (const d of dims || []) {
-            const v = d.values.find((x) => { return x.tag === tag; });
-            if (v) return v.label;
-        }
-        return tag.slice(tag.indexOf(':') + 1);
+        const v = tagValue(tag, dims);
+        return v ? v.label : tag.slice(tag.indexOf(':') + 1);
     }
 
     /**
@@ -403,6 +410,7 @@ window.PvmtSelectors = (function () {
         withoutTag: withoutTag,
         listTags: listTags,
         urlTags: urlTags,
+        tagValue: tagValue,
         tagLabel: tagLabel,
         describe: describe,
         matches: matches,

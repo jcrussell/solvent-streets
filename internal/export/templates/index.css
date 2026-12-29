@@ -426,14 +426,19 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .solvency-headline .lead .num, .page-lead .lead .num { color: var(--accent); }
 .solvency-headline .detail, .page-lead .detail { font-size: 0.875rem; color: var(--text-muted); margin-top: 8px; }
 .solvency-headline a { color: var(--link); }
-/* Summary: the answer first. It shows the headline's claim; where
-   the claim comes from and the city's tags stay with the full
+/* What each figure behind the claim rests on, one line each. */
+.data-notes { margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border); list-style: none; font-size: 0.8125rem; line-height: 1.5; color: var(--text-muted); max-width: 120ch; }
+.data-notes li + li { margin-top: 4px; }
+.data-notes li { overflow-wrap: anywhere; }
+.data-notes li > strong:first-child { color: var(--text-strong); }
+.data-notes li > strong.weak { color: var(--fair-fg); }
+/* Summary: the answer first. The city's tags stay with the full
    forecast. */
 .summary-city { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 16px; }
 .summary-city h2 { font-size: 1.5rem; margin: 0; color: var(--text-strong); line-height: 1.25; }
 .summary-page .solvency-headline .lead { font-size: 1.5rem; }
 .summary-page .solvency-headline .detail { font-size: 1rem; max-width: 70ch; }
-.summary-page .solvency-headline :is(.city-pills, .headline-sources, .cost-regime, .default-pci-detail) { display: none; }
+.summary-page .solvency-headline .city-pills { display: none; }
 .summary-page h3 { font-size: 1.25rem; margin: 28px 0 12px; color: var(--text-strong); }
 .summary-whatif .control-group { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
 .summary-whatif .control-group label { font-size: 0.9375rem; }
@@ -447,9 +452,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .summary-outline:hover, .summary-outline:focus-visible { border-color: var(--accent); }
 .summary-outline svg { width: 120px; height: 90px; fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .summary-next { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 28px 0 8px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.9375rem; }
-.headline-sources summary { cursor: pointer; }
-.headline-sources ul { margin: 6px 0 0; padding-left: 20px; }
-.headline-sources li { margin-top: 4px; overflow-wrap: anywhere; }
 .headlines { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 32px; }
 .headline-card {
     background: var(--panel);

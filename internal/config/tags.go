@@ -78,6 +78,34 @@ var tagValueOrder = map[string][]string{
 	WidthsTagDimension:    {WidthsMeasured, WidthsEstimated},
 }
 
+// DataTag says what a data-quality tag means.
+type DataTag struct {
+	// Note is a sentence without its period.
+	Note string
+	// Weak marks one that makes the city's figures less certain.
+	Weak bool
+}
+
+var dataTags = map[string]DataTag{
+	ConditionCited:   {Note: "The starting condition is a figure given for this city, usually from its published pavement survey"},
+	ConditionAssumed: {Note: "No pavement survey is cited, so the forecast starts at the default PCI", Weak: true},
+	BudgetCity:       {Note: "The budget is a yearly figure given for this city, usually from its own published budget"},
+	BudgetPartial:    {Note: "The cited budget is one project or one part of the pavement program, so the city may spend more", Weak: true},
+	BudgetReported:   {Note: "No budget was found, so this is the average the city reported spending on its streets, and it can be well off", Weak: true},
+	BudgetNone:       {Note: "No street budget is on file, so the city has no score", Weak: true},
+	WidthsMeasured:   {Note: "Street widths were measured from aerial imagery"},
+	WidthsEstimated:  {Note: "No street here has been measured, so the road area is an estimate from other cities’ averages and map tags", Weak: true},
+}
+
+// DataTagFor is what the derived value of a data-quality dimension means;
+// zero for any other tag.
+func DataTagFor(dim, value string) DataTag {
+	if slices.Contains(dataTagDimensions, dim) {
+		return dataTags[value]
+	}
+	return DataTag{}
+}
+
 // dataTagDimensions are the data-quality dimensions in the order the site
 // lists them, after every dimension that describes the city itself.
 var dataTagDimensions = []string{ConditionTagDimension, BudgetTagDimension, WidthsTagDimension}
@@ -129,12 +157,18 @@ func ConditionTagValue(kind SourceKind) string {
 
 // BudgetTagValue is the budget value of a city forecast under fc.
 func BudgetTagValue(fc *ForecastConfig) string {
+	return BudgetValue(fc.CurrentBudget, fc.Funding.Grade(), fc.Funding != nil && fc.Funding.Reported)
+}
+
+// BudgetValue is the budget value of a city with a budget of that many
+// dollars a year, its Funding's grade, and whether it is reported spending.
+func BudgetValue(budget float64, grade BudgetGrade, reported bool) string {
 	switch {
-	case fc.CurrentBudget <= 0:
+	case budget <= 0:
 		return BudgetNone
-	case fc.Funding.Grade() == BudgetGradeC:
+	case grade == BudgetGradeC:
 		return BudgetPartial
-	case fc.Funding != nil && fc.Funding.Reported:
+	case reported:
 		return BudgetReported
 	}
 	return BudgetCity

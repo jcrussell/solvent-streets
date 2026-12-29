@@ -18,7 +18,7 @@ func TestNewFundingJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"grade":"C","scope":"pavement","partial":true,"years":[2026],` +
+	const want = `{"grade":"C","scope":"pavement","partial":true,"caveat":"one part of its pavement program, so the city may spend more","years":[2026],` +
 		`"lines":[{"amount":5,"source":"CIP","url":"https://example.com","accessed":"2026-06-14"}]}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)

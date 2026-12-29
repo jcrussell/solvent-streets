@@ -46,10 +46,18 @@ interface PvmtCity {
 
 // One tag dimension (default "group" first), each value carrying the full tag
 // string a city's tags contain plus its display label (jsTagDimension).
+// note and weak are a data-quality tag's (config.DataTag): what it means, and
+// whether it makes the city's figures less certain.
+interface PvmtTagValue {
+  tag: string;
+  label: string;
+  note?: string;
+  weak?: boolean;
+}
 interface PvmtTagDimension {
   name: string;
   label: string;
-  values: Array<{ tag: string; label: string }>;
+  values: PvmtTagValue[];
 }
 
 // A per-resource hex property a derived metric sums (hexmetric.Prop*).
@@ -93,6 +101,7 @@ interface PvmtSelectorsAPI {
   withoutTag(filters: PvmtFilters, tag: string): PvmtFilters;
   listTags(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string[];
   urlTags(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string[];
+  tagValue(tag: string, dims: PvmtTagDimension[] | undefined): PvmtTagValue | undefined;
   tagLabel(tag: string, dims: PvmtTagDimension[] | undefined): string;
   describe(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string;
   matches(cityTags: string[] | undefined, filters: PvmtFilters): boolean;
@@ -404,6 +413,7 @@ interface PvmtFunding {
   one_off?: boolean;
   partial?: boolean;
   reported?: boolean;
+  caveat?: string;
   years?: number[];
   lines?: (PvmtCitation & { amount: number })[];
 }

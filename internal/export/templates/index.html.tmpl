@@ -516,12 +516,17 @@
                     <div class="lead">{{.Lead.Before}}{{with .Lead.Num}}<span class="num">{{.}}</span>{{end}}{{.Lead.After}}</div>
                     <div class="detail">{{.Detail}}{{with .Tipping}} {{if .AtLeast}}If that is all it spends, by{{else}}By{{end}} <span class="num">{{.Year}}</span> the repairs it has put off add up to {{.CycleYears}} years’ worth of upkeep: its <a href="{{$.TabHref "about"}}#what-solvent-means-here" data-page-link="about-tab" data-section="what-solvent-means-here">tipping point</a>.{{end}}
                         <span id="headline-scope-note" hidden>These figures are for the streets {{.City}} maintains{{if .HasBudget}}, which its budget pays for{{end}}; the charts and tiles below cover every owner’s roads.</span></div>
+                    <div class="detail your-settings" id="headline-your-settings" hidden></div>
+                    <ul class="data-notes" aria-label="Where these figures come from">
+                        <li id="cost-regime-note"><strong>Modeled cost.</strong> What it takes to hold the streets steady is the model’s estimate,
+                            {{- if .CostMultiplier}} with a <strong>{{.CostMultiplier}}× cost multiplier</strong> set for this city in <code>forecast.cost_multiplier</code>.
+                            {{- else}} calibrated against {{if .HasBudget}}real city pavement{{else}}other cities’{{end}} budgets.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                        {{- range .Notes}}
+                        <li><strong{{if .Weak}} class="weak"{{end}}>{{.Label}}.</strong>{{with .Note}} {{.}}.{{end}}{{with .More}} {{.}}{{end}}
+                            {{- if .Sources}} Source: {{$many := gt (len .Sources) 1}}{{range $i, $s := .Sources}}{{if $i}}; {{end}}{{if $many}}{{$s.Money}}, {{end}}<a href="{{$s.URL}}" target="_blank" rel="noopener"{{with $s.Accessed}} title="Read {{.}}"{{end}}>{{$s.Source}}</a>{{end}}.{{end}}</li>
+                        {{- end}}
+                    </ul>
                     <div class="city-pills" id="headline-pills" role="group" aria-label="The city's data"></div>
-                    <div id="headline-notes"></div>
-                    <div class="detail cost-regime" id="cost-regime-note">
-                        {{- if .CostMultiplier}}Figures carry a <strong>{{.CostMultiplier}}× cost multiplier</strong> over the calibrated default — set for this city in <code>forecast.cost_multiplier</code>.
-                        {{- else}}{{if .HasBudget}}Calibrated against real city pavement budgets.{{else}}Costs are the model’s defaults, calibrated against other cities’ budgets.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.
-                        {{- end}}</div>
                     {{- end}}
                 </div>
             {{end}}

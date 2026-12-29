@@ -102,6 +102,19 @@ test('a row opens to every figure, whatever the columns', async () => {
   assert.equal(new Set(labels).size, labels.length, 'a figure is listed twice');
 });
 
+test('an opened row links where the city\'s budget and condition come from, and says what the budget leaves out', async () => {
+  const forecast = readFixture('forecast.json').map((f) => (f.resource_type === 'roads' ? { ...f,
+    funding: { caveat: 'one part of its program', years: [2024, 2027], lines: [{ source: 'Slurry <b>seal</b>', amount: 8e5, url: 'https://example.com/cip' }] },
+    initial_pci_cite: { source: 'odd', url: 'javascript:alert(1)' } } : f));
+  const h = await explore('', { ...files, 'cities/alpha-ca/data/forecast.json': forecast });
+  await click(h, '#explore-table tr[data-key="alpha-ca"] .row-toggle');
+  await h.flush();
+  const notes = h.$('#explore-table .table-detail .row-notes');
+  assert.match(notes.textContent, /fiscal 2024–2027\): Slurry <b>seal<\/b>\. It is one part of its program\./);
+  assert.match(notes.textContent, /Condition: odd/);
+  assert.deepEqual(Array.from(notes.querySelectorAll('a'), (a) => a.getAttribute('href')), ['https://example.com/cip'], 'only an http(s) source is linked');
+});
+
 test('a row links to its city\'s page, and its details to the city\'s tabs', async () => {
   const h = await explore('tag=state:OR');
   const href = (sel) => { const u = new URL(h.$(sel).href); return u.pathname + u.search; };

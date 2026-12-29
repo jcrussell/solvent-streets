@@ -21,8 +21,10 @@ type FundingJSON struct {
 	OneOff   bool               `json:"one_off,omitempty"`
 	Partial  bool               `json:"partial,omitempty"`
 	Reported bool               `json:"reported,omitempty"`
-	Years    []int              `json:"years,omitempty"`
-	Lines    []FundingLineJSON  `json:"lines"`
+	// Caveat is config.Funding.Caveat.
+	Caveat string            `json:"caveat,omitempty"`
+	Years  []int             `json:"years,omitempty"`
+	Lines  []FundingLineJSON `json:"lines"`
 }
 
 // FundingLineJSON is one cited figure, in dollars a year.
@@ -31,11 +33,14 @@ type FundingLineJSON struct {
 	CitationJSON
 }
 
+// Money is the amount as the site's pages show it.
+func (l FundingLineJSON) Money() string { return formatMoney(l.Amount) }
+
 func newFundingJSON(f *config.Funding) *FundingJSON {
 	if f == nil {
 		return nil
 	}
-	out := &FundingJSON{Grade: f.Grade(), Scope: f.Scope, OneOff: f.OneOff, Partial: f.Partial, Reported: f.Reported, Years: f.Years}
+	out := &FundingJSON{Grade: f.Grade(), Scope: f.Scope, OneOff: f.OneOff, Partial: f.Partial, Reported: f.Reported, Caveat: f.Caveat(), Years: f.Years}
 	for _, l := range f.Lines {
 		out.Lines = append(out.Lines, FundingLineJSON{Amount: l.Amount, CitationJSON: newCitationJSON(l.Citation())})
 	}

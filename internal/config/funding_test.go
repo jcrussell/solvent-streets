@@ -25,20 +25,24 @@ func TestFunding_Grade(t *testing.T) {
 	for name, tc := range map[string]struct {
 		scope, extra string
 		want         BudgetGrade
+		caveat       string // in Caveat, "" for none
 	}{
-		"whole program":     {"pavement", "forecast.funding.years = [2024, 2027]\n", BudgetGradeA},
-		"bundles sidewalks": {"streets", "", BudgetGradeB},
-		"all road spending": {"highways", "", BudgetGradeB},
-		"reported spending": {"pavement", "forecast.funding.reported = true\n", BudgetGradeB},
-		"one project":       {"pavement", "forecast.funding.one_off = true\n", BudgetGradeC},
-		"one line":          {"pavement", "forecast.funding.partial = true\n", BudgetGradeC},
-		"broad and one-off": {"streets", "forecast.funding.one_off = true\n", BudgetGradeC},
+		"whole program":     {"pavement", "forecast.funding.years = [2024, 2027]\n", BudgetGradeA, ""},
+		"bundles sidewalks": {"streets", "", BudgetGradeB, "sidewalks and curbs"},
+		"all road spending": {"highways", "", BudgetGradeB, "more than pavement alone"},
+		"reported spending": {"pavement", "forecast.funding.reported = true\n", BudgetGradeB, "reported spending"},
+		"one project":       {"pavement", "forecast.funding.one_off = true\n", BudgetGradeC, "one project’s"},
+		"one line":          {"pavement", "forecast.funding.partial = true\n", BudgetGradeC, "one part of its"},
+		"broad and one-off": {"streets", "forecast.funding.one_off = true\n", BudgetGradeC, "one project’s"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg, city := loadCity(t, writeTOML(t, t.TempDir(), "pvmt.toml", fundingTOML("4800000", tc.scope, tc.extra, "4000000", "800000")), "reno-nv")
 			fc := cfg.ResolvedForecast(city)
 			if got := fc.Funding.Grade(); got != tc.want {
 				t.Errorf("grade = %q, want %q", got, tc.want)
+			}
+			if got := fc.Funding.Caveat(); (got == "") != (tc.caveat == "") || !strings.Contains(got, tc.caveat) {
+				t.Errorf("caveat = %q, want one saying %q", got, tc.caveat)
 			}
 			if len(fc.Funding.Lines) != 2 {
 				t.Errorf("lines = %+v, want 2", fc.Funding.Lines)

@@ -3,6 +3,7 @@ package export
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -125,6 +126,10 @@ func roundedQuantiles(q results.Quantiles) []float64 {
 	}
 	return out
 }
+
+// typicalError is the error of the city's road area from every source of it,
+// as a fraction.
+func (u WidthUncertaintyJSON) typicalError() float64 { return math.Hypot(u.AreaError, u.SamplingError) }
 
 // WidthUncertaintyJSON is how far a city's road area may be off for the
 // widths its roads are drawn to, as docs/widths.md measured it for cities

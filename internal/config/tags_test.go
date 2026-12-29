@@ -109,3 +109,17 @@ func TestCityConfig_EffectiveTags(t *testing.T) {
 		t.Errorf("EffectiveTags mutated the receiver's tags: %v / %v", explicit, c.Tags)
 	}
 }
+
+// The site explains every data-quality tag it shows.
+func TestDataTagFor(t *testing.T) {
+	for _, dim := range dataTagDimensions {
+		for _, value := range tagValueOrder[dim] {
+			if DataTagFor(dim, value).Note == "" {
+				t.Errorf("%s:%s has no note", dim, value)
+			}
+		}
+	}
+	if got := DataTagFor("group", BudgetCity); got != (DataTag{}) {
+		t.Errorf("a tag of another dimension is explained: %+v", got)
+	}
+}

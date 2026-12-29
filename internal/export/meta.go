@@ -453,6 +453,9 @@ type jsTagDimension struct {
 type jsTagValue struct {
 	Tag   string `json:"tag"`
 	Label string `json:"label"`
+	// Note and Weak are config.DataTag's.
+	Note string `json:"note,omitempty"`
+	Weak bool   `json:"weak,omitempty"`
 }
 
 // jsTagDimensions flattens TagDimensions for SiteDataJS, dropping the
@@ -466,7 +469,8 @@ func jsTagDimensions(dims []TagDimension) []jsTagDimension {
 			if g.Tag == "" {
 				continue
 			}
-			vals = append(vals, jsTagValue{Tag: g.Tag, Label: g.Label})
+			about := config.DataTagFor(d.Name, g.Label)
+			vals = append(vals, jsTagValue{Tag: g.Tag, Label: g.Label, Note: about.Note, Weak: about.Weak})
 		}
 		out = append(out, jsTagDimension{Name: d.Name, Label: d.Label, Values: vals})
 	}

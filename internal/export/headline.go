@@ -33,6 +33,21 @@ type Headline struct {
 	// CostMultiplier is the factor the city's dollars carry over the
 	// calibrated default ("1.5"), "" at that default.
 	CostMultiplier string
+	// Notes say how sure the city's own figures are, one for each the
+	// headline rests on.
+	Notes []DataNote
+}
+
+// DataNote says where one of a city's figures comes from.
+type DataNote struct {
+	// Label is the value of the data-quality tag it explains, so the note and
+	// the tag read alike ("Reported spending").
+	Label string
+	// DataTag's Note is "" where More and a source say it better.
+	config.DataTag
+	// More is what else is known of this city's figure, in sentences.
+	More    string
+	Sources []FundingLineJSON
 }
 
 // Phrase is a sentence around one figure, Num, which may be "".
@@ -64,7 +79,75 @@ func (d TemplateData) Headline() *Headline {
 	if m := d.seed().CostMultiplier; m > 1 {
 		h.CostMultiplier = strings.TrimSuffix(strconv.FormatFloat(m, 'f', 2, 64), "0")
 	}
+	h.Notes = d.dataNotes(d.Forecasts[i])
 	return &h
+}
+
+// dataNotes are the Headline's Notes for the roads forecast fe.
+func (d TemplateData) dataNotes(fe ForecastExport) []DataNote {
+	notes := []DataNote{budgetNote(fe), conditionNote(fe, d.seed().InitialPCI)}
+	if d.Widths != nil {
+		notes = append(notes, widthsNote(d.Widths))
+	}
+	return notes
+}
+
+func newDataNote(dim, value string) DataNote {
+	return DataNote{Label: value, DataTag: config.DataTagFor(dim, value)}
+}
+
+// cite adds what the figure came from. It takes the place of the tag's
+// general account of such a figure, but not of what makes one weak.
+func (n DataNote) cite(sources ...FundingLineJSON) DataNote {
+	n.Sources = sources
+	if len(sources) > 0 && !n.Weak {
+		n.Note = ""
+	}
+	return n
+}
+
+func budgetNote(fe ForecastExport) DataNote {
+	f := fe.Funding
+	if f == nil {
+		f = &FundingJSON{}
+	}
+	n := newDataNote(config.BudgetTagDimension, config.BudgetValue(fe.CurrentBudget, f.Grade, f.Reported)).cite(f.Lines...)
+	if f.Caveat != "" {
+		n.Note = "The budget is " + f.Caveat
+	}
+	if len(f.Years) > 0 {
+		n.More = fmt.Sprintf("Fiscal %d.", f.Years[0])
+		if last := f.Years[len(f.Years)-1]; last != f.Years[0] {
+			n.More = fmt.Sprintf("Fiscal %d–%d.", f.Years[0], last)
+		}
+	}
+	return n
+}
+
+func conditionNote(fe ForecastExport, initialPCI float64) DataNote {
+	n := newDataNote(config.ConditionTagDimension, config.ConditionTagValue(fe.InitialPCISource))
+	if initialPCI > 0 {
+		n.More = "The forecast starts at " + strconv.FormatFloat(initialPCI, 'f', -1, 64) + "."
+		if n.Weak {
+			n.More = "The default is " + strconv.FormatFloat(initialPCI, 'f', -1, 64) + "."
+		}
+	}
+	if fe.InitialPCICite != nil {
+		n = n.cite(FundingLineJSON{CitationJSON: *fe.InitialPCICite})
+	}
+	return n
+}
+
+func widthsNote(w *WidthsJSON) DataNote {
+	value := config.WidthsEstimated
+	if w.Measured {
+		value = config.WidthsMeasured
+	}
+	n := newDataNote(config.WidthsTagDimension, value)
+	if u := w.Uncertainty; u != nil {
+		n.More = fmt.Sprintf("The total road area could be off by about %.0f%%.", 100*u.typicalError())
+	}
+	return n
 }
 
 // newHeadline is the headline of the city name from its roads forecast.
