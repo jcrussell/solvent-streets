@@ -172,6 +172,14 @@ the ones compute measures (`resource.MeasuredFeatures`), less the unpaved ones
 and owner (`geo.ComputeHexPartition`), so that each square meter counts once
 ([the rule](methodology.md#road-classes-and-owners)).
 
+A stored boundary whose holes or parts overlap is repaired first
+(`geo.PrepareBoundary`). A shape whose overlay fails in some hex is rebuilt
+and tried again. One that still cannot be measured fails the city's compute,
+naming the hex and the feature, and stores nothing: leaving it out would
+understate the city's pavement with no sign of it. Export draws the grid
+without such hexes (`ClipHexesPartial`), since an old snapshot cannot be
+recomputed.
+
 Geometry is pure Go, `peterstace/simplefeatures`. Several of its constructors
 have non-obvious signatures (`NewLineString` returns one value,
 `Envelope.MinMaxXYs()` returns `(XY, XY, bool)`), so copy the existing

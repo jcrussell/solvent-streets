@@ -1448,3 +1448,48 @@ func TestRunCompute_StoresRoadDecayBlend(t *testing.T) {
 		t.Errorf("no hex blends the two classes: %v", k0)
 	}
 }
+
+// TestRunCompute_FailedGeometrySaysWhatToDo: a boundary the grid cannot be cut
+// to fails the compute with the command that fetches it again, and saves
+// nothing.
+func TestRunCompute_FailedGeometrySaysWhatToDo(t *testing.T) {
+	store := &dbtest.MockStore{
+		// A figure eight, which no repair can read.
+		GetBoundaryFunc: func(_ context.Context) (string, error) {
+			return `{"type":"Polygon","coordinates":[[[-121.80,37.66],[-121.75,37.70],[-121.75,37.66],[-121.80,37.71],[-121.80,37.66]]]}`, nil
+		},
+		ListFeaturesFunc: roadsFeaturesFunc,
+	}
+	ios, _, _, _ := iostreams.Test()
+	err := cmdtest.Run(NewCmdCompute(testFactory(ios, store, units.Metric), &resource.Pavement{}, nil))
+	if _, ok := errors.AsType[*geo.HexError](err); !ok {
+		t.Fatalf("error = %v, want a hex whose geometry failed", err)
+	}
+	if got := strings.Join(hint.Hints(err), "\n"); !strings.Contains(got, "--rebuild-boundary") {
+		t.Errorf("hints = %q, want the boundary rebuild", got)
+	}
+	if len(store.CityMetrics)+len(store.HexMetrics) > 0 {
+		t.Error("results were saved beside the failure")
+	}
+}
+
+// TestGeometryHint: the hint is for what failed, the boundary or a feature.
+func TestGeometryHint(t *testing.T) {
+	city := &config.CityConfig{Name: "Test City"}
+	at := func(geom int, name string) error {
+		return fmt.Errorf("measure roads: %w", &geo.HexError{Failed: 1, Total: 9, Hex: "hex:1:2", Err: errors.New("union"), Geom: geom, Name: name})
+	}
+	for name, tt := range map[string]struct {
+		err  error
+		want string
+	}{
+		"the boundary":  {at(-1, ""), "roads ingest --rebuild-boundary"},
+		"a feature":     {at(0, "osm:way:5"), "pvmt --city test-city parking show osm:way:5"},
+		"another error": {errors.New("disk full"), ""},
+	} {
+		got := strings.Join(hint.Hints(geometryHint(tt.err, city, resource.TypeParking)), "\n")
+		if (tt.want == "") != (got == "") || !strings.Contains(got, tt.want) {
+			t.Errorf("%s: hint %q, want one with %q", name, got, tt.want)
+		}
+	}
+}

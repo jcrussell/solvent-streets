@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -12,6 +13,8 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/filter"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
+	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
@@ -110,7 +113,7 @@ func TestRunCombined_DedupesCrossResourceOverlap(t *testing.T) {
 	maxX, maxY := proj.ToProjected(bbox[3], bbox[2])
 	hexes := geo.HexGrid(minX, minY, maxX, maxY, hexEdge)
 	if bg, _, err := geo.GeoJSONToProjectedGeometry(boundary, proj); err == nil && !bg.IsEmpty() {
-		hexes = geo.NewBoundary(bg).ClipHexes(t.Context(), hexes, nil)
+		hexes = geotest.Must(geo.NewBoundary(bg).ClipHexes(t.Context(), hexes, nil))
 	}
 
 	areaForResource := func(t *testing.T, rt resource.Source, feat db.Feature) float64 {
@@ -120,7 +123,7 @@ func TestRunCombined_DedupesCrossResourceOverlap(t *testing.T) {
 			Tags:         feat.Tags,
 			GeometryJSON: feat.GeometryJSON,
 		}}, proj))
-		stats := geo.ComputeHexStats(t.Context(), hexes, geo.NewGeomIndexFromGeoms(bufs), string(rt.Type()), nil)
+		stats := geotest.Must(geo.ComputeHexStats(t.Context(), hexes, geo.NewGeomIndexFromGeoms(bufs), string(rt.Type()), nil))
 		var sum float64
 		for _, s := range stats {
 			sum += s.Area
@@ -192,6 +195,44 @@ func TestRunCombined_UnpavedRoads(t *testing.T) {
 	all, city = totals(t, gravel)
 	if all.Area != 0 || all.Features != 1 || city.Area != 0 || city.Features != 1 {
 		t.Errorf("only gravel: every owner %+v, city %+v; want no area of 1 feature in both", all, city)
+	}
+}
+
+// TestCombined_FailureNamesTheFeature: a shape neither combined pass can
+// measure fails it with the feature and the command that shows it.
+func TestCombined_FailureNamesTheFeature(t *testing.T) {
+	rect := func(x0, y0, x1, y1 float64) geom.Geometry {
+		return geom.NewPolygon([]geom.LineString{geom.NewLineString(geom.NewSequence(
+			[]float64{x0, y0, x1, y0, x1, y1, x0, y1, x0, y0}, geom.DimXY))}).AsGeometry()
+	}
+	crossed := geom.NewPolygon([]geom.LineString{geom.NewLineString(geom.NewSequence(
+		[]float64{180, 180, 220, 220, 220, 180, 180, 220, 180, 180}, geom.DimXY))}).AsGeometry()
+	road := resource.BufferedFeature{Feature: resource.Feature{ID: "osm:way:1", Tags: map[string]string{"highway": "residential"}}, Geom: rect(0, 180, 400, 190)}
+	lot := resource.BufferedFeature{Feature: resource.Feature{ID: "osm:way:2"}, Geom: crossed}
+	bufs := combinedBuffers{
+		all: []resource.BufferedFeature{road, lot}, allTypes: []resource.Type{resource.TypeRoads, resource.TypeParking},
+		roads: []resource.BufferedFeature{road}, cityOver: []resource.BufferedFeature{lot}, overTypes: []resource.Type{resource.TypeParking},
+	}
+	hexes := geo.HexGrid(0, 0, 400, 400, 60)
+	ios, _, _, _ := iostreams.Test()
+	store := &dbtest.MockStore{}
+	cr := &combinedRunner{store: store, io: ios, city: &config.CityConfig{Name: "Test City"}}
+	for name, pass := range map[string]combinedPass{
+		"every owner": {hexes: hexes, buffered: bufs.all, typeOf: bufs.allType, label: resource.CombinedAll},
+		"the city": {hexes: hexes, typeOf: bufs.footprintType, label: resource.CombinedCity,
+			area: func(ctx context.Context) (float64, error) { return cityFootprint(ctx, bufs, hexes) }},
+	} {
+		err := cr.save(t.Context(), pass)
+		if err == nil || !strings.Contains(err.Error(), " at osm:way:2: ") {
+			t.Errorf("%s: error = %v, want one naming the lot", name, err)
+			continue
+		}
+		if got := strings.Join(hint.Hints(err), "\n"); !strings.Contains(got, "pvmt --city test-city parking show osm:way:2") {
+			t.Errorf("%s: hint = %q, want the lot shown", name, got)
+		}
+	}
+	if len(store.CityMetrics) > 0 {
+		t.Error("a total was saved beside the failure")
 	}
 }
 
@@ -363,7 +404,7 @@ func TestCityFootprint_NeverExceedsTheCityParts(t *testing.T) {
 		t.Fatalf("LoadBoundary: %v", err)
 	}
 	proj := b.Proj
-	hexes := BuildClippedHexGrid(t.Context(), &config.Config{Cities: []config.CityConfig{*city}}, city, b)
+	hexes := geotest.Must(BuildClippedHexGrid(t.Context(), &config.Config{Cities: []config.CityConfig{*city}}, city, b))
 	bufs, err := bufferAllResources(t.Context(), store, resource.All, proj, io.Discard)
 	if err != nil {
 		t.Fatalf("bufferAllResources: %v", err)
@@ -374,23 +415,23 @@ func TestCityFootprint_NeverExceedsTheCityParts(t *testing.T) {
 
 	// The city's parts, as their own passes measure them.
 	var roadsCity float64
-	for _, sh := range cityShares(partitionRoads(t.Context(), bufs.roads, hexes, nil)) {
+	for _, sh := range cityShares(geotest.Must(partitionRoads(t.Context(), bufs.roads, hexes, nil))) {
 		roadsCity += sh.Area
 	}
 	var parkingCity float64
-	for _, s := range geo.ComputeHexStats(t.Context(), hexes, geo.NewGeomIndexFromGeoms(bufs.cityOver), "parking", nil) {
+	for _, s := range geotest.Must(geo.ComputeHexStats(t.Context(), hexes, geo.NewGeomIndexFromGeoms(resource.Geoms(bufs.cityOver)), "parking", nil)) {
 		parkingCity += s.Area
 	}
 	// The whole city street, crossing included.
 	var wholeStreet float64
-	for _, s := range geo.ComputeHexStats(t.Context(), hexes, geo.NewGeomIndexFromGeoms([]geom.Geometry{bufs.roads[0].Geom}), "roads", nil) {
+	for _, s := range geotest.Must(geo.ComputeHexStats(t.Context(), hexes, geo.NewGeomIndexFromGeoms([]geom.Geometry{bufs.roads[0].Geom}), "roads", nil)) {
 		wholeStreet += s.Area
 	}
 	if !(roadsCity < wholeStreet-100) {
 		t.Fatalf("fixture: the state road should take the ~400 m² crossing from the city street (city share %v, whole %v)", roadsCity, wholeStreet)
 	}
 
-	got := cityFootprint(t.Context(), bufs, hexes)
+	got := geotest.Must(cityFootprint(t.Context(), bufs, hexes))
 	if got > roadsCity+parkingCity+1e-6 {
 		t.Errorf("city footprint %v exceeds roads:city %v + parking:city %v", got, roadsCity, parkingCity)
 	}

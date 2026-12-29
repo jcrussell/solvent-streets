@@ -9,6 +9,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
 )
@@ -49,7 +50,7 @@ func expectedGrid(t *testing.T, boundary string, edge, minArea float64) []string
 	if err != nil {
 		t.Fatal(err)
 	}
-	hexes := prepared.ClipHexes(context.Background(), geo.CityLattice(proj, bbox, edge), nil)
+	hexes := geotest.Must(prepared.ClipHexes(context.Background(), geo.CityLattice(proj, bbox, edge), nil))
 	var ids []string
 	for _, h := range filterHexSlivers(hexes, minArea) {
 		ids = append(ids, h.ID)

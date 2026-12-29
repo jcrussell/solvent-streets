@@ -6,12 +6,14 @@ package census
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/population"
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -218,6 +220,15 @@ func runCompute(ctx context.Context, opts *Options) error {
 	})
 }
 
+// blockHint is err with what to do about a Census block whose geometry failed
+// (geo.HexError). Any other error is returned as it is.
+func blockHint(err error, city *config.CityConfig) error {
+	if _, ok := errors.AsType[*geo.HexError](err); !ok {
+		return err
+	}
+	return hint.Withf(err, "fetch the blocks again with 'pvmt --city %s census ingest --force'", city.Slug())
+}
+
 // apportion spreads the blocks' counts onto the grid and saves the three
 // population metrics as the draft's census run.
 func apportion(ctx context.Context, out, errOut io.Writer, opts *Options, city *config.CityConfig, store db.Store,
@@ -229,7 +240,10 @@ func apportion(ctx context.Context, out, errOut io.Writer, opts *Options, city *
 		fmt.Fprintf(errOut, "Apportioning %d Census blocks onto %d hexes for %s...\n", len(feats), len(target.Grid), city.Name)
 	}
 	projected := blocks.BufferFeaturesPaired(ctx, feats, target.Proj)
-	m := population.Apportion(ctx, target.Grid, projected, nil)
+	m, err := population.Apportion(ctx, target.Grid, projected, nil)
+	if err != nil {
+		return blockHint(err, city)
+	}
 	// Partial results come back without an error on cancellation; never save
 	// a truncated set.
 	if err := ctx.Err(); err != nil {

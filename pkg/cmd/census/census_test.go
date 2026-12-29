@@ -12,6 +12,8 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/config"
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
+	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/hint"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/pkg/cmd/cmdtest"
@@ -61,6 +63,19 @@ func fixtureStore(out saved) *dbtest.MockStore {
 func testFactory(store db.Store, city *config.CityConfig) *cmdutil.Factory {
 	ios, _, _, _ := iostreams.Test()
 	return cmdtest.Factory(ios, store, city, &config.Config{ConfigID: "test", Cities: []config.CityConfig{*city}})
+}
+
+// TestBlockHint: a block whose geometry fails says how to fetch it again, and
+// no other error is given that advice.
+func TestBlockHint(t *testing.T) {
+	city := &config.CityConfig{Name: "Test City"}
+	failed := fmt.Errorf("apportion census blocks: %w", &geo.HexError{Failed: 1, Total: 9, Hex: "hex:1:2", Err: errors.New("union"), Name: "census:1"})
+	if got := strings.Join(hint.Hints(blockHint(failed, city)), "\n"); !strings.Contains(got, "pvmt --city test-city census ingest --force") {
+		t.Errorf("hint %q does not fetch the blocks again", got)
+	}
+	if got := hint.Hints(blockHint(errors.New("disk full"), city)); len(got) != 0 {
+		t.Errorf("another error got the hint %q", got)
+	}
 }
 
 // TestCensusCompute_StoresPopulationMetrics drives `pvmt census compute`

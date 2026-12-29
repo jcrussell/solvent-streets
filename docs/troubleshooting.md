@@ -201,6 +201,25 @@ uncut grid would cover the whole bounding box. Run the hinted command, then
 compute again. If the boundary comes back the same, the source is at fault:
 set `boundary_relation_id` ([Cities](configuration.md#cities)).
 
+## Geometry failed in N of M hexes
+
+```
+Error: measure roads: split road area: geometry failed in 1 of 4210 hexes; the first, hex:12:7 at osm:way:123: intersection: side location conflict
+hint: look at the feature with 'pvmt --city colma-ca roads show osm:way:123'; once its shape is corrected at its source, run 'pvmt --city colma-ca roads ingest --force'
+```
+
+A shape could not be measured in some hex, even after pvmt rebuilt it, so the
+compute stored nothing: leaving the shape out would understate the city's
+pavement. The error names a feature involved. When it says `clip the hex grid`
+instead, the city boundary is at fault, and the hint fetches it again. A
+boundary that crosses itself comes back the same until its source is
+corrected; `boundary_relation_id` ([Cities](configuration.md#cities)) can name
+another. For a Census block (`apportion census blocks`) the hint is to fetch
+the blocks again.
+
+`pvmt export` draws a snapshot an older pvmt computed on such a boundary, less
+the hexes that fail, and logs a warning.
+
 ## Water strip errors and warnings
 
 Ingest subtracts OSM water from the city boundary, using the city's roads to

@@ -1,9 +1,11 @@
 package export
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"math"
 	"slices"
@@ -17,7 +19,9 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 	"github.com/jcrussell/solvent-streets/internal/hexmetric"
+	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
@@ -694,7 +698,7 @@ func TestSharedClip_MatchesUnconditionalOverlay(t *testing.T) {
 	if err != nil {
 		t.Fatalf("prepare boundary: %v", err)
 	}
-	got := prepared.ClipHexes(t.Context(), hexes, nil)
+	got := geotest.Must(prepared.ClipHexes(t.Context(), hexes, nil))
 	gotAreas := map[string]float64{}
 	for _, h := range got {
 		gotAreas[h.ID] = h.Geom.Area()
@@ -1052,6 +1056,36 @@ func TestHexAreaShareRounding(t *testing.T) {
 		if got := hexShare(in); got != want {
 			t.Errorf("hexShare(%v) = %v; want %v", in, got, want)
 		}
+	}
+}
+
+// TestCityHexGrid_DrawsWhatABrokenBoundaryAllows: a snapshot keeps the boundary
+// it froze, so one with a part no hex can be cut to is drawn without those
+// hexes, and the log says so.
+func TestCityHexGrid_DrawsWhatABrokenBoundaryAllows(t *testing.T) {
+	// Its east side crosses over itself.
+	const broken = `{"type":"Polygon","coordinates":[[[-121.80,37.66],[-121.76,37.66],[-121.75,37.69],[-121.75,37.67],[-121.76,37.70],[-121.80,37.70],[-121.80,37.66]]]}`
+	entry := minifyFixture(t, &config.Config{Grid: config.GridConfig{HexEdgeM: 100}}, "Alpha", "alpha", broken)
+	_, lon, lat, err := entry.BBoxAndCenter(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj := geo.NewUTMProjector(lon, lat)
+	boundary, err := geo.PrepareBoundaryIn(broken, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if boundary.Geom.Validate() == nil {
+		t.Fatal("fixture: the boundary was repaired")
+	}
+	var buf bytes.Buffer
+	ctx := logs.WithLogger(t.Context(), slog.New(slog.NewTextHandler(&buf, nil)))
+	hexes, err := cityHexGrid(ctx, entry, proj)
+	if err != nil || len(hexes) < 100 {
+		t.Fatalf("%d hexes, error %v; want the sound part drawn", len(hexes), err)
+	}
+	if got := buf.String(); !strings.Contains(got, "geometry failed in") || !strings.Contains(got, "Alpha") {
+		t.Errorf("log = %q, want the failure and the city", got)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/db"
 	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/par"
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -121,7 +122,7 @@ func interiorHexIDs(t *testing.T, boundary string, edge float64, n int) []string
 	if err != nil {
 		t.Fatal(err)
 	}
-	hexes := prepared.ClipHexes(context.Background(), geo.CityLattice(proj, bbox, edge), nil)
+	hexes := geotest.Must(prepared.ClipHexes(context.Background(), geo.CityLattice(proj, bbox, edge), nil))
 	full := 3 * math.Sqrt(3) / 2 * edge * edge
 	var ids []string
 	for _, h := range hexes {

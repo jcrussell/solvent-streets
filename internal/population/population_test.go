@@ -9,6 +9,7 @@ import (
 	"github.com/peterstace/simplefeatures/geom"
 
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 	"github.com/jcrussell/solvent-streets/internal/hexmetric"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
@@ -37,7 +38,7 @@ func TestApportion_ConservesTotalsAndDensity(t *testing.T) {
 		block(square(900, 700, 220), 80, 30),
 		block(square(800, 950, 150), 0, 4), // homes, no people
 	}
-	m := Apportion(context.Background(), grid, blocks, nil)
+	m := geotest.Must(Apportion(context.Background(), grid, blocks, nil))
 	sum := func(xs []float64) float64 {
 		var s float64
 		for _, x := range xs {

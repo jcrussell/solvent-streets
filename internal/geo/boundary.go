@@ -24,8 +24,9 @@ type Boundary struct {
 	// Proj is the projection Geom is in. PrepareBoundary derives it from the
 	// boundary (ProjectorForBoundary), the one projection of a city.
 	Proj *UTMProjector
-	// Geom is the boundary projected and cleaned
-	// (GeoJSONToProjectedGeometryDropped), never empty.
+	// Geom is the boundary projected, cleaned
+	// (GeoJSONToProjectedGeometryDropped) and repaired where that left it
+	// invalid (repairBoundary), never empty.
 	Geom geom.Geometry
 	// Dropped is how many sub-polygons cleaning dropped from Geom.
 	Dropped int
@@ -79,8 +80,77 @@ func PrepareBoundaryIn(boundaryGJSON string, proj *UTMProjector) (*Boundary, err
 		return nil, fmt.Errorf("%w: boundary empty after cleaning", ErrNoClipBoundary)
 	}
 	b := NewBoundary(g)
+	if !b.valid {
+		b = repairBoundary(b)
+	}
 	b.GeoJSON, b.BBox, b.Proj, b.Dropped = boundaryGJSON, bbox, proj, dropped
 	return b, nil
+}
+
+// maxRepairChange is the most a repair may change a boundary's area, in m².
+// The 16 invalid release boundaries change by under that each. A rebuild that
+// drops a lobe of a ring that crosses itself changes it by the lobe's area.
+const maxRepairChange = 1
+
+// repairBoundary is b, an invalid boundary, rebuilt as one valid shape
+// (ValidatePolygon): holes that overlap or touch along an edge are merged. An
+// invalid boundary can make the overlay fail on the hexes that straddle it.
+//
+// It returns b itself when the rebuilt shape is no better, or when its area is
+// neither b's nor the one b's rings describe (ringsArea): which side of a ring
+// that crosses itself is the city cannot be told, and the rebuild may drop
+// one. The clip then reports any hex it cannot cut.
+func repairBoundary(b *Boundary) *Boundary {
+	g, err := ValidatePolygon(b.Geom)
+	if err != nil || g.IsEmpty() {
+		return b
+	}
+	// Geom.Area subtracts ground under two holes twice, so holes that overlap
+	// by more than maxRepairChange are judged on their rings instead.
+	if !sameArea(g, b.Geom.Area()) {
+		if want, ok := ringsArea(b.Geom); !ok || !sameArea(g, want) {
+			return b
+		}
+	}
+	if repaired := NewBoundary(g); repaired.valid {
+		return repaired
+	}
+	return b
+}
+
+// sameArea reports whether g's area is want, within maxRepairChange.
+func sameArea(g geom.Geometry, want float64) bool {
+	return math.Abs(g.Area()-want) <= maxRepairChange
+}
+
+// ringsArea is the area g's rings describe taken one at a time: what the
+// exterior rings cover less what the holes do, however the rings overlap. ok
+// is false when a ring crosses itself, or the overlay fails.
+func ringsArea(g geom.Geometry) (area float64, ok bool) {
+	var parts []geom.Geometry
+	for _, part := range g.Dump() {
+		poly, isPoly := part.AsPolygon()
+		if !isPoly {
+			continue
+		}
+		shape := geom.NewPolygon([]geom.LineString{poly.ExteriorRing()}).AsGeometry()
+		if shape.Validate() != nil {
+			return 0, false
+		}
+		for i := range poly.NumInteriorRings() {
+			hole := geom.NewPolygon([]geom.LineString{poly.InteriorRingN(i)}).AsGeometry()
+			if hole.Validate() != nil {
+				return 0, false
+			}
+			var err error
+			if shape, err = geom.Difference(shape, hole); err != nil {
+				return 0, false
+			}
+		}
+		parts = append(parts, shape)
+	}
+	u, err := UnionAll(parts)
+	return u.Area(), err == nil
 }
 
 // NewBoundary prepares g, a projected polygonal boundary, for the tests
@@ -271,34 +341,37 @@ func segmentCuts(a, c, p, q geom.XY, cuts []float64, along [][2]float64) ([]floa
 }
 
 // clipHexesWhole is ClipHexes with every straddling hex intersected with the
-// whole boundary parts it meets, in parallel. It is the clip for an invalid
-// boundary, which the local clip's pieces cannot be cut from safely.
-func (b *Boundary) clipHexesWhole(ctx context.Context, hexes []Hex, counter *atomic.Int64) []Hex {
+// whole boundary parts it meets, in parallel. It is the clip for a boundary
+// still invalid after repair, which the local clip's pieces cannot be cut from
+// safely.
+//
+// It returns the hexes that did clip beside the error for those that did not.
+func (b *Boundary) clipHexesWhole(ctx context.Context, hexes []Hex, counter *atomic.Int64) ([]Hex, error) {
 	// Polygon-part index: whole boundary parts, for clipping straddling hexes.
 	polyIdx := NewGeomIndex(b.Geom)
 
-	return ParallelMap(ctx, hexes, func(_ int, h Hex) []Hex {
+	return mapHexesPartial(ctx, hexes, func(h Hex) ([]Hex, error) {
 		hexEnv := h.Geom.Envelope()
 
 		if len(b.idx.SearchIDs(hexEnv)) == 0 {
 			// No boundary edge in the hex envelope: the whole hex is on one
 			// side of the boundary. Classify by the hex center.
 			if b.Contains(h.Geom.Centroid()) {
-				return []Hex{h} // fully interior, keep unclipped
+				return []Hex{h}, nil // fully interior, keep unclipped
 			}
-			return nil // fully exterior, drop
+			return nil, nil // fully exterior, drop
 		}
 
 		// Boundary edges straddle the hex envelope: clip against the
 		// overlapping boundary polygon part(s).
 		candidates := polyIdx.Search(hexEnv)
 		if len(candidates) == 0 {
-			return nil
+			return nil, nil
 		}
-		clipped, ok := clipHexToCandidates(ctx, h, candidates)
-		if !ok {
-			return nil
+		clipped, ok, err := clipHexToCandidates(h, candidates)
+		if err != nil || !ok {
+			return nil, err
 		}
-		return []Hex{clipped}
+		return []Hex{clipped}, nil
 	}, counter)
 }

@@ -12,7 +12,6 @@ import (
 
 	"github.com/peterstace/simplefeatures/geom"
 
-	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
@@ -157,23 +156,24 @@ type HexStat struct {
 // so we union them per-hex before intersecting to avoid double-counting.
 // If counter is non-nil it is incremented after each hex is processed.
 // ctx cancellation stops dispatching further hexes; in-flight hexes complete.
-func ComputeHexStats(ctx context.Context, hexes []Hex, idx *GeomIndex, resourceType string, counter *atomic.Int64) []HexStat {
-	return ParallelMap(ctx, hexes, func(_ int, h Hex) []HexStat {
+// A hex whose coverage cannot be computed is an error (mapHexes).
+func ComputeHexStats(ctx context.Context, hexes []Hex, idx *GeomIndex, resourceType string, counter *atomic.Int64) ([]HexStat, error) {
+	return mapHexes(ctx, hexes, func(h Hex) ([]HexStat, error) {
 		hexEnv := h.Geom.Envelope()
-		candidates := idx.Search(hexEnv)
-		if len(candidates) == 0 {
-			return nil
+		ids := idx.SearchIDs(hexEnv)
+		if len(ids) == 0 {
+			return nil, nil
 		}
 
 		hexArea := h.Geom.Area()
 		if hexArea <= 0 {
 			// Degenerate hex (zero/negative area): the totalArea/hexArea below
 			// would divide by zero. Skip it rather than emit an Inf/NaN pct.
-			return nil
+			return nil, nil
 		}
-		totalArea, ok := hexCoverageArea(h.Geom, candidates)
-		if !ok || totalArea <= 0 {
-			return nil
+		totalArea, err := hexCoverageArea(h.Geom, idx, ids)
+		if err != nil || totalArea <= 0 {
+			return nil, err
 		}
 		pct := min(totalArea/hexArea*100, 100)
 
@@ -182,7 +182,7 @@ func ComputeHexStats(ctx context.Context, hexes []Hex, idx *GeomIndex, resourceT
 			ResourceType: resourceType,
 			Area:         totalArea,
 			PctCovered:   pct,
-		}}
+		}}, nil
 	}, counter)
 }
 
@@ -218,10 +218,11 @@ type HexGroupArea struct {
 // present in that hex. If counter is non-nil it is incremented after each hex
 // is processed. ctx cancellation stops dispatching further hexes; in-flight
 // hexes complete. A length mismatch between geoms and labels returns empty
-// results rather than indexing out of range.
-func ComputeHexPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry, labels, precedence []string, counter *atomic.Int64) (map[string]float64, []HexGroupArea) {
+// results rather than indexing out of range. A hex that cannot be split is an
+// error (mapHexes).
+func ComputeHexPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry, labels, precedence []string, counter *atomic.Int64) (map[string]float64, []HexGroupArea, error) {
 	if len(geoms) != len(labels) {
-		return map[string]float64{}, nil
+		return map[string]float64{}, nil, nil
 	}
 	rank := make(map[string]int, len(precedence))
 	for i, label := range precedence {
@@ -242,9 +243,12 @@ func ComputeHexPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry
 	}
 	idx := NewGeomIndexFromGeoms(geoms)
 
-	perHex := ParallelMap(ctx, hexes, func(_ int, h Hex) []HexGroupArea {
-		return hexPartition(ctx, h, idx, labels, stronger)
+	perHex, err := mapHexes(ctx, hexes, func(h Hex) ([]HexGroupArea, error) {
+		return hexPartition(h, idx, labels, stronger)
 	}, counter)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	areas := make(map[string]float64)
 	for _, label := range labels {
@@ -253,7 +257,7 @@ func ComputeHexPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry
 	for _, ga := range perHex {
 		areas[ga.Label] += ga.Area
 	}
-	return areas, perHex
+	return areas, perHex, nil
 }
 
 // minShareArea is the smallest area, in m², a group can hold in a hex. A
@@ -267,32 +271,34 @@ const minShareArea = 1e-2
 // hexPartition is the per-hex body of ComputeHexPartition. It walks the groups
 // present in h from strongest to weakest, growing one union: a group's area is
 // what its fragments add to the union of every stronger group's.
-func hexPartition(ctx context.Context, h Hex, idx *GeomIndex, labels []string, stronger func(a, b string) int) []HexGroupArea {
+func hexPartition(h Hex, idx *GeomIndex, labels []string, stronger func(a, b string) int) ([]HexGroupArea, error) {
 	ids := idx.SearchIDs(h.Geom.Envelope())
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
-	byLabel := make(map[string][]geom.Geometry)
+	byLabel := make(map[string][]int)
 	for _, id := range ids {
-		byLabel[labels[id]] = append(byLabel[labels[id]], idx.parts[id])
+		byLabel[labels[id]] = append(byLabel[labels[id]], id)
 	}
 	present := slices.SortedFunc(maps.Keys(byLabel), stronger)
 
 	var claimed []geom.Geometry // the union so far, as one geometry
 	var claimedArea float64
+	var pieces []geom.Geometry // every fragment so far and its id, to say which failed
+	var pieceIDs []int
 	out := make([]HexGroupArea, 0, len(present))
 	for _, label := range present {
-		fragments := clipToHex(h.Geom, byLabel[label])
+		fragments, kept, err := clipToHex(h.Geom, idx, byLabel[label])
+		if err != nil {
+			return nil, err
+		}
 		if len(fragments) == 0 {
 			continue
 		}
-		union, err := UnionAll(append(fragments, claimed...))
+		pieces, pieceIDs = append(pieces, fragments...), append(pieceIDs, kept...)
+		union, err := unionFragments(append(fragments, claimed...))
 		if err != nil {
-			// A rare topology error. The group claims nothing in this hex,
-			// so say so: its area is missing from the hex and its totals.
-			logs.From(ctx).Warn("hex partition: union failed; the group's area in this hex is dropped",
-				"hex", h.ID, "group", label, "error", err)
-			continue
+			return nil, &geomError{geom: unionCulprit(pieces, pieceIDs), err: err}
 		}
 		area := union.Area() - claimedArea
 		claimed, claimedArea = []geom.Geometry{union}, union.Area()
@@ -300,7 +306,7 @@ func hexPartition(ctx context.Context, h Hex, idx *GeomIndex, labels []string, s
 			out = append(out, HexGroupArea{HexID: h.ID, Label: label, Area: area})
 		}
 	}
-	return out
+	return out, nil
 }
 
 // HexShares is one hex's apportioned shares of several per-feature weight
@@ -327,14 +333,15 @@ type HexShares struct {
 // omitted when no column receives a positive share. ctx cancellation stops
 // dispatching further hexes and yields a partial result, exactly like
 // ComputeHexStats; callers guard with ctx.Err() before persisting. Any column
-// whose length differs from geoms, or an empty column list, returns nil.
-func ComputeHexWeightedSharesN(ctx context.Context, hexes []Hex, geoms []geom.Geometry, weights [][]float64, counter *atomic.Int64) []HexShares {
+// whose length differs from geoms, or an empty column list, returns nil. A hex
+// a geom cannot be clipped to is an error (mapHexes).
+func ComputeHexWeightedSharesN(ctx context.Context, hexes []Hex, geoms []geom.Geometry, weights [][]float64, counter *atomic.Int64) ([]HexShares, error) {
 	if len(weights) == 0 {
-		return nil
+		return nil, nil
 	}
 	for _, col := range weights {
 		if len(col) != len(geoms) {
-			return nil
+			return nil, nil
 		}
 	}
 	totals := make([]float64, len(geoms))
@@ -342,14 +349,17 @@ func ComputeHexWeightedSharesN(ctx context.Context, hexes []Hex, geoms []geom.Ge
 		totals[i] = g.Area()
 	}
 	idx := NewGeomIndexFromGeoms(geoms)
-	return ParallelMap(ctx, hexes, func(_ int, h Hex) []HexShares {
-		sums := hexWeightedSums(h, idx, totals, weights)
+	return mapHexes(ctx, hexes, func(h Hex) ([]HexShares, error) {
+		sums, err := hexWeightedSums(h, idx, totals, weights)
+		if err != nil {
+			return nil, err
+		}
 		for _, v := range sums {
 			if v > 0 {
-				return []HexShares{{HexID: h.ID, Values: sums}}
+				return []HexShares{{HexID: h.ID, Values: sums}}, nil
 			}
 		}
-		return nil
+		return nil, nil
 	}, counter)
 }
 
@@ -358,18 +368,21 @@ func ComputeHexWeightedSharesN(ctx context.Context, hexes []Hex, geoms []geom.Ge
 // fraction times every weight column. Each geom is its own group, so there is
 // nothing to union: the in-hex area is the single-candidate clip. Returns nil
 // when no candidate touches h.
-func hexWeightedSums(h Hex, idx *GeomIndex, totals []float64, weights [][]float64) []float64 {
+func hexWeightedSums(h Hex, idx *GeomIndex, totals []float64, weights [][]float64) ([]float64, error) {
 	ids := idx.SearchIDs(h.Geom.Envelope())
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	sums := make([]float64, len(weights))
 	for _, id := range ids {
 		if totals[id] <= 0 {
 			continue
 		}
-		area, ok := hexCoverageArea(h.Geom, []geom.Geometry{idx.parts[id]})
-		if !ok || area <= 0 {
+		area, err := hexCoverageArea(h.Geom, idx, []int{id})
+		if err != nil {
+			return nil, err
+		}
+		if area <= 0 {
 			continue
 		}
 		frac := area / totals[id]
@@ -377,10 +390,11 @@ func hexWeightedSums(h Hex, idx *GeomIndex, totals []float64, weights [][]float6
 			sums[c] += col[id] * frac
 		}
 	}
-	return sums
+	return sums, nil
 }
 
-// hexCoverageArea returns the area covered by the candidate features within h.
+// hexCoverageArea returns the area within h covered by the candidate features,
+// those at ids in idx.
 // It clips first: each candidate is intersected with h, reduced to its
 // polygonal parts, and only the small in-hex fragments are unioned. This is
 // exactly area-preserving versus unioning the candidates at full extent and
@@ -396,41 +410,116 @@ func hexWeightedSums(h Hex, idx *GeomIndex, totals []float64, weights [][]float6
 // 1-D parts, so the strip isn't strictly required for the area this function
 // returns; it is kept for parity with clipHexToCandidates, where it IS
 // required because the result geometry is retained.
-func hexCoverageArea(h geom.Geometry, candidates []geom.Geometry) (float64, bool) {
-	clipped := clipToHex(h, candidates)
-	if len(clipped) == 0 {
-		return 0, false
+func hexCoverageArea(h geom.Geometry, idx *GeomIndex, ids []int) (float64, error) {
+	clipped, kept, err := clipToHex(h, idx, ids)
+	if err != nil || len(clipped) == 0 {
+		return 0, err
 	}
-	unioned, err := UnionAll(clipped)
+	unioned, err := unionFragments(clipped)
 	if err != nil {
-		return 0, false
+		return 0, &geomError{geom: unionCulprit(clipped, kept), err: err}
 	}
-	return unioned.Area(), true
+	return unioned.Area(), nil
 }
 
-// clipToHex returns the polygonal part of each candidate's intersection with
-// hex h, leaving out candidates that do not reach it.
-func clipToHex(h geom.Geometry, candidates []geom.Geometry) []geom.Geometry {
-	var clipped []geom.Geometry
+// clipToHex returns the polygonal part of the intersection with hex h of each
+// candidate, those at ids in idx, leaving out candidates that do not reach it.
+// kept is the id of each piece's candidate.
+// A candidate that cannot be intersected is an error (geomError), not one left
+// out.
+func clipToHex(h geom.Geometry, idx *GeomIndex, ids []int) (clipped []geom.Geometry, kept []int, err error) {
 	ring := convexRing(h)
-	for _, cand := range candidates {
+	for _, id := range ids {
+		cand := idx.parts[id]
 		// A polygon wholly inside the hex is its own clip: skip the overlay,
 		// which would convert, node and rebuild it only to return it.
 		if ring != nil && (cand.IsPolygon() || cand.IsMultiPolygon()) && insideConvex(cand, ring) {
-			clipped = append(clipped, cand)
+			clipped, kept = append(clipped, cand), append(kept, id)
 			continue
 		}
-		inter, err := geom.Intersection(h, cand)
-		if err != nil || inter.IsEmpty() {
-			continue
+		poly, err := polygonalIntersection(h, cand)
+		if err != nil {
+			return nil, nil, &geomError{geom: id, err: err}
 		}
-		poly, err := RetainPolygonal(inter)
-		if err != nil || poly.IsEmpty() {
-			continue
+		if !poly.IsEmpty() {
+			clipped, kept = append(clipped, poly), append(kept, id)
 		}
-		clipped = append(clipped, poly)
 	}
-	return clipped
+	return clipped, kept, nil
+}
+
+// polygonalIntersection is the polygonal part of a ∩ b, empty when they share
+// no area.
+func polygonalIntersection(a, b geom.Geometry) (geom.Geometry, error) {
+	inter, err := overlay([]geom.Geometry{a, b}, func(gs []geom.Geometry) (geom.Geometry, error) {
+		return geom.Intersection(gs[0], gs[1])
+	})
+	if err != nil {
+		return geom.Geometry{}, fmt.Errorf("intersection: %w", err)
+	}
+	poly, err := RetainPolygonal(inter)
+	if err != nil {
+		return geom.Geometry{}, fmt.Errorf("polygonal part of an intersection: %w", err)
+	}
+	return poly, nil
+}
+
+// unionFragments is UnionAll of the pieces of features cut to one hex.
+func unionFragments(fragments []geom.Geometry) (geom.Geometry, error) {
+	u, err := overlay(fragments, UnionAll)
+	if err != nil {
+		return geom.Geometry{}, fmt.Errorf("union: %w", err)
+	}
+	return u, nil
+}
+
+// unionCulprit is the id of the piece a failed union is put down to: the first
+// that is invalid (a candidate wholly inside the hex is not cut, so its own
+// shape reaches the union), else the last, the group being added.
+func unionCulprit(pieces []geom.Geometry, ids []int) int {
+	for i, p := range pieces {
+		if p.Validate() != nil {
+			return ids[i]
+		}
+	}
+	return ids[len(ids)-1]
+}
+
+// overlay is op over gs. An op that fails is tried once more with every shape
+// rebuilt: a valid shape with nearly coincident edges can fail an overlay on
+// rounding, and its rebuilt twin covers the same ground with those edges
+// noded. A shape that is invalid, or that rebuilding would change, is not
+// replaced (rebuilt), and the first failure stands.
+func overlay(gs []geom.Geometry, op func([]geom.Geometry) (geom.Geometry, error)) (geom.Geometry, error) {
+	out, err := op(gs)
+	if err == nil {
+		return out, nil
+	}
+	again := make([]geom.Geometry, len(gs))
+	for i, g := range gs {
+		var ok bool
+		if again[i], ok = rebuilt(g); !ok {
+			return geom.Geometry{}, err
+		}
+	}
+	if out, retryErr := op(again); retryErr == nil {
+		return out, nil
+	}
+	return geom.Geometry{}, err
+}
+
+// rebuilt is g passed through a zero-width buffer (ValidatePolygon), and
+// whether it covers the same ground: false for an invalid g, whose rebuild can
+// lose a lobe, and for one whose area moves by more than minShareArea.
+func rebuilt(g geom.Geometry) (geom.Geometry, bool) {
+	if g.Validate() != nil {
+		return g, false
+	}
+	r, err := ValidatePolygon(g)
+	if err != nil {
+		return g, false
+	}
+	return r, math.Abs(r.Area()-g.Area()) <= minShareArea
 }
 
 // convexRing is the exterior ring of h, a polygon without holes, as
@@ -533,47 +622,34 @@ func allVertices(g geom.Geometry, f func(geom.XY) bool) bool {
 // keeping the stored geometry clean, not avoiding a panic.) For the
 // normal clean-polygon case Intersection already returns a pure polygon and
 // RetainPolygonal is a no-op.
-func clipHexToCandidates(ctx context.Context, h Hex, candidates []geom.Geometry) (Hex, bool) {
+//
+// An overlay that fails is an error, never a skipped fragment, which would
+// store the hex with part of its area gone and nothing to say so.
+func clipHexToCandidates(h Hex, candidates []geom.Geometry) (Hex, bool, error) {
 	var clipped geom.Geometry
 	for _, cand := range candidates {
-		inter, err := geom.Intersection(h.Geom, cand)
-		if err != nil || inter.IsEmpty() {
+		poly, err := polygonalIntersection(h.Geom, cand)
+		switch {
+		case err != nil:
+			return h, false, err
+		case poly.IsEmpty():
+			continue
+		case clipped.IsEmpty():
+			clipped = poly
 			continue
 		}
-		poly, err := RetainPolygonal(inter)
-		if err != nil || poly.IsEmpty() {
-			continue
+		clipped, err = overlay([]geom.Geometry{clipped, poly}, func(gs []geom.Geometry) (geom.Geometry, error) {
+			return geom.Union(gs[0], gs[1])
+		})
+		if err != nil {
+			return h, false, fmt.Errorf("union: %w", err)
 		}
-		clipped = mergeClipped(ctx, clipped, poly)
 	}
 	if clipped.IsEmpty() {
-		return h, false
+		return h, false, nil
 	}
 	h.Geom = clipped
-	return h, true
-}
-
-func mergeClipped(ctx context.Context, existing, addition geom.Geometry) geom.Geometry {
-	if existing.IsEmpty() {
-		return addition
-	}
-	merged, err := geom.Union(existing, addition)
-	if err != nil {
-		// Union failed (a rare JTS topology error). This helper feeds the
-		// (Hex, bool)/nil-style clip path and can't grow an error return without
-		// rippling to every caller, so we keep the larger-area operand as a
-		// best-effort fallback — but log the loss so a dropped clip fragment is
-		// visible instead of silently vanishing.
-		logs.From(ctx).Warn("geo: mergeClipped union failed, keeping larger-area operand",
-			"err", err,
-			"existing_area", existing.Area(),
-			"addition_area", addition.Area())
-		if addition.Area() > existing.Area() {
-			return addition
-		}
-		return existing
-	}
-	return merged
+	return h, true, nil
 }
 
 // boundarySegments decomposes every ring (exterior + interior) of every

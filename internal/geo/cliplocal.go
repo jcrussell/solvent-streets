@@ -26,7 +26,9 @@ const localClipMaxDepth = 24
 // ClipHexes clips each hex to the boundary. Hexes wholly outside the boundary
 // are dropped, hexes straddling it are clipped, and hexes wholly inside are
 // kept unchanged, in input order. If counter is non-nil it is incremented
-// once for each hex as it is decided. ctx cancellation returns nil.
+// once for each hex as it is decided. A hex that cannot be clipped fails the
+// clip (hexFailures). ctx cancellation returns no hexes and no error; callers
+// check ctx.
 //
 // A hex whose envelope touches no boundary edge cannot cross the boundary
 // anywhere inside it, so its center decides it (Contains): inside keeps it
@@ -53,10 +55,23 @@ const localClipMaxDepth = 24
 //
 // The quadtree's pieces are cut with a ray-cast parity count in mind, which
 // equals geom.Intersects only for a valid boundary: with overlapping holes or
-// parts it flips whole hexes. A single-Polygon boundary reaches here
-// unvalidated (16 of the 407 release boundaries fail Validate), so an invalid
-// boundary takes clipHexesWhole: slower, but the same hexes.
-func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.Int64) []Hex {
+// parts it flips whole hexes. PrepareBoundary repairs an invalid boundary (16
+// of the 505 release boundaries fail Validate as stored, and the repair fixes
+// all of them); one it cannot repair takes clipHexesWhole: slower, but the
+// same hexes.
+func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.Int64) ([]Hex, error) {
+	out, err := b.ClipHexesPartial(ctx, hexes, counter)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ClipHexesPartial is ClipHexes that returns the hexes that did clip beside
+// the error for those that did not. It is for drawing results already stored,
+// where a map short of a few edge hexes beats none; anything measured on the
+// grid takes ClipHexes.
+func (b *Boundary) ClipHexesPartial(ctx context.Context, hexes []Hex, counter *atomic.Int64) ([]Hex, error) {
 	if !b.valid {
 		return b.clipHexesWhole(ctx, hexes, counter)
 	}
@@ -83,7 +98,7 @@ func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.I
 	}, nil)
 	if len(classes) != len(hexes) {
 		// Canceled part-way: ParallelMap leaves the rest unprocessed.
-		return nil
+		return nil, nil
 	}
 
 	var straddling []int
@@ -92,15 +107,9 @@ func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.I
 			straddling = append(straddling, i)
 		}
 	}
-	clipped := make([]*Hex, len(hexes))
-	if len(straddling) > 0 {
-		lc := newLocalClipper(hexes, straddling, counter)
-		lc.clip(ctx, lc.root, b.Geom, straddling, 0, clipped)
-		lc.wg.Wait()
-		lc.catch.Repanic()
-		if ctx.Err() != nil {
-			return nil // canceled part-way: some straddling hexes are unclipped
-		}
+	clipped, err := b.clipStraddling(ctx, hexes, straddling, counter)
+	if canceled(ctx) {
+		return nil, nil // canceled part-way: some straddling hexes are unclipped
 	}
 
 	out := make([]Hex, 0, len(hexes))
@@ -114,7 +123,25 @@ func (b *Boundary) ClipHexes(ctx context.Context, hexes []Hex, counter *atomic.I
 			}
 		}
 	}
-	return out
+	return out, err
+}
+
+// clipStraddling clips the hexes at the indices in straddling through the
+// quadtree. The result is index-aligned with hexes, nil where a hex is outside
+// the boundary or was not asked for, and incomplete once ctx is canceled.
+func (b *Boundary) clipStraddling(ctx context.Context, hexes []Hex, straddling []int, counter *atomic.Int64) ([]*Hex, error) {
+	clipped := make([]*Hex, len(hexes))
+	if len(straddling) == 0 {
+		return clipped, nil
+	}
+	lc := newLocalClipper(hexes, straddling, counter)
+	lc.clip(ctx, lc.root, b.Geom, straddling, 0, clipped)
+	lc.wg.Wait()
+	lc.catch.Repanic()
+	if canceled(ctx) {
+		return clipped, nil
+	}
+	return clipped, hexFailures(hexes, lc.errs)
 }
 
 // centerInside reports whether c lies inside the boundary whose ring
@@ -162,6 +189,9 @@ type localClipper struct {
 	wg  sync.WaitGroup
 	// catch carries a panic on a subtree's goroutine back to ClipHexes.
 	catch par.Catcher
+	// errs holds each hex's clip failure, index-aligned with hexes. A hex is
+	// clipped by one goroutine, so its entry has one writer.
+	errs []error
 	// counter, when non-nil, counts the straddling hexes decided.
 	counter *atomic.Int64
 }
@@ -182,6 +212,7 @@ func newLocalClipper(hexes []Hex, straddling []int, counter *atomic.Int64) *loca
 	reach = reach*1.01 + 1
 	return &localClipper{
 		hexes:   hexes,
+		errs:    make([]error, len(hexes)),
 		reach:   reach,
 		root:    geom.NewEnvelope(xys...),
 		sem:     make(chan struct{}, runtime.NumCPU()),
@@ -210,7 +241,7 @@ func (lc *localClipper) clip(ctx context.Context, cell geom.Envelope, piece geom
 		return // no boundary near any member: every one is outside
 	}
 	if len(members) <= localClipLeafHexes || depth >= localClipMaxDepth {
-		lc.clipLeaf(ctx, piece, members, out)
+		lc.clipLeaf(piece, members, out)
 		return
 	}
 	lo, hi, _ := cell.MinMaxXYs()
@@ -271,7 +302,7 @@ func (lc *localClipper) cut(piece geom.Geometry, cell geom.Envelope) geom.Geomet
 
 // clipLeaf clips each member against the parts of piece its envelope meets,
 // as clipHexesWhole clips against the boundary parts it meets.
-func (lc *localClipper) clipLeaf(ctx context.Context, piece geom.Geometry, members []int, out []*Hex) {
+func (lc *localClipper) clipLeaf(piece geom.Geometry, members []int, out []*Hex) {
 	defer lc.done(len(members))
 	parts := piece.Dump()
 	for _, i := range members {
@@ -286,9 +317,11 @@ func (lc *localClipper) clipLeaf(ctx context.Context, piece geom.Geometry, membe
 		if len(candidates) == 0 {
 			continue
 		}
-		if c, ok := clipHexToCandidates(ctx, h, candidates); ok {
+		c, ok, err := clipHexToCandidates(h, candidates)
+		if ok {
 			out[i] = &c
 		}
+		lc.errs[i] = err
 	}
 }
 

@@ -38,10 +38,10 @@ func widthBasisLine(b resource.WidthBasis) string {
 //
 // Other resources get no rows. ctx cancellation yields partial rows, like
 // every hex pass; the caller checks ctx.Err() before saving.
-func (c *computer) widthHexRows(ctx context.Context, buffered []resource.BufferedFeature, hexes []geo.Hex) []db.HexMetric {
+func (c *computer) widthHexRows(ctx context.Context, buffered []resource.BufferedFeature, hexes []geo.Hex) ([]db.HexMetric, error) {
 	rt := c.opts.ResourceType.Type()
 	if rt.Bare() != resource.TypeRoads {
-		return nil
+		return nil, nil
 	}
 	cols := make([][]float64, 2*widthColsPerScope)
 	for i := range cols {
@@ -66,7 +66,10 @@ func (c *computer) widthHexRows(ctx context.Context, buffered []resource.Buffere
 			cols[s*widthColsPerScope+widthColLocal][i] = local
 		}
 	}
-	shares := geo.ComputeHexWeightedSharesN(ctx, hexes, resource.Geoms(buffered), cols, nil)
+	shares, err := geo.ComputeHexWeightedSharesN(ctx, hexes, resource.Geoms(buffered), cols, nil)
+	if err != nil {
+		return nil, fmt.Errorf("spread road widths over the hexes: %w", resource.NameFeature(err, buffered))
+	}
 	// Every owner's roads include the city's, so the first scope's local
 	// column says whether any road at all is measured locally.
 	var anyLocal bool
@@ -77,7 +80,7 @@ func (c *computer) widthHexRows(ctx context.Context, buffered []resource.Buffere
 	for s, scope := range []resource.Type{rt, rt.With(resource.ScopeCity)} {
 		rows = append(rows, widthHexScopeRows(resource.Subject(scope), shares, s*widthColsPerScope, anyLocal)...)
 	}
-	return rows
+	return rows, nil
 }
 
 // The columns widthHexRows spreads over the hexes for each scope: a road's

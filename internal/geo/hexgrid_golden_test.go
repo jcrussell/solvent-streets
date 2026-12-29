@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
 
 // These goldens pin the geometry compute hot path so later refactors
@@ -80,11 +82,11 @@ func TestComputeHexStats_Golden(t *testing.T) {
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{horizontal, vertical})
 	boundary := makeRect(25, 25, 175, 175)
 
-	clipped := NewBoundary(boundary).ClipHexes(context.Background(), cells, nil)
+	clipped := geotest.Must(NewBoundary(boundary).ClipHexes(context.Background(), cells, nil))
 	if len(clipped) != 4 {
 		t.Fatalf("expected all 4 cells to survive clipping, got %d", len(clipped))
 	}
-	stats := ComputeHexStats(context.Background(), clipped, idx, "roads", nil)
+	stats := geotest.Must(ComputeHexStats(context.Background(), clipped, idx, "roads", nil))
 
 	got := make(map[string]HexStat, len(stats))
 	for _, s := range stats {
@@ -187,14 +189,7 @@ func TestHexCoverageArea_ClipFirstIdentity(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			unionFirst, ok := hexCoverageArea(hex, tc.candidates)
-			if !ok {
-				// ok==false means "no coverage"; the reference must agree.
-				if a := clipFirstArea(t, hex, tc.candidates); a > areaEps {
-					t.Fatalf("union-first reported no coverage but clip-first = %.9f", a)
-				}
-				return
-			}
+			unionFirst := geotest.Must(hexCoverageArea(hex, NewGeomIndexFromGeoms(tc.candidates), everyID(tc.candidates)))
 			clipFirst := clipFirstArea(t, hex, tc.candidates)
 			approx(t, clipFirst, unionFirst, tc.name+": clip-first vs union-first")
 		})
@@ -314,7 +309,7 @@ func TestClipHexes_ConcaveEqualsExhaustive(t *testing.T) {
 			"the clip branch is not exercised (survivors=%d)", len(wantAreas))
 	}
 
-	clipped := NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil)
+	clipped := geotest.Must(NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil))
 	gotAreas := make(map[string]float64, len(clipped))
 	var gotTotal float64
 	for _, h := range clipped {
@@ -375,7 +370,7 @@ func TestClipHexes_CoincidentEdge(t *testing.T) {
 	boundary := makeRect(0, 0, 100, 200)
 	hex := rectHex("straddle", 50, 0, 150, 100)
 
-	clipped := NewBoundary(boundary).ClipHexes(context.Background(), []Hex{hex}, nil)
+	clipped := geotest.Must(NewBoundary(boundary).ClipHexes(context.Background(), []Hex{hex}, nil))
 	if len(clipped) != 1 {
 		t.Fatalf("expected 1 clipped hex, got %d", len(clipped))
 	}
@@ -417,7 +412,7 @@ func TestClipHexes_MixedDimRetainsPolygonal(t *testing.T) {
 			inter.Type(), inter.AsText())
 	}
 
-	clipped := NewBoundary(boundary).ClipHexes(context.Background(), []Hex{hex}, nil)
+	clipped := geotest.Must(NewBoundary(boundary).ClipHexes(context.Background(), []Hex{hex}, nil))
 	if len(clipped) != 1 {
 		t.Fatalf("expected 1 clipped hex, got %d", len(clipped))
 	}
@@ -465,4 +460,13 @@ func clipFirstArea(t *testing.T, hex geom.Geometry, candidates []geom.Geometry) 
 		t.Fatalf("union many: %v", err)
 	}
 	return u.Area()
+}
+
+// everyID is the record ids of an index over geoms.
+func everyID(geoms []geom.Geometry) []int {
+	ids := make([]int, len(geoms))
+	for i := range ids {
+		ids[i] = i
+	}
+	return ids
 }

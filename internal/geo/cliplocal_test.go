@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
 
 // wigglyBoundary is a many-vertex MultiPolygon shaped like a real city
@@ -46,9 +48,9 @@ func TestClipHexes_MatchesWholeClip(t *testing.T) {
 	boundary := wigglyBoundary()
 	hexes := HexGrid(-2500, -2500, 3400, 2500, 60)
 	ctx := context.Background()
-	want := NewBoundary(boundary).clipHexesWhole(ctx, hexes, nil)
+	want := geotest.Must(NewBoundary(boundary).clipHexesWhole(ctx, hexes, nil))
 	var counter atomic.Int64
-	got := NewBoundary(boundary).ClipHexes(ctx, hexes, &counter)
+	got := geotest.Must(NewBoundary(boundary).ClipHexes(ctx, hexes, &counter))
 	if n := counter.Load(); n != int64(len(hexes)) {
 		t.Errorf("counter = %d, want one count for each of the %d hexes", n, len(hexes))
 	}
@@ -81,42 +83,37 @@ func TestClipHexes_MatchesWholeClip(t *testing.T) {
 func TestClipHexes_Canceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if got := NewBoundary(wigglyBoundary()).ClipHexes(ctx, HexGrid(-2500, -2500, 3400, 2500, 60), nil); len(got) != 0 {
+	if got := geotest.Must(NewBoundary(wigglyBoundary()).ClipHexes(ctx, HexGrid(-2500, -2500, 3400, 2500, 60), nil)); len(got) != 0 {
 		t.Errorf("canceled clip returned %d hexes, want none", len(got))
 	}
 }
 
-// TestClipHexes_InvalidBoundaryMatches: an invalid boundary (here two
-// overlapping holes) would flip whole interior hexes under the local clip's
-// ray-cast parity test, so it takes the whole clip (clipHexesWhole), which
-// decides each hex by geom.Intersects. Peer review found 16 of
-// the 407 release boundaries invalid.
+// TestClipHexes_InvalidBoundaryMatches: an invalid boundary no repair has
+// touched takes the whole clip (clipHexesWhole). Under the local clip's
+// ray-cast parity test a hole listed twice counts as no hole, so its interior
+// hexes would come back.
 func TestClipHexes_InvalidBoundaryMatches(t *testing.T) {
-	square := func(x0, y0, x1, y1 float64, cw bool) geom.LineString {
-		c := []float64{x0, y0, x1, y0, x1, y1, x0, y1, x0, y0}
-		if cw {
-			c = []float64{x0, y0, x0, y1, x1, y1, x1, y0, x0, y0}
-		}
-		return geom.NewLineString(geom.NewSequence(c, geom.DimXY))
+	square := func(half float64) geom.LineString {
+		return makeRect(-half, -half, half, half).MustAsPolygon().ExteriorRing()
 	}
-	boundary := geom.NewPolygon([]geom.LineString{
-		square(-2000, -2000, 2000, 2000, false),
-		square(-1000, -1000, 500, 500, true),
-		square(-500, -500, 1000, 1000, true),
-	}).AsGeometry()
-	if boundary.Validate() == nil {
-		t.Fatal("fixture boundary is valid; it must have overlapping holes")
+	boundary := NewBoundary(geom.NewPolygon([]geom.LineString{square(2000), square(900), square(900)}).AsGeometry())
+	if boundary.valid {
+		t.Fatal("fixture boundary is valid; it must list a hole twice")
 	}
 	hexes := HexGrid(-2500, -2500, 2500, 2500, 60)
-	ctx := context.Background()
-	want := NewBoundary(boundary).clipHexesWhole(ctx, hexes, nil)
-	got := NewBoundary(boundary).ClipHexes(ctx, hexes, nil)
+	want := geotest.Must(boundary.clipHexesWhole(t.Context(), hexes, nil))
+	got := geotest.Must(boundary.ClipHexes(t.Context(), hexes, nil))
 	if len(got) != len(want) {
 		t.Fatalf("ClipHexes kept %d hexes, the whole clip %d", len(got), len(want))
 	}
+	var area float64
 	for i := range want {
 		if got[i].ID != want[i].ID {
 			t.Fatalf("hex %d: id %s, want %s", i, got[i].ID, want[i].ID)
 		}
+		area += got[i].Geom.Area()
+	}
+	if hole := 4000.0*4000 - area; math.Abs(hole-1800*1800) > 1 {
+		t.Errorf("the grid leaves out %.0f m² of the outline, want the hole's %d m²", hole, 1800*1800)
 	}
 }

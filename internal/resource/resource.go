@@ -148,6 +148,12 @@ type BufferedFeature struct {
 	Geom    geom.Geometry
 }
 
+// NameFeature gives err the id of the feature it points at, when it is a hex
+// pass's failure over Geoms(bufs) (geo.HexError). Returns err.
+func NameFeature(err error, bufs []BufferedFeature) error {
+	return geo.NameGeom(err, func(i int) string { return bufs[i].Feature.ID })
+}
+
 // Geoms extracts the geom slice from a buffered-feature slice in order.
 // Useful for building a GeomIndex without an extra allocation on the
 // caller side.
@@ -267,10 +273,9 @@ func cleanFeatureGeometry(f Feature, proj geo.Projector, inferWidth widthFunc) (
 // Validate() reports a defect do we pay for a Buffer(0) clean (geo.ValidatePolygon),
 // the documented defense against "side location conflict" precision artifacts.
 //
-// Skipping the Buffer(0) on already-valid input is safe because the downstream
-// hex-phase overlay ops (hexCoverageArea, clipHexToCandidates) recover JTS
-// topology panics into errors and skip the candidate on failure — so a residual
-// precision artifact can at most drop one candidate's contribution, never crash.
+// Skipping the Buffer(0) on already-valid input is safe because the hex passes
+// do it themselves for a shape whose overlay fails, and try that overlay again;
+// one that still fails is an error, not area left out.
 func validatePolygonOK(g geom.Geometry) (geom.Geometry, bool) {
 	if g.Validate() == nil {
 		return g, true

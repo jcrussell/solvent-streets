@@ -2,6 +2,7 @@ package compute
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 
@@ -37,9 +38,9 @@ const (
 // clip apportions each kind's spaces and ground area, which come back summed
 // over the grid. Returns stats unchanged and no sums for resources without
 // lots.
-func (c *computer) mergeSpaces(ctx context.Context, stats []geo.HexStat, rt resource.Type, buffered []resource.BufferedFeature, lots []resource.ParkingLot, hexes []geo.Hex) ([]geo.HexStat, results.ParkingSums) {
+func (c *computer) mergeSpaces(ctx context.Context, stats []geo.HexStat, rt resource.Type, buffered []resource.BufferedFeature, lots []resource.ParkingLot, hexes []geo.Hex) ([]geo.HexStat, results.ParkingSums, error) {
 	if lots == nil {
-		return stats, results.ParkingSums{}
+		return stats, results.ParkingSums{}, nil
 	}
 	kinds := resource.LotKinds(lots)
 	cols := make([][]float64, parkingColKinds+2*len(kinds))
@@ -54,9 +55,12 @@ func (c *computer) mergeSpaces(ctx context.Context, stats []geo.HexStat, rt reso
 		}
 		cols[k][i], cols[k+1][i] = lot.Spaces, lot.Ground
 	}
-	shares := geo.ComputeHexWeightedSharesN(ctx, hexes, resource.Geoms(buffered), cols, nil)
+	shares, err := geo.ComputeHexWeightedSharesN(ctx, hexes, resource.Geoms(buffered), cols, nil)
+	if err != nil {
+		return nil, results.ParkingSums{}, fmt.Errorf("spread %s spaces over the hexes: %w", rt, resource.NameFeature(err, buffered))
+	}
 	if len(shares) == 0 {
-		return stats, results.ParkingSums{}
+		return stats, results.ParkingSums{}, nil
 	}
 	sums := results.ParkingSums{Spaces: map[string]float64{}, Ground: map[string]float64{}}
 	byHex := make(map[string]float64, len(shares))
@@ -78,7 +82,7 @@ func (c *computer) mergeSpaces(ctx context.Context, stats []geo.HexStat, rt reso
 	for _, hexID := range slices.Sorted(maps.Keys(byHex)) {
 		stats = append(stats, geo.HexStat{HexID: hexID, ResourceType: string(rt), ParkingSpaces: byHex[hexID]})
 	}
-	return stats, sums
+	return stats, sums, nil
 }
 
 // parkingRows returns the rows saying what rt's parking total is made of

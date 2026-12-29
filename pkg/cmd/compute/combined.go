@@ -18,8 +18,6 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/units"
 	"github.com/jcrussell/solvent-streets/pkg/cmdutil"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
-
-	"github.com/peterstace/simplefeatures/geom"
 )
 
 // RunCombined buffers features from every resource type, indexes them as one
@@ -87,24 +85,24 @@ func RunCombined(ctx context.Context, f *cmdutil.Factory, prebuilt *geo.CityGeom
 
 	// Reuse the grid `all compute` already built + clipped for this city; only
 	// build one here when called standalone (prebuilt == nil).
-	var hexes []geo.Hex
-	if prebuilt != nil {
-		hexes = prebuilt.Grid
-	} else {
-		hexes = BuildClippedHexGrid(ctx, cfg, city, boundary)
+	if prebuilt == nil {
+		if prebuilt, err = cityGeometry(ctx, cfg, city, boundary); err != nil {
+			return err
+		}
 	}
+	hexes := prebuilt.Grid
 	return WithDraft(ctx, draft, store, cfg, city, func(draft *db.Draft) error {
 		runID, err := draft.NewRun(ctx, producer, inputs)
 		if err != nil {
 			return err
 		}
-		cr := &combinedRunner{store: store, io: ios, sys: f.UnitSystem(), runID: runID, slug: city.Slug()}
-		if err := cr.save(ctx, combinedPass{hexes: hexes, buffered: bufs.all, label: resource.CombinedAll, featureCount: bufs.allCount}); err != nil {
+		cr := &combinedRunner{store: store, io: ios, sys: f.UnitSystem(), runID: runID, city: city}
+		if err := cr.save(ctx, combinedPass{hexes: hexes, buffered: bufs.all, typeOf: bufs.allType, label: resource.CombinedAll, featureCount: bufs.allCount}); err != nil {
 			return err
 		}
 		if bufs.anyCity {
-			footprint := func(ctx context.Context) float64 { return cityFootprint(ctx, bufs, hexes) }
-			if err := cr.save(ctx, combinedPass{hexes: hexes, area: footprint, label: resource.CombinedCity, featureCount: bufs.cityCount}); err != nil {
+			footprint := func(ctx context.Context) (float64, error) { return cityFootprint(ctx, bufs, hexes) }
+			if err := cr.save(ctx, combinedPass{hexes: hexes, area: footprint, typeOf: bufs.footprintType, label: resource.CombinedCity, featureCount: bufs.cityCount}); err != nil {
 				return err
 			}
 		}
@@ -114,14 +112,28 @@ func RunCombined(ctx context.Context, f *cmdutil.Factory, prebuilt *geo.CityGeom
 }
 
 type combinedBuffers struct {
-	all []geom.Geometry
+	all []resource.BufferedFeature
+	// allTypes and overTypes are the resource of each of all and cityOver.
+	allTypes, overTypes []resource.Type
 	// roads is every owner's roads at ground level, cityOver the city's
 	// other pavement (parking, sidewalks): the inputs of cityFootprint.
 	roads     []resource.BufferedFeature
-	cityOver  []geom.Geometry
+	cityOver  []resource.BufferedFeature
 	anyCity   bool
 	allCount  int
 	cityCount int
+}
+
+// allType is the resource of the i'th of all.
+func (b combinedBuffers) allType(i int) resource.Type { return b.allTypes[i] }
+
+// footprintType is the resource of the i'th feature cityFootprint measures:
+// cityOver's, then the roads.
+func (b combinedBuffers) footprintType(i int) resource.Type {
+	if i < len(b.overTypes) {
+		return b.overTypes[i]
+	}
+	return resource.TypeRoads
 }
 
 // CombinedResourceError reports that the combined pass could not use a
@@ -190,7 +202,7 @@ func bufferAllResources(ctx context.Context, store db.Store, sources []resource.
 			return filter.IsCity(bf.Feature.Tags)
 		})
 		for _, bf := range resource.AtSurface(paired) {
-			bufs.all = append(bufs.all, bf.Geom)
+			bufs.all, bufs.allTypes = append(bufs.all, bf), append(bufs.allTypes, rt.Type())
 			// The city footprint is measured on the one road split the
 			// roads pass makes (partitionRoads): every owner's roads go in,
 			// since another owner's road can claim pavement a city street
@@ -200,7 +212,7 @@ func bufferAllResources(ctx context.Context, store db.Store, sources []resource.
 			case rt.HasCohorts():
 				bufs.roads = append(bufs.roads, bf)
 			case filter.IsCity(bf.Feature.Tags):
-				bufs.cityOver = append(bufs.cityOver, bf.Geom)
+				bufs.cityOver, bufs.overTypes = append(bufs.cityOver, bf), append(bufs.overTypes, rt.Type())
 			}
 		}
 		// Counts are input feature counts per jurisdiction, not the
@@ -245,15 +257,28 @@ func LoadCityGeometry(ctx context.Context, store db.Store, cfg *config.Config, c
 	if err != nil {
 		return nil, err
 	}
-	return &geo.CityGeometry{Boundary: boundary, Grid: BuildClippedHexGrid(ctx, cfg, city, boundary)}, nil
+	return cityGeometry(ctx, cfg, city, boundary)
+}
+
+// cityGeometry is boundary with the city's hex grid clipped to it.
+func cityGeometry(ctx context.Context, cfg *config.Config, city *config.CityConfig, boundary *geo.Boundary) (*geo.CityGeometry, error) {
+	grid, err := BuildClippedHexGrid(ctx, cfg, city, boundary)
+	if err != nil {
+		return nil, geometryHint(err, city, resource.TypeRoads)
+	}
+	return &geo.CityGeometry{Boundary: boundary, Grid: grid}, nil
 }
 
 // BuildClippedHexGrid generates the city's hex lattice over the boundary's
 // bbox and clips it to the boundary — the grid every per-city pass shares
 // (see BuildCityGrid). On cancellation the grid is incomplete; callers check
 // ctx before storing anything measured on it.
-func BuildClippedHexGrid(ctx context.Context, cfg *config.Config, city *config.CityConfig, boundary *geo.Boundary) []geo.Hex {
-	return boundary.ClipHexes(ctx, geo.CityLattice(boundary.Proj, boundary.BBox, cfg.ResolvedHexEdge(city)), nil)
+func BuildClippedHexGrid(ctx context.Context, cfg *config.Config, city *config.CityConfig, boundary *geo.Boundary) ([]geo.Hex, error) {
+	hexes, err := boundary.ClipHexes(ctx, geo.CityLattice(boundary.Proj, boundary.BBox, cfg.ResolvedHexEdge(city)), nil)
+	if err != nil {
+		return nil, fmt.Errorf("clip the hex grid: %w", err)
+	}
+	return hexes, nil
 }
 
 // combinedRunner bundles the cross-pass dependencies (DB, IO, units, run)
@@ -264,17 +289,19 @@ type combinedRunner struct {
 	io    *iostreams.IOStreams
 	sys   units.System
 	runID int64
-	slug  string // the city's, for the result headers
+	city  *config.CityConfig
 }
 
-// combinedPass is one cross-resource union pass: the buffered geometries to
+// combinedPass is one cross-resource union pass: the buffered features to
 // index, the hex grid to clip them against, the row label, and the input
 // feature count to persist with the combined totals.
 type combinedPass struct {
 	hexes    []geo.Hex
-	buffered []geom.Geometry
+	buffered []resource.BufferedFeature
 	// area, when set, measures the pass instead of the union of buffered.
-	area         func(context.Context) float64
+	area func(context.Context) (float64, error)
+	// typeOf is the resource of the i'th feature the pass measures.
+	typeOf       func(i int) resource.Type
 	label        resource.Type
 	featureCount int
 }
@@ -285,32 +312,44 @@ type combinedPass struct {
 // pass's rule, so the footprint never exceeds the sum of the city's
 // roads, parking and sidewalks: where a city street crosses a state road of
 // a higher class, the crossing is the state's in both.
-func cityFootprint(ctx context.Context, bufs combinedBuffers, hexes []geo.Hex) float64 {
+func cityFootprint(ctx context.Context, bufs combinedBuffers, hexes []geo.Hex) (float64, error) {
+	shares, err := resource.PartitionRoadAreasUnder(ctx, bufs.cityOver, bufs.roads, filter.Owners(bufs.roads), filter.RoadOwnerPrecedence(), hexes, nil)
+	if err != nil {
+		return 0, err
+	}
 	var area float64
 	city := filter.JurisdictionCity.String()
-	for _, sh := range resource.PartitionRoadAreasUnder(ctx, bufs.cityOver, bufs.roads, filter.Owners(bufs.roads), filter.RoadOwnerPrecedence(), hexes, nil) {
+	for _, sh := range shares {
 		if sh.Owner == city || sh.Owner == resource.OverRoadsOwner {
 			area += sh.Area
 		}
 	}
-	return area
+	return area, nil
 }
 
 func (cr *combinedRunner) save(ctx context.Context, p combinedPass) error {
 	var area float64
 	if err := recovery.Guard(cr.io.ErrOut, func() error {
 		if p.area != nil {
-			area = p.area(ctx)
-			return nil
+			var err error
+			area, err = p.area(ctx)
+			return err
 		}
-		idx := geo.NewGeomIndexFromGeoms(p.buffered)
-		hexStats := geo.ComputeHexStats(ctx, p.hexes, idx, string(p.label), nil)
+		idx := geo.NewGeomIndexFromGeoms(resource.Geoms(p.buffered))
+		hexStats, err := geo.ComputeHexStats(ctx, p.hexes, idx, string(p.label), nil)
+		if err != nil {
+			return resource.NameFeature(err, p.buffered)
+		}
 		for _, s := range hexStats {
 			area += s.Area
 		}
 		return nil
 	}); err != nil {
-		return fmt.Errorf("compute %s hex stats: %w", p.label, err)
+		err = fmt.Errorf("compute %s hex stats: %w", p.label, err)
+		if he, ok := errors.AsType[*geo.HexError](err); ok && he.Geom >= 0 {
+			return geometryHint(err, cr.city, p.typeOf(he.Geom))
+		}
+		return err
 	}
 	// ComputeHexStats (ParallelMap-backed) returns partial results with no
 	// error on cancellation; bail before persisting a truncated combined
@@ -336,6 +375,6 @@ func (cr *combinedRunner) save(ctx context.Context, p combinedPass) error {
 	if p.label == resource.CombinedCity {
 		suffix = "Results (city only)"
 	}
-	printResults(cr.io.Out, cr.slug, "combined "+suffix, p.featureCount, area, 0, cr.sys)
+	printResults(cr.io.Out, cr.city.Slug(), "combined "+suffix, p.featureCount, area, 0, cr.sys)
 	return nil
 }

@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
 
 // TestHexGrid_Count pins the tiling of a 1 km square at a 100 m edge: the
@@ -85,7 +87,7 @@ func TestComputeHexStats_NoIntersection(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	// Index a geometry far away
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{makeRect(10000, 10000, 10100, 10100)})
-	stats := ComputeHexStats(context.Background(), hexes, idx, "roads", nil)
+	stats := geotest.Must(ComputeHexStats(context.Background(), hexes, idx, "roads", nil))
 	if len(stats) != 0 {
 		t.Errorf("expected 0 stats for non-intersecting, got %d", len(stats))
 	}
@@ -95,7 +97,7 @@ func TestComputeHexStats_PartialIntersection(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	// Small rect that should intersect a few hexes
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{makeRect(100, 100, 200, 200)})
-	stats := ComputeHexStats(context.Background(), hexes, idx, "roads", nil)
+	stats := geotest.Must(ComputeHexStats(context.Background(), hexes, idx, "roads", nil))
 	if len(stats) == 0 {
 		t.Error("expected some hex stats for intersecting geometry")
 	}
@@ -118,7 +120,7 @@ func TestComputeHexStats_DedupesOverlappingCandidates(t *testing.T) {
 	horizontal := makeRect(0, 40, 100, 60)
 	vertical := makeRect(40, 0, 60, 100)
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{horizontal, vertical})
-	stats := ComputeHexStats(context.Background(), hexes, idx, "roads", nil)
+	stats := geotest.Must(ComputeHexStats(context.Background(), hexes, idx, "roads", nil))
 	if len(stats) == 0 {
 		t.Fatal("expected at least one stat")
 	}
@@ -143,7 +145,7 @@ func TestComputeHexStats_KeepsSubHundredSqMHexes(t *testing.T) {
 	// slivers so numerator/denominator scope matches.
 	tinyHex := Hex{ID: "tiny", Geom: makeRect(0, 0, 9, 9)} // 81 sqm
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{makeRect(0, 0, 5, 5)})
-	stats := ComputeHexStats(context.Background(), []Hex{tinyHex}, idx, "roads", nil)
+	stats := geotest.Must(ComputeHexStats(context.Background(), []Hex{tinyHex}, idx, "roads", nil))
 	if len(stats) != 1 {
 		t.Fatalf("expected 1 stat for sub-100sqm hex, got %d", len(stats))
 	}
@@ -156,7 +158,7 @@ func TestClipHexes(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	// Boundary covers only part of the hex grid
 	boundary := makeRect(50, 50, 250, 250)
-	clipped := NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil)
+	clipped := geotest.Must(NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil))
 	if len(clipped) == 0 {
 		t.Error("expected some hexes after clipping")
 	}
@@ -169,7 +171,7 @@ func TestClipHexes(t *testing.T) {
 // does not, and neither does a whole hex asked about at another edge.
 func TestHex_IsWhole(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
-	clipped := NewBoundary(makeRect(50, 50, 450, 450)).ClipHexes(context.Background(), hexes, nil)
+	clipped := geotest.Must(NewBoundary(makeRect(50, 50, 450, 450)).ClipHexes(context.Background(), hexes, nil))
 	var whole, cut int
 	for _, h := range clipped {
 		if h.IsWhole(100) {
@@ -203,7 +205,7 @@ func BenchmarkComputeHexStats(b *testing.B) {
 	idx := NewGeomIndexFromGeoms(geoms)
 	b.ResetTimer()
 	for range b.N {
-		ComputeHexStats(context.Background(), hexes, idx, "roads", nil)
+		geotest.Must(ComputeHexStats(context.Background(), hexes, idx, "roads", nil))
 	}
 }
 
@@ -217,7 +219,7 @@ func TestComputeHexStats_SkipsZeroAreaHex(t *testing.T) {
 	}
 	hexes := []Hex{{ID: "hex:0:0", Geom: line}}
 	idx := NewGeomIndexFromGeoms([]geom.Geometry{makeRect(0, 0, 200, 200)})
-	stats := ComputeHexStats(context.Background(), hexes, idx, "roads", nil)
+	stats := geotest.Must(ComputeHexStats(context.Background(), hexes, idx, "roads", nil))
 	if len(stats) != 0 {
 		t.Errorf("expected zero-area hex to be skipped, got %d stats: %+v", len(stats), stats)
 	}
@@ -242,7 +244,7 @@ func TestPrepareBoundaryIn_NoUsableBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := b.ClipHexes(context.Background(), lattice, nil)
+	got := geotest.Must(b.ClipHexes(context.Background(), lattice, nil))
 	if len(got) == 0 || len(got) >= len(lattice) {
 		t.Errorf("clipped to an inner boundary: %d of %d hexes kept", len(got), len(lattice))
 	}
@@ -259,7 +261,7 @@ func TestHex_InteriorXY(t *testing.T) {
 	}
 	// Keep only a 40 m strip along the hex's north edge: the center is gone.
 	strip := makeRect(h.CenterX-40, h.CenterY+45, h.CenterX+40, h.CenterY+85)
-	clipped := NewBoundary(strip).ClipHexes(context.Background(), []Hex{h}, nil)
+	clipped := geotest.Must(NewBoundary(strip).ClipHexes(context.Background(), []Hex{h}, nil))
 	if len(clipped) != 1 {
 		t.Fatalf("clip = %d hexes, want 1", len(clipped))
 	}
@@ -271,7 +273,7 @@ func TestHex_InteriorXY(t *testing.T) {
 	}
 	// A clip that keeps the center leaves it in use.
 	half := makeRect(h.CenterX-200, h.CenterY-200, h.CenterX+200, h.CenterY+10)
-	kept := NewBoundary(half).ClipHexes(context.Background(), []Hex{h}, nil)
+	kept := geotest.Must(NewBoundary(half).ClipHexes(context.Background(), []Hex{h}, nil))
 	if x, y := kept[0].InteriorXY(); x != h.CenterX || y != h.CenterY {
 		t.Errorf("clip keeping the center: InteriorXY = (%v, %v), want the center", x, y)
 	}
@@ -310,7 +312,10 @@ func TestClipToHex_InsideShortcutMatchesOverlay(t *testing.T) {
 	}
 	for name, hg := range map[string]geom.Geometry{"whole": h.Geom, "convex cut": convexCut, "notched": notch} {
 		for i, cand := range cands {
-			got := clipToHex(hg, []geom.Geometry{cand})
+			got, kept, err := clipToHex(hg, NewGeomIndexFromGeoms([]geom.Geometry{cand}), []int{0})
+			if err != nil || len(kept) != len(got) {
+				t.Fatalf("%s, candidate %d: %d pieces of %d candidates (%v)", name, i, len(got), len(kept), err)
+			}
 			var gotArea float64
 			for _, g := range got {
 				gotArea += g.Area()

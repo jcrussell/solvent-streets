@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
 
 // squareAt builds an axis-aligned square of side s centered on (cx, cy).
@@ -18,7 +20,7 @@ func squareAt(cx, cy, s float64) geom.Geometry {
 
 // oneColumn is ComputeHexWeightedSharesN over a single column of weights.
 func oneColumn(ctx context.Context, hexes []Hex, geoms []geom.Geometry, weights []float64) []HexShares {
-	return ComputeHexWeightedSharesN(ctx, hexes, geoms, [][]float64{weights}, nil)
+	return geotest.Must(ComputeHexWeightedSharesN(ctx, hexes, geoms, [][]float64{weights}, nil))
 }
 
 func sumShares(shares []HexShares) float64 {
@@ -146,7 +148,7 @@ func TestComputeHexWeightedSharesN_ConservesTotalsOverTiling(t *testing.T) {
 			wantHU += p / 2
 		}
 	}
-	shares := ComputeHexWeightedSharesN(context.Background(), hexes, geoms, [][]float64{pop, hu}, nil)
+	shares := geotest.Must(ComputeHexWeightedSharesN(context.Background(), hexes, geoms, [][]float64{pop, hu}, nil))
 	if len(shares) < 2 {
 		t.Fatalf("expected the tiling to span several hexes, got %d", len(shares))
 	}
@@ -173,10 +175,10 @@ func TestComputeHexWeightedSharesN_BoundaryClippedHex(t *testing.T) {
 	const edge = 100.0
 	hexes := HexGrid(0, 0, 1000, 1000, edge)
 	boundary := squareAt(500, 500, 400) // covers [300,700]²
-	clipped := NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil)
+	clipped := geotest.Must(NewBoundary(boundary).ClipHexes(context.Background(), hexes, nil))
 	// A block half inside the boundary: [600,800] x [400,600].
 	blk := squareAt(700, 500, 200)
-	shares := ComputeHexWeightedSharesN(context.Background(), clipped, []geom.Geometry{blk}, [][]float64{{100}}, nil)
+	shares := geotest.Must(ComputeHexWeightedSharesN(context.Background(), clipped, []geom.Geometry{blk}, [][]float64{{100}}, nil))
 	var got float64
 	for _, sh := range shares {
 		got += sh.Values[0]
@@ -191,10 +193,10 @@ func TestComputeHexWeightedSharesN_BoundaryClippedHex(t *testing.T) {
 func TestComputeHexWeightedSharesN_Mismatched(t *testing.T) {
 	hexes := HexGrid(0, 0, 500, 500, 100)
 	sq := squareAt(250, 250, 50)
-	if got := ComputeHexWeightedSharesN(context.Background(), hexes, []geom.Geometry{sq}, [][]float64{{1}, {1, 2}}, nil); got != nil {
+	if got := geotest.Must(ComputeHexWeightedSharesN(context.Background(), hexes, []geom.Geometry{sq}, [][]float64{{1}, {1, 2}}, nil)); got != nil {
 		t.Errorf("mismatched column should return nil, got %+v", got)
 	}
-	if got := ComputeHexWeightedSharesN(context.Background(), hexes, []geom.Geometry{sq}, nil, nil); got != nil {
+	if got := geotest.Must(ComputeHexWeightedSharesN(context.Background(), hexes, []geom.Geometry{sq}, nil, nil)); got != nil {
 		t.Errorf("no columns should return nil, got %+v", got)
 	}
 }

@@ -1,12 +1,15 @@
 package geo
 
 import (
+	"context"
 	"maps"
 	"math"
 	"slices"
 	"testing"
 
 	"github.com/peterstace/simplefeatures/geom"
+
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 )
 
 // partitionFixture is a set of labeled rectangles on a hex grid that covers
@@ -91,7 +94,7 @@ func TestComputeHexPartition_OverlapGoesToTheStrongerGroup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			totals, _ := ComputeHexPartition(t.Context(), hexes, geoms, labels, tt.precedence, nil)
+			totals, _ := mustPartition(t.Context(), hexes, geoms, labels, tt.precedence)
 			assertAreas(t, totals, tt.want)
 		})
 	}
@@ -116,7 +119,7 @@ func TestComputeHexPartition_CoveredGroupHasNoEntry(t *testing.T) {
 			geoms = append(geoms, bufferedLine(t, x0, y0, x1, y1, 14), bufferedLine(t, x0, y0, x1, y1, 5))
 			labels = append(labels, "primary", "residential")
 		}
-		totals, perHex := ComputeHexPartition(t.Context(), hexes, geoms, labels, []string{"primary", "residential"}, nil)
+		totals, perHex := mustPartition(t.Context(), hexes, geoms, labels, []string{"primary", "residential"})
 		for _, e := range perHex {
 			if e.Label == "residential" {
 				t.Errorf("at origin %v the covered group holds a share: %+v", origin, e)
@@ -144,7 +147,7 @@ func bufferedLine(t *testing.T, x0, y0, x1, y1, width float64) geom.Geometry {
 func TestComputeHexPartition_GroupsSumToHexCoverage(t *testing.T) {
 	hexes, geoms, labels := partitionFixture()
 	coverage := map[string]float64{}
-	for _, st := range ComputeHexStats(t.Context(), hexes, NewGeomIndexFromGeoms(geoms), "all", nil) {
+	for _, st := range geotest.Must(ComputeHexStats(t.Context(), hexes, NewGeomIndexFromGeoms(geoms), "all", nil)) {
 		coverage[st.HexID] = st.Area
 	}
 	if len(coverage) < 2 {
@@ -152,7 +155,7 @@ func TestComputeHexPartition_GroupsSumToHexCoverage(t *testing.T) {
 	}
 	distinct := slices.Compact(slices.Sorted(slices.Values(labels)))
 	for _, precedence := range [][]string{distinct, reversed(distinct), nil} {
-		_, perHex := ComputeHexPartition(t.Context(), hexes, geoms, labels, precedence, nil)
+		_, perHex := mustPartition(t.Context(), hexes, geoms, labels, precedence)
 		assertAreas(t, sumByHex(perHex), coverage)
 	}
 }
@@ -162,11 +165,11 @@ func TestComputeHexPartition_GroupsSumToHexCoverage(t *testing.T) {
 func TestComputeHexPartition_InputOrderDoesNotMatter(t *testing.T) {
 	hexes, geoms, labels := partitionFixture()
 	precedence := []string{"primary", "secondary", "residential", "service"}
-	want, wantPerHex := ComputeHexPartition(t.Context(), hexes, geoms, labels, precedence, nil)
+	want, wantPerHex := mustPartition(t.Context(), hexes, geoms, labels, precedence)
 
 	slices.Reverse(geoms)
 	slices.Reverse(labels)
-	got, gotPerHex := ComputeHexPartition(t.Context(), hexes, geoms, labels, precedence, nil)
+	got, gotPerHex := mustPartition(t.Context(), hexes, geoms, labels, precedence)
 	assertAreas(t, got, want)
 	if len(gotPerHex) != len(wantPerHex) {
 		t.Fatalf("per-hex entries = %d, want %d", len(gotPerHex), len(wantPerHex))
@@ -185,7 +188,7 @@ func TestComputeHexPartition_InputOrderDoesNotMatter(t *testing.T) {
 func TestComputeHexPartition_PerHexOrder(t *testing.T) {
 	hexes, geoms, labels := partitionFixture()
 	precedence := []string{"primary", "secondary", "residential", "service"}
-	totals, perHex := ComputeHexPartition(t.Context(), hexes, geoms, labels, precedence, nil)
+	totals, perHex := mustPartition(t.Context(), hexes, geoms, labels, precedence)
 
 	hexOrder := map[string]int{}
 	for i, h := range hexes {
@@ -223,7 +226,7 @@ func TestComputeHexPartition_PerHexOrder(t *testing.T) {
 func TestComputeHexPartition_LenMismatchReturnsEmpty(t *testing.T) {
 	hexes := HexGrid(0, 0, 100, 100, 50)
 	geoms := []geom.Geometry{makeRect(0, 0, 50, 50), makeRect(50, 50, 100, 100)}
-	totals, perHex := ComputeHexPartition(t.Context(), hexes, geoms, []string{"only-one"}, nil, nil)
+	totals, perHex := mustPartition(t.Context(), hexes, geoms, []string{"only-one"}, nil)
 	if totals == nil || len(totals) != 0 || len(perHex) != 0 {
 		t.Errorf("mismatched lengths gave totals=%v perHex=%v, want empty", totals, perHex)
 	}
@@ -233,4 +236,13 @@ func reversed(s []string) []string {
 	out := slices.Clone(s)
 	slices.Reverse(out)
 	return out
+}
+
+// mustPartition is ComputeHexPartition where the test expects no failure.
+func mustPartition(ctx context.Context, hexes []Hex, geoms []geom.Geometry, labels, precedence []string) (map[string]float64, []HexGroupArea) {
+	totals, perHex, err := ComputeHexPartition(ctx, hexes, geoms, labels, precedence, nil)
+	if err != nil {
+		panic(err)
+	}
+	return totals, perHex
 }

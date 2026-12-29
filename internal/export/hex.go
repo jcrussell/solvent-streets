@@ -10,6 +10,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/logs"
 	"github.com/jcrussell/solvent-streets/internal/metric"
 	"github.com/jcrussell/solvent-streets/internal/resource"
 	"github.com/jcrussell/solvent-streets/internal/results"
@@ -384,7 +385,12 @@ func cityHexGrid(ctx context.Context, entry CityEntry, proj *geo.UTMProjector) (
 	boundary, err := geo.PrepareBoundaryIn(boundaryGJSON, proj)
 	switch {
 	case err == nil:
-		hexes = boundary.ClipHexes(ctx, hexes, nil)
+		// Compute refuses a boundary some hex cannot be clipped to, but a
+		// snapshot an older pvmt computed can hold one, and never changes: it
+		// is drawn without those hexes.
+		if hexes, err = boundary.ClipHexesPartial(ctx, hexes, nil); err != nil {
+			logs.From(ctx).Warn("the map leaves out the hexes the city boundary could not be cut to", "city", entry.City.Name, "err", err)
+		}
 	case !errors.Is(err, geo.ErrNoClipBoundary):
 		return nil, err
 	}

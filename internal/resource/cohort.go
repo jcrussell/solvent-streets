@@ -2,6 +2,7 @@ package resource
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 
 	"github.com/jcrussell/solvent-streets/internal/forecast"
@@ -63,13 +64,14 @@ func HexStatsFromShares(shares []RoadShare, hexes []geo.Hex, rt Type) []geo.HexS
 // a hex they equal the hex's road coverage; summed over the grid, the city's.
 // Buffering happens once at the caller; this only indexes and intersects. If
 // counter is non-nil it is incremented after each hex. ctx cancellation
-// returns the shares of the hexes already done.
-func PartitionRoadAreas(ctx context.Context, buffered []BufferedFeature, owners, ownerPrecedence []string, hexes []geo.Hex, counter *atomic.Int64) []RoadShare {
+// returns the shares of the hexes already done. A hex that cannot be split is
+// an error.
+func PartitionRoadAreas(ctx context.Context, buffered []BufferedFeature, owners, ownerPrecedence []string, hexes []geo.Hex, counter *atomic.Int64) ([]RoadShare, error) {
 	return PartitionRoadAreasUnder(ctx, nil, buffered, owners, ownerPrecedence, hexes, counter)
 }
 
 // OverRoadsOwner is the Owner of the shares PartitionRoadAreasUnder gives
-// the geometries laid over the roads.
+// the features laid over the roads.
 const OverRoadsOwner = "\x00over"
 
 // PartitionRoadAreasUnder is PartitionRoadAreas with over laid on top of
@@ -78,9 +80,9 @@ const OverRoadsOwner = "\x00over"
 // PartitionRoadAreas splits it. The combined city pass lays the city's
 // parking and sidewalks over every owner's roads, so its footprint is those
 // plus the city's road shares less what they cover.
-func PartitionRoadAreasUnder(ctx context.Context, over []geom.Geometry, buffered []BufferedFeature, owners, ownerPrecedence []string, hexes []geo.Hex, counter *atomic.Int64) []RoadShare {
+func PartitionRoadAreasUnder(ctx context.Context, over, buffered []BufferedFeature, owners, ownerPrecedence []string, hexes []geo.Hex, counter *atomic.Int64) ([]RoadShare, error) {
 	if len(owners) != len(buffered) {
-		return nil
+		return nil, nil
 	}
 	type group struct{ class, owner string }
 	label := func(g group) string { return g.class + "\x00" + g.owner }
@@ -100,21 +102,29 @@ func PartitionRoadAreasUnder(ctx context.Context, over []geom.Geometry, buffered
 	}
 	geoms := make([]geom.Geometry, 0, len(over)+len(buffered))
 	labels := make([]string, 0, len(over)+len(buffered))
-	for _, g := range over {
-		geoms, labels = append(geoms, g), append(labels, label(overGroup))
+	for _, bf := range over {
+		geoms, labels = append(geoms, bf.Geom), append(labels, label(overGroup))
 	}
 	for i, bf := range buffered {
 		g := group{forecast.NormalizeClass(bf.Feature.Tags["highway"]), owners[i]}
 		groups[label(g)] = g
 		geoms, labels = append(geoms, bf.Geom), append(labels, label(g))
 	}
-	_, perHex := geo.ComputeHexPartition(ctx, hexes, geoms, labels, precedence, counter)
+	_, perHex, err := geo.ComputeHexPartition(ctx, hexes, geoms, labels, precedence, counter)
+	if err != nil {
+		return nil, fmt.Errorf("split road area: %w", geo.NameGeom(err, func(i int) string {
+			if i < len(over) {
+				return over[i].Feature.ID
+			}
+			return buffered[i-len(over)].Feature.ID
+		}))
+	}
 	shares := make([]RoadShare, len(perHex))
 	for i, e := range perHex {
 		g := groups[e.Label]
 		shares[i] = RoadShare{HexID: e.HexID, Owner: g.owner, Class: g.class, Area: e.Area}
 	}
-	return shares
+	return shares, nil
 }
 
 // HexDecayRate is one hex's road decay rate, per year.

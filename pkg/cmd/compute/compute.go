@@ -325,7 +325,7 @@ func doCompute(ctx context.Context, out, progress, errOut io.Writer, notify tui.
 		}
 		c.runID = runID
 		if err := c.computeAndSave(ctx, resFeatures); err != nil {
-			return err
+			return geometryHint(err, city, opts.ResourceType.Type())
 		}
 		draft.Put(producer, runID)
 		return nil
@@ -367,10 +367,19 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 	// Coverage is measured over the features that are pavement at ground
 	// level; spaces are estimated from all of them (see resource.AtSurface).
 	paved := resource.AtSurface(allBuffered)
-	hexStats, shares, clippedHexes := c.computeHexPipeline(ctx, paved)
-	hexStats, sums := c.mergeSpaces(ctx, hexStats, opts.ResourceType.Type(), allBuffered, lots, clippedHexes)
+	hexStats, shares, clippedHexes, err := c.computeHexPipeline(ctx, paved)
+	if err != nil {
+		return err
+	}
+	hexStats, sums, err := c.mergeSpaces(ctx, hexStats, opts.ResourceType.Type(), allBuffered, lots, clippedHexes)
+	if err != nil {
+		return err
+	}
 	// Roads only: each hex's mean width and how local the evidence for it is.
-	widthHexes := c.widthHexRows(ctx, paved, clippedHexes)
+	widthHexes, err := c.widthHexRows(ctx, paved, clippedHexes)
+	if err != nil {
+		return err
+	}
 	// ParallelMap returns partial results (no error) on cancellation, so a
 	// SIGINT'd run would otherwise persist truncated hex stats. Guard between
 	// compute and persistence: bail on cancellation without saving anything
@@ -405,7 +414,7 @@ func (c *computer) computeAndSave(ctx context.Context, resFeatures []resource.Fe
 // shares summed over every jurisdiction, and its city-maintained area is the
 // city's shares alone, so a class can never hold more city-maintained area
 // than all-owner area and each scope's classes sum to its total.
-func partitionRoads(ctx context.Context, buffered []resource.BufferedFeature, hexes []geo.Hex, counter *atomic.Int64) []resource.RoadShare {
+func partitionRoads(ctx context.Context, buffered []resource.BufferedFeature, hexes []geo.Hex, counter *atomic.Int64) ([]resource.RoadShare, error) {
 	return resource.PartitionRoadAreas(ctx, buffered, filter.Owners(buffered), filter.RoadOwnerPrecedence(), hexes, counter)
 }
 
@@ -482,7 +491,7 @@ func LoadBoundary(ctx context.Context, store db.Store, city *config.CityConfig, 
 	b, err := geo.PrepareBoundary(boundaryGJSON)
 	if err != nil {
 		return nil, hint.Withf(fmt.Errorf("%s: %w", city.Name, err),
-			"re-resolve the stored boundary with 'pvmt --city %s roads ingest --rebuild-boundary'", city.Slug())
+			rebuildBoundaryHint, city.Slug())
 	}
 	if warnOut == nil {
 		return b, nil
@@ -502,6 +511,26 @@ func LoadBoundary(ctx context.Context, store db.Store, city *config.CityConfig, 
 		warn.Fprintf(warnOut, "%s: %d degenerate boundary sub-polygons dropped, so its area and hex coverage leave them out", city.Name, b.Dropped)
 	}
 	return b, nil
+}
+
+// rebuildBoundaryHint is the hint for a boundary compute cannot use.
+const rebuildBoundaryHint = "re-resolve the stored boundary with 'pvmt --city %s roads ingest --rebuild-boundary'"
+
+// geometryHint is err with what to do about a hex whose geometry failed
+// (geo.HexError): the boundary when the grid could not be clipped to it, else
+// the feature of rt it names. Any other error is returned as it is.
+func geometryHint(err error, city *config.CityConfig, rt resource.Type) error {
+	he, ok := errors.AsType[*geo.HexError](err)
+	switch {
+	case !ok:
+		return err
+	case he.Geom < 0:
+		return hint.Withf(err, rebuildBoundaryHint, city.Slug())
+	case he.Name == "":
+		return err
+	}
+	return hint.Withf(err, "look at the feature with 'pvmt --city %s %s show %s'; once its shape is corrected at its source, run 'pvmt --city %s %s ingest --force'",
+		city.Slug(), rt, he.Name, city.Slug(), rt)
 }
 
 // loadResourceFeatures reads features for opts.ResourceType from store and
@@ -671,9 +700,15 @@ func (c *computer) processCityResults(ctx context.Context, cityFeatures []resour
 		cityStats = resource.HexStatsFromShares(shares, clippedHexes, rtCity)
 	} else {
 		cityIdx := geo.NewGeomIndexFromGeoms(resource.Geoms(cityPaved))
-		cityStats = geo.ComputeHexStats(ctx, clippedHexes, cityIdx, string(rtCity), nil)
+		var err error
+		if cityStats, err = geo.ComputeHexStats(ctx, clippedHexes, cityIdx, string(rtCity), nil); err != nil {
+			return fmt.Errorf("measure %s: %w", rtCity, resource.NameFeature(err, cityPaved))
+		}
 	}
-	cityStats, sums := c.mergeSpaces(ctx, cityStats, rtCity, cityBuffered, cityLots, clippedHexes)
+	cityStats, sums, err := c.mergeSpaces(ctx, cityStats, rtCity, cityBuffered, cityLots, clippedHexes)
+	if err != nil {
+		return err
+	}
 	// ComputeHexStats (ParallelMap-backed) yields partial results on cancel;
 	// bail before persisting truncated city stats.
 	if err := ctx.Err(); err != nil {
@@ -778,8 +813,11 @@ func printCohortBreakdown(out io.Writer, slug, title string, stats []results.Coh
 // coverage is the shares summed, so the hexes, the totals, the cohorts and
 // the city scope cannot disagree. Every other resource's coverage is the
 // union of its features in each hex, and it has no shares.
-func (c *computer) computeHexPipeline(ctx context.Context, paved []resource.BufferedFeature) ([]geo.HexStat, []resource.RoadShare, []geo.Hex) {
-	hexes := c.hexGrid(ctx)
+func (c *computer) computeHexPipeline(ctx context.Context, paved []resource.BufferedFeature) ([]geo.HexStat, []resource.RoadShare, []geo.Hex, error) {
+	hexes, err := c.hexGrid(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 
 	// --- Phase 3: Compute hex stats ---
 	c.notify.PhaseStart(phaseStats)
@@ -790,17 +828,22 @@ func (c *computer) computeHexPipeline(ctx context.Context, paved []resource.Buff
 	var geoStats []geo.HexStat
 	var shares []resource.RoadShare
 	if c.opts.ResourceType.HasCohorts() {
-		shares = partitionRoads(ctx, paved, hexes, &statsCounter)
+		shares, err = partitionRoads(ctx, paved, hexes, &statsCounter)
 		geoStats = resource.HexStatsFromShares(shares, hexes, rt)
 	} else {
 		idx := geo.NewGeomIndexFromGeoms(resource.Geoms(paved))
-		geoStats = geo.ComputeHexStats(ctx, hexes, idx, string(rt), &statsCounter)
+		geoStats, err = geo.ComputeHexStats(ctx, hexes, idx, string(rt), &statsCounter)
+		err = resource.NameFeature(err, paved)
 	}
 	stopStatsProgress()
+	if err != nil {
+		c.notify.PhaseDone(phaseStats, err)
+		return nil, nil, nil, fmt.Errorf("measure %s: %w", rt, err)
+	}
 	fmt.Fprintf(c.progress, "  %d hexes with coverage\n", len(geoStats))
 	c.notify.PhaseDone(phaseStats, nil)
 
-	return geoStats, shares, hexes
+	return geoStats, shares, hexes, nil
 }
 
 // hexGrid returns the clipped hex grid for this run. When the caller injected a
@@ -809,7 +852,7 @@ func (c *computer) computeHexPipeline(ctx context.Context, paved []resource.Buff
 // treated read-only, matching how clippedHexes is already shared across the
 // all/city/cohort passes within one run. Otherwise the grid is generated and
 // clipped to the boundary here (the standalone `<resource> compute` path).
-func (c *computer) hexGrid(ctx context.Context) []geo.Hex {
+func (c *computer) hexGrid(ctx context.Context) ([]geo.Hex, error) {
 	if c.opts.Prebuilt != nil {
 		// Fire the phase notifications so the TUI checklist still advances past
 		// the (skipped) grid + clip steps.
@@ -818,7 +861,7 @@ func (c *computer) hexGrid(ctx context.Context) []geo.Hex {
 		c.notify.PhaseStart(phaseClip)
 		c.notify.PhaseDone(phaseClip, nil)
 		fmt.Fprintf(c.progress, "\nReusing shared clipped hex grid: %d hexes\n", len(c.opts.Prebuilt.Grid))
-		return c.opts.Prebuilt.Grid
+		return c.opts.Prebuilt.Grid, nil
 	}
 
 	// --- Phase 1: Generate hex grid ---
@@ -836,11 +879,14 @@ func (c *computer) hexGrid(ctx context.Context) []geo.Hex {
 
 	var clipCounter atomic.Int64
 	stopClipProgress := startProgressTicker(ctx, c.notify, phaseClip, len(hexes), &clipCounter)
-	hexes = c.boundary.ClipHexes(ctx, hexes, &clipCounter)
+	hexes, err := c.boundary.ClipHexes(ctx, hexes, &clipCounter)
 	stopClipProgress()
-	c.notify.PhaseDone(phaseClip, nil)
+	c.notify.PhaseDone(phaseClip, err)
+	if err != nil {
+		return nil, fmt.Errorf("clip the hex grid: %w", err)
+	}
 	fmt.Fprintf(c.progress, "  Clipped to boundary: %d hexes\n", len(hexes))
-	return hexes
+	return hexes, nil
 }
 
 // startProgressTicker launches a goroutine that sends PhaseProgress updates

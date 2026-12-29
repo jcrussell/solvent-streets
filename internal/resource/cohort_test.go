@@ -8,6 +8,7 @@ import (
 
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/geo"
+	"github.com/jcrussell/solvent-streets/internal/geo/geotest"
 
 	"github.com/peterstace/simplefeatures/geom"
 )
@@ -75,7 +76,7 @@ func TestPartitionRoadAreas_CrossingGoesToTheHigherClass(t *testing.T) {
 			fs = append(fs, features[i])
 			os = append(os, owners[i])
 		}
-		shares := PartitionRoadAreas(t.Context(), fs, os, precedence, hexes, nil)
+		shares := geotest.Must(PartitionRoadAreas(t.Context(), fs, os, precedence, hexes, nil))
 		assertShares(t, areaBy(shares, classOwner), want)
 	}
 }
@@ -92,7 +93,7 @@ func TestPartitionRoadAreas_SameClassGoesToTheStrongerOwner(t *testing.T) {
 		owned(t, "residential", 30, 20, 36, 80), // county, 360 m², 60 shared
 		owned(t, "residential", 60, 20, 64, 80), // private, 240 m², 40 shared
 	}
-	shares := PartitionRoadAreas(t.Context(), features, []string{"city", "county", "private"}, precedence, hexes, nil)
+	shares := geotest.Must(PartitionRoadAreas(t.Context(), features, []string{"city", "county", "private"}, precedence, hexes, nil))
 	assertShares(t, areaBy(shares, ownerOf), map[string]float64{
 		"county":  360,
 		"city":    800 - 60,
@@ -121,7 +122,7 @@ func TestPartitionRoadAreas_EveryClassHasAPlace(t *testing.T) {
 		features = append(features, owned(t, v, x, 40, x+10, 50)) // 100 m² each, apart
 		owners = append(owners, "city")
 	}
-	shares := PartitionRoadAreas(t.Context(), features, owners, []string{"city"}, hexes, nil)
+	shares := geotest.Must(PartitionRoadAreas(t.Context(), features, owners, []string{"city"}, hexes, nil))
 	want := map[string]float64{}
 	for _, class := range RoadClassPrecedence {
 		want[class] = 100
@@ -133,7 +134,7 @@ func TestPartitionRoadAreas_EveryClassHasAPlace(t *testing.T) {
 
 // TestPartitionRoadAreas_NoFeatures: nothing in, nothing out.
 func TestPartitionRoadAreas_NoFeatures(t *testing.T) {
-	if shares := PartitionRoadAreas(t.Context(), nil, nil, []string{"city"}, geo.HexGrid(0, 0, 100, 100, 20), nil); len(shares) != 0 {
+	if shares := geotest.Must(PartitionRoadAreas(t.Context(), nil, nil, []string{"city"}, geo.HexGrid(0, 0, 100, 100, 20), nil)); len(shares) != 0 {
 		t.Errorf("shares = %+v, want none", shares)
 	}
 }

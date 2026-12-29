@@ -13,6 +13,7 @@ package population
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 
 	"github.com/jcrussell/solvent-streets/internal/db"
@@ -63,8 +64,8 @@ type Metrics struct {
 // cleaned block polygons (resource.CensusBlocks.BufferFeaturesPaired) in the
 // grid's projection. Hexes that receive nothing are omitted. ctx
 // cancellation yields a partial result; callers check ctx.Err() before
-// saving.
-func Apportion(ctx context.Context, grid []geo.Hex, blocks []resource.BufferedFeature, counter *atomic.Int64) Metrics {
+// saving. A block that cannot be clipped to a hex is an error.
+func Apportion(ctx context.Context, grid []geo.Hex, blocks []resource.BufferedFeature, counter *atomic.Int64) (Metrics, error) {
 	pop := make([]float64, len(blocks))
 	hu := make([]float64, len(blocks))
 	for i, b := range blocks {
@@ -74,8 +75,12 @@ func Apportion(ctx context.Context, grid []geo.Hex, blocks []resource.BufferedFe
 	for _, h := range grid {
 		hexArea[h.ID] = h.Geom.Area()
 	}
+	shares, err := geo.ComputeHexWeightedSharesN(ctx, grid, resource.Geoms(blocks), [][]float64{pop, hu}, counter)
+	if err != nil {
+		return Metrics{}, fmt.Errorf("apportion census blocks: %w", resource.NameFeature(err, blocks))
+	}
 	var m Metrics
-	for _, sh := range geo.ComputeHexWeightedSharesN(ctx, grid, resource.Geoms(blocks), [][]float64{pop, hu}, counter) {
+	for _, sh := range shares {
 		p, u := sh.Values[0], sh.Values[1]
 		m.Total += p
 		if p > 0 {
@@ -88,5 +93,5 @@ func Apportion(ctx context.Context, grid []geo.Hex, blocks []resource.BufferedFe
 			m.HousingUnits = append(m.HousingUnits, db.HexMetric{HexID: sh.HexID, Value: u})
 		}
 	}
-	return m
+	return m, nil
 }

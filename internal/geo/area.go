@@ -35,6 +35,11 @@ func BoundaryArea(ctx context.Context, boundaryGJSON string) (float64, error) {
 	if g.IsEmpty() {
 		return 0, nil
 	}
+	// The area of the boundary the hex grid is clipped to (PrepareBoundary):
+	// an invalid one's own area subtracts ground under two holes twice.
+	if g.Validate() != nil {
+		g = repairBoundary(NewBoundary(g)).Geom
+	}
 	return g.Area(), nil
 }
 
