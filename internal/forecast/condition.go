@@ -9,7 +9,7 @@ import "math"
 // program cost evaluated at the mean PCI under-states the area-weighted cost over
 // a real network's PCI *spread* (Jensen's inequality). Real networks are barbell-
 // shaped — some segments excellent, some failed — and validation.md §4 measures
-// the single-average assumption under-stating modeled cost by ~32–37%.
+// the single-average assumption under-stating modeled cost by ~24–27% (the real spread costs ~32–37% more).
 //
 // Few cities publish per-segment condition, so applyConditionSpread models the
 // distribution parametrically (within 10% of a surveyed one in Oakland:

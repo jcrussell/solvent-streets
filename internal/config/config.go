@@ -91,7 +91,7 @@ const (
 	// (+20% ADA, +15% soft costs, +10% contingency). But the system output is
 	// already loaded-equivalent: bare tiers x the §4 condition spread x the
 	// N=12 treatment cycle reproduce Berkeley's cited real hold-steady spend of
-	// $5.6/m2-yr, and that cited figure is itself a loaded municipal number.
+	// $5.5/m2-yr, and that cited figure is itself a loaded municipal number.
 	//
 	// Measured against the committed backtest fixtures:
 	//   multiplier 1.0 -> Berkeley break_even $18.69M ($5.66/m2-yr) vs cited $18.3M

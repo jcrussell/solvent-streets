@@ -172,10 +172,9 @@ func (p *TieredCostProjector) ProjectCost(area float64, pci float64) float64 {
 // TierIndexForPCI returns the index of the tier that treats pavement at pci:
 // the tier whose [MinPCI, MaxPCI) band contains it, else the tier whose band
 // is nearest, or -1 for no tiers. Operators may leave coverage gaps
-// (config.ForecastConfig.Validate permits them); the nearest band mirrors how
-// interpolateCost clamps to the nearest anchor, so the tier named, the tier
-// the game applies and the dollars charged agree in a gap. Ties go to the
-// earlier tier.
+// (config.ForecastConfig.Validate permits them); there the tier named and the tier
+// the game applies are the nearest band's, while interpolateCost charges on
+// the line between the neighboring midpoints. Ties go to the earlier tier.
 func TierIndexForPCI(tiers []CostTier, pci float64) int {
 	return bandIndex(len(tiers), func(i int) (float64, float64) { return tiers[i].MinPCI, tiers[i].MaxPCI }, pci)
 }

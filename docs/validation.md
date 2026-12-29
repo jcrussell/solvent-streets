@@ -16,9 +16,9 @@ output and condition distribution. Every figure has a [source](#sources).
 | Decay rate | Not verifiable from public data | published PCI already includes maintenance (§2) |
 | Spending response | Set by five-year budgeted history | six cities at their cited budgets: RMSE 4.1 PCI (§2) |
 | Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
-| Condition spread | Partly corrected | pricing a single average understates cost 32–37%; the default spread recovers much of it (§4) |
+| Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
-| Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.6; $19.1M against the cited $18.3M (§6) |
+| Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.1M against the cited $18.3M (§6) |
 
 The solvency model reproduces the one city with an independent hold-steady
 figure, per square meter and in dollars. Both rest on that single city, and
@@ -190,7 +190,7 @@ unit costs*. §6 compares *whole-program annual dollars*, which is what the
 site publishes. At that level the bare tiers, with the condition spread (§4)
 and the 12-year cycle (§5), already reproduce Berkeley's loaded hold-steady
 rate (§6). Multiplying the tiers by 1.5 would put that rate at about $8.50,
-52% above it. A city whose program costs genuinely run higher has
+53% above it. A city whose program costs genuinely run higher has
 `cost_multiplier` (see the
 [methodology](methodology.md#bare-construction-cost-vs-loaded-program-cost)).
 
@@ -202,7 +202,7 @@ $150. So pricing the network at its *average* PCI understates the
 area-weighted cost of the real spread. Here is what each published
 distribution costs, against pricing at its mean:
 
-| City (source) | Avg PCI | cost(mean) | cost(distribution) | Understatement |
+| City (source) | Avg PCI | cost(mean) | cost(distribution) | Real spread costs more by |
 |---|---|---|---|---|
 | Berkeley, area-weighted (2022 PMP) | 55 | $50.0/m² | $65.8/m² | +32% |
 | MTC Bay Area, lane-mile (2024) | 67 | $32.0/m² | $44.0/m² | +37% |
@@ -277,7 +277,7 @@ the 10–14-year municipal range (see the
 [methodology](methodology.md#treatment-cycle)). The cycle has to be in the
 model. Pricing the whole network every year (N = 1) multiplies every
 break-even by 12, which would put Berkeley at about $68 per m² a year against
-its real $5.6. The tipping point threshold would shrink to a single year's
+its real $5.5. The tipping point threshold would shrink to a single year's
 need, which a city funding only a small share of it crosses within a year or
 two, so the metric could not tell cities apart. With the cycle,
 `tipping_point_year` separates the underfunded cities from the funded ones.
@@ -294,7 +294,7 @@ proportionally more, a cadence of 14.1 × 15 / 18.3 ≈ 11.6 years, which is the
 model's N = 12. With the cycle fixed there, the cost level is no longer free:
 
 - Bare tiers with the §4 spread give **$5.67/m²·yr**, against Berkeley's cited
-  **$5.6**. Without the spread they give $4.7, so the spread is load-bearing.
+  **$5.5** ($18.3M over 3.3M m²). Without the spread they give $4.7, so the spread is load-bearing.
 - Loaded tiers (~2.5×) would give ~$14, which only N ≈ 30 could match, and
   that contradicts the published cadence.
 
@@ -302,7 +302,7 @@ So the shipped cost tiers, condition spread and cycle together reproduce
 Berkeley's published cost rate, at the decay rate the reference data gives
 Berkeley (below). The dollar break-even is that rate times the tool's area
 (§1): $19.1M against the published $18.3M, 4.1% over. The tool prices 3.36M m²
-where Berkeley maintains about 3.3M m², at a rate 1% above Berkeley's.
+where Berkeley maintains about 3.3M m², at a rate 2% above Berkeley's.
 
 `pvmt validate` prints this for Berkeley and five more cities with committed
 reference data (`pkg/cmd/validate/reference.json`). Its figures are not the

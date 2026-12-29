@@ -162,8 +162,10 @@ overhead twice
 ([evidence](validation.md#3-cost-basis-bare-construction-vs-loaded-program-cost)).
 
 `cost_multiplier` (default 1.0) makes the regime explicit and adjustable, and
-the Forecast tab exposes it as a slider. It scales every dollar figure on
-the tab and nothing else.
+the Forecast tab exposes it as a slider. It scales every treatment cost, so
+the need and the hold-steady budget move with it. A budget in dollars does
+not, so at a higher multiplier the same budget funds a smaller share, and the
+condition, backlog, tipping point and asphalt laid under it change too.
 
 ## Condition spread
 
@@ -242,14 +244,17 @@ city, not choices about its budget. They sit under Advanced options. Both
 lines follow them, and moving them alone makes no what-if.
 
 A city with no cited budget has no status quo: its one interactive line is
-the what-if, at Hold steady until the slider moves. So is the
-all-jurisdictions scope, whose network is larger than the one the cited
-budget pays for.
+the what-if, at Hold steady until the slider moves. The all-jurisdictions
+scope has no status quo either, because its network is larger than the one the
+cited budget pays for. Its one line is the what-if too, but it starts at the
+city's cited budget where there is one, so the tiles show how far that budget
+would go over every owner's streets.
 
 Forecast covers streets only, the network the cited budget and the solvency
 headline describe. Parking lots and sidewalks have other owners and no cited
-budget. The 25% and 50% runs appear in `pvmt forecast` and the exported
-`scenarios.json`.
+budget. The 25% and 50% runs appear in `pvmt forecast` and `forecast.json` for
+each resource, and in `scenarios.json` for streets, parking lots and sidewalks
+together.
 
 ## How spending moves condition
 
@@ -302,6 +307,10 @@ Area(y) = Area₀ · (1 + g · y)
 
 `g` is `growth_rate`, default zero. A negative `g` models a shrinking
 network, floored at zero.
+
+Added area joins at the network's condition that year, with the same mix of
+classes, not as new pavement. So a fast-growing city's later need is
+overstated: at 4% a year, by about half in year 30 with no spending.
 
 ## Solvency metrics (streets/roads only)
 
@@ -468,7 +477,7 @@ twice today's budget. Explore sorts by it and Compare shows it.
   city plausibly spends three times what its streets need, so the two likely
   cover different streets: private ones the forecast leaves out, or work
   beyond pavement. Its funding gap is the same ratio, so that is left out too.
-  Its dollar figures still show.
+  Its dollar figures still show, on their own rather than as a share.
 - A city's tags say how good its data is
   ([the values](configuration.md#tags)). `Assumed PCI` means the forecast
   starts at the default PCI and the score rests on that assumption.
@@ -598,11 +607,14 @@ Blocks are small, so this moves people only within a block and never changes
 the city total. Density divides a hex's population by its own area after
 clipping, so edge hexes are not understated.
 
-**Per-resident and per-home figures** divide the whole city's maintained
-area, or its year-1 need, by the residents or the homes of the same hexes,
-over the resources toggled on. Homes are the Census count of housing units,
-so an empty home counts as one.
+**Per-resident and per-home figures** on the Map divide the whole city's
+maintained area, or its year-1 need, by the residents or the homes of the
+same hexes, over the resources toggled on. Homes are the Census count of
+housing units, so an empty home counts as one.
 
+- Data's People figures divide paved area instead, with shared ground counted
+  once, whatever layers are on. Summary's "Needed per resident" divides the
+  hold-steady budget, for streets only.
 - They are not offered per hex. A hex holds a few dozen residents, so
   shopping, industrial and park hexes would read blank or enormous.
 - The year-1 need is the first year's work, before any backlog, not a

@@ -526,8 +526,8 @@ func insolvencyFromForecast(in forecast.Inputs) (int, bool) {
 	}
 	// SpreadCohorts spreads the single mean InitialPCI into a condition
 	// distribution, through the same constructor as export, the WASM bridge and
-	// the CLI. The flat single-average model understates program cost ~32-37%
-	// (condition.go), so the game's insolvency headline must not skip it.
+	// the CLI. The real spread costs ~32-37% more than the flat single-average
+	// model (condition.go), so the game's insolvency headline must not skip it.
 	cohorts := forecast.SpreadCohorts(in.Cohorts, in.InitialPCI)
 	cycleYears := forecast.ResolveCycleYears(in.CycleYears)
 	params := forecast.NewParams(in.GrowthRate, in.CostTiers, cycleYears, in.CostMultiplier)

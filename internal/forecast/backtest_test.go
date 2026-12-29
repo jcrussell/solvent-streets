@@ -88,20 +88,20 @@ func TestBacktest_TreatmentCycleClosesSec5Gap(t *testing.T) {
 			// must track the cited real hold-steady spend, pinning the otherwise-
 			// degenerate cost×N balance (break_even(N)==break_even(1)/N exactly, so
 			// cost and cycle trade off freely; only an external anchor fixes them).
-			// Berkeley's StreetSaver PMP implies ~$5.6/m²·yr ($18.3M hold-steady ÷
+			// Berkeley's StreetSaver PMP implies ~$5.5/m²·yr ($18.3M hold-steady ÷
 			// 3.3M m²). The independent degeneracy-breaker is the *physical* paving
 			// cadence (miles, not dollars): 31.9 of 448.7 lane-mi/yr ≈ 14.1yr at the
 			// current $15M, so the hold-steady cadence is 14.1×15/18.3 ≈ 11.6yr ≈ the
-			// model's N=12. Bare cost tiers × N=12 reproduce $5.6; loaded tiers (§3,
+			// model's N=12. Bare cost tiers × N=12 reproduce $5.5; loaded tiers (§3,
 			// ~2.5×) would need an un-physical N≈29. This bracket trips if a future
 			// cost-regime or cycle change breaks that validated balance. Berkeley is
 			// the only city with a clean {budget, hold-steady $/m²·yr, cycle} triplet
 			// (validation.md §6), so the per-m² anchor is asserted for it alone.
 			if c.name == "berkeley" {
 				perM2 := gated / c.areaSqM
-				t.Logf("berkeley: break_even = $%.2f/m²·yr (cited real hold-steady ~$5.6)", perM2)
+				t.Logf("berkeley: break_even = $%.2f/m²·yr (cited real hold-steady ~$5.5)", perM2)
 				if perM2 < 4.5 || perM2 > 6.5 {
-					t.Errorf("berkeley break_even = $%.2f/m²·yr, outside [$4.5,$6.5] bracketing the cited $5.6/m²·yr reality yardstick — the bare-cost × N=12 calibration drifted", perM2)
+					t.Errorf("berkeley break_even = $%.2f/m²·yr, outside [$4.5,$6.5] bracketing the cited $5.5/m²·yr reality yardstick — the bare-cost × N=12 calibration drifted", perM2)
 				}
 			}
 		})

@@ -383,7 +383,8 @@ top level.
 
 **Cost tiers.** A tier is one `[[forecast.cost_tiers]]` table with `min_pci`,
 `max_pci`, `cost_per_sqm` and a `label`. Bands must not overlap. A gap is
-allowed, and a PCI in the gap is priced at the nearest band. Setting tiers
+allowed: a PCI in the gap is priced on the line between the neighboring bands'
+midpoints, as everywhere else, and takes the nearest band's label. Setting tiers
 replaces the road defaults entirely. The default tiers and cycle are
 calibrated together against published city figures
 ([validation](validation.md#6-how-the-cost-and-cycle-are-anchored)), which is

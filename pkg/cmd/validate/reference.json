@@ -20,7 +20,7 @@
     "reported for context and are not gated."
   ],
   "yardstick_per_sqm_year": {
-    "value": 5.6,
+    "value": 5.5,
     "low": 4.5,
     "high": 6.5,
     "source": "Berkeley 2022 PMP / PTAP-23: $18.3M/yr hold-steady over ~3.3M m2. Bracket matches internal/forecast/backtest_test.go."
