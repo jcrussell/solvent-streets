@@ -211,9 +211,8 @@ func (d TemplateData) NavCity() CityInfo {
 	return CityInfo{Slug: d.CitySlug(), Name: d.Name}
 }
 
-// cityTabs are the dashboard's tabs about one city, the first the one its page
-// opens on, which needs no ?tab=.
-var cityTabs = []string{"summary", "map", "forecast", "data"}
+// cityOpenTab is the tab a city's page opens on, which needs no ?tab=.
+const cityOpenTab = "summary"
 
 // HeadingName is the city the page's city sections are headed with, before
 // any script runs.
@@ -223,11 +222,11 @@ func (d TemplateData) HeadingName() string { return d.NavCity().Name }
 // or a site page's own address. app.js tabHref is the same rule, with what the
 // reader has in view added.
 func (d TemplateData) TabHref(name string) string {
-	if len(d.Cities) > 0 && !slices.Contains(cityTabs, name) {
+	if len(d.Cities) > 0 && slices.ContainsFunc(SitePages, func(p SitePage) bool { return p.Name == name }) {
 		return d.Link(name + "/")
 	}
 	page := d.Link(CityPath(d.NavCity().Slug))
-	if name == cityTabs[0] {
+	if name == cityOpenTab {
 		return page
 	}
 	return page + "?tab=" + name
@@ -253,7 +252,7 @@ func (d TemplateData) OpenTab() string {
 	if d.SitePage != nil {
 		return d.SitePage.Name
 	}
-	return cityTabs[0]
+	return cityOpenTab
 }
 
 // OpenTitle is what the page calls what it opens on.

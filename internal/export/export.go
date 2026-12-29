@@ -351,7 +351,7 @@ func (e *Exporter) exportCityData(ctx context.Context, entry CityEntry, dataDir 
 		if err != nil {
 			return CityDocs{}, fmt.Errorf("build %s: %w", f.Name, err)
 		}
-		docs.keep(doc)
+		docs.keep(f.Name, doc)
 		if !written {
 			continue
 		}

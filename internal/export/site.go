@@ -99,21 +99,22 @@ func BuildCityDocs(ctx context.Context, src CitySource) (CityDocs, error) {
 		if err != nil {
 			return CityDocs{}, fmt.Errorf("build %s: %w", f.Name, err)
 		}
-		docs.keep(doc)
+		docs.keep(f.Name, doc)
 	}
 	return docs, nil
 }
 
-// keep takes doc, one of the city's CityFiles documents, if it is one the
+// keep takes doc, the city's CityFiles document called name, if it is one the
 // pages use.
-func (d *CityDocs) keep(doc any) {
-	switch doc := doc.(type) {
-	case MetaJSON:
-		d.Meta = doc
-	case json.RawMessage:
-		d.Seed = template.JS(doc)
-	case []ForecastExport:
-		d.Forecasts = doc
+func (d *CityDocs) keep(name string, doc any) {
+	switch name {
+	case MetaFileName:
+		d.Meta, _ = doc.(MetaJSON)
+	case ForecastSeedFileName:
+		seed, _ := doc.(json.RawMessage)
+		d.Seed = template.JS(seed)
+	case ForecastFileName:
+		d.Forecasts, _ = doc.([]ForecastExport)
 	}
 }
 
