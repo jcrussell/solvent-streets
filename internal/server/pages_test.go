@@ -97,7 +97,7 @@ func TestPages_AnswerEveryExportedAddress(t *testing.T) {
 			var listed []export.CityInfo
 			if len(srv.cities) > 1 {
 				var err error
-				if listed, err = srv.listedCities(context.Background()); err != nil {
+				if listed, err = srv.listedCities(); err != nil {
 					t.Fatal(err)
 				}
 			}

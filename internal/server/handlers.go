@@ -113,7 +113,7 @@ func (s *Server) buildSite() (*export.Site, error) {
 		var cities []export.CityInfo
 		var err error
 		if len(s.cities) > 1 {
-			cities, err = s.listedCities(ctx)
+			cities, err = s.listedCities()
 		} else {
 			opts.HexEdges, err = export.HexEdges(ctx, s.cities)
 		}
@@ -136,12 +136,17 @@ func writePage(w http.ResponseWriter, code int, page []byte) {
 	w.Write(page)
 }
 
-// listedCities is the pages' city list. export.CityInfos leaves out a city
-// with no boundary ingested (logged, since what is built from the list is
-// cached for the server's lifetime) and returns any other error, so the caches
-// evict and the next request retries rather than losing a city for good.
-func (s *Server) listedCities(ctx context.Context) ([]export.CityInfo, error) {
-	return export.CityInfos(ctx, s.cities, s.logUnlisted("the city list"))
+// listedCities is the site's city list, read once: it walks every city's
+// boundary. export.CityInfos leaves out a city with no boundary ingested
+// (logged, so the drop is not silent) and returns any other error, which the
+// cache evicts, so the next request retries rather than losing a city for
+// good.
+func (s *Server) listedCities() ([]export.CityInfo, error) {
+	return s.infos.get("cities", func() ([]export.CityInfo, error) {
+		return export.CityInfos(context.Background(), s.cities, func(e export.CityEntry) {
+			warn.Fprintf(s.ios.ErrOut, "skipping %s in the city list: no boundary stored", e.Slug)
+		})
+	})
 }
 
 // unitSystem is the display unit system the pages open in: s.UnitSystem when
@@ -207,7 +212,7 @@ func writeAsset(w http.ResponseWriter, name string, body []byte) {
 // same bytes their URL for it is versioned by.
 func (s *Server) handleSiteData(w http.ResponseWriter, _ *http.Request) {
 	body, err := s.cache.get(export.SiteDataFileName, func() ([]byte, error) {
-		cities, err := s.listedCities(context.Background())
+		cities, err := s.listedCities()
 		return export.SiteDataJS(cities), err
 	})
 	if err != nil {
@@ -237,28 +242,10 @@ func (s *Server) handleCityDataFile(w http.ResponseWriter, r *http.Request) {
 	s.serveDataFile(w, r, file, *entry)
 }
 
-// handleCitiesList returns JSON list of all cities. The list is immutable for
-// the server's lifetime (same restart-after-changes invariant as the /data
-// endpoints), and e.Info does a GetBoundary + full-coordinate BBoxFromGeoJSON
-// walk per city, so it routes through serveJSONCached for single-flight,
-// lifetime caching, and the Cache-Control header. The build runs against
-// context.Background() (not r.Context()) for the reason documented on
-// serveJSONCached: the first arriver's build outlives their request.
+// handleCitiesList serves the city list (listedCities): the same list, order
+// and skip rule as the static cities.json.
 func (s *Server) handleCitiesList(w http.ResponseWriter, _ *http.Request) {
-	s.serveJSONCached(w, "cities", func() (any, error) {
-		// The same list, order and skip rule as the static cities.json. An
-		// error other than a missing boundary fails the request, and
-		// serveJSONCached evicts so the next one retries.
-		return export.CityInfos(context.Background(), s.cities, s.logUnlisted("/api/cities"))
-	})
-}
-
-// logUnlisted returns export.CityInfos' callback: it logs each city left out
-// of a lifetime-cached list for want of a boundary, so the drop is not silent.
-func (s *Server) logUnlisted(where string) func(export.CityEntry) {
-	return func(e export.CityEntry) {
-		warn.Fprintf(s.ios.ErrOut, "skipping %s in %s: no boundary stored", e.Slug, where)
-	}
+	s.serveJSONCached(w, "cities", func() (any, error) { return s.listedCities() })
 }
 
 // handleSnapshotsList returns a handler for the single-city /api/snapshots route.

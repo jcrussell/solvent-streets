@@ -1066,7 +1066,7 @@ func (c *Config) validateSiteURL() error {
 		return nil
 	}
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+	if err != nil || (u.Scheme != schemeHTTPS && u.Scheme != schemeHTTP) || u.Host == "" || u.User != nil ||
 		strings.ContainsAny(raw, "?# ") {
 		return errors.Join(ErrInvalidConfig,
 			fmt.Errorf("export.site_url %q is not a site's address (want one like https://example.org/streets/)", raw))

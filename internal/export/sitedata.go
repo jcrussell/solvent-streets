@@ -3,10 +3,10 @@ package export
 import "encoding/json"
 
 // SiteDataFileName is the script a multi-city site's pages load its city list
-// from: window.PVMT_SITE, the cities and their tag dimensions. It is one file
-// every page shares and the browser caches, where the list on each page would
-// outweigh the page. Unlike the assets it is generated per site, so it is not
-// one of assetNames.
+// from: window.PVMT_SITE, the cities and their tag dimensions, and the names
+// of the pages about no one city (SitePages). It is one file every page shares
+// and the browser caches, where the list on each page would outweigh the page.
+// Unlike the assets it is generated per site, so it is not one of assetNames.
 const SiteDataFileName = "site-data.js"
 
 // SiteDataJS is SiteDataFileName's contents for cities, the list CityInfos
@@ -16,10 +16,15 @@ func SiteDataJS(cities []CityInfo) []byte {
 	if cities == nil {
 		cities = []CityInfo{}
 	}
+	pages := make([]string, len(SitePages))
+	for i, p := range SitePages {
+		pages[i] = p.Name
+	}
 	data, _ := json.Marshal(struct {
 		Cities        []CityInfo       `json:"cities"`
 		TagDimensions []jsTagDimension `json:"tag_dimensions"`
-	}{cities, jsTagDimensions(GroupCitiesByDimension(cities))})
+		Pages         []string         `json:"pages"`
+	}{cities, jsTagDimensions(GroupCitiesByDimension(cities)), pages})
 	return append(append([]byte("window.PVMT_SITE="), data...), ";\n"...)
 }
 

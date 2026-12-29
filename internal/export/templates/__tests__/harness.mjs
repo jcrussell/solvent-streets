@@ -41,9 +41,9 @@ export function fixtureDir() {
 // gets to run.
 function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
   // MapLibre GL, not Leaflet. app.js constructs `new maplibregl.Map(...)` at
-  // top level and later swaps sources and layers on it, so this needs real
-  // behavior rather than a no-op: updateHexGrid reads back the source it just
-  // added, and loadCityData tears layers down and rebuilds them.
+  // top level and later adds sources and layers to it, so this needs real
+  // behavior rather than a no-op: updateHexGrid reads back the source
+  // loadCityData added.
   const sources = new Map();
   const layers = new Map();
   const handlers = new Map();
@@ -212,9 +212,8 @@ function installStubs(win, { data, simulate, gates, wasm, goRuntime }) {
   // Static-site fetch over the fixture data. Anything not in `data` 404s, which
   // is a case app.js is meant to survive (loadJSON returns null).
   //
-  // `data` is read LIVE on every fetch, not snapshotted: that is what lets a
-  // spec simulate a city switch by reassigning an entry and calling
-  // loadFinancials() again. Do not clone it at install time.
+  // `data` is read LIVE on every fetch, not snapshotted, so a spec can change
+  // what a later fetch finds. Do not clone it at install time.
   // Every request is logged (win.__fetches), and a request matching a held
   // suffix (see hold() on load's return) waits until it is released, so a
   // spec can make an earlier request finish after a later one.

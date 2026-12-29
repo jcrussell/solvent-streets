@@ -240,11 +240,13 @@ interface PvmtConfig {
   };
 }
 
-// window.PVMT_SITE, from site-data.js (export.SiteDataJS): the city list every
-// page of a multi-city site shares. Absent on a single-city page.
+// window.PVMT_SITE, from site-data.js (export.SiteDataJS): the city list, and
+// the names of the pages about no one city, that every page of a multi-city
+// site shares. Absent on a single-city page.
 interface PvmtSite {
   cities: PvmtCity[];
   tag_dimensions: PvmtTagDimension[];
+  pages: string[];
 }
 
 interface Window {

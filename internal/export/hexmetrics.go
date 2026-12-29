@@ -457,7 +457,8 @@ func flagSparsePoints(sums map[string]MetricSummaryJSON) {
 	}
 }
 
-// capitalize upper-cases an ASCII noun's first letter.
+// capitalize is a noun, or an identifier such as a tab's name, with its first
+// letter in upper case if that is an ASCII one.
 func capitalize(s string) string {
 	if s == "" || s[0] < 'a' || s[0] > 'z' {
 		return s

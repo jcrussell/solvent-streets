@@ -205,8 +205,7 @@ window.PvmtCommon = (function () {
     // path says what a page is about and the query how it is viewed: a city's
     // page is at cities/<slug>/ (the site root on a single-city site), its
     // Play page and its data files are under that, and a multi-city site's
-    // pages about no one city are folders at the root.
-    const SITE_PAGES = ['explore', 'compare', 'totals', 'about'];
+    // pages about no one city (PVMT_SITE.pages) are folders at the root.
 
     /**
      * cityPath is a city's folder from the site root (CityPath on the Go
@@ -231,7 +230,7 @@ window.PvmtCommon = (function () {
      * @returns {string}
      */
     function pageLink(name, slug, query) {
-        const siteWide = !!window.PVMT_SITE && SITE_PAGES.includes(name);
+        const siteWide = !!window.PVMT_SITE && window.PVMT_SITE.pages.includes(name);
         const path = siteWide ? name + '/' : cityPath(slug) + (name === 'play' ? 'play/' : '');
         const tab = siteWide || name === 'play' || name === 'summary' ? [] : [['tab', name]];
         const qs = new URLSearchParams(tab.concat(query || [])).toString();

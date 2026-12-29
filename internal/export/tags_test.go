@@ -424,7 +424,7 @@ func TestSiteDataJS_EmitsTagDimensions(t *testing.T) {
 		t.Errorf("a city name closes a script: %s", js)
 	}
 	// No cities: [] not null, so the client can read .length.
-	if got := string(siteDataJSON(t, nil)); got != `{"cities":[],"tag_dimensions":[]}` {
+	if got := string(siteDataJSON(t, nil)); !strings.HasPrefix(got, `{"cities":[],"tag_dimensions":[],`) {
 		t.Errorf("empty city list = %s", got)
 	}
 }

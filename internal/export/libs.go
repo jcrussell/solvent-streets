@@ -27,15 +27,16 @@ type Lib struct {
 	CDN string
 	// Integrity is the file's SRI hash ("sha384-<base64>").
 	Integrity string
-	// Game is whether the play page loads it too (the index loads every lib).
-	Game bool
+	// Map marks a lib that draws the map. Play loads only those, a page about
+	// no one city only the others, and a city's page every lib.
+	Map bool
 }
 
 // libs are the pages' third-party libraries, in load order: a stylesheet
 // before the scripts that use it.
 var libs = pinned([]Lib{
-	{Pkg: "maplibre-gl", Dist: "dist/maplibre-gl.css", CDN: "https://unpkg.com/", Game: true},
-	{Pkg: "maplibre-gl", Dist: "dist/maplibre-gl.js", CDN: "https://unpkg.com/", Game: true},
+	{Pkg: "maplibre-gl", Dist: "dist/maplibre-gl.css", CDN: "https://unpkg.com/", Map: true},
+	{Pkg: "maplibre-gl", Dist: "dist/maplibre-gl.js", CDN: "https://unpkg.com/", Map: true},
 	{Pkg: "chart.js", Dist: "dist/chart.umd.js", CDN: "https://cdn.jsdelivr.net/npm/"},
 })
 
@@ -84,12 +85,12 @@ func vendoredFileNames() []string {
 	return append(out, LibLicensesFile)
 }
 
-// pageLibs is the tags for the libs a page loads: from the site root, by
-// their content-hashed URLs, when d.Assets carries them, else from the CDN.
-func (d TemplateData) pageLibs(game bool) []LibTag {
+// pageLibs is the tags for those of libs that load picks: from the site root,
+// by their content-hashed URLs, when d.Assets carries them, else from the CDN.
+func (d TemplateData) pageLibs(load func(Lib) bool) []LibTag {
 	var out []LibTag
 	for _, l := range libs {
-		if game && !l.Game {
+		if !load(l) {
 			continue
 		}
 		tag := LibTag{Src: l.URL(), Integrity: l.Integrity, Style: path.Ext(l.Dist) == ".css"}

@@ -213,21 +213,22 @@ func (e *Exporter) plannedPaths() []string {
 	if e.assets != nil && e.assets.Vendored() {
 		paths = append(paths, vendoredFileNames()...)
 	}
-	cities := []CityInfo{{}} // a single-city site's one city, at the root
+	folders := []string{CityPath("")}
+	var cities []CityInfo
 	if len(e.entries) > 1 {
 		paths = append(paths, CitiesFileName, SiteDataFileName, CompareFileName)
-		cities = cities[:0]
+		folders = nil
 		for _, entry := range e.entries {
+			folders = append(folders, CityPath(entry.Slug))
 			cities = append(cities, CityInfo{Slug: entry.Slug})
 		}
-		for _, p := range SitePages {
-			paths = append(paths, p.Path()+IndexFileName)
-		}
 	}
-	for _, c := range cities {
-		paths = append(paths, CityPath(c.Slug)+IndexFileName, PlayPath(c.Slug)+IndexFileName)
+	for _, page := range PagePaths(cities) {
+		paths = append(paths, page+IndexFileName)
+	}
+	for _, folder := range folders {
 		for _, name := range AllDataFileNames() {
-			paths = append(paths, CityPath(c.Slug)+DataDirName+"/"+name)
+			paths = append(paths, folder+DataDirName+"/"+name)
 		}
 	}
 	return paths

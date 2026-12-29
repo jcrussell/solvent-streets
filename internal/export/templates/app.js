@@ -16,12 +16,14 @@
         // SITE_PAGE is the page's name when it is about no one city (explore,
         // compare, totals or about on a multi-city site), else ''.
         const SITE_PAGE = PVMT_CONFIG.site_page;
-        // CITY is the city the page is about, '' on a single-city site. A page
-        // about none has the one its links lead back to: the last the reader
-        // viewed, else the config's.
+        // CITY is the city the page's links lead to, '' on a single-city site:
+        // its own, or on a page about none the last the reader viewed, else the
+        // config's.
         const CITY = SITE_PAGE && cityBySlug(PvmtCommon.lastCity() || '') ? String(PvmtCommon.lastCity()) : PVMT_CONFIG.nav_city;
         const CITY_NAME = (cityBySlug(CITY) || { name: PVMT_CONFIG.city_name }).name;
-        if (CITY && !SITE_PAGE) PvmtCommon.rememberCity(CITY);
+        // PAGE_CITY is the city the page is about, '' for a page about none.
+        const PAGE_CITY = PVMT_CONFIG.city;
+        if (PAGE_CITY) PvmtCommon.rememberCity(PAGE_CITY);
         // SNAPSHOT is the snapshot the city is shown at, '' for the one served:
         // only pvmt serve has others, and the menu to pick one.
         const SNAPSHOT = (document.getElementById('snapshot-picker') && new URLSearchParams(location.search).get('snapshot')) || '';
@@ -67,8 +69,9 @@
         let cityLoading = !SITE_PAGE;
         // financialsLoading is cityLoading for the forecast's files.
         let financialsLoading = false;
-        // allCitiesLoading is cityLoading for a page of every city's figures.
-        let allCitiesLoading = !!SITE_PAGE && SITE_PAGE !== 'about';
+        // allCitiesLoading is cityLoading for a page about no one city. It
+        // stays true on About, which loads none.
+        let allCitiesLoading = !!SITE_PAGE;
 
         // URL state router: how the page is viewed (its path says what it is
         // about). DOM is the source of truth; the router serializes DOM → URL
@@ -119,7 +122,7 @@
                 // (maybeRevealScopeToggle). About, which has no figures,
                 // carries it for the links that lead on from there.
                 const scopeRow = document.getElementById('scope-toggle');
-                const scopeVis = scopeRow && (!scopeRow.hidden || cityLoading || financialsLoading || allCitiesLoading || SITE_PAGE === 'about');
+                const scopeVis = scopeRow && (!scopeRow.hidden || cityLoading || financialsLoading || allCitiesLoading);
                 // The "Color by" metric lives on the Map tab; serializing it
                 // elsewhere would pin ?metric= to a tab where it does nothing
                 // (the same rule scope follows). Coverage is the default and is
@@ -515,7 +518,7 @@
             const sel = selectById('city-select');
             if (sel) {
                 setFilters(init.tags);
-                PvmtSelectors.pageMenu(sel, SITE_PAGE ? '' : CITY, slug => cityLink(slug));
+                PvmtSelectors.pageMenu(sel, PAGE_CITY, slug => cityLink(slug));
             }
             // A link to a section of a page (the headline's tipping point)
             // opens at it. The address the Router writes has no fragment, so
@@ -550,7 +553,7 @@
             // Only an entry for a page with sub-tabs carries one; another
             // page's entry leaves the ones in view alone.
             const shown = activeTab() || '';
-            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false, loading: cityLoading });
+            if (SUBTABS[shown]) selectSubtab(shown, s.view || SUBTABS[shown], { push: false });
             selectScope(currentScope, { push: false });
             const targetMetric = s.metric || DEFAULT_METRIC;
             if (targetMetric !== hexMetric) selectHexMetric(targetMetric, { push: false });
@@ -793,8 +796,9 @@
 
         // A browser that cannot draw the map gets a note in its place and an
         // inert stand-in (PvmtCommon.inertMap), so the stats panel and every
-        // other tab still load.
-        const drawnMap = PvmtCommon.createMap({
+        // other tab still load. A page about no one city shows no map, and
+        // gets the stand-in alone.
+        const drawnMap = SITE_PAGE ? null : PvmtCommon.createMap({
             container: 'map',
             style: PvmtCommon.osmStyle(),
             center: CENTER,
@@ -1475,11 +1479,11 @@
         // selectSubtab opens a sub-tab of the page tabId. One the city in
         // view has no data for is hidden and cannot be opened: the page's
         // first, which every city has, opens instead. While the city loads
-        // (loading) which are hidden is not settled: syncDataViews does so
-        // once the data is in.
-        /** @param {string} tabId @param {string} view @param {{push?: boolean, focus?: boolean, loading?: boolean}} [opts] */
+        // which are hidden is not settled: syncDataViews does so once the data
+        // is in.
+        /** @param {string} tabId @param {string} view @param {{push?: boolean, focus?: boolean}} [opts] */
         function selectSubtab(tabId, view, opts) {
-            const btn = subtabButtons(tabId).find(b => b.dataset.view === view && (!b.hidden || !!(opts && opts.loading)));
+            const btn = subtabButtons(tabId).find(b => b.dataset.view === view && (!b.hidden || cityLoading));
             subView[tabId] = btn ? view : SUBTABS[tabId];
             showSubtab(tabId);
             reloadMaterialsIfActive();
@@ -2099,7 +2103,7 @@
             el.innerHTML = html;
         }
 
-        // cityMeta holds the most recently loaded city's meta.json so a units
+        // cityMeta is the city's meta.json once it has loaded, so a units
         // toggle can re-render the (always-visible) stats panel from it without
         // rebuilding the map layers loadCityData otherwise touches.
         /** @type {PvmtMeta | null} */
@@ -2558,6 +2562,16 @@
         }
 
         async function fetchCityData() {
+            // The files are independent, so ask for them all at once. Each is
+            // shown as it comes, in this order.
+            const files = {
+                meta: loadJSON(dataURL('meta.json')),
+                metrics: loadJSON(dataURL('hex-metrics.json'), { silent404: true }),
+                boundary: loadJSON(dataURL('boundary.geojson')),
+                costs: loadJSON(dataURL('hex-cost-summary.json'), { silent404: true }),
+                grid: loadJSON(dataURL('hexgrid.geojson'), { silent404: true }),
+            };
+
             // meta.json for the stats panel, and the stored per-hex metrics
             // (optional file: absent until a producer such as `pvmt services
             // compute` has run for the city), which title the panel's metric
@@ -2567,35 +2581,28 @@
             // rows are lost. The fallback for a requested
             // metric the city lacks runs once the hex grid is in (see
             // metricAvailable).
-            {
-                const [meta, hm] = await Promise.all([
-                    loadJSON(dataURL('meta.json')),
-                    loadJSON(dataURL('hex-metrics.json'), { silent404: true }),
-                ]);
-                if (hm && hm.v !== PVMT_CONFIG.hex_metrics_version) {
-                    showError(dataURL('hex-metrics.json'),
-                        'unsupported hex-metrics format (expected v' + PVMT_CONFIG.hex_metrics_version +
-                        ') — re-export this site with a current pvmt');
-                } else if (hm && hm.metrics) hexMetrics = expandHexMetrics(hm);
-                showCityMeta(meta);
-            }
+            const [meta, hm] = await Promise.all([files.meta, files.metrics]);
+            if (hm && hm.v !== PVMT_CONFIG.hex_metrics_version) {
+                showError(dataURL('hex-metrics.json'),
+                    'unsupported hex-metrics format (expected v' + PVMT_CONFIG.hex_metrics_version +
+                    ') — re-export this site with a current pvmt');
+            } else if (hm && hm.metrics) hexMetrics = expandHexMetrics(hm);
+            showCityMeta(meta);
 
             // Load and render boundary polygon
-            {
-                const data = await loadJSON(dataURL('boundary.geojson'));
-                renderSummaryOutline(data);
-                if (data) {
-                    map.addSource('boundary', { type: 'geojson', data });
-                    map.addLayer({
-                        id: 'boundary-line', type: 'line', source: 'boundary',
-                        paint: { 'line-color': cssVar('--map-outline'), 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
-                    });
-                }
-                // A city with no boundary to frame is framed by its own box.
-                const box = (cityBySlug(CITY) || cityMeta || {}).bbox;
-                const frame = (data && framingBounds(data)) || (box && [[box[0], box[1]], [box[2], box[3]]]);
-                if (frame) frameMap(frame);
+            const data = await files.boundary;
+            renderSummaryOutline(data);
+            if (data) {
+                map.addSource('boundary', { type: 'geojson', data });
+                map.addLayer({
+                    id: 'boundary-line', type: 'line', source: 'boundary',
+                    paint: { 'line-color': cssVar('--map-outline'), 'line-width': 2, 'line-opacity': 0.8, 'line-dasharray': [3, 2] }
+                });
             }
+            // A city with no boundary to frame is framed by its own box.
+            const box = (cityBySlug(CITY) || cityMeta || {}).bbox;
+            const frame = (data && framingBounds(data)) || (box && [[box[0], box[1]], [box[2], box[3]]]);
+            if (frame) frameMap(frame);
 
             let toggles = '';
 
@@ -2611,12 +2618,10 @@
             // {city, all}. "city" is omitted when the city has no :city rows.
             // A city exported without one draws its map without the cost
             // colorings, so its absence is not reported.
-            {
-                const cs = await loadJSON(dataURL('hex-cost-summary.json'), { silent404: true });
-                if (cs) {
-                    costSummaryByScope.city = cs.city || {};
-                    costSummaryByScope.all = cs.all || {};
-                }
+            const cs = await files.costs;
+            if (cs) {
+                costSummaryByScope.city = cs.city || {};
+                costSummaryByScope.all = cs.all || {};
             }
 
             // Load the hex grid — a single multi-scope file, one feature per
@@ -2637,7 +2642,7 @@
             // flag as "no city data" would silently drop them from the city
             // heatmap and every cost rollup built off it. The map would still
             // render — just under-reporting.
-            const hexData = await loadJSON(dataURL('hexgrid.geojson'), { silent404: true });
+            const hexData = await files.grid;
             // Refuse a hexgrid whose property shape we don't know. `hexData` is
             // legitimately null for a city with no hex stats (the export skips
             // the file and loadJSON returns null on a silent 404), so the null
@@ -4236,9 +4241,8 @@
 
         /** @type {PvmtScenarios | null} */
         let scenarioData = null;
-        // True once THIS city's forecast_seed.json has landed and been applied to
-        // FORECAST_SEED and the interactive controls. Reset by loadFinancials'
-        // teardown, so it always describes the city currently on screen.
+        // True once the city's forecast_seed.json has landed and been applied to
+        // FORECAST_SEED and the interactive controls.
         let forecastSeedReady = false;
         /** @type {Chart[]} */
         const currentCharts = [];
@@ -4568,14 +4572,10 @@
 
         // Render the Forecast page from data already in memory: scenarioData,
         // FORECAST_SEED, and forecastData. Split out of loadFinancials so a
-        // display-unit change can re-render in place. loadFinancials is a
-        // teardown-and-refetch path — it nulls forecastData, hides the solvency
-        // headline / tiles / cohort table, and rebuilds the PCI slider and
-        // cost-tier inputs from the seed — so driving a units toggle through it
-        // refetched three JSON files, blanked the headline mid-flight, and
-        // silently discarded whatever the user had typed into the controls.
+        // display-unit change can re-render in place, keeping what the reader has
+        // typed into the controls, which loadFinancials fills from the seed.
         //
-        // Safe to call before any city has loaded: scenarioData is null then and
+        // Safe to call before the city has loaded: scenarioData is null then and
         // this is a no-op.
         function renderFinancialsFromCache() {
             if (!scenarioData) return;
@@ -4680,12 +4680,12 @@
             let tidyURL = false;
             if (seed) {
                 FORECAST_SEED = seed;
-                const linked = pendingModel;
-                applyModel(linked || parseModel({}));
+                const linked = pendingModel || parseModel({});
+                applyModel(linked);
                 pendingModel = null;
                 // Tidy the address bar once the seed can tell which linked
                 // settings are the city's own (and so need no URL).
-                tidyURL = !!linked && Object.values(linked).some(v => v != null);
+                tidyURL = Object.values(linked).some(v => v != null);
                 // The simulator waits for this (renderFinancialsFromCache).
                 forecastSeedReady = true;
             }
@@ -5190,7 +5190,6 @@
         // it steady comes to for each of them. It reads the city's meta.json
         // and the headline's forecast, whichever has landed.
         function renderSummaryFacts() {
-            elementById('summary-city-name').textContent = CITY_NAME;
             const meta = cityMeta;
             let html = '';
             const pop = meta ? metaPopulation(meta) : 0;
@@ -6904,7 +6903,7 @@
         /** @param {PvmtFilters} filters */
         function setFilters(filters) {
             selectedTags = filters;
-            PvmtSelectors.rebuildCitySelect(selectById('city-select'), CITIES, TAG_DIMS, filters, SITE_PAGE ? '' : CITY);
+            PvmtSelectors.rebuildCitySelect(selectById('city-select'), CITIES, TAG_DIMS, filters, PAGE_CITY);
             syncFilters();
         }
 

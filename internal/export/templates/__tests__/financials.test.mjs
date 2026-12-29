@@ -1,6 +1,5 @@
-// Regression locks for app.js behavior eslint and tsc cannot see: forecast
-// controls survive a city switch, and a re-render runs no redundant WASM
-// simulations.
+// Regression locks for app.js behavior eslint and tsc cannot see: a re-render
+// runs no redundant WASM simulations.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, withSimulator } from './harness.mjs';

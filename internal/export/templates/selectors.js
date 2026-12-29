@@ -25,7 +25,7 @@ window.PvmtSelectors = (function () {
      * @returns {PvmtSite}
      */
     function site() {
-        return window.PVMT_SITE || { cities: [], tag_dimensions: [] };
+        return window.PVMT_SITE || { cities: [], tag_dimensions: [], pages: [] };
     }
 
     /**

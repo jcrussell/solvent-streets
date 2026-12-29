@@ -62,7 +62,7 @@ func TestLibsIntegrity(t *testing.T) {
 
 // TestPageLibs: vendored, each page loads its libs from the site root by the
 // names Assets writes (with their content-hash query), with no SRI; otherwise from the pinned CDN URLs with
-// SRI. The play page has no charts.
+// SRI. Play has no charts, and a page about no one city no map.
 func TestPageLibs(t *testing.T) {
 	files := map[string][]byte{}
 	for _, name := range assetNames {
@@ -77,7 +77,10 @@ func TestPageLibs(t *testing.T) {
 	}
 	for name, parse := range map[string]func() ([]byte, error){
 		"index": func() ([]byte, error) { return RenderPage(ParseIndexTemplate, TemplateData{Assets: a}) },
-		"play":  func() ([]byte, error) { return RenderPage(ParseGameTemplate, TemplateData{Assets: a}) },
+		"explore": func() ([]byte, error) {
+			return RenderPage(ParseIndexTemplate, TemplateData{Assets: a, SitePage: &SitePages[0]})
+		},
+		"play": func() ([]byte, error) { return RenderPage(ParseGameTemplate, TemplateData{Assets: a}) },
 	} {
 		page, err := parse()
 		if err != nil {
@@ -85,7 +88,7 @@ func TestPageLibs(t *testing.T) {
 		}
 		for _, l := range libs {
 			loads := strings.Contains(string(page), `"`+a.URL(l.File())+`"`)
-			if want := name == "index" || l.Game; loads != want {
+			if want := name == "index" || l.Map == (name == "play"); loads != want {
 				t.Errorf("%s vendored: loads %s = %v, want %v", name, l.File(), loads, want)
 			}
 			if !slices.Contains(a.Names(), l.File()) {

@@ -128,11 +128,15 @@ type TemplateData struct {
 	Assets *Assets
 }
 
-// IndexLibs is the third-party library tags the index page renders.
-func (d TemplateData) IndexLibs() []LibTag { return d.pageLibs(false) }
+// IndexLibs is the third-party library tags a dashboard page renders.
+func (d TemplateData) IndexLibs() []LibTag {
+	return d.pageLibs(func(l Lib) bool { return !l.Map || d.SitePage == nil })
+}
 
-// GameLibs is the third-party library tags the play page renders.
-func (d TemplateData) GameLibs() []LibTag { return d.pageLibs(true) }
+// GameLibs is the third-party library tags the Play page renders.
+func (d TemplateData) GameLibs() []LibTag {
+	return d.pageLibs(func(l Lib) bool { return l.Map })
+}
 
 // AssetURL is the URL the page loads the site-root asset name by
 // (Assets.URL).
@@ -251,7 +255,7 @@ func (d TemplateData) OpenTab() string {
 }
 
 // OpenTitle is what the page calls what it opens on.
-func (d TemplateData) OpenTitle() string { return capitalized(d.OpenTab()) }
+func (d TemplateData) OpenTitle() string { return capitalize(d.OpenTab()) }
 
 // TabLink is a tab's entry in the nav.
 type TabLink struct {
@@ -261,7 +265,7 @@ type TabLink struct {
 
 // Tab is the tab name's entry in the page's nav.
 func (d TemplateData) Tab(name string) TabLink {
-	return TabLink{Name: name, Label: capitalized(name), Href: d.TabHref(name), Open: d.Opens(name)}
+	return TabLink{Name: name, Label: capitalize(name), Href: d.TabHref(name), Open: d.Opens(name)}
 }
 
 // Region is a heading of the landing page's city list and the links under it.
@@ -707,20 +711,11 @@ func GroupCitiesByDimension(cities []CityInfo) []TagDimension {
 	for _, name := range names {
 		dims = append(dims, TagDimension{
 			Name:   name,
-			Label:  capitalized(name),
+			Label:  capitalize(name),
 			Groups: groupCitiesInDimension(cities, name),
 		})
 	}
 	return dims
-}
-
-// capitalized is an identifier as a label: a tab's name ("map" → "Map"), or a
-// tag dimension's ("state" → "State").
-func capitalized(name string) string {
-	if name == "" {
-		return ""
-	}
-	return strings.ToUpper(name[:1]) + name[1:]
 }
 
 // groupCitiesInDimension groups cities by their tags in one dimension. Only
