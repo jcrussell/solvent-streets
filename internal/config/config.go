@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/hint"
@@ -655,11 +656,16 @@ func (c *CityConfig) Slug() string {
 	return Slugify(c.Name)
 }
 
-var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
+var (
+	nonAlnum       = regexp.MustCompile(`[^a-z0-9]+`)
+	combiningMarks = regexp.MustCompile(`\p{Mn}+`)
+)
 
-// Slugify converts a name to a URL-safe slug (lowercase, non-alnum → -, collapse, trim).
+// Slugify converts a name to a URL-safe slug: lowercase, each accented letter
+// as the plain one, and every run of anything else as one hyphen.
 func Slugify(name string) string {
-	s := strings.ToLower(name)
+	s := combiningMarks.ReplaceAllString(norm.NFD.String(name), "")
+	s = strings.ToLower(s)
 	s = nonAlnum.ReplaceAllString(s, "-")
 	s = strings.Trim(s, "-")
 	return s

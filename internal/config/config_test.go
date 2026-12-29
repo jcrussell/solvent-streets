@@ -25,6 +25,9 @@ func TestSlugify(t *testing.T) {
 		{"  spaces  ", "spaces"},
 		{"UPPER CASE", "upper-case"},
 		{"a--b", "a-b"},
+		{"La Cañada Flintridge, CA", "la-canada-flintridge-ca"},
+		{"La Can\u0303ada", "la-canada"}, // the same letter, as two code points
+		{"ÉVREUX", "evreux"},
 	}
 	for _, tt := range tests {
 		got := Slugify(tt.input)
