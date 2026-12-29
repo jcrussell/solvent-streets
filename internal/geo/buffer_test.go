@@ -44,6 +44,26 @@ func TestBufferLineString(t *testing.T) {
 	}
 }
 
+// The road around a small turning circle leaves no unpaved middle when its
+// width covers it: the buffer has no hole.
+func TestBufferLineString_SmallClosedLoopHasNoHole(t *testing.T) {
+	const width, vertices = 10.0, 12
+	for _, radius := range []float64{1, 3, 4.5} {
+		var loop [][2]float64
+		for i := range vertices + 1 {
+			a := 2 * math.Pi * float64(i%vertices) / vertices
+			loop = append(loop, [2]float64{radius * math.Cos(a), radius * math.Sin(a)})
+		}
+		g, err := BufferLineString(loop, width)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if poly, ok := g.AsPolygon(); !ok || poly.NumInteriorRings() != 0 {
+			t.Errorf("a loop of radius %v m, %v m wide, buffers to %.0f m² with a hole, want none", radius, width, g.Area())
+		}
+	}
+}
+
 func TestBufferLineStringLShape(t *testing.T) {
 	// L-shaped line: 100ft right then 100ft up, width 10ft
 	// Should be slightly less than 2 * 100 * 10 = 2000 due to overlap at corner

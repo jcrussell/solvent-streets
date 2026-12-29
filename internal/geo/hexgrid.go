@@ -392,7 +392,7 @@ func hexWeightedSums(h Hex, idx *GeomIndex, totals []float64, weights [][]float6
 // two roads crossing at a junction share a width² patch that must be counted
 // once, not twice. RetainPolygonal drops the 1-D shared-edge artifacts that
 // Intersection can emit as mixed-dimension GeometryCollections. UnionMany
-// accepts those collections without error (v0.59.0) and Area() ignores their
+// accepts those collections without error (v0.60.0) and Area() ignores their
 // 1-D parts, so the strip isn't strictly required for the area this function
 // returns; it is kept for parity with clipHexToCandidates, where it IS
 // required because the result geometry is retained.
