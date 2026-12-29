@@ -140,7 +140,8 @@ import (
 // of an unpaved surface holding spaces but no paved area; a maxspeed of NaN
 // routed at the class speed, not as impassable.
 // 4 — the accuracy batch after v0.7.1: a road of an unpaved surface holds no
-// paved area and counts in no road length or mean width.
+// paved area and counts in no road length or mean width; a parking lot
+// estimated from its area holds at least two spaces.
 const ComputeEpoch = 4
 
 // PavedRoadsEpoch is the first ComputeEpoch whose road figures leave unpaved

@@ -550,8 +550,7 @@ garages. Per lot:
    references put a surface lot at 300–400 sq ft per space including aisles
    (VTPI). 35 m² sits in that range because a mapped polygon also takes in
    landscaped islands, internal drives and walkways. Each lot is rounded down
-   to a whole space, which runs about 0.6% low over a city and about 6% low
-   for street-side bays.
+   to a whole space, and a lot counts at least 2.
 
 Structures:
 
@@ -559,7 +558,8 @@ Structures:
   estimate by its tagged level count. An untagged garage counts as one deck.
 - Rooftop parking is one deck whatever the building under it.
 - A multi-storey garage or rooftop deck mapped inside a surface lot is taken
-  out of that lot's area first.
+  out of that lot's area first. The minimum of 2 does not apply to what is left
+  of a lot more than half covered.
 - An underground garage holds spaces but adds no paved area.
 - So does a lot whose `surface` tag says it is unpaved, by the [rule for
   roads](#what-counts-as-a-road).

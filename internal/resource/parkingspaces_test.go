@@ -37,7 +37,14 @@ func TestEstimateParkingSpaces(t *testing.T) {
 		{"levels garbage is no multiplier", map[string]string{"parking": "multi-storey", "parking:levels": "abc"}, 100 * s, 100, SpaceSourceArea},
 		{"surface lot ignores levels", map[string]string{"parking": "surface", "levels": "3"}, 100 * s, 100, SpaceSourceArea},
 		{"capacity still wins for a garage", map[string]string{"parking": "multi-storey", "parking:levels": "3", "capacity": "250"}, 100 * s, 250, SpaceSourceCapacity},
-		{"too small for one space", map[string]string{}, 0.7 * s, 0, SpaceSourceNone},
+		{"a mapped lot holds at least two", map[string]string{}, 0.7 * s, 2, SpaceSourceArea},
+		{"one space and a half is two", map[string]string{}, 1.5 * s, 2, SpaceSourceArea},
+		{"the minimum is taken after the levels", map[string]string{"parking": "multi-storey", "parking:levels": "3"}, 1.5 * s, 3, SpaceSourceArea},
+		{"a tiny garage", map[string]string{"parking": "multi-storey", "parking:levels": "3"}, 0.7 * s, 2, SpaceSourceArea},
+		{"capacity of one wins over the minimum", map[string]string{"capacity": "1"}, 1.5 * s, 1, SpaceSourceCapacity},
+		{"negative area", map[string]string{}, -s, 0, SpaceSourceNone},
+		{"area not a number", map[string]string{}, math.NaN(), 0, SpaceSourceNone},
+		{"infinite area", map[string]string{}, math.Inf(1), 0, SpaceSourceNone},
 		{"zero area", map[string]string{}, 0, 0, SpaceSourceNone},
 		{"nil tags", nil, 2 * s, 2, SpaceSourceArea},
 	}
@@ -113,6 +120,21 @@ func TestParkingLots_StructureInsideALot(t *testing.T) {
 			"two overlapping surface lots are each counted whole",
 			[]BufferedFeature{strip(t, 0, 100, lot), strip(t, 50, 100, lot)},
 			[]float64{100, 100},
+		},
+		{
+			"a sliver of lot left around a garage is not given the minimum",
+			[]BufferedFeature{strip(t, 0, 20.5, lot), strip(t, 0, 20, garage)},
+			[]float64{0, 20 * 4},
+		},
+		{
+			"a small lot whose outline overlaps a garage's by a hair is",
+			[]BufferedFeature{strip(t, 18.501, 1.5, lot), strip(t, 20, 20, garage)},
+			[]float64{2, 20 * 4},
+		},
+		{
+			"a small lot beside a garage is",
+			[]BufferedFeature{strip(t, 0, 1.5, lot), strip(t, 500, 20, garage)},
+			[]float64{2, 20 * 4},
 		},
 		{
 			"a mapper's capacity is not reduced",

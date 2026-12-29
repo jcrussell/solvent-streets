@@ -46,10 +46,21 @@ const (
 // multiplied by the level count from the first of parking:levels, levels and,
 // for multi-story, building:levels that parses to an integer above 1 — a
 // garage footprint is one deck, not the whole structure. Rooftop parking is one deck however many
-// stories stand under it, so its levels are not read. A capacity like
-// "yes", "~50" or "50;60" is not a count and falls through to the area rule.
-// Returns 0 and SpaceSourceNone when there is nothing to go on.
+// stories stand under it, so its levels are not read. An estimate from area is
+// rounded down and is at least minLotSpaces. A capacity like "yes", "~50" or
+// "50;60" is not a count and falls through to the area rule. Returns 0 and
+// SpaceSourceNone when there is nothing to go on.
 func EstimateParkingSpaces(tags map[string]string, areaM2 float64) (float64, SpaceSource) {
+	return estimateSpaces(tags, areaM2, minLotSpaces)
+}
+
+// minLotSpaces is the fewest spaces an estimate from area gives a mapped lot.
+// Rounded down, the smallest would otherwise hold one or none.
+const minLotSpaces = 2
+
+// estimateSpaces is EstimateParkingSpaces with the fewest spaces an estimate
+// from area may give.
+func estimateSpaces(tags map[string]string, areaM2, fewest float64) (float64, SpaceSource) {
 	if n, ok := parsePositiveInt(tags["capacity"]); ok {
 		return float64(n), SpaceSourceCapacity
 	}
@@ -62,6 +73,7 @@ func EstimateParkingSpaces(tags map[string]string, areaM2 float64) (float64, Spa
 			spaces *= float64(levels)
 		}
 	}
+	spaces = max(spaces, fewest)
 	if spaces <= 0 {
 		return 0, SpaceSourceNone
 	}
@@ -127,7 +139,9 @@ type ParkingLot struct {
 // any multi-story garage or rooftop deck mapped inside a surface lot: that
 // structure stands on the lot's ground and estimates its own spaces, so
 // counting its footprint in the lot as well would count it twice. An
-// underground garage takes nothing from the lot above it. Pass every parking
+// underground garage takes nothing from the lot above it. What is left of a lot
+// mostly under structures may be only the gap between two outlines, so it is
+// not given the least a whole lot holds (minLotSpaces). Pass every parking
 // feature, whichever scope the result is for, so a lot's estimate does not
 // depend on who owns the garage inside it.
 func ParkingLots(buffered []BufferedFeature) []ParkingLot {
@@ -139,12 +153,16 @@ func ParkingLots(buffered []BufferedFeature) []ParkingLot {
 	}
 	lots := make([]ParkingLot, len(buffered))
 	for i, b := range buffered {
-		area := b.Geom.Area()
+		area, fewest := b.Geom.Area(), float64(minLotSpaces)
 		if !isStructure(b.Feature.Tags["parking"]) {
-			area -= overlapArea(b.Geom, structures)
+			covered := overlapArea(b.Geom, structures)
+			if covered > area/2 {
+				fewest = 0
+			}
+			area -= covered
 		}
 		lot := ParkingLot{Kind: ParkingKind(b.Feature.Tags)}
-		lot.Spaces, lot.Source = EstimateParkingSpaces(b.Feature.Tags, area)
+		lot.Spaces, lot.Source = estimateSpaces(b.Feature.Tags, area, fewest)
 		if PavedAtGround(b.Feature.Tags) && area > 0 && stats.IsFinite(area) {
 			lot.Ground = area
 		}
