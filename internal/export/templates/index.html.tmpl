@@ -96,9 +96,7 @@
             </div>
             <!-- The headline is one element, shown on the page in view that
                  has a slot for it (showTab). -->
-            <div class="headline-slot">
-                <div class="solvency-headline" id="solvency-headline" hidden></div>
-            </div>
+            <div class="headline-slot">{{template "solvency_headline" .}}</div>
             <div class="agg-note" id="summary-none" hidden role="status"><span id="summary-none-why"></span> Its streets, parking and sidewalks are on the <a href="{{.TabHref "map"}}" data-page-link="map-tab">Map</a> and <a href="{{.TabHref "data"}}" data-page-link="data-tab">Data</a> pages.</div>
             <section class="summary-whatif" id="summary-whatif" aria-labelledby="summary-whatif-h" hidden>
                 <h3 id="summary-whatif-h">What would a different budget do?</h3>
@@ -506,4 +504,19 @@
 </body>
 </html>
 {{/* tab_link is a page's entry in the nav (TemplateData.Tab). */}}
+{{- define "solvency_headline"}}
+                <div class="solvency-headline" id="solvency-headline"{{if not .Headline}} hidden{{end}}>
+                    {{- with .Headline}}
+                    <div class="lead">{{.Lead.Before}}{{with .Lead.Num}}<span class="num">{{.}}</span>{{end}}{{.Lead.After}}</div>
+                    <div class="detail">{{.Detail}}{{with .Tipping}} {{if .AtLeast}}If that is all it spends, by{{else}}By{{end}} <span class="num">{{.Year}}</span> the repairs it has put off add up to {{.CycleYears}} years’ worth of upkeep: its <a href="{{$.TabHref "about"}}#what-solvent-means-here" data-page-link="about-tab" data-section="what-solvent-means-here">tipping point</a>.{{end}}
+                        <span id="headline-scope-note" hidden>These figures are for the streets {{.City}} maintains{{if .HasBudget}}, which its budget pays for{{end}}; the charts and tiles below cover every owner’s roads.</span></div>
+                    <div class="city-pills" id="headline-pills" role="group" aria-label="The city's data"></div>
+                    <div id="headline-notes"></div>
+                    <div class="detail cost-regime" id="cost-regime-note">
+                        {{- if .CostMultiplier}}Figures carry a <strong>{{.CostMultiplier}}× cost multiplier</strong> over the calibrated default — set for this city in <code>forecast.cost_multiplier</code>.
+                        {{- else}}{{if .HasBudget}}Calibrated against real city pavement budgets.{{else}}Costs are the model’s defaults, calibrated against other cities’ budgets.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.
+                        {{- end}}</div>
+                    {{- end}}
+                </div>
+            {{end}}
 {{- define "tab_link"}}<a class="tab-btn{{if .Open}} active{{end}}" href="{{.Href}}" data-tab="{{.Name}}-tab" id="{{.Name}}-tab-btn"{{if .Open}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}

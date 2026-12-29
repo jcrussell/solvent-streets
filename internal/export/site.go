@@ -71,15 +71,16 @@ func NewSite(cfg *config.Config, cities []CityInfo, opts SiteOptions) (*Site, er
 // CityDocs are the documents a city's pages are written from, the ones its
 // data files carry.
 type CityDocs struct {
-	Meta MetaJSON
-	Seed template.JS
+	Meta      MetaJSON
+	Seed      template.JS
+	Forecasts []ForecastExport
 }
 
 // BuildCityDocs builds src's CityDocs, as its data files are built.
 func BuildCityDocs(ctx context.Context, src CitySource) (CityDocs, error) {
 	var docs CityDocs
 	for _, f := range CityFiles {
-		if f.Name != MetaFileName && f.Name != ForecastSeedFileName {
+		if f.Name != MetaFileName && f.Name != ForecastSeedFileName && f.Name != ForecastFileName {
 			continue
 		}
 		doc, _, err := f.Build(ctx, src)
@@ -99,6 +100,8 @@ func (d *CityDocs) keep(doc any) {
 		d.Meta = doc
 	case json.RawMessage:
 		d.Seed = template.JS(doc)
+	case []ForecastExport:
+		d.Forecasts = doc
 	}
 }
 
@@ -149,7 +152,7 @@ func (s *Site) NotFound() ([]byte, error) {
 
 func (s *Site) cityData(docs CityDocs) TemplateData {
 	td := s.base
-	td.MetaJSON, td.ForecastSeed = docs.Meta, docs.Seed
+	td.MetaJSON, td.ForecastSeed, td.Forecasts = docs.Meta, docs.Seed, docs.Forecasts
 	return td
 }
 

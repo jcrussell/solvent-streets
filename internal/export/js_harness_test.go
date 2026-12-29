@@ -249,7 +249,7 @@ func writeJSFixtureTree(t *testing.T, dir string) {
 		t.Fatalf("build scenarios: %v", err)
 	}
 
-	writeJSFixtureSites(t, dir, CityDocs{Meta: meta, Seed: seed})
+	writeJSFixtureSites(t, dir, CityDocs{Meta: meta, Seed: seed, Forecasts: RoundForecastsForEmission(forecasts)})
 
 	// Tripwires. Each of these is something the JS specs assert on; if the Go
 	// side stops producing it, fail HERE with a clear cause rather than leaving
@@ -406,7 +406,8 @@ func writeFixtureJSON(t *testing.T, dir, name string, v any) {
 // (PagePaths) in its own folder: "site" is an exported multi-city site, "live"
 // the same cities as pvmt serve renders them, and "single" a one-city site.
 // Every city has the documents its data files carry (docs), under its own
-// name.
+// name, but for Gamma's forecasts: its page is one written before the city had
+// any.
 func writeJSFixtureSites(t *testing.T, dir string, docs CityDocs) {
 	t.Helper()
 
@@ -467,6 +468,9 @@ func writeJSFixtureSites(t *testing.T, dir string, docs CityDocs) {
 		for _, c := range kind.cities {
 			own := docs
 			own.Meta.City, own.Meta.Name = c.Slug, c.Name
+			if c.Slug == "gamma-or" {
+				own.Forecasts = nil
+			}
 			writeCity(c.Slug, own)
 		}
 	}

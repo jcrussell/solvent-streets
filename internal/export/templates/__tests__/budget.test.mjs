@@ -4,7 +4,7 @@
 // simulates; the headline follows the live Initial PCI and cost multiplier.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withSimulator, defaultSimulate, drag, params, served } from './harness.mjs';
+import { withSimulator, defaultSimulate, drag, params } from './harness.mjs';
 import { fullData, forecastJSON } from './fixtures.mjs';
 
 const roads = forecastJSON.find((f) => f.resource_type === 'roads');
@@ -96,12 +96,9 @@ test('?budget= seeds the slider and a drag writes it back', async () => {
 
 test('the solvency headline stays on the city\'s data and a line follows the cost multiplier', async () => {
   const { win, doc } = await ready();
-  const headline = () => doc.getElementById('solvency-headline').textContent;
-  assert.match(headline(), /\$30\.0M/, 'the headline is not the live figure');
+  const claim = () => ['.lead', '.detail', '#cost-regime-note'].map((sel) => doc.querySelector('#solvency-headline ' + sel).textContent);
+  const written = claim();
   assert.equal(doc.getElementById('headline-your-settings'), null, 'at the city\'s settings there is no "your settings" line');
-  // It leads with the share of the hold-steady budget today's funds: $20M of $30M.
-  assert.equal(win.PvmtCommon.fundedShareText(TODAY, HOLD), '66%');
-  assert.equal(doc.querySelector('#solvency-headline .lead .num').textContent, '66%', 'the headline leads with the share funded');
   // The headline leaves the condition path to the first tile, which runs
   // from Initial PCI to the PCI of the run the tiles show, at the horizon.
   const tile = (id) => Number(doc.getElementById(id).textContent);
@@ -111,11 +108,8 @@ test('the solvency headline stays on the city\'s data and a line follows the cos
     new RegExp('\\b' + (win.forecastYearOne() + win.financialsHorizon() - 1) + '\\b'));
 
   drag(win, '#multiplier-slider', '2');
-  // The claim about the city does not move with a hypothetical: its lead
-  // and detail still read the city's figures and its calibration note.
-  assert.equal(doc.querySelector('#solvency-headline .lead .num').textContent, '66%', 'the headline followed the slider');
-  assert.doesNotMatch(doc.querySelector('#solvency-headline .detail').textContent, /\$60\.0M/);
-  assert.match(doc.getElementById('cost-regime-note').textContent, /^Calibrated against real city pavement budgets/);
+  // The claim about the city does not move with a hypothetical.
+  assert.deepEqual(claim(), written, 'the headline followed the slider');
   // The slider's effect is its own line, said to be the reader's settings.
   assert.match(doc.getElementById('headline-your-settings').textContent,
     /^With your settings, holding the streets steady would take \$60\.0M a year, of which today’s budget covers 33%\.$/);
@@ -126,19 +120,6 @@ test('the solvency headline stays on the city\'s data and a line follows the cos
   assert.equal(probe.strategy, 'worst_first');
   assert.ok(probe.cohorts.every((c) => c.resource_type === 'roads'),
     'the roads headline must not include parking or sidewalks');
-});
-
-// detailFigures are the figures the headline's detail line sets apart: the
-// year the repairs put off add up to a full cycle of upkeep.
-const detailFigures = (doc) => Array.from(doc.querySelectorAll('#solvency-headline .detail .num'), (n) => n.textContent);
-
-test('the tipping point links to its definition on the About page', async () => {
-  const { doc, win } = await ready();
-  const link = doc.querySelector('#solvency-headline a[data-page-link="about-tab"]');
-  assert.ok(link, 'the fixture crosses within the forecast, yet no link');
-  const to = new URL(link.getAttribute('href'), win.location.href);
-  assert.equal(to.pathname, '/about/');
-  assert.ok(served('/about/').querySelector('#about-tab ' + to.hash), 'the link names no heading on the About page: ' + to.hash);
 });
 
 // The share funded rounds down under 100%, so a city short of need never
@@ -154,24 +135,6 @@ test('fundedShareText rounds down short of need', async () => {
     assert.equal(win.PvmtCommon.fundedShareText(hold, hold), '100%');
   }
   assert.equal(win.PvmtCommon.fundedShareText(29_402_317, 29_402_317.4), '100%');
-});
-
-// Forecast year 1 is the snapshot's year, not the viewer's: the insolvency
-// year a page names stays the same whenever it is read.
-test('the solvency headline dates insolvency from the snapshot year', async () => {
-  const data = { ...fullData, 'meta.json': { ...fullData['meta.json'], snapshot_date: '2020-06-01' } };
-  const { doc, fireMap, flush } = await ready({ data });
-  fireMap('style.load'); await flush(10);
-  // solvencySim's backlog passes a full cycle in year 7; year 1 is 2020.
-  assert.ok(detailFigures(doc).includes('2026'), 'the detail does not date the full-cycle backlog: ' + detailFigures(doc));
-});
-
-test('a snapshot_date that is not a date dates insolvency from the viewer\'s year', async () => {
-  const data = { ...fullData, 'meta.json': { ...fullData['meta.json'], snapshot_date: '12345' } };
-  const { doc, fireMap, flush, win } = await ready({ data });
-  fireMap('style.load'); await flush(10);
-  const want = new win.Date().getFullYear() + 6;
-  assert.ok(detailFigures(doc).includes(String(want)), 'the detail does not date the full-cycle backlog: ' + detailFigures(doc));
 });
 
 // The range is not re-sized on drag (only a linked budget widens it):

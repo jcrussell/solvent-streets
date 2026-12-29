@@ -48,7 +48,7 @@ test('a negative cost is flagged inline and never reaches the simulator', async 
 // the last valid run: they are dimmed until the inputs are fixed.
 test('the forecast figures dim while the tier inputs are invalid', async () => {
   const { win, $, flush } = await ready();
-  const ids = ['solvency-headline', 'headlines', 'cohort-section', 'charts', 'summary-tiles'];
+  const ids = ['headlines', 'cohort-section', 'charts', 'summary-tiles'];
   const stale = () => ids.filter((id) => $('#' + id).classList.contains('forecast-stale'));
   assert.deepEqual(stale(), [], 'valid inputs: nothing dimmed');
 

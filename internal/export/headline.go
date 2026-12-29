@@ -1,0 +1,163 @@
+package export
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/forecast"
+	"github.com/jcrussell/solvent-streets/internal/resource"
+)
+
+// Headline is what a city's page opens with: whether its street budget holds
+// its streets steady. It states the city as its data has it, so it is written
+// here, once, and no control on the page changes it.
+type Headline struct {
+	City string
+	// Lead is the claim, its figure set apart.
+	Lead Phrase
+	// Detail is the dollars behind it.
+	Detail string
+	// Tipping is when the backlog passes a full repair cycle at that budget;
+	// nil when it does not within the forecast, or there is no budget.
+	Tipping *TippingPoint
+	// HasBudget reports whether a street budget is on file for the city.
+	HasBudget bool
+	// Description is the claim as a link preview shows it, with nothing
+	// around to say it is an estimate.
+	Description string
+	// CostMultiplier is the factor the city's dollars carry over the
+	// calibrated default ("1.5"), "" at that default.
+	CostMultiplier string
+}
+
+// Phrase is a sentence around one figure, Num, which may be "".
+type Phrase struct{ Before, Num, After string }
+
+// TippingPoint is the year the repairs a city puts off add up to CycleYears
+// years of upkeep.
+type TippingPoint struct {
+	Year, CycleYears int
+	// AtLeast marks a budget that is a lower bound: the city may spend more
+	// and get there later.
+	AtLeast bool
+}
+
+// Headline is the page's Headline, nil for a city with no forecast.
+func (d TemplateData) Headline() *Headline {
+	i := slices.IndexFunc(d.Forecasts, func(fe ForecastExport) bool { return fe.ResourceType == string(resource.TypeRoads) })
+	if i < 0 || d.Forecasts[i].BreakEvenBudget <= 0 {
+		return nil
+	}
+	h := newHeadline(d.Name, d.Forecasts[i])
+	if yr := d.Forecasts[i].TippingPointYear; h.HasBudget && yr != nil {
+		h.Tipping = &TippingPoint{
+			Year:       forecastYearOne(d.SnapshotDate) + *yr - 1,
+			CycleYears: int(math.Round(d.ForecastDefaults().TreatmentCycleYears)),
+			AtLeast:    d.Forecasts[i].Funding.isLowerBound(),
+		}
+	}
+	if m := d.seed().CostMultiplier; m > 1 {
+		h.CostMultiplier = strings.TrimSuffix(strconv.FormatFloat(m, 'f', 2, 64), "0")
+	}
+	return &h
+}
+
+// newHeadline is the headline of the city name from its roads forecast.
+func newHeadline(name string, fe ForecastExport) Headline {
+	budget, hold := fe.CurrentBudget, fe.BreakEvenBudget
+	h := Headline{City: name, HasBudget: budget > 0}
+	if !h.HasBudget {
+		h.Lead = Phrase{"Holding " + name + "’s streets steady would take ", formatMoney(hold) + "/yr", "."}
+		h.Detail = "No cited street budget for " + name + " is on file, so the share it funds isn’t shown."
+		h.Description = "Holding " + name + "’s streets steady would take an estimated " + formatMoney(hold) + " a year."
+		return h
+	}
+	atLeast, upTo := "", ""
+	if fe.Funding.isLowerBound() {
+		atLeast, upTo = "at least ", "up to "
+	}
+	if budget >= hold {
+		h.Lead.Before = name + " fully funds its streets’ upkeep."
+		h.Detail = fmt.Sprintf("It spends %s%s a year, at least the %s a year it takes to hold its streets steady.",
+			atLeast, formatMoney(budget), formatMoney(hold))
+		h.Description = fmt.Sprintf("%s spends %s%s a year on its streets, at least the estimated %s it takes to hold them steady.",
+			name, atLeast, formatMoney(budget), formatMoney(hold))
+	} else {
+		share := fundedShare(budget, hold)
+		h.Lead = Phrase{name + " funds " + atLeast, share, " of its streets’ upkeep."}
+		h.Detail = fmt.Sprintf("It spends %s%s of the %s a year it takes to hold its streets steady: %s%s a year short.",
+			atLeast, formatMoney(budget), formatMoney(hold), upTo, formatMoney(hold-budget))
+		h.Description = fmt.Sprintf("%s funds %san estimated %s of its streets’ upkeep: %s of the %s a year it takes to hold them steady.",
+			name, atLeast, share, formatMoney(budget), formatMoney(hold))
+	}
+	if budget > forecast.MaxScoredCoverage*hold {
+		h.Lead = Phrase{Before: name + " has no Solvency Score."}
+		h.Detail += fmt.Sprintf(" Not scored: the budget is over %d× the hold-steady cost, so the two likely cover different streets.",
+			forecast.MaxScoredCoverage)
+	}
+	return h
+}
+
+// isLowerBound reports whether the city may spend more on its streets than
+// the budget on file: a grade C one is a single project or one line of the
+// pavement program (config.Funding.Grade).
+func (f *FundingJSON) isLowerBound() bool { return f != nil && f.Grade == config.BudgetGradeC }
+
+// forecastYearOne is the calendar year of forecast year 1: that of the data's
+// date, so the page names the same years whenever it is built.
+func forecastYearOne(snapshotDate string) int {
+	if t, err := time.Parse(time.DateOnly, snapshotDate); err == nil {
+		return t.Year()
+	}
+	return time.Now().Year()
+}
+
+// fundedShare is the share of the hold-steady budget a smaller one covers, as
+// a whole percent rounded down, so a city short of it never reads as fully
+// funded.
+func fundedShare(budget, hold float64) string {
+	return strconv.Itoa(min(99, int(100*budget/hold))) + "%"
+}
+
+// moneyUnits are the scales formatMoney shows dollars at, largest first.
+var moneyUnits = []moneyUnit{{1e12, "T", 2}, {1e9, "B", 2}, {1e6, "M", 1}, {1e3, "K", 1}, {1, "", 0}}
+
+type moneyUnit struct {
+	div      float64
+	suffix   string
+	decimals int
+}
+
+// formatMoney is a dollar amount of zero or more as the page's scripts show
+// it (common.js fmtMoney): "$1.25B", "$12.3M", "$45.6K", "$789". One that
+// would round up to 1000 of a unit is shown in the next: "$1.0M", never
+// "$1000.0K".
+func formatMoney(v float64) string {
+	i := 0
+	for i < len(moneyUnits)-1 && v < moneyUnits[i].div && len(moneyUnits[i+1].whole(v)) < 4 {
+		i++
+	}
+	return "$" + moneyUnits[i].shown(v) + moneyUnits[i].suffix
+}
+
+// shown is v in the unit, at its decimals. A tie rounds up, as JavaScript's
+// toFixed does, so 12.25 is "12.3".
+func (u moneyUnit) shown(v float64) string {
+	x := v / u.div
+	twice := 2 * math.Pow10(u.decimals)
+	if t := x * twice; math.Mod(t, 2) == 1 && math.FMA(x, twice, -t) == 0 {
+		x = math.Nextafter(x, math.Inf(1))
+	}
+	return strconv.FormatFloat(x, 'f', u.decimals, 64)
+}
+
+// whole is the digits of shown before its point.
+func (u moneyUnit) whole(v float64) string {
+	digits, _, _ := strings.Cut(u.shown(v), ".")
+	return digits
+}

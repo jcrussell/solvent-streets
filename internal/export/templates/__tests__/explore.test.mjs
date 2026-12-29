@@ -120,15 +120,15 @@ test('a figure that reads a layer the city lacks is a dash, not a zero', async (
 });
 
 test('a city\'s page shows the tags about its data, each linking the cities that share it', async () => {
-  const h = load({ data: files, url: '/cities/gamma-or/' });
+  const h = load({ data: files, url: '/cities/beta-ca/' });
   await h.flush(12);
-  const pill = h.$('#headline-pills a.pill[data-tag="budget:No budget"]');
-  assert.match(pill.getAttribute('aria-label'), /^No budget.*Explore$/);
+  const pill = h.$('#headline-pills a.pill[data-tag="budget:Partial budget"]');
+  assert.match(pill.getAttribute('aria-label'), /^Partial budget.*Explore$/);
   const link = new URL(pill.href);
   assert.equal(link.pathname, '/explore/');
-  assert.deepEqual(link.searchParams.getAll('tag'), ['budget:No budget']);
+  assert.deepEqual(link.searchParams.getAll('tag'), ['budget:Partial budget']);
   const there = await explore(link.search.slice(1));
-  assert.deepEqual(rows(there), ['gamma-or']);
+  assert.deepEqual(rows(there), ['beta-ca']);
 });
 
 test('budgets past hold steady tie at 100 but sort by how far past', async () => {
@@ -138,11 +138,11 @@ test('budgets past hold steady tie at 100 but sort by how far past', async () =>
 });
 
 test('a pill for a filter already in force says so, and its link keeps it', async () => {
-  const h = load({ data: files, url: '/cities/gamma-or/?tag=budget:No%20budget' });
+  const h = load({ data: files, url: '/cities/beta-ca/?tag=budget:Partial%20budget' });
   await h.flush(12);
-  const pill = h.$('#headline-pills .pill[data-tag="budget:No budget"]');
+  const pill = h.$('#headline-pills .pill[data-tag="budget:Partial budget"]');
   assert.match(pill.getAttribute('aria-label'), /filter on/);
-  assert.deepEqual(new URL(pill.href).searchParams.getAll('tag'), ['budget:No budget']);
+  assert.deepEqual(new URL(pill.href).searchParams.getAll('tag'), ['budget:Partial budget']);
 });
 
 test('a click for a new tab is left to the browser, as is one for another page', async () => {

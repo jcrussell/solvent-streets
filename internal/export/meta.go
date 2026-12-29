@@ -80,6 +80,9 @@ func (d TagDimension) Values() []CityGroup {
 type TemplateData struct {
 	MetaJSON
 	ForecastSeed template.JS
+	// Forecasts are the city's, as forecast.json carries them; what the
+	// page's Headline is written from.
+	Forecasts    []ForecastExport
 	LayerColors  template.JS // JSON map of resource type → color
 	RawTOML      string      // original pvmt.toml contents
 	ResolvedTOML string      // config with all defaults filled in
@@ -353,6 +356,15 @@ type ForecastDefaults struct {
 // then seeds the slider at the exact InitialPCI.
 func (f ForecastDefaults) PCISlider() int { return int(math.Floor(f.InitialPCI + 0.5)) }
 
+// seed is ForecastSeed decoded, zero for a page with none.
+func (d TemplateData) seed() ForecastSeedJSON {
+	var seed ForecastSeedJSON
+	if d.ForecastSeed == "" || json.Unmarshal([]byte(d.ForecastSeed), &seed) != nil {
+		return ForecastSeedJSON{}
+	}
+	return seed
+}
+
 // ForecastDefaults returns the page's forecast settings: those of the seed it
 // was rendered with (resolved from the config), and the Go defaults for a
 // page with no seed or a value the seed leaves unset.
@@ -364,10 +376,7 @@ func (d TemplateData) ForecastDefaults() ForecastDefaults {
 		BarrelsPerTonBinder: forecast.BarrelsPerTonBinder,
 		PCIDecimals:         forecast.EmitPCIDecimals,
 	}
-	var seed ForecastSeedJSON
-	if d.ForecastSeed == "" || json.Unmarshal([]byte(d.ForecastSeed), &seed) != nil {
-		return out
-	}
+	seed := d.seed()
 	if seed.InitialPCI > 0 {
 		out.InitialPCI = seed.InitialPCI
 	}

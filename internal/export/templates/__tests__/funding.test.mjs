@@ -35,12 +35,10 @@ test('the Financials headline links its sources', async () => {
   assert.deepEqual(links.map((a) => a.textContent), ['Resurfacing', 'Slurry <b>seal</b>', 'PCI report']);
   assert.equal(links[2].getAttribute('href'), 'https://example.com/pci');
   assert.ok(h.$('#headline-sources').textContent.includes('fiscal 2024–2027'));
-  assert.ok(!h.$('#solvency-headline .lead').textContent.includes('at least'));
 });
 
-test('the Financials headline calls a one-project budget a lower bound', async () => {
+test('the Financials headline says when its budget is one project', async () => {
   const h = await headline({ funding: { grade: 'C', scope: 'pavement', one_off: true, lines: [line('2025 project', need / 2)] } });
-  assert.match(h.$('#solvency-headline .lead').textContent, /funds at least \d+%/);
   assert.ok(h.$('#headline-sources').textContent.includes('one project'));
 });
 

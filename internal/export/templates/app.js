@@ -485,11 +485,6 @@
         // truth thereafter — selectScope is the only function that changes it.
         (function applyInitialState() {
             const init = Router.read();
-            const sel = selectById('city-select');
-            if (sel) {
-                setFilters(init.tags);
-                PvmtSelectors.cityMenu(sel, SITE_PAGE ? '' : CITY, slug => cityLink(slug));
-            }
             // Only a tab counts: a ?tab= naming any other element is ignored.
             setExploreState(init);
             if (SITE_PAGE === 'explore' || SITE_PAGE === 'compare') setPickState(init.vs);
@@ -530,9 +525,16 @@
             const fin = FORECAST_TABS.includes(activeTab()) ? init : {};
             resetBudget(fin.budget);
             pendingModel = parseModel(fin);
-            // A link to a section of a page (aboutLink) opens at it. The
-            // address the Router writes has no fragment, so it is read first,
-            // and About, which has no state of its own, keeps its address.
+            // After the model settings, which the headline's tag links read.
+            const sel = selectById('city-select');
+            if (sel) {
+                setFilters(init.tags);
+                PvmtSelectors.cityMenu(sel, SITE_PAGE ? '' : CITY, slug => cityLink(slug));
+            }
+            // A link to a section of a page (the headline's tipping point)
+            // opens at it. The address the Router writes has no fragment, so
+            // it is read first, and About, which has no state of its own,
+            // keeps its address.
             const section = document.getElementById(location.hash.slice(1));
             if (SITE_PAGE === 'about') Router.syncLinks(Router.current());
             else Router.replace();
@@ -617,12 +619,6 @@
                 b.setAttribute('aria-current', 'page');
                 elementById('nav-here').textContent = b.textContent;
             });
-        }
-        // aboutLink is a link to a section of the About page, by its
-        // heading's id.
-        /** @param {string} section @param {string} text */
-        function aboutLink(section, text) {
-            return '<a href="' + esc(tabLink(Router.current(), 'about-tab', section)) + '" data-page-link="about-tab" data-section="' + section + '">' + text + '</a>';
         }
         // holdsTab reports whether the page has the tab tabId to show. The other
         // entries of the nav are pages of their own. A page about no one city
@@ -2517,9 +2513,7 @@
                 renderCitySettings({ settings_toml: 'This city\'s settings could not be loaded.' });
                 renderDataTab(null);
             }
-            // The headline dates its insolvency year from snapshot_date,
-            // and the Financials load can finish first.
-            renderSolvencyHeadline();
+            renderSummaryFacts();
         }
 
         // expandHexGrid expands hexgrid.geojson's one feature per hex, with
@@ -4747,7 +4741,7 @@
                 financialsLoading = false;
                 settleScopeToggle();
                 elementById('summary-none-why').textContent = financialsFailed ? 'The forecast for this city could not be loaded.' : 'There is no forecast for this city yet.';
-                elementById('summary-none').hidden = !elementById('solvency-headline').hidden || !elementById('summary-whatif').hidden;
+                elementById('summary-none').hidden = (!financialsFailed && !elementById('solvency-headline').hidden) || !elementById('summary-whatif').hidden;
             }));
         }
 
@@ -5322,77 +5316,25 @@
             return n < 0 ? -n + '% to spare' : (n > 0 ? '+' : '') + Math.abs(n) + '%';
         }
 
-        // Render the roads-only solvency headline above the Financials charts
-        // from the per-city forecast.json (the selected city's forecastData).
-        // With a cited budget it leads with the share of the hold-steady
-        // budget the city funds, then the two budgets, and the tipping point
-        // (the year the repairs put off add up to a full treatment cycle of
-        // upkeep) only when it falls within the forecast. Where condition goes
-        // is the first tile's (fillTiles). Without a budget it states
-        // the hold-steady budget.
-        // Roads/streets only, and labeled so.
+        // renderSolvencyHeadline follows the forecast in what the page adds to
+        // the solvency headline, whose claim is written into the page
+        // (export.Headline) and no control changes: the city's tags, the
+        // sources, and the line for controls moved off the city's data.
+        // Roads/streets only, as the headline is.
         function renderSolvencyHeadline() {
-            drawSolvencyHeadline();
             renderSummaryFacts();
-        }
-
-        function drawSolvencyHeadline() {
-            const el = document.getElementById('solvency-headline');
-            if (!el) return;
-            // The headline states the city as its data has it: at the seeded
-            // Initial PCI, multiplier and tiers (headlineSolvency, the WASM
-            // figures, else forecast.json's, which they reproduce). Moving
-            // those controls adds a line (liveSolvency) but never rewrites the
-            // claim about the city.
-            const fe = roadsForecast(forecastData);
-            const roads = headlineSolvency || fe;
-            if (!roads || !(roads.break_even_budget > 0)) {
-                el.hidden = true;
-                return;
-            }
-            const name = esc(CITY_NAME);
-            const breakEven = roads.break_even_budget;
-            let lead, detail;
-            const hasBudget = roads.current_budget > 0;
-            if (hasBudget) {
-                const budget = roads.current_budget;
-                const funded = budget >= breakEven;
-                const atLeast = isLowerBound(fe && fe.funding) ? 'at least ' : '';
-                lead = funded
-                    ? name + ' fully funds its streets’ upkeep.'
-                    : name + ' funds ' + atLeast + '<span class="num">' + fundedShareText(budget, breakEven) + '</span> of its streets’ upkeep.';
-                detail = 'It spends ' + atLeast + fmtMoney(budget) + (funded ? ' a year, at least the ' : ' of the ')
-                    + fmtMoney(breakEven) + ' a year it takes to hold its streets steady'
-                    + (funded ? '.' : ': ' + (atLeast ? 'up to ' : '') + fmtMoney(breakEven - budget) + ' a year short.');
-                if (budget > MAX_SCORED_COVERAGE * breakEven) {
-                    lead = name + ' has no Solvency Score.';
-                    detail += ' Not scored: ' + MISMATCH_NOTE + '.';
-                }
-                if (roads.tipping_point_year) {
-                    const cycle = Math.round((FORECAST_SEED && FORECAST_SEED.treatment_cycle_years) || FORECAST_DEFAULTS.treatment_cycle_years);
-                    detail += (atLeast ? ' If that is all it spends, by' : ' By') + ' <span class="num">' + (forecastYearOne() + roads.tipping_point_year - 1)
-                        + '</span> the repairs it has put off add up to ' + cycle + ' years’ worth of upkeep: its '
-                        + aboutLink('what-solvent-means-here', 'tipping point') + '.';
-                }
-            } else {
-                lead = 'Holding ' + name + '’s streets steady would take <span class="num">' + fmtMoney(breakEven) + '/yr</span>.';
-                detail = 'No cited street budget for ' + name + ' is on file, so the share it funds isn’t shown.';
-            }
-            // The headline prices city-maintained streets whatever the scope
+            const notes = document.getElementById('headline-notes');
+            if (!notes) return; // a city with no forecast has no headline
+            renderCityPills();
+            // It prices city-maintained streets whatever the scope
             // (headlineRoadCohorts); under every owner's scope the tiles
             // below do not, so say which is which.
-            if (activeScopeName() === 'all' && FORECAST_SEED && (FORECAST_SEED.city_cohorts || []).length > 0) {
-                detail += ' <span id="headline-scope-note">These figures are for the streets ' + name +
-                    ' maintains' + (hasBudget ? ', which its budget pays for' : '') + '; the charts and tiles below cover every owner’s roads.</span>';
-            }
+            elementById('headline-scope-note').hidden = activeScopeName() !== 'all' || !FORECAST_SEED || (FORECAST_SEED.city_cohorts || []).length === 0;
+            const fe = roadsForecast(forecastData);
             const seededPCI = FORECAST_SEED ? Number(FORECAST_SEED.initial_pci) : NaN;
             const defaultPCI = !!fe && fe.initial_pci_source === 'default';
-            el.innerHTML = '<div class="lead">' + lead + '</div><div class="detail">' + detail
-                + '</div><div class="city-pills" id="headline-pills" role="group" aria-label="The city\'s data">' + cityTagsHTML(CITY, DATA_DIMS, PILL_LEAD) + '</div>'
-                + sourcesHTML(fe) + yourSettingsHTML(roads) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
-                    + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '')
-                + '<div class="detail cost-regime" id="cost-regime-note">' + costRegimeText(hasBudget) + '</div>';
-            el.hidden = false;
+            notes.innerHTML = sourcesHTML(fe) + yourSettingsHTML(headlineSolvency || fe) + (defaultPCI ? '<div class="detail default-pci-detail">' + DEFAULT_PCI_NOTE
+                + ' (' + seededPCI + '). Set Initial PCI under Advanced options to test another.</div>' : '');
         }
 
         // renderSummaryFacts fills Summary's key facts: how much road the
@@ -5528,7 +5470,7 @@
         // only when they are off the seed). '' otherwise.
         /** @param {any} roads */
         function yourSettingsHTML(roads) {
-            if (!liveSolvency || !(liveSolvency.break_even_budget > 0)) return '';
+            if (!roads || !liveSolvency || !(liveSolvency.break_even_budget > 0)) return '';
             const be = liveSolvency.break_even_budget;
             let text = 'With your settings, holding the streets steady would take ' + fmtMoney(be) + ' a year';
             if (roads.current_budget > 0) {
@@ -5538,28 +5480,6 @@
                 text += '.';
             }
             return '<div class="detail your-settings" id="headline-your-settings">' + text + '</div>';
-        }
-
-        // Name the cost basis. At the default 1x this is not a hedge: the model's
-        // system output is already loaded-equivalent — bare tiers x the condition
-        // spread x the 12-year treatment cycle reproduce Berkeley's cited real
-        // hold-steady spend, which is itself a loaded municipal figure. Saying
-        // "comparable to a published pavement budget" is the accurate claim, and
-        // it is the claim a reader needs in order to use the number.
-        //
-        // Names the multiplier the headline was priced at, the seed's (what
-        // forecast.json was priced at). The calibration claim is made only for
-        // a city with a cited budget; without one the page says the costs are
-        // the model's.
-        /** @param {boolean} hasBudget */
-        function costRegimeText(hasBudget) {
-            const how = aboutLink('how-the-forecast-works', 'How the forecast works') + '.';
-            const mult = FORECAST_SEED && Number(FORECAST_SEED.cost_multiplier);
-            if (!Number.isFinite(mult) || mult <= 1) {
-                return (hasBudget ? 'Calibrated against real city pavement budgets. ' : 'Costs are the model\u2019s defaults, calibrated against other cities\u2019 budgets. ') + how;
-            }
-            return 'Figures carry a <strong>' + fmtMultiplier(mult)
-                + '\u00d7 cost multiplier</strong> over the calibrated default \u2014 set for this city in <code>forecast.cost_multiplier</code>.';
         }
 
         // The slider moves the interactive line's basis and the live headline, so
@@ -5999,7 +5919,7 @@
         /** @param {boolean} stale */
         function markForecastStale(stale) {
             elementById('summary-stale').hidden = !stale;
-            ['solvency-headline', 'headlines', 'cohort-section', 'charts', 'summary-tiles', 'whatif-what', 'summary-what'].forEach(id => {
+            ['headlines', 'cohort-section', 'charts', 'summary-tiles', 'whatif-what', 'summary-what'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.toggle('forecast-stale', stale);

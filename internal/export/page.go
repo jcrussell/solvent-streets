@@ -88,10 +88,14 @@ func (d TemplateData) about(what, description string) PageMeta {
 	return PageMeta{SiteName: d.SiteName(), Title: what + " | " + d.SiteName(), Description: description}
 }
 
-// PageMeta is the dashboard's PageMeta: its site page's, or its city's.
+// PageMeta is the dashboard's PageMeta: its site page's, or its city's, whose
+// preview is the city's own Headline.
 func (d TemplateData) PageMeta() PageMeta {
 	if d.SitePage != nil {
 		return d.about(d.SitePage.Title, d.SitePage.Description)
+	}
+	if h := d.Headline(); h != nil {
+		return d.about(d.Name, h.Description)
 	}
 	return d.about(d.Name, "What it costs to keep "+d.Name+"’s streets in repair, whether its budget covers it, "+
 		"and where its streets are headed: a map, a forecast and a street-repair game.")

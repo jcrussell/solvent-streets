@@ -145,11 +145,6 @@ test('a budget over three times the hold-steady cost is not scored, but its doll
   assert.equal(figure(h, 'budget', 0).querySelector('.no-figure'), null);
   assert.equal(figure(h, 'hold', 0).querySelector('.no-figure'), null);
   assert.equal(figure(h, 'score', 1).textContent, '100', 'a surplus under three times is capped');
-
-  const city = load({ data: files({ 'alpha-ca': 3.5 }) });
-  await city.flush(12);
-  assert.match(city.$('#solvency-headline').textContent, /3× the hold-steady cost/);
-  assert.doesNotMatch(city.$('#solvency-headline .lead').textContent, /fully funds/);
 });
 
 test('the charts draw a line, a pair of bars and a full stack for each column', async () => {

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, withSimulator } from './harness.mjs';
-import { fullData, forecastJSON, seedJSON, hexgridJSON } from './fixtures.mjs';
+import { fullData } from './fixtures.mjs';
 
 const [DASHBOARD, PLAY] = ['/cities/alpha-ca/', '/cities/alpha-ca/play/'];
 const PAGES = [DASHBOARD, PLAY];
@@ -107,38 +107,6 @@ test('fmtNum and fmtNum1 ignore the browser locale', () => {
       proto.toLocaleString = native;
     }
   }
-});
-
-// The complaint behind the shared formatter: the same hold-steady budget read
-// "$12.3M" on Financials and "$12.35M" on Play.
-test('the hold-steady budget reads the same on Financials and on Play', async () => {
-  const forecast = structuredClone(forecastJSON);
-  const roads = forecast.find((f) => f.resource_type === 'roads');
-  delete roads.current_budget; // both pages then lead with the hold-steady budget
-  roads.break_even_budget = 12_345_678;
-  const data = {
-    ...fullData,
-    'forecast.json': forecast,
-    'forecast_seed.json': seedJSON,
-    'hexgrid.geojson': hexgridJSON,
-  };
-
-  const index = load({ data });
-  await index.flush(12);
-  assert.match(index.$('#solvency-headline .lead .num').textContent, /\$12\.3M/);
-  // Without a cited budget there is no gap to price: the detail line is
-  // still written, carries no dollar figure, and (visitors read it) does not
-  // name the config key to set.
-  const detail = index.$('#solvency-headline .detail').textContent;
-  assert.ok(detail.trim().length > 0, 'no detail line without a cited budget');
-  assert.doesNotMatch(detail, /\$/, 'a funding gap was priced without a cited budget');
-  assert.doesNotMatch(index.$('#solvency-headline').innerHTML, /current_budget|<code>/);
-
-  const play = load({ url: '/cities/alpha-ca/play/', wasm: true, data });
-  await play.flush();
-  play.fireMap('load');
-  await play.flush(12);
-  assert.equal(play.$('#start-budget-value').textContent, '$12.3M');
 });
 
 test('the error banner is the same markup on both pages, hidden until an error', () => {

@@ -34,7 +34,7 @@ test('a visit opens on Summary, which leads with the headline', async () => {
   assert.equal(h.win.location.search, '', 'the opening page is spelled out in the address');
   assert.equal(h.$('#nav-here').textContent, 'Summary');
   assert.ok(visible(h.$('#solvency-headline')), 'the headline is not on the opening page');
-  assert.match(h.$('#solvency-headline .lead').textContent, /funds \d+% of its streets/);
+  assert.match(h.$('#solvency-headline .lead').textContent, /^Alpha, CA /);
   assert.match(h.$('#summary-tab h2').textContent, new RegExp(metaJSON.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 });
 
@@ -141,7 +141,8 @@ test('Summary\'s links lead to the city\'s other views and to the pages of every
 });
 
 test('a city with no forecast says so in place of the answer', async () => {
-  const h = load({ data: { 'meta.json': metaJSON } });
+  // Gamma is the fixture city whose page is written without a forecast.
+  const h = load({ url: '/cities/gamma-or/', data: { 'meta.json': metaJSON } });
   await h.flush();
   assert.ok(visible(h.$('#summary-none')), 'Summary is blank for a city with no forecast');
   assert.equal(visible(h.$('#solvency-headline')), false);
