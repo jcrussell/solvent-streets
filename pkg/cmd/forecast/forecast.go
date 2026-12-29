@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -253,9 +254,11 @@ type currentRun struct {
 
 // runCurrentBudget is t's run at fc's current_budget, computed as the
 // dashboard's headline is (export.buildResourceForecast). nil when there is no
-// budget or it does not pay for what is being forecast.
+// budget, it does not pay for what is being forecast, or there is no pavement
+// to spend it on.
 func runCurrentBudget(t resource.Type, scopeFlag string, fc *config.ForecastConfig, cohorts []fcpkg.Cohort) *currentRun {
-	if t != resource.TypeRoads || scopeFlag != export.ForecastScopeCity || fc.CurrentBudget <= 0 || len(cohorts) == 0 {
+	paved := slices.ContainsFunc(cohorts, func(c fcpkg.Cohort) bool { return c.Area > 0 })
+	if t != resource.TypeRoads || scopeFlag != export.ForecastScopeCity || fc.CurrentBudget <= 0 || !paved {
 		return nil
 	}
 	p := fc.Params(string(t))

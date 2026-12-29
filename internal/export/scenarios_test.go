@@ -141,6 +141,44 @@ func TestScenarios_Year1NeedMatchesPerResourceForecasts(t *testing.T) {
 	}
 }
 
+// A city whose maintained roads are stored with no paved area has nothing to
+// fund, so its export states no hold-steady budget and no funding gap: a gap
+// of -100% would read as a city that overspends on its streets.
+func TestBuildForecasts_NoFundingGapWithoutPavedRoads(t *testing.T) {
+	roadsCity := resource.TypeRoads.With(resource.ScopeCity)
+	for _, tt := range []struct {
+		name string
+		area float64
+		gap  bool
+	}{{"no paved area", 0, false}, {"some paved area", 5000, true}} {
+		t.Run(tt.name, func(t *testing.T) {
+			var rows []db.CityMetric
+			rows = append(rows, results.TotalRows(resource.TypeRoads, results.Totals{Area: 9000})...)
+			rows = append(rows, results.CohortRows(resource.TypeRoads, []results.Cohort{{Class: "residential", Area: 9000}})...)
+			rows = append(rows, results.TotalRows(roadsCity, results.Totals{Area: tt.area})...)
+			rows = append(rows, results.CohortRows(roadsCity, []results.Cohort{{Class: "residential", Area: tt.area}})...)
+			cfg := &config.Config{Cities: []config.CityConfig{{Name: "A"}}}
+			entry := CityEntry{Config: cfg, City: cfg.Cities[0], Store: &dbtest.MockStore{CityMetrics: rows}, Slug: "a"}
+			fc := cfg.ResolvedForecast(&entry.City)
+			fc.CurrentBudget = 1e6
+			forecasts, err := BuildForecastsForCity(context.Background(), entry, &fc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(forecasts) != 1 {
+				t.Fatalf("%d forecasts, want the roads one", len(forecasts))
+			}
+			fe := forecasts[0]
+			if (fe.FundingGap != nil) != tt.gap || (fe.BreakEvenBudget > 0) != tt.gap {
+				t.Errorf("funding gap %v, hold-steady budget %v; want them stated: %v", fe.FundingGap, fe.BreakEvenBudget, tt.gap)
+			}
+			if !tt.gap && fe.TippingPointYear != nil {
+				t.Errorf("tipping point in year %d with no paved roads", *fe.TippingPointYear)
+			}
+		})
+	}
+}
+
 // A city that has a city-maintained view but maintains none of one resource
 // (every road tagged county, state or federal) gets the same answer from every
 // file: that resource is absent from the city set of scenarios.json and the

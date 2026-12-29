@@ -270,7 +270,9 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 			fe.InitialPCICite = &cite
 		}
 		// With no streets to maintain there is no gap or insolvency to state.
-		if fc.CurrentBudget > 0 && len(primaryCohorts) > 0 {
+		// A class can be stored with no area (every road in it unpaved), so
+		// the test is on the area, not on having classes.
+		if fc.CurrentBudget > 0 && fe.RoadsArea > 0 {
 			currentRun := forecast.CurrentBudgetRun(fc.CurrentBudget, primaryCohorts, years, rtParams)
 			if yr, ok := forecast.TippingPointYear(currentRun, rtParams.CycleYears); ok {
 				fe.TippingPointYear = &yr
