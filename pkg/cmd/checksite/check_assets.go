@@ -66,7 +66,8 @@ var hygienePatterns = []struct {
 }{
 	{"host path /home/", regexp.MustCompile(`(^|[^\w./-])/home/`)},
 	{"host path /Users/", regexp.MustCompile(`(^|[^\w./-])/Users/`)},
-	{"author email", regexp.MustCompile(`(?i)joncrussell|@gmail`)},
+	// Not joncrussell.com, the showcase's own address (export.site_url).
+	{"author email", regexp.MustCompile(`(?i)joncrussell($|[^.]|\.($|[^c]|c($|[^o]|o($|[^m]))))|@gmail`)},
 	{"secret token", regexp.MustCompile(`(?i)(api[_-]?key|aws_|password|secret)`)},
 }
 

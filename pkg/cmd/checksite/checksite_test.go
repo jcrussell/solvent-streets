@@ -1277,3 +1277,23 @@ func TestWalkChecks_StopOnCancelWithoutAVerdict(t *testing.T) {
 		})
 	}
 }
+
+// The showcase is published at the author's own domain, which every page
+// names; the author's email and account name are still caught.
+func TestScanHygiene_AllowsTheSitesOwnAddress(t *testing.T) {
+	for text, want := range map[string]string{
+		`<link rel="canonical" href="https://joncrussell.com/solvent-streets/">`: "",
+		"mail joncrussell" + "@example.org":                                      "page.html: matched author email",
+		"by joncrussell":                                                         "page.html: matched author email",
+		"by joncrussell.":                                                        "page.html: matched author email",
+		"joncrussell.co":                                                         "page.html: matched author email",
+		"https://joncrussell.com/ by JonCRussell, 2026":                          "page.html: matched author email",
+	} {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "page.html")
+		writeFile(t, p, text)
+		if got := scanHygiene(dir, p); got != want {
+			t.Errorf("scanHygiene(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
