@@ -487,6 +487,9 @@
     </main>
 
     <script>window.PVMT_CONFIG = {{ .IndexConfigJSON }};</script>
+    {{- if .Cities}}
+    <script defer src="{{.SiteDataURL}}"></script>
+    {{- end}}
     <script defer src="{{.AssetURL "common.js"}}"></script>
     <script defer src="{{.AssetURL "selectors.js"}}"></script>
     <script defer src="{{.AssetURL "table.js"}}"></script>

@@ -155,6 +155,7 @@ func (s *Server) handler() http.Handler {
 		// Multi-city mode
 		api.HandleFunc("GET "+apiPrefix+"cities", s.handleCitiesList)
 		api.HandleFunc("GET "+apiPrefix+"cities/{slug}/snapshots", s.handleCitySnapshotsList)
+		mux.HandleFunc("GET /"+export.SiteDataFileName, s.handleSiteData)
 		mux.HandleFunc("GET /"+export.CityDataPrefix("{slug}")+export.DataDirName+"/{file}", s.handleCityDataFile)
 		// /play renders per-city: the city comes from ?city=<slug> (the dropdown
 		// navigates there), defaulting to the first renderable city, and the page

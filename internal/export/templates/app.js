@@ -10,8 +10,8 @@
         const { cityPrefix, slugOfPrefix } = PvmtCommon;
         const { storageGet, storageSet, cssVar } = PvmtCommon;
         const { roadsForecast, citedBudget, fundedShareText, inYearsText, hexgridReadable, hexScope } = PvmtCommon;
-        // CITIES is the selector's city list: [] on a single-city page.
-        var CITIES = PVMT_CONFIG.cities;
+        // CITIES is the site's city list (site-data.js): [] on a single-city page.
+        var CITIES = PvmtSelectors.site().cities;
         var DATA_PREFIX = CITIES.length > 0 ? cityPrefix(CITIES[0].slug) : '';
         /** @param {string} slug */
         const cityBySlug = (slug) => CITIES.find(c => c.slug === slug) || null;
@@ -29,7 +29,7 @@
 
         // Tag dimensions for the filters (PvmtSelectors, selectors.js); [] on
         // a single-city page, which has no selector to filter.
-        const TAG_DIMS = PVMT_CONFIG.tag_dimensions;
+        const TAG_DIMS = PvmtSelectors.site().tag_dimensions;
 
         // MAX_SCORED_COVERAGE is the largest multiple of its hold-steady cost a
         // city's budget is scored at. No city plausibly spends three times
@@ -3987,8 +3987,8 @@
                 PvmtSelectors.rebuildCitySelect(sel, CITIES, TAG_DIMS, selectedTags, slug);
             }
             if (sel.value !== slug) sel.value = slug;
-            const opt = sel.selectedOptions[0];
-            if (!opt) return;
+            const city = cityBySlug(slug);
+            if (!city) return;
             DATA_PREFIX = cityPrefix(slug);
             // A budget belongs to one city: drop it before Router.push below
             // writes the URL, so the new city's entry doesn't carry it.
@@ -3996,10 +3996,9 @@
             // So do the model settings: the new city starts from its own seed.
             pendingModel = parseModel({});
             setStrategy(DEFAULT_STRATEGY);
-            const bboxParts = /** @type {string} */ (opt.dataset.bbox).split(',').map(Number);
-            // data-bbox is [west, south, east, north], fitBounds' own order.
-            frameMap([[bboxParts[0], bboxParts[1]], [bboxParts[2], bboxParts[3]]]);
-            setCityHeading(opt.textContent.trim());
+            // bbox is [west, south, east, north], fitBounds' own order.
+            if (city.bbox) frameMap([[city.bbox[0], city.bbox[1]], [city.bbox[2], city.bbox[3]]]);
+            setCityHeading(city.name);
             renderCityPills();
             // Each city has its own snapshot list. Reset the picker on city
             // change so a snapshot the new city lacks is never requested.

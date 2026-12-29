@@ -437,6 +437,9 @@ func writeJSFixtureSite(t *testing.T, dir string, seed template.JS) {
 		BuildVersion:  "test",
 	}
 
+	if err := os.WriteFile(filepath.Join(dir, SiteDataFileName), SiteDataJS(cities), 0o644); err != nil {
+		t.Fatalf("write %s: %v", SiteDataFileName, err)
+	}
 	index, err := RenderPage(ParseIndexTemplate, td)
 	if err != nil {
 		t.Fatalf("render index: %v", err)
@@ -477,10 +480,10 @@ func writeJSFixtureSite(t *testing.T, dir string, seed template.JS) {
 		t.Fatalf("write index-live.html: %v", err)
 	}
 
-	// Tripwire: if the template stops emitting city options, every selectCity
-	// test below would pass vacuously against an empty selector.
-	if !strings.Contains(string(index), `data-slug="beta-ca"`) && !strings.Contains(string(index), `value="beta-ca"`) {
-		t.Fatal("rendered index.html has no city options; the JS fixtures would test nothing")
+	// Tripwire: a page that stopped loading the city list would leave every
+	// city-switching spec below passing against an empty selector.
+	if !strings.Contains(string(index), SiteDataFileName) {
+		t.Fatal("rendered index.html does not load the city list; the JS fixtures would test nothing")
 	}
 }
 

@@ -88,7 +88,6 @@ test('repeated ?tag= values in one dimension show the cities with any of them', 
 
   assert.deepEqual(plain(win.selectedTags), { group: ['Metro'], state: ['state:CA', 'state:OR'] });
   assert.deepEqual(cityOptions($('#city-select')), ['alpha-ca', 'beta-ca'], 'Gamma (no Metro tag) must be filtered out');
-  assert.ok($('#city-select option[value="alpha-ca"]').dataset.bbox, 'rebuilt options must keep data-bbox for selectCity');
 });
 
 test('without ?city=, the data in view follows the selector default, not CITIES[0]', async () => {

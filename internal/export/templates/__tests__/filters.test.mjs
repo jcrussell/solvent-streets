@@ -114,9 +114,9 @@ test('a data-quality pill explains itself', async () => {
 
 test('a tag every city has is plain text beside a city, and left out of Explore rows', async () => {
   // Every city's widths are measured, so that tag filters nothing.
-  const h = load({ data: fullData, config: (c) => {
-    c.cities.forEach((city) => { city.tags = (city.tags || []).filter((t) => !t.startsWith('widths:')).concat('widths:Measured widths'); });
-    c.tag_dimensions = c.tag_dimensions.filter((d) => d.name !== 'widths')
+  const h = load({ data: fullData, config: (_cfg, site) => {
+    site.cities.forEach((city) => { city.tags = (city.tags || []).filter((t) => !t.startsWith('widths:')).concat('widths:Measured widths'); });
+    site.tag_dimensions = site.tag_dimensions.filter((d) => d.name !== 'widths')
       .concat({ name: 'widths', label: 'Widths', values: [{ tag: 'widths:Measured widths', label: 'Measured widths' }] });
   } });
   await h.flush();

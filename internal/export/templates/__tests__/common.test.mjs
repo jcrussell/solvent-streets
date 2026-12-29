@@ -9,11 +9,11 @@ import { fullData, forecastJSON, seedJSON, hexgridJSON } from './fixtures.mjs';
 
 const PAGES = ['index', 'play'];
 
-test('both pages load common.js before the selector and page scripts', () => {
+test('both pages load the city list and common.js before the selector and page scripts', () => {
   for (const [page, scripts] of [['index', ['table.js', 'app.js']], ['play', ['game.js']]]) {
     const { $$ } = load({ page });
-    const srcs = $$('body script[src]').map((s) => s.getAttribute('src'));
-    assert.deepEqual(srcs, ['common.js', 'selectors.js', ...scripts], page);
+    const srcs = $$('body script[src]').map((s) => s.getAttribute('src').split('?')[0]);
+    assert.deepEqual(srcs, ['site-data.js', 'common.js', 'selectors.js', ...scripts], page);
   }
 });
 

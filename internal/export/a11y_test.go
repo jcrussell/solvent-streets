@@ -182,12 +182,9 @@ func TestDashboardCompareChartLabels(t *testing.T) {
 	}
 }
 
-// TestCitySelectorOptgroups asserts the city selector renders one <optgroup>
-// per default-dimension tag (a multi-tag city appears under each) and bare
-// <option>s for untagged ("Other") cities, and that the gear menu carries one
-// tag filter per dimension (values listed once each, labels without the
-// dimension prefix) and no single #tag-scope selector.
-func TestCitySelectorOptgroups(t *testing.T) {
+// TestFilterControls: the gear menu carries the tag filters, and the top bar
+// only the chip that says they are on.
+func TestFilterControls(t *testing.T) {
 	tmpl := parseDashboardTemplates(t)
 
 	cities := []CityInfo{
@@ -203,30 +200,6 @@ func TestCitySelectorOptgroups(t *testing.T) {
 		t.Fatalf("execute index: %v", err)
 	}
 	out := buf.String()
-
-	if !strings.Contains(out, `<optgroup label="Bay Area">`) {
-		t.Error("missing <optgroup label=\"Bay Area\"> for tagged city")
-	}
-	if !strings.Contains(out, `<optgroup label="Top 50">`) {
-		t.Error("missing <optgroup label=\"Top 50\"> for tagged city")
-	}
-	if !strings.Contains(out, `<option value="oakland"`) {
-		t.Error("tagged city option missing")
-	}
-	// The city with no group tag must render as a bare <option> with no
-	// optgroup wrapper; its state tag does not create a selector group.
-	if !strings.Contains(out, `<option value="denver"`) {
-		t.Error("untagged city option missing")
-	}
-	// Two optgroups (Bay Area, Top 50); state tags never become optgroups.
-	if n := strings.Count(out, "<optgroup"); n != 2 {
-		t.Errorf("expected exactly 2 optgroups, got %d", n)
-	}
-	// A multi-tag city appears once per group it belongs to: San Jose is in
-	// both Bay Area and Top 50, so its option renders twice.
-	if n := strings.Count(out, `<option value="san-jose"`); n != 2 {
-		t.Errorf("expected San Jose option to render twice (Bay Area + Top 50), got %d", n)
-	}
 
 	// The filters are edited in the gear menu and on the tabs they scope; the
 	// top bar has only the chip that says they are on.

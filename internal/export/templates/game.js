@@ -25,7 +25,7 @@
         let mapHref = MAP_HREF;
         /** @param {string} slug @param {PvmtFilters} filters */
         function syncMapLinks(slug, filters) {
-            const query = PvmtSelectors.linkQuery(slug, filters, PVMT_CONFIG.tag_dimensions);
+            const query = PvmtSelectors.linkQuery(slug, filters, PvmtSelectors.site().tag_dimensions);
             mapHref = MAP_HREF + query;
             for (const a of document.querySelectorAll('a.map-link')) a.setAttribute('href', mapHref);
             const about = new URLSearchParams(query);
@@ -62,8 +62,7 @@
         {
             const sel = selectById('city-select');
             if (sel) {
-                const cities = PVMT_CONFIG.cities || [];
-                const dims = PVMT_CONFIG.tag_dimensions;
+                const { cities, tag_dimensions: dims } = PvmtSelectors.site();
                 // On the live server the page was rendered FOR one city: its
                 // data prefix, HUD title and seed are baked in.
                 const served = PvmtCommon.slugOfPrefix(DATA_PREFIX);

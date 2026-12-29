@@ -32,7 +32,7 @@ type WasmFn = (...args: any[]) => string;
 // fields are optional. forecast_seed/layer_colors are opaque json.RawMessage
 // blobs consumed loosely (forecast_seed is even reassigned from fetched JSON), so
 // they stay `any` — typing them fully is high effort, low payoff under checkJs.
-// One city as both pages' PVMT_CONFIG.cities carries it (CityInfo in
+// One city as PVMT_SITE.cities carries it (CityInfo in
 // meta.go). bbox/center are present on every emitted entry; they are optional
 // here only so selectors.js can also take hand-built test cities.
 interface PvmtCity {
@@ -83,6 +83,7 @@ type PvmtFilters = Record<string, string[]>;
 // window.PvmtSelectors, assigned by selectors.js (loaded before the page
 // script); the shared tag-filter + city-select logic both pages call.
 interface PvmtSelectorsAPI {
+  site(): PvmtSite;
   normalizeTag(tag: string): string;
   dimOf(tag: string): string;
   offered(dim: PvmtTagDimension): boolean;
@@ -192,8 +193,6 @@ declare const PvmtCommon: PvmtCommonAPI;
 
 interface PvmtConfig {
   center: [number, number];
-  cities: PvmtCity[]; // never null: citiesOrEmpty
-  tag_dimensions?: PvmtTagDimension[];
   layer_colors?: any;
   // index page only: the derived metrics (hexmetric.DerivedSpecs), each
   // carrying its key.
@@ -222,8 +221,16 @@ interface PvmtConfig {
   };
 }
 
+// window.PVMT_SITE, from site-data.js (export.SiteDataJS): the city list every
+// page of a multi-city site shares. Absent on a single-city page.
+interface PvmtSite {
+  cities: PvmtCity[];
+  tag_dimensions: PvmtTagDimension[];
+}
+
 interface Window {
   PVMT_CONFIG: PvmtConfig;
+  PVMT_SITE?: PvmtSite;
   PvmtSelectors: PvmtSelectorsAPI;
   PvmtTable: PvmtTableAPI;
   PvmtCommon: PvmtCommonAPI;

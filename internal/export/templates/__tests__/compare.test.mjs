@@ -45,8 +45,8 @@ async function add(h, id) {
 
 // crowd gives the config enough cities that Alpha's group and state have
 // peers, and its size does not.
-const crowd = (cfg) => {
-  for (let i = 0; i < 6; i++) cfg.cities.push({ slug: 'x' + i, name: 'X' + i, tags: ['Metro', 'state:CA', 'size:Over'] });
+const crowd = (_cfg, site) => {
+  for (let i = 0; i < 6; i++) site.cities.push({ slug: 'x' + i, name: 'X' + i, tags: ['Metro', 'state:CA', 'size:Over'] });
 };
 
 test('with nothing picked the city in view is set against its own tags', async () => {
@@ -287,7 +287,7 @@ test('the range of a city never measured is centered below the width used', asyn
 
 test('a tag column says how many of its cities have an assumed PCI', async () => {
   const h = await page('&vs=alpha-ca&vs=group:Metro', {
-    config: (cfg) => cfg.cities.forEach((c) => { c.tags = c.tags.filter((t) => !t.startsWith('condition:')).concat('condition:' + (c.slug === 'alpha-ca' ? 'Cited' : 'Assumed') + ' PCI'); }),
+    config: (_cfg, site) => site.cities.forEach((c) => { c.tags = c.tags.filter((t) => !t.startsWith('condition:')).concat('condition:' + (c.slug === 'alpha-ca' ? 'Cited' : 'Assumed') + ' PCI'); }),
   });
   assert.match(figure(h, 'pci', 1).textContent, /1 of 2 assumed$/);
   assert.equal(figure(h, 'pci', 0).querySelector('small'), null);

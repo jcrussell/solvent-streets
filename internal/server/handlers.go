@@ -313,13 +313,28 @@ const snapshotGoneMessage = "the snapshot this page was serving has been deleted
 // (serveJSONCached): the browser stops re-fetching them, the ~3.4 MB
 // pvmt.wasm above all, under the restart-after-changes invariant.
 func (s *Server) handleAsset(name string) http.HandlerFunc {
-	contentType := assetContentType(name)
 	body := s.assets.Bytes(name)
-	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", contentType)
-		w.Header().Set("Cache-Control", "public, max-age=300")
-		w.Write(body)
+	return func(w http.ResponseWriter, _ *http.Request) { writeAsset(w, name, body) }
+}
+
+func writeAsset(w http.ResponseWriter, name string, body []byte) {
+	w.Header().Set("Content-Type", assetContentType(name))
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Write(body)
+}
+
+// handleSiteData serves the city list the pages load (export.SiteDataJS), the
+// same bytes their URL for it is versioned by.
+func (s *Server) handleSiteData(w http.ResponseWriter, _ *http.Request) {
+	body, err := s.cache.get(export.SiteDataFileName, func() ([]byte, error) {
+		cities, err := s.listedCities(context.Background())
+		return export.SiteDataJS(cities), err
+	})
+	if err != nil {
+		s.httpErr(w, err, http.StatusInternalServerError)
+		return
 	}
+	writeAsset(w, export.SiteDataFileName, body)
 }
 
 // handleDataFile returns a handler for /data/{file} for a specific city entry.

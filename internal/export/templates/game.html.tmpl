@@ -101,6 +101,9 @@
     <div id="banner"></div>
 
     <script>window.PVMT_CONFIG = {{ .GameConfigJSON }};</script>
+    {{- if .Cities}}
+    <script defer src="{{.SiteDataURL}}"></script>
+    {{- end}}
     <script defer src="{{.AssetURL "common.js"}}"></script>
     <script defer src="{{.AssetURL "selectors.js"}}"></script>
     <script defer src="{{.AssetURL "game.js"}}"></script>

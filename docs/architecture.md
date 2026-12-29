@@ -403,6 +403,11 @@ cached old copy. The files keep their bare names on disk: `pvmt serve` routes
 them, and `pvmt check-site` checks them, by name, and every static host
 ignores the query.
 
+A multi-city site also has a `site-data.js`: its city list with each city's
+tags, which every page loads instead of carrying a copy. It is generated from
+the config (`export.SiteDataJS`), so it is not one of the built-in assets, but
+its address carries a hash the same way.
+
 **The Data tab.** Everything on it comes from `meta.json`. Its sub-tabs have
 classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
 code selects `.tab-btn` and `.tab-content` across the whole document. They

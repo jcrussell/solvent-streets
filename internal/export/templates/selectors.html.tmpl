@@ -1,13 +1,12 @@
 {{/*
-city_select renders the city selector both pages show (TemplateData.CitySelect):
-one <optgroup> per default-dimension tag, untagged cities as bare options, and
-the option the page opens on marked selected. selectors.js rebuildCitySelect
-rebuilds the same markup when the tag filters change. autocomplete="off" keeps a
-browser from restoring an earlier choice on reload: the URL owns the selection.
-Each page's stylesheet owns the look.
+city_select renders the city selector both pages show: the one city the page
+opens on (TemplateData.SelectedCity). selectors.js rebuildCitySelect fills in
+the rest from the site's city list as the page starts, and again when the tag
+filters change. autocomplete="off" keeps a browser from restoring an earlier
+choice on reload: the URL owns the selection. Each page's stylesheet owns the
+look.
 */}}
-{{define "city_select"}}<select id="city-select" aria-label="City" autocomplete="off">{{range .CitySelect}}{{if .Grouped}}<optgroup label="{{.Label}}">{{template "city_options" .Options}}</optgroup>{{else}}{{template "city_options" .Options}}{{end}}{{end}}</select>{{end}}
-{{define "city_options"}}{{range .}}<option value="{{.Slug}}" data-bbox="{{.BBox}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+{{define "city_select"}}<select id="city-select" aria-label="City" autocomplete="off">{{with .SelectedCity}}<option value="{{.Slug}}" selected>{{.Name}}</option>{{end}}</select>{{end}}
 {{/*
 filter_chip is the button beside the city selector that says tag filters are
 on and clears them ("98 of 407 ×", or "98 ×" where a page has no room);

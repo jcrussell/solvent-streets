@@ -274,6 +274,9 @@ function withStyles(html) {
     (_, file, media) => `<style${media ? ` media="${media}"` : ''}>${readFileSync(join(HERE, '..', file), 'utf8')}</style>`);
 }
 
+// siteDataJS is the fixture site's site-data.js, the city list its pages load.
+export const siteDataJS = () => readFileSync(join(fixtureDir(), 'site-data.js'), 'utf8');
+
 // load builds a window from the rendered index.html, installs stubs, evaluates
 // app.js in it, and returns the window plus a few helpers.
 //
@@ -281,8 +284,8 @@ function withStyles(html) {
 // the fetch stub matches by suffix so both single-city ('data/x.json') and
 // multi-city ('cities/<slug>/x.json') prefixes resolve.
 //
-// `config` is called with the page's PVMT_CONFIG after the template's inline
-// script has set it and before the page scripts run, so a spec can stand in
+// `config` is called with the page's PVMT_CONFIG and PVMT_SITE once both are
+// set and before the page scripts run, so a spec can stand in
 // for a page rendered from a different config.
 //
 // `before` is called with the window just before the page scripts run, so a
@@ -320,7 +323,13 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
   const release = (suffix) => { gates.delete(suffix); (releases.get(suffix) || (() => {}))(); };
   for (const suffix of hold) addGate(suffix);
   installStubs(win, { data, simulate, gates, wasm, goRuntime });
-  if (config) config(win.PVMT_CONFIG);
+  const run = (code) => {
+    const el = win.document.createElement('script');
+    el.textContent = code;
+    win.document.body.appendChild(el);
+  };
+  run(siteDataJS());
+  if (config) config(win.PVMT_CONFIG, win.PVMT_SITE);
   // The play page's navigation seam: record where it would have gone.
   if (navigate) win.__pvmtNavigate = navigate;
   if (before) before(win);
@@ -334,9 +343,7 @@ export function load({ page = 'index', data = {}, simulate = defaultSimulate, ur
   // The shared scripts first, exactly as the page's <script src>
   // order has it.
   for (const path of page.startsWith('play') ? [COMMON_JS, SELECTORS_JS, GAME_JS] : [COMMON_JS, SELECTORS_JS, TABLE_JS, APP_JS]) {
-    const el = win.document.createElement('script');
-    el.textContent = readFileSync(path, 'utf8');
-    win.document.body.appendChild(el);
+    run(readFileSync(path, 'utf8'));
   }
 
   return {

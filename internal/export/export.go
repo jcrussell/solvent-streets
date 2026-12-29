@@ -252,6 +252,9 @@ func (e *Exporter) runMultiCity(ctx context.Context) error {
 	if err := e.site.writeJSON(filepath.Join(e.outputDir, CitiesFileName), cities); err != nil {
 		return fmt.Errorf("write %s: %w", CitiesFileName, err)
 	}
+	if err := e.site.write(filepath.Join(e.outputDir, SiteDataFileName), SiteDataJS(cities)); err != nil {
+		return fmt.Errorf("write %s: %w", SiteDataFileName, err)
+	}
 	if err := e.writeCompareRollup(cities); err != nil {
 		return err
 	}

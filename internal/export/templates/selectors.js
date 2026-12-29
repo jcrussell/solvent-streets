@@ -4,8 +4,8 @@
 // changes. One implementation, loaded by both pages as a plain classic script
 // BEFORE the page script, exposing a single window.PvmtSelectors namespace (no
 // module wrapper — like app.js/game.js it is go:embed'd verbatim and loaded by
-// a bare <script src>; see TemplateData.IndexConfigJSON/GameConfigJSON for the
-// tag_dimensions payload it consumes).
+// a bare <script src>). The cities and tag dimensions come from site-data.js
+// (export.SiteDataJS), which a multi-city page loads first.
 //
 // Tag forms. A city's tags are in CONFIG form — "Bay Area" for the default
 // "group" dimension, "state:CA" for any other. The URL carries only the
@@ -19,6 +19,14 @@ window.PvmtSelectors = (function () {
 
     // Mirrors config.DefaultTagDimension on the Go side.
     const DEFAULT_DIM = 'group';
+
+    /**
+     * site is the city list site-data.js sets, empty on a single-city page.
+     * @returns {PvmtSite}
+     */
+    function site() {
+        return window.PVMT_SITE || { cities: [], tag_dimensions: [] };
+    }
 
     /**
      * normalizeTag returns the canonical "dim:value" form of a tag; a tag with
@@ -246,14 +254,12 @@ window.PvmtSelectors = (function () {
     }
 
     /**
-     * rebuildCitySelect regenerates #city-select from the flat cities array
-     * restricted to filters, in the markup the city_select partial
-     * (selectors.html.tmpl) renders server-side: one <optgroup> per
-     * default-dimension value in dims[0] order (a multi-tag city appears under
-     * each), then untagged cities as bare <option>s, cities sorted
-     * case-insensitively by name within each. An option is value, data-bbox
-     * (which the index page's selectCity reads from the DOM) and the name, and
-     * the one the selector lands on carries `selected`.
+     * rebuildCitySelect fills #city-select from the flat cities array
+     * restricted to filters: one <optgroup> per default-dimension value in
+     * dims[0] order (a multi-tag city appears under each), then untagged
+     * cities as bare <option>s, cities sorted case-insensitively by name
+     * within each. The option the selector lands on carries `selected`. The
+     * page is served with only the city it opens on (the city_select partial).
      *
      * inView is the city to keep selected. When filters leave it out it is
      * listed first, under "In view", since filtering narrows the choice of
@@ -276,7 +282,6 @@ window.PvmtSelectors = (function () {
             const o = doc.createElement('option');
             o.value = c.slug;
             o.textContent = c.name;
-            if (c.bbox) o.dataset.bbox = c.bbox.join(',');
             return o;
         }
         const kept = cities.find((c) => { return c.slug === inView; }) || (visible.length === 0 ? cities.slice().sort(byName)[0] : undefined);
@@ -308,7 +313,7 @@ window.PvmtSelectors = (function () {
         const picked = kept ? kept.slug : sel.options[0].value;
         sel.value = picked;
         // Mark the landed-on option (the first, for a city listed under
-        // several groups) as the partial marks the one the page opens on.
+        // several groups) as the default, as the served option is.
         sel.options[sel.selectedIndex].defaultSelected = true;
         return picked;
     }
@@ -378,6 +383,7 @@ window.PvmtSelectors = (function () {
     }
 
     return {
+        site: site,
         normalizeTag: normalizeTag,
         dimOf: dimOf,
         offered: offered,

@@ -215,7 +215,7 @@ func (e *Exporter) plannedPaths() []string {
 	}
 	data := []string{DataDirName}
 	if len(e.entries) > 1 {
-		paths = append(paths, CitiesFileName, CompareFileName)
+		paths = append(paths, CitiesFileName, SiteDataFileName, CompareFileName)
 		data = data[:0]
 		for _, entry := range e.entries {
 			data = append(data, path.Join(CitiesDirName, entry.Slug, DataDirName))

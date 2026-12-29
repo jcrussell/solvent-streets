@@ -67,8 +67,7 @@ func NewAssets(files map[string][]byte) (*Assets, error) {
 	}
 	a := &Assets{files: files, vendored: len(libsHad) > 0, urls: map[string]string{}}
 	for _, name := range a.Names() {
-		sum := sha256.Sum256(files[name])
-		a.urls[name] = name + "?v=" + hex.EncodeToString(sum[:])[:assetVersionLen]
+		a.urls[name] = name + versionQuery(files[name])
 	}
 	return a, nil
 }
@@ -76,6 +75,12 @@ func NewAssets(files map[string][]byte) (*Assets, error) {
 // assetVersionLen is how many hex digits of an asset's SHA-256 its URL
 // carries: enough that two builds' copies never share one.
 const assetVersionLen = 12
+
+// versionQuery is the "?v=…" naming data's contents in a URL (Assets.URL).
+func versionQuery(data []byte) string {
+	sum := sha256.Sum256(data)
+	return "?v=" + hex.EncodeToString(sum[:])[:assetVersionLen]
+}
 
 // URL is the name a page loads the asset by, with a query naming its
 // contents ("app.js?v=3f2a…"): a deploy that changes an asset changes its

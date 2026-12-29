@@ -46,17 +46,14 @@ func (r *runner) checkExampleStructure(ex example) {
 		return
 	}
 	// Multi-city.
-	if fileExists(ex.cityJSON) {
-		r.passf(chkStructure, "%s has cities.json", ex.slug)
-	} else {
-		r.failf(chkStructure, "%s is missing cities.json", ex.slug)
-	}
-	// The Compare/Totals rollup; without it those tabs fall back to
-	// fetching four files per city.
-	if fileExists(filepath.Join(ex.dir, export.CompareFileName)) {
-		r.passf(chkStructure, "%s has %s", ex.slug, export.CompareFileName)
-	} else {
-		r.failf(chkStructure, "%s is missing %s", ex.slug, export.CompareFileName)
+	// The city list, as data and as the pages load it, and the Compare/Totals
+	// rollup; without that those tabs fall back to fetching four files per city.
+	for _, name := range []string{export.CitiesFileName, export.SiteDataFileName, export.CompareFileName} {
+		if fileExists(filepath.Join(ex.dir, name)) {
+			r.passf(chkStructure, "%s has %s", ex.slug, name)
+		} else {
+			r.failf(chkStructure, "%s is missing %s", ex.slug, name)
+		}
 	}
 	if len(ex.cities) == 0 {
 		r.failf(chkStructure, "%s has a cities/ dir with no city subdirectories", ex.slug)

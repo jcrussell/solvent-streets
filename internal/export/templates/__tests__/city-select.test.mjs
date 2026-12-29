@@ -1,92 +1,36 @@
-// The city <select> has one shape: the city_select
-// partial renders it on both pages, and selectors.js rebuildCitySelect
-// rebuilds the same markup when a tag filter changes. These specs read the
-// server-rendered pages before any script runs and compare them, attribute for
-// attribute, with each other and with the client-side rebuild.
+// The city <select>: each page is served with the one city it opens on (the
+// city_select partial), and fills in the rest from site-data.js as it starts
+// (selectors.js rebuildCitySelect), without changing the city.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, served } from './harness.mjs';
 
-// attrs is an element's attributes as a plain sorted list of [name, value].
-const attrs = (el) => Array.from(el.attributes).map((a) => [a.name, a.value]).sort();
-const option = (o) => ({ attrs: attrs(o), text: o.textContent });
+const PAGES = { index: ['index.html', 'alpha-ca'], play: ['play.html', 'alpha-ca'], 'play-live': ['play-live.html', 'gamma-or'] };
+const options = (sel) => Array.from(sel.querySelectorAll('option'));
+const marked = (sel) => options(sel).filter((o) => o.hasAttribute('selected'));
 
-// shape describes a select: its own attributes, then each child in order, an
-// optgroup with its label and options or a bare option.
-function shape(sel) {
-  return {
-    attrs: attrs(sel),
-    children: Array.from(sel.children).map((c) => (c.tagName === 'OPTGROUP'
-      ? { group: attrs(c), options: Array.from(c.children).map(option) }
-      : option(c))),
-  };
-}
-
-// servedSelect is the selector as the Go template rendered it: the page file
-// parsed with no script run.
-function servedSelect(file) {
-  return shape(served(file).getElementById('city-select'));
-}
-
-// rebuilt is what rebuildCitySelect makes of the page's own cities, on a
-// select carrying the served one's attributes.
-function rebuilt(page, prefer) {
-  const { win, doc } = load({ page });
-  const sel = doc.createElement('select');
-  for (const a of doc.getElementById('city-select').attributes) sel.setAttribute(a.name, a.value);
-  const cfg = win.PVMT_CONFIG;
-  win.PvmtSelectors.rebuildCitySelect(sel, cfg.cities, cfg.tag_dimensions, {}, prefer);
-  return shape(sel);
-}
-
-test('the fixture selector has optgroups, a multi-group city and bare options', () => {
-  const s = servedSelect('index.html');
-  const groups = s.children.filter((c) => c.group);
-  assert.ok(groups.length >= 2, 'the comparison needs more than one optgroup');
-  assert.ok(s.children.some((c) => !c.group), 'the comparison needs an untagged city');
-  const values = groups.flatMap((g) => g.options.map((o) => o.attrs.find((a) => a[0] === 'value')[1]));
-  assert.ok(new Set(values).size < values.length, 'the comparison needs a city listed under two groups');
-});
-
-test('both pages render the same city selector', () => {
-  assert.deepEqual(servedSelect('play.html'), servedSelect('index.html'));
-});
-
-test('every option carries value and data-bbox, and exactly one is selected', () => {
-  for (const file of ['index.html', 'play.html', 'play-live.html']) {
-    const options = servedSelect(file).children.flatMap((c) => (c.group ? c.options : [c]));
-    for (const o of options) {
-      const names = o.attrs.map((a) => a[0]).filter((n) => n !== 'selected');
-      assert.deepEqual(names, ['data-bbox', 'value'], file + ': ' + o.text);
-      assert.match(o.attrs.find((a) => a[0] === 'data-bbox')[1], /^-?[\d.]+(,-?[\d.]+){3}$/, file);
-    }
-    assert.equal(options.filter((o) => o.attrs.some((a) => a[0] === 'selected')).length, 1, file);
+test('a page is served with the city it opens on, and nothing else, in its menu', () => {
+  for (const [file, slug] of Object.values(PAGES)) {
+    const sel = served(file).getElementById('city-select');
+    assert.deepEqual(options(sel).map((o) => o.value), [slug], file);
+    assert.equal(marked(sel).length, 1, file);
   }
 });
 
-test('the page opens on its first option, and the live play page on the served city', () => {
-  const selected = (file) => {
-    const options = servedSelect(file).children.flatMap((c) => (c.group ? c.options : [c]));
-    const at = options.findIndex((o) => o.attrs.some((a) => a[0] === 'selected'));
-    return { at, value: options[at].attrs.find((a) => a[0] === 'value')[1] };
-  };
-  assert.equal(selected('index.html').at, 0);
-  assert.equal(selected('play.html').at, 0);
-  assert.equal(selected('play-live.html').value, 'gamma-or');
-});
-
-test('rebuildCitySelect produces the markup the server rendered', () => {
-  assert.deepEqual(rebuilt('index'), servedSelect('index.html'));
-  assert.deepEqual(rebuilt('play'), servedSelect('play.html'));
-  assert.deepEqual(rebuilt('play-live', 'gamma-or'), servedSelect('play-live.html'));
+test('the started page lists every city, by group, on the same one', () => {
+  for (const [page, [, slug]] of Object.entries(PAGES)) {
+    const sel = load({ page }).$('#city-select');
+    assert.deepEqual(Array.from(sel.children).map((c) => (c.tagName === 'OPTGROUP' ? c.label : c.value)), ['Metro', 'Top 50', 'gamma-or'], page);
+    assert.deepEqual(Array.from(sel.children).map((c) => c.querySelectorAll('option').length), [2, 1, 0], page);
+    assert.equal(sel.value, slug, page);
+    assert.deepEqual(marked(sel).map((o) => o.value), [slug], page);
+  }
 });
 
 test('a city listed under two groups is selected once, at its first listing', () => {
   // Beta is in both Metro and Top 50.
-  const s = rebuilt('index', 'beta-ca');
-  const options = s.children.flatMap((c) => (c.group ? c.options : [c]));
-  const isBeta = (o) => o.attrs.some((a) => a[0] === 'value' && a[1] === 'beta-ca');
-  const marked = options.map((o, i) => (o.attrs.some((a) => a[0] === 'selected') ? i : -1)).filter((i) => i >= 0);
-  assert.equal(options.filter(isBeta).length, 2, 'fixture: Beta should be listed twice');
-  assert.deepEqual(marked, [options.findIndex(isBeta)]);
+  const sel = load({ url: 'https://example.test/index.html?city=beta-ca' }).$('#city-select');
+  const beta = options(sel).filter((o) => o.value === 'beta-ca');
+  assert.equal(beta.length, 2, 'fixture: Beta should be listed twice');
+  assert.deepEqual(marked(sel), [beta[0]]);
 });

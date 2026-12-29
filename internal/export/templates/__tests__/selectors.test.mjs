@@ -105,7 +105,7 @@ test('tagCounts counts the cities each value would show', () => {
   assert.deepEqual(counts({ group: ['Bay Area'] }, 1), { 'state:CA': 2, 'state:TX': 0 });
 });
 
-test('rebuildCitySelect mirrors the server-side optgroup layout and keeps data attributes', () => {
+test('rebuildCitySelect groups the cities by tag, untagged ones last', () => {
   const { S, doc } = loadSelectors('<body><select id="city-select"></select></body>');
   const sel = doc.getElementById('city-select');
   const picked = S.rebuildCitySelect(sel, cities, dims, {});
@@ -117,9 +117,6 @@ test('rebuildCitySelect mirrors the server-side optgroup layout and keeps data a
   assert.equal(sel.querySelectorAll('option[value="san-jose-ca"]').length, 2, 'multi-tag city appears once per group');
   const bare = Array.from(sel.children).filter((el) => el.tagName === 'OPTION').map((o) => o.value);
   assert.deepEqual(plain(bare), ['reno-nv'], 'untagged city renders as a bare option after the groups');
-  const sj = sel.querySelector('option[value="san-jose-ca"]');
-  assert.equal(sj.dataset.bbox, '1,2,3,4');
-  assert.equal(sel.querySelector('option[value="reno-nv"]').dataset.bbox, undefined);
 });
 
 test('rebuildCitySelect keeps the city in view, listing it first when the filters leave it out', () => {

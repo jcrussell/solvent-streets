@@ -205,7 +205,7 @@ test('an arrow key in the closed filter list picks nothing until Enter', async (
 test('the page of rows survives a redraw and a visit to another tab, not a search', async () => {
   const h = load({
     data: files, url: 'https://example.test/index.html?tab=explore',
-    config: (cfg) => { for (let i = 0; i < 30; i++) cfg.cities.push({ slug: 'x' + i, name: 'X' + i, tags: [] }); },
+    config: (_cfg, site) => { for (let i = 0; i < 30; i++) site.cities.push({ slug: 'x' + i, name: 'X' + i, tags: [] }); },
   });
   await h.flush(40);
   const page = () => h.$('#explore-pager .table-page').textContent;
@@ -227,7 +227,7 @@ test('the page of rows survives a redraw and a visit to another tab, not a searc
 test('cities sort by name as the city menu lists them', async () => {
   const names = { 'alpha-ca': 'Bell Gardens, CA', 'beta-ca': 'Bell, CA', 'gamma-or': 'Bend, OR' };
   const h = load({ data: files, url: 'https://example.test/index.html?tab=explore',
-    config: (cfg) => { for (const c of cfg.cities) c.name = names[c.slug]; } });
+    config: (_cfg, site) => { for (const c of site.cities) c.name = names[c.slug]; } });
   await h.flush(20);
   await click(h, '#explore-table [data-sort="city"]');
   assert.deepEqual(rows(h), ['beta-ca', 'alpha-ca', 'gamma-or']);

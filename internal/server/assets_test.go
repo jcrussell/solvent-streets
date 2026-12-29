@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"testing"
 
+	"github.com/jcrussell/solvent-streets/internal/config"
+	"github.com/jcrussell/solvent-streets/internal/db/dbtest"
 	"github.com/jcrussell/solvent-streets/internal/export"
 	"github.com/jcrussell/solvent-streets/internal/export/exporttest"
 	"github.com/jcrussell/solvent-streets/pkg/iostreams"
@@ -95,5 +98,45 @@ func TestAssets_ServedAtSiteRoot(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestSiteData_ServedAsThePageNamesIt: a multi-city page loads the city list
+// by a URL versioned by the bytes the server answers it with.
+func TestSiteData_ServedAsThePageNamesIt(t *testing.T) {
+	cfg := &config.Config{Cities: []config.CityConfig{{Name: "City A"}, {Name: "City B"}}}
+	var entries []export.CityEntry
+	for _, c := range cfg.Cities {
+		store := &dbtest.MockStore{GetBoundaryFunc: func(context.Context) (string, error) { return testBoundary, nil }}
+		entries = append(entries, export.CityEntry{Config: cfg, City: c, Store: store, Slug: c.Slug()})
+	}
+	ios, _, _, _ := iostreams.Test()
+	h := New(entries, "127.0.0.1", 0, ios, testAssets(t)).handler()
+	get := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s = %d: %s", path, w.Code, w.Body.String())
+		}
+		return w
+	}
+	url := regexp.MustCompile(export.SiteDataFileName + `\?v=[0-9a-f]+`).FindString(get("/").Body.String())
+	if url == "" {
+		t.Fatal("the page does not load the city list")
+	}
+	w := get("/" + url)
+	if got := w.Header().Get("Content-Type"); got != "application/javascript" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	cities, err := export.CityInfos(context.Background(), entries, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := export.SiteDataJS(cities); w.Body.String() != string(want) {
+		t.Errorf("body = %s, want %s", w.Body.String(), want)
+	}
+	if want := (export.TemplateData{Cities: cities}).SiteDataURL(); url != want {
+		t.Errorf("the page names %s, the served list is %s", url, want)
 	}
 }

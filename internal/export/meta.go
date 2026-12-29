@@ -8,7 +8,6 @@ import (
 	"html/template"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -90,8 +89,7 @@ type TemplateData struct {
 	// (see GroupCitiesByDimension): the default "group" dimension first, whose
 	// groups drive the city selector's <optgroup>s via CityGroups, then the
 	// other dimensions in name order; every dimension renders as one filter.
-	// Built alongside Cities; the flat Cities slice is kept for the CITIES JS
-	// array and cities.json.
+	// Built alongside Cities.
 	TagDimensions []TagDimension
 	// ActiveSlug is the slug of the city this page was rendered against, set
 	// only in multi-city mode (empty single-city). The game page (/play) renders
@@ -158,92 +156,35 @@ func (d TemplateData) CityGroups() []CityGroup {
 	return d.TagDimensions[0].Groups
 }
 
-// CityOption is one <option> of the city selector: the city's slug as the
-// value, its name as the label, and its bbox ("west,south,east,north", which
-// the index page reads to fit the map) as data-bbox. Selected marks the one
-// option the selector opens on.
-type CityOption struct {
-	Slug     string
-	Name     string
-	BBox     string
-	Selected bool
-}
-
-// CityOptionGroup is a run of city options: one <optgroup> labeled Label
-// when Grouped, bare options otherwise (the untagged cities).
-type CityOptionGroup struct {
-	Grouped bool
-	Label   string
-	Options []CityOption
-}
-
-// CitySelect is the city selector as the city_select partial renders it and
-// as selectors.js rebuildCitySelect rebuilds it: CityGroups' layout, one
-// option shape, and exactly one option selected. That is ActiveSlug's first
-// occurrence (a multi-tag city is listed under each of its groups), else
-// DefaultSlug's, or the first option when neither names a listed city.
-func (d TemplateData) CitySelect() []CityOptionGroup {
-	groups := d.CityGroups()
-	out := make([]CityOptionGroup, 0, len(groups))
-	var first, active, fallback *CityOption
-	for _, g := range groups {
-		og := CityOptionGroup{Grouped: g.Tag != "", Label: g.Label, Options: make([]CityOption, len(g.Cities))}
-		for i, c := range g.Cities {
-			og.Options[i] = CityOption{Slug: c.Slug, Name: c.Name, BBox: bboxAttr(c.BBox)}
-			opt := &og.Options[i]
-			if first == nil {
-				first = opt
-			}
-			if active == nil && d.ActiveSlug != "" && c.Slug == d.ActiveSlug {
-				active = opt
-			}
-			if fallback == nil && d.DefaultSlug != "" && c.Slug == d.DefaultSlug {
-				fallback = opt
-			}
+// SelectedCity is the city the page opens on: ActiveSlug's, else
+// DefaultSlug's, or the first in CityGroups' order when neither names a listed
+// city. It is the one option the city_select partial renders; selectors.js
+// adds the rest from the site's city list (SiteDataJS). Nil when the page
+// lists no city.
+func (d TemplateData) SelectedCity() *CityInfo {
+	for _, slug := range []string{d.ActiveSlug, d.DefaultSlug} {
+		i := slices.IndexFunc(d.Cities, func(c CityInfo) bool { return slug != "" && c.Slug == slug })
+		if i >= 0 {
+			return &d.Cities[i]
 		}
-		out = append(out, og)
 	}
-	if selected := cmp.Or(active, fallback, first); selected != nil {
-		selected.Selected = true
+	for _, g := range d.CityGroups() {
+		if len(g.Cities) > 0 {
+			return &g.Cities[0]
+		}
 	}
-	return out
-}
-
-// bboxAttr joins a bbox as the comma-separated decimals JavaScript's
-// Array.join gives the same numbers, so the server-rendered data-bbox and the
-// one rebuildCitySelect writes are the same string.
-func bboxAttr(b [4]float64) string {
-	parts := make([]string, len(b))
-	for i, v := range b {
-		parts[i] = strconv.FormatFloat(v, 'f', -1, 64)
-	}
-	return strings.Join(parts, ",")
+	return nil
 }
 
 // HeadingName is the name the page title and panel heading show before any
-// script runs: in multi-city mode the city the selector opens on (CitySelect's
-// selected option), else Name. The pages then keep it in step with the
+// script runs: in multi-city mode the city the selector opens on
+// (SelectedCity), else Name. The pages then keep it in step with the
 // selected city.
 func (d TemplateData) HeadingName() string {
-	if opt, ok := d.selectedCity(); ok {
-		return opt.Name
-	}
-	if len(d.Cities) > 0 {
-		return d.Cities[0].Name
+	if c := d.SelectedCity(); c != nil {
+		return c.Name
 	}
 	return d.Name
-}
-
-// selectedCity is the option CitySelect marks selected.
-func (d TemplateData) selectedCity() (CityOption, bool) {
-	for _, g := range d.CitySelect() {
-		for _, opt := range g.Options {
-			if opt.Selected {
-				return opt, true
-			}
-		}
-	}
-	return CityOption{}, false
 }
 
 // DefaultCitySlug is the city a multi-city page opens on when none is asked
@@ -251,12 +192,15 @@ func (d TemplateData) selectedCity() (CityOption, bool) {
 // first option, which follows the tag groups rather than the config order.
 // Empty when no city is listed.
 func DefaultCitySlug(cfg *config.Config, cities []CityInfo) string {
-	opt, _ := TemplateData{
+	c := TemplateData{
 		Cities:        cities,
 		TagDimensions: GroupCitiesByDimension(cities),
 		DefaultSlug:   cfg.DefaultCitySlug(),
-	}.selectedCity()
-	return opt.Slug
+	}.SelectedCity()
+	if c == nil {
+		return ""
+	}
+	return c.Slug
 }
 
 // HasTagFilters reports whether any dimension offers a real choice (two or
@@ -370,9 +314,8 @@ var parkingPageConfig = parkingConfig{
 	},
 }
 
-// jsTagDimension / jsTagValue are the PVMT_CONFIG.tag_dimensions payload both
-// pages read to drive their tag filters and to rebuild the city selector
-// client-side: one entry per dimension, values in selector order, each value
+// jsTagDimension / jsTagValue are the tag_dimensions of SiteDataJS, which both
+// pages read to drive their tag filters and to build the city selector: one entry per dimension, values in selector order, each value
 // carrying the full tag string (what a city's tags contain) and its label.
 type jsTagDimension struct {
 	Name   string       `json:"name"`
@@ -385,7 +328,7 @@ type jsTagValue struct {
 	Label string `json:"label"`
 }
 
-// jsTagDimensions flattens TagDimensions for the config payload, dropping the
+// jsTagDimensions flattens TagDimensions for SiteDataJS, dropping the
 // untagged group (it is not a filter value). Never nil, so the client can read
 // `.tag_dimensions.length` without a guard.
 func jsTagDimensions(dims []TagDimension) []jsTagDimension {
@@ -410,15 +353,6 @@ func geoJSONBBox(b [4]float64) [4]float64 {
 	return [4]float64{b[1], b[0], b[3], b[2]}
 }
 
-// citiesOrEmpty returns cities, or an empty slice so the payload carries []
-// rather than null.
-func citiesOrEmpty(cities []CityInfo) []CityInfo {
-	if cities == nil {
-		return []CityInfo{}
-	}
-	return cities
-}
-
 // rawOrNull adapts a template.JS holding a pre-marshaled JSON fragment (e.g.
 // LayerColors, ForecastSeed) into a json.RawMessage for nesting inside the
 // PVMT_CONFIG object. An empty fragment becomes `null` so the enclosing
@@ -439,27 +373,23 @@ func rawOrNull(js template.JS) json.RawMessage {
 // inline <script> — the same guarantee LayerColors/ForecastSeed already rely on.
 func (d TemplateData) IndexConfigJSON() template.JS {
 	cfg := struct {
-		Cities        []CityInfo        `json:"cities"`
-		TagDimensions []jsTagDimension  `json:"tag_dimensions"`
-		Center        [2]float64        `json:"center"`
-		LayerColors   json.RawMessage   `json:"layer_colors"`
-		UnitSystem    string            `json:"unit_system"`
-		ForecastSeed  json.RawMessage   `json:"forecast_seed"`
-		Defaults      ForecastDefaults  `json:"forecast_defaults"`
-		HexMetrics    []hexmetric.Spec  `json:"hex_metrics"`
-		HexGridV      int               `json:"hexgrid_version"`
-		HexMetricsV   int               `json:"hex_metrics_version"`
-		CompareV      int               `json:"compare_version"`
-		Parking       parkingConfig     `json:"parking"`
-		Assets        map[string]string `json:"assets"`
+		Center       [2]float64        `json:"center"`
+		LayerColors  json.RawMessage   `json:"layer_colors"`
+		UnitSystem   string            `json:"unit_system"`
+		ForecastSeed json.RawMessage   `json:"forecast_seed"`
+		Defaults     ForecastDefaults  `json:"forecast_defaults"`
+		HexMetrics   []hexmetric.Spec  `json:"hex_metrics"`
+		HexGridV     int               `json:"hexgrid_version"`
+		HexMetricsV  int               `json:"hex_metrics_version"`
+		CompareV     int               `json:"compare_version"`
+		Parking      parkingConfig     `json:"parking"`
+		Assets       map[string]string `json:"assets"`
 	}{
-		Cities:        citiesOrEmpty(d.Cities),
-		TagDimensions: jsTagDimensions(d.TagDimensions),
-		Center:        d.Center,
-		LayerColors:   rawOrNull(d.LayerColors),
-		UnitSystem:    d.UnitSystem,
-		ForecastSeed:  rawOrNull(d.ForecastSeed),
-		Defaults:      d.ForecastDefaults(),
+		Center:       d.Center,
+		LayerColors:  rawOrNull(d.LayerColors),
+		UnitSystem:   d.UnitSystem,
+		ForecastSeed: rawOrNull(d.ForecastSeed),
+		Defaults:     d.ForecastDefaults(),
 		// The derived "Color by" metrics (coverage, area, spaces, est. cost):
 		// static registry data, so every city offers them with or without
 		// a hex-metrics.json.
@@ -481,9 +411,7 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 // city's forecast_seed.json, and the only seed a multi-city page could embed
 // is the region's. For the same reason its forecast_defaults are the package
 // defaults alone, the fallback for a value the city's seed omits, never the
-// page seed's. cities/tag_dimensions carry the same payload the index page
-// gets so the play page's tag filters can rebuild its city selector
-// client-side from the same data. hexgrid_version is the hexgrid.geojson
+// page seed's. hexgrid_version is the hexgrid.geojson
 // "v" the board reads (HexGridFileVersion), as on the index page.
 func (d TemplateData) GameConfigJSON() template.JS {
 	dataPrefix := ""
@@ -495,25 +423,21 @@ func (d TemplateData) GameConfigJSON() template.JS {
 		mapHref = "/"
 	}
 	cfg := struct {
-		Cities        []CityInfo        `json:"cities"`
-		TagDimensions []jsTagDimension  `json:"tag_dimensions"`
-		Center        [2]float64        `json:"center"`
-		Defaults      ForecastDefaults  `json:"forecast_defaults"`
-		DataPrefix    string            `json:"data_prefix"`
-		MapHref       string            `json:"map_href"`
-		BandCount     int               `json:"band_count"`
-		HexGridV      int               `json:"hexgrid_version"`
-		Assets        map[string]string `json:"assets"`
+		Center     [2]float64        `json:"center"`
+		Defaults   ForecastDefaults  `json:"forecast_defaults"`
+		DataPrefix string            `json:"data_prefix"`
+		MapHref    string            `json:"map_href"`
+		BandCount  int               `json:"band_count"`
+		HexGridV   int               `json:"hexgrid_version"`
+		Assets     map[string]string `json:"assets"`
 	}{
-		Assets:        d.scriptAssetURLs(),
-		Cities:        citiesOrEmpty(d.Cities),
-		TagDimensions: jsTagDimensions(d.TagDimensions),
-		Center:        d.Center,
-		Defaults:      TemplateData{}.ForecastDefaults(),
-		DataPrefix:    dataPrefix,
-		MapHref:       mapHref,
-		BandCount:     d.BandCount(),
-		HexGridV:      HexGridFileVersion,
+		Assets:     d.scriptAssetURLs(),
+		Center:     d.Center,
+		Defaults:   TemplateData{}.ForecastDefaults(),
+		DataPrefix: dataPrefix,
+		MapHref:    mapHref,
+		BandCount:  d.BandCount(),
+		HexGridV:   HexGridFileVersion,
 	}
 	data, _ := json.Marshal(cfg)
 	return template.JS(data)

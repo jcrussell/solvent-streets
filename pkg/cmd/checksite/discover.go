@@ -33,11 +33,10 @@ type site struct {
 // it is single-city (dataDir set, the data/ directory directly under the
 // example) or multi-city (cities set, one entry per cities/<slug>/).
 type example struct {
-	slug     string // directory name under the site root
-	dir      string // absolute path to the example directory
-	dataDir  string // <dir>/data for a single-city example; "" for multi-city
-	cities   []cityDir
-	cityJSON string // <dir>/cities.json for a multi-city example; "" for single-city
+	slug    string // directory name under the site root
+	dir     string // absolute path to the example directory
+	dataDir string // <dir>/data for a single-city example; "" for multi-city
+	cities  []cityDir
 }
 
 // cityDir is one city's data directory within a multi-city example.
@@ -99,7 +98,7 @@ func classifyExample(slug, exDir string) (example, bool) {
 	}
 	citiesDir := filepath.Join(exDir, export.CitiesDirName)
 	if isDir(citiesDir) {
-		ex := example{slug: slug, dir: exDir, cityJSON: filepath.Join(exDir, export.CitiesFileName)}
+		ex := example{slug: slug, dir: exDir}
 		cityEntries, err := os.ReadDir(citiesDir)
 		if err == nil {
 			for _, ce := range cityEntries {

@@ -482,7 +482,7 @@ func (entry CityEntry) Info(ctx context.Context) (CityInfo, error) {
 		BBox:   geoJSONBBox(bbox),
 		Center: [2]float64{lon, lat},
 		// This is the one place the derived tags are applied, so
-		// cities.json, PVMT_CONFIG.cities, the selector groups and
+		// cities.json, site-data.js and
 		// /api/cities all see the same tags.
 		Tags:       tags,
 		Population: population,

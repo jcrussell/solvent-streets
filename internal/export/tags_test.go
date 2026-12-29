@@ -2,6 +2,8 @@ package export
 
 import (
 	"encoding/json"
+	"html/template"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -40,16 +42,24 @@ func TestCityInfoTagsJSONRoundTrip(t *testing.T) {
 	}
 }
 
-// TestIndexConfigJSON_EmitsTags asserts the PVMT_CONFIG.cities payload — the
-// only input to app.js's client-side tag filter — carries each city's tags, and
-// omits the field for untagged cities.
-func TestIndexConfigJSON_EmitsTags(t *testing.T) {
-	td := TemplateData{
-		Cities: []CityInfo{
-			{Slug: "san-jose", Name: "San Jose", Tags: []string{"Bay Area", "Top 50"}},
-			{Slug: "reno", Name: "Reno"}, // untagged
-		},
-		UnitSystem: "metric",
+// siteDataJSON is the JSON object SiteDataJS assigns to window.PVMT_SITE.
+func siteDataJSON(t *testing.T, cities []CityInfo) []byte {
+	t.Helper()
+	js := string(SiteDataJS(cities))
+	body, ok := strings.CutPrefix(js, "window.PVMT_SITE=")
+	if !ok || !strings.HasSuffix(body, ";\n") {
+		t.Fatalf("SiteDataJS is not one assignment: %s", js)
+	}
+	return []byte(strings.TrimSuffix(body, ";\n"))
+}
+
+// TestSiteDataJS_EmitsTags asserts the city list — the only input to app.js's
+// client-side tag filter — carries each city's tags, and omits the field for
+// untagged cities.
+func TestSiteDataJS_EmitsTags(t *testing.T) {
+	cities := []CityInfo{
+		{Slug: "san-jose", Name: "San Jose", Tags: []string{"Bay Area", "Top 50"}},
+		{Slug: "reno", Name: "Reno"}, // untagged
 	}
 	var cfg struct {
 		Cities []struct {
@@ -57,8 +67,8 @@ func TestIndexConfigJSON_EmitsTags(t *testing.T) {
 			Tags []string `json:"tags"`
 		} `json:"cities"`
 	}
-	if err := json.Unmarshal([]byte(td.IndexConfigJSON()), &cfg); err != nil {
-		t.Fatalf("unmarshal IndexConfigJSON: %v", err)
+	if err := json.Unmarshal(siteDataJSON(t, cities), &cfg); err != nil {
+		t.Fatalf("unmarshal SiteDataJS: %v", err)
 	}
 	if len(cfg.Cities) != 2 {
 		t.Fatalf("expected 2 cities in payload, got %d", len(cfg.Cities))
@@ -391,50 +401,58 @@ func TestTemplateData_CityGroups(t *testing.T) {
 	}
 }
 
-// TestConfigJSON_EmitsTagDimensions: both page payloads carry tag_dimensions
-// (untagged group dropped, labels stripped of the prefix) and the play page now
-// carries the cities array too, so game.js can rebuild its selector.
-func TestConfigJSON_EmitsTagDimensions(t *testing.T) {
+// TestSiteDataJS_EmitsTagDimensions: the city list carries tag_dimensions, the
+// untagged group dropped and labels stripped of the prefix.
+func TestSiteDataJS_EmitsTagDimensions(t *testing.T) {
 	cities := []CityInfo{
 		{Slug: "oak", Name: "Oakland", Tags: []string{"Bay Area", "state:CA"}},
-		{Slug: "den", Name: "Denver"},
+		{Slug: "den", Name: "Denver</script>"},
 	}
-	td := TemplateData{Cities: cities, TagDimensions: GroupCitiesByDimension(cities)}
-	for name, js := range map[string]string{"index": string(td.IndexConfigJSON()), "game": string(td.GameConfigJSON())} {
-		var cfg struct {
-			Cities []struct {
-				Slug string `json:"slug"`
-			} `json:"cities"`
-			TagDimensions []struct {
-				Name   string `json:"name"`
-				Label  string `json:"label"`
-				Values []struct {
-					Tag   string `json:"tag"`
-					Label string `json:"label"`
-				} `json:"values"`
-			} `json:"tag_dimensions"`
-		}
-		if err := json.Unmarshal([]byte(js), &cfg); err != nil {
-			t.Fatalf("%s: unmarshal: %v\n%s", name, err, js)
-		}
-		if len(cfg.Cities) != 2 {
-			t.Errorf("%s: cities = %d, want 2", name, len(cfg.Cities))
-		}
-		if len(cfg.TagDimensions) != 2 {
-			t.Fatalf("%s: tag_dimensions = %+v, want group+state", name, cfg.TagDimensions)
-		}
-		g := cfg.TagDimensions[0]
-		if g.Name != "group" || len(g.Values) != 1 || g.Values[0].Tag != "Bay Area" {
-			t.Errorf("%s: group dim = %+v (untagged bucket must be dropped)", name, g)
-		}
-		s := cfg.TagDimensions[1]
-		if s.Name != "state" || s.Label != "State" || len(s.Values) != 1 || s.Values[0].Tag != "state:CA" || s.Values[0].Label != "CA" {
-			t.Errorf("%s: state dim = %+v", name, s)
-		}
+	var site struct {
+		TagDimensions []jsTagDimension `json:"tag_dimensions"`
 	}
-	// Empty TemplateData: tag_dimensions is [] not null so the client can read .length.
-	if js := string((TemplateData{}).IndexConfigJSON()); !strings.Contains(js, `"tag_dimensions":[]`) {
-		t.Errorf("empty payload should carry tag_dimensions:[], got %s", js)
+	js := siteDataJSON(t, cities)
+	if err := json.Unmarshal(js, &site); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, js)
+	}
+	want := []jsTagDimension{
+		{Name: "group", Label: "Group", Values: []jsTagValue{{Tag: "Bay Area", Label: "Bay Area"}}},
+		{Name: "state", Label: "State", Values: []jsTagValue{{Tag: "state:CA", Label: "CA"}}},
+	}
+	if !reflect.DeepEqual(site.TagDimensions, want) {
+		t.Errorf("tag_dimensions = %+v, want %+v", site.TagDimensions, want)
+	}
+	if strings.Contains(string(js), "</script>") {
+		t.Errorf("a city name closes a script: %s", js)
+	}
+	// No cities: [] not null, so the client can read .length.
+	if got := string(siteDataJSON(t, nil)); got != `{"cities":[],"tag_dimensions":[]}` {
+		t.Errorf("empty city list = %s", got)
+	}
+}
+
+// TestSiteDataURL: only a multi-city page loads the list, and its URL changes
+// with the contents.
+func TestSiteDataURL(t *testing.T) {
+	a := citySelectFixture("")
+	b := a
+	b.Cities = a.Cities[1:]
+	if a.SiteDataURL() == b.SiteDataURL() {
+		t.Error("two different city lists share a URL")
+	}
+	for _, parse := range []func() (*template.Template, error){ParseIndexTemplate, ParseGameTemplate} {
+		for _, tc := range []struct {
+			td   TemplateData
+			want bool
+		}{{a, true}, {TemplateData{}, false}} {
+			page, err := RenderPage(parse, tc.td)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Contains(string(page), `<script defer src="`+a.SiteDataURL()+`">`); got != tc.want {
+				t.Errorf("page of %d cities loads the city list = %v, want %v", len(tc.td.Cities), got, tc.want)
+			}
+		}
 	}
 }
 
