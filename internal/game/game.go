@@ -398,14 +398,35 @@ func startingPCIs(hexes []HexConfig, initialPCI float64) []float64 {
 // prices a year's need; an idle board so accrues the forecast's need for the
 // same bands, year by year. Each completed sim-year settles its unmet need
 // (need minus the year's treatment spend, if positive) into the backlog. Hexes
-// at or below ClosureEpsilon close.
+// at or below ClosureEpsilon close. A tick that crosses a year's end is played
+// as the part before it and the part after, so each year is billed its own
+// need whatever the frame rate.
 func (g *Game) Tick(dt float64) {
 	// Reject non-finite or non-positive dt: a bare dt<=0 guard lets NaN and +Inf
 	// through (NaN<=0 and +Inf<=0 are both false), which would poison simYears,
 	// treasury, and every hex's PCI with NaN irrecoverably.
-	if !stats.IsFinite(dt) || dt <= 0 || g.status != statusRunning {
+	if !stats.IsFinite(dt) || dt <= 0 {
 		return
 	}
+	for g.status == statusRunning {
+		left := float64(g.yearsDone+1) - g.simYears
+		if dt < left {
+			g.advance(dt)
+			g.recomputeStatus()
+			return
+		}
+		g.advance(left)
+		g.settleYear()
+		g.recomputeStatus()
+		dt -= left
+		if dt <= 0 {
+			return
+		}
+	}
+}
+
+// advance plays dt sim-years that end no later than the current year does.
+func (g *Game) advance(dt float64) {
 	g.simYears += dt
 	g.treasury += g.annualBudget * dt
 
@@ -430,13 +451,15 @@ func (g *Game) Tick(dt float64) {
 		tickNeed += g.holdSteadyNeed(h.roadArea, h.pci*math.Exp(-h.k*rem))
 	}
 	g.yearNeed += tickNeed * g.areaFactor(g.yearsDone) * dt
-	for float64(g.yearsDone+1) <= g.simYears {
-		g.backlog += math.Max(0, g.yearNeed-g.yearSpent)
-		g.yearNeed, g.yearSpent = 0, 0
-		g.yearsDone++
-	}
+}
 
-	g.recomputeStatus()
+// settleYear ends the current sim-year: the need its treatments left unmet
+// joins the backlog. The clock lands on the year's end exactly.
+func (g *Game) settleYear() {
+	g.backlog += math.Max(0, g.yearNeed-g.yearSpent)
+	g.yearNeed, g.yearSpent = 0, 0
+	g.yearsDone++
+	g.simYears = float64(g.yearsDone)
 }
 
 // TreatBatch treats many hexes with one status recompute, for the paint brush: a

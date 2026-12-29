@@ -227,34 +227,35 @@ func TestBoardBandsScatter(t *testing.T) {
 
 // TestIdleBoardBacklogTracksForecast: played idle at frame-sized ticks, the
 // board defers the forecast baseline's need year after year, so the backlog
-// the loss condition reads is the forecast's deferred backlog. The tick is a
-// power of two so the ticks sum to each year's end exactly: a tick that
-// straddles a year's end accrues to the year it ends, a frame's worth of need
-// this test is not about.
+// the loss condition reads is the forecast's deferred backlog. The ticks are
+// what a frame plays at 1x and at 4x; neither divides the year, so ticks cross
+// each year's end.
 func TestIdleBoardBacklogTracksForecast(t *testing.T) {
 	const years = 6
 	for _, c := range boardCases {
-		t.Run(c.name, func(t *testing.T) {
-			cfg := c.config()
-			cfg.AnnualBudget = 0
-			cfg.HorizonYears = 40
-			want := forecastBaseline(cfg, years)
-			g := newGame(t, cfg)
-			for g.yearsDone < years && g.status == statusRunning {
-				before := g.yearsDone
-				g.Tick(1.0 / 64)
-				if g.yearsDone == before {
-					continue
+		for _, tick := range []float64{0.039, 0.156} {
+			t.Run(fmt.Sprintf("%s/tick=%g", c.name, tick), func(t *testing.T) {
+				cfg := c.config()
+				cfg.AnnualBudget = 0
+				cfg.HorizonYears = 40
+				want := forecastBaseline(cfg, years)
+				g := newGame(t, cfg)
+				for g.yearsDone < years && g.status == statusRunning {
+					before := g.yearsDone
+					g.Tick(tick)
+					if g.yearsDone == before {
+						continue
+					}
+					fc := want.Years[g.yearsDone-1].DeferredBacklog
+					if rel := g.backlog/fc - 1; math.Abs(rel) > boardYear1NeedTolerance {
+						t.Errorf("year %d: board backlog %.0f is %+.2f%% from the forecast's %.0f",
+							g.yearsDone, g.backlog, 100*rel, fc)
+					}
 				}
-				fc := want.Years[g.yearsDone-1].DeferredBacklog
-				if rel := g.backlog/fc - 1; math.Abs(rel) > boardYear1NeedTolerance {
-					t.Errorf("year %d: board backlog %.0f is %+.2f%% from the forecast's %.0f",
-						g.yearsDone, g.backlog, 100*rel, fc)
+				if g.yearsDone < years {
+					t.Logf("the game ended (%s) after %d of %d years", g.lossReason, g.yearsDone, years)
 				}
-			}
-			if g.yearsDone < years {
-				t.Logf("the game ended (%s) after %d of %d years", g.lossReason, g.yearsDone, years)
-			}
-		})
+			})
+		}
 	}
 }

@@ -26,6 +26,8 @@ city is *solvent* when its budget covers the need.
   ([Road widths](#road-widths)).
 - **City boundaries.** OpenStreetMap administrative boundaries, with OSM
   water subtracted so that cities with lakes or coastline compare fairly.
+  Pavement on a bridge over that water is outside the boundary, so it is in
+  no figure.
 - **Population.** 2020 Census blocks from the Census Bureau's TIGERweb
   ([Population, per-resident and per-home
   figures](#population-per-resident-and-per-home-figures)).
@@ -128,7 +130,10 @@ there. It starts in the forecast's [condition spread](#condition-spread),
 with each slice of the spread on hexes picked by a fixed hash of the hex id,
 so the same city always starts the same board. Each year's need is priced as
 the forecast prices it, so the board's need and the backlog at which the game
-is lost match the Forecast tab's for the same roads.
+is lost match the Forecast tab's for the same roads. The game is also lost
+when the network's PCI falls below 30, or when more than half its road area has
+closed. The treasury opens with one year's budget and refills through the
+year, so a player has had two years' money by the end of year 1.
 
 ## Cost model
 
@@ -441,7 +446,13 @@ stored with a city's roads and left out of every road figure:
 - tracks that are not public roadway: `raceway`, `bus_guideway`, `escape`,
   `emergency_bay`, `via_ferrata`, `ladder`.
 
+These are never fetched from OSM: `proposed`, `construction`, `bridleway`,
+`steps`, `footway`, `cycleway`, `path`, `track`, `pedestrian` and `corridor`.
 Any other value is measured, because an agency feed may use names of its own.
+
+A road's `surface` tag is not read: a gravel or dirt street is measured and
+priced as pavement. In most cities that is well under 1% of the city's road
+area, but in a few small towns it is close to half.
 
 ### Road classes and owners
 
@@ -461,7 +472,9 @@ street passing under a viaduct of a higher class loses the ground under it.
 A road's length and mean width count the part inside the city boundary, as
 its area does, so a class's area is about its length times its mean width.
 That holds less well for a short link beside a road of a higher class, which
-takes most of the link's pavement.
+takes most of the link's pavement. It also fails where the city limit runs
+along a street, since pavement inside counts though its centerline is outside,
+and for the few roads mapped as areas, which have area but no length.
 
 ## Solvency Score
 
@@ -526,7 +539,9 @@ garages. Per lot:
 2. Otherwise the footprint divided by **35 m² per space**. Planning
    references put a surface lot at 300–400 sq ft per space including aisles
    (VTPI). 35 m² sits in that range because a mapped polygon also takes in
-   landscaped islands, internal drives and walkways.
+   landscaped islands, internal drives and walkways. Each lot is rounded down
+   to a whole space, which runs about 0.6% low over a city and about 6% low
+   for street-side bays.
 
 Structures:
 
