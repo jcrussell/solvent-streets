@@ -313,8 +313,9 @@
         const BUDGET_MAX_DOLLARS = 1e12;
         const BUDGET_MAX_ANCHOR_MULT = 10;
 
-        // resetBudget settles the budget state: the dollars in `param` (a ?budget= value) when it parses as a
-        // non-negative number, else the default, which applyBudget fills in.
+        // resetBudget settles the budget state: the dollars in `param` (a
+        // ?budget= value) when it parses as a non-negative number, else the
+        // default, which applyBudget fills in.
         /** @param {string | null | undefined} param */
         function resetBudget(param) {
             const v = param != null && param !== '' ? parseFloat(param) : NaN;
@@ -514,7 +515,7 @@
             const sel = selectById('city-select');
             if (sel) {
                 setFilters(init.tags);
-                PvmtSelectors.cityMenu(sel, SITE_PAGE ? '' : CITY, slug => cityLink(slug));
+                PvmtSelectors.pageMenu(sel, SITE_PAGE ? '' : CITY, slug => cityLink(slug));
             }
             // A link to a section of a page (the headline's tipping point)
             // opens at it. The address the Router writes has no fragment, so
@@ -3851,9 +3852,9 @@
                 '<option value="latest">' + LATEST_COMPUTE_LABEL + '</option>' +
                 list.map(s => '<option value="' + esc(s.name) + '" title="' + esc((s.config_hash || '').slice(0, 12)) + '">' + esc(s.name) + ' ' + esc(fmt(s.created_at)) + '</option>').join('');
             sel.value = SNAPSHOT;
-            PvmtSelectors.onChoose(sel, SNAPSHOT, (name) => {
+            PvmtSelectors.pageMenu(sel, SNAPSHOT, (name) => {
                 const s = Router.current();
-                PvmtCommon.navigateTo(pageLink(pageName(s.tab), CITY, (name ? [['snapshot', name]] : []).concat(Router.query(s))));
+                return pageLink(pageName(s.tab), CITY, (name ? [['snapshot', name]] : []).concat(Router.query(s)));
             });
         }
 
@@ -5552,7 +5553,7 @@
         //   - Step-mismatched: the UA rounds to the nearest step-aligned value
         //     (HTML, the Range state's value sanitization algorithm). A legal
         //     cost_multiplier of 1.33 on step=0.05 becomes 1.35 in a browser while
-        //     costRegimeText keeps printing "1.33x". jsdom implements the clamp
+        //     the headline says "1.33×". jsdom implements the clamp
         //     but NOT the snap, so no amount of reading back .value in a test
         //     can see it — drop to step="any" whenever the seed is off-ladder.
         //

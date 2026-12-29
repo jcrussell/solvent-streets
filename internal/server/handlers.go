@@ -57,11 +57,10 @@ func (s *Server) handleCityPage(render func(*export.Site, export.CityDocs) ([]by
 }
 
 // cityDocs are the documents the city's pages are rendered from. They share
-// the drawn grid of the data files the page then loads.
+// the drawn grid and the forecasts of the data files the page then loads.
 func (s *Server) cityDocs(entry export.CityEntry, snapshotID int64) (export.CityDocs, error) {
 	docs, err := s.withDrawnGrid(entry, snapshotID, func(grid *export.DrawnGrid) (any, error) {
-		ctx := context.Background()
-		return export.BuildCityDocs(ctx, export.NewCitySource(ctx, entry, snapshotID, grid))
+		return export.BuildCityDocs(context.Background(), s.citySource(entry, snapshotID, grid))
 	})
 	if err != nil {
 		return export.CityDocs{}, err
@@ -431,13 +430,7 @@ func (s *Server) serveCityFile(f export.CityFile) dataFileHandler {
 	return func(w http.ResponseWriter, _ *http.Request, entry export.CityEntry, snapshotID int64) {
 		s.serveJSONCached(w, cacheKey(f.Name, entry.Slug, snapshotID), func() (any, error) {
 			build := func(grid *export.DrawnGrid) (any, error) {
-				src := export.CitySource{
-					Entry:      entry,
-					SnapshotID: snapshotID,
-					Grid:       grid,
-					Forecasts:  func() ([]export.ForecastExport, error) { return s.buildForecasts(entry, snapshotID) },
-				}
-				doc, _, err := f.Build(context.Background(), src)
+				doc, _, err := f.Build(context.Background(), s.citySource(entry, snapshotID, grid))
 				return doc, err
 			}
 			if f.UsesGrid {
@@ -448,8 +441,20 @@ func (s *Server) serveCityFile(f export.CityFile) dataFileHandler {
 	}
 }
 
+// citySource is what the city's documents are built from, its forecasts
+// shared by every one of them (buildForecasts).
+func (s *Server) citySource(entry export.CityEntry, snapshotID int64, grid *export.DrawnGrid) export.CitySource {
+	return export.CitySource{
+		Entry:      entry,
+		SnapshotID: snapshotID,
+		Grid:       grid,
+		Forecasts:  func() ([]export.ForecastExport, error) { return s.buildForecasts(entry, snapshotID) },
+	}
+}
+
 // buildForecasts returns the per-city forecast list, single-flighted via
-// sync.OnceValues and shared by forecast.json, hex-cost-summary.json and scenarios.json.
+// sync.OnceValues and shared by the city's pages, forecast.json,
+// hex-cost-summary.json and scenarios.json.
 // See serveJSONCached for why builds run against context.Background().
 //
 // An error here evicts the thunk so the next request retries — sync.OnceValues

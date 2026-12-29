@@ -509,7 +509,8 @@
     {{template "theme_toggle" .}}
 </body>
 </html>
-{{/* tab_link is a page's entry in the nav (TemplateData.Tab). */}}
+{{/* solvency_headline is the city's claim and where its figures come from
+     (TemplateData.Headline). app.js adds the reader's settings and the pills. */}}
 {{- define "solvency_headline"}}
                 <div class="solvency-headline" id="solvency-headline"{{if not .Headline}} hidden{{end}}>
                     {{- with .Headline}}
@@ -530,4 +531,5 @@
                     {{- end}}
                 </div>
             {{end}}
+{{- /* tab_link is a page's entry in the nav (TemplateData.Tab). */}}
 {{- define "tab_link"}}<a class="tab-btn{{if .Open}} active{{end}}" href="{{.Href}}" data-tab="{{.Name}}-tab" id="{{.Name}}-tab-btn"{{if .Open}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}

@@ -351,15 +351,15 @@ window.PvmtSelectors = (function () {
     }
 
     /**
-     * cityMenu makes sel go to the city the reader picks from it, at the
-     * address href gives. The page is about inView alone ('' for none), so
-     * the menu shows that again when Back returns to the page.
+     * pageMenu makes sel, a menu of cities or snapshots, go to the one the
+     * reader picks, at the address href gives. The page shows inView alone
+     * ('' for none), so the menu shows that again when Back returns to it.
      * @param {HTMLSelectElement} sel
      * @param {string} inView
-     * @param {(slug: string) => string} href
+     * @param {(value: string) => string} href
      */
-    function cityMenu(sel, inView, href) {
-        onChoose(sel, inView, (slug) => { PvmtCommon.navigateTo(href(slug)); });
+    function pageMenu(sel, inView, href) {
+        onChoose(sel, inView, (value) => { PvmtCommon.navigateTo(href(value)); });
         window.addEventListener('pageshow', () => { sel.value = inView; });
     }
 
@@ -419,7 +419,7 @@ window.PvmtSelectors = (function () {
         sameFilters: sameFilters,
         rebuildCitySelect: rebuildCitySelect,
         onChoose: onChoose,
-        cityMenu: cityMenu,
+        pageMenu: pageMenu,
         syncFilterChip: syncFilterChip,
         byName: byName,
         tagQuery: tagQuery,

@@ -128,8 +128,8 @@ test('an ordinary in-range seed leaves the shipped track alone', async () => {
 test('a step-mismatched seed is admitted exactly, not snapped to the ladder', async () => {
   // A config-legal cost_multiplier of 1.33 has step candidates 1.30 and 1.35 on
   // the shipped step=0.05 track; 1.35 is nearer, so a browser hands the sim
-  // 1.35 — ~1.5% above what forecast.json was priced at — while costRegimeText
-  // (which reads the seed, not the slider) keeps printing "1.33x".
+  // 1.35 — ~1.5% above what forecast.json was priced at — while the
+  // headline (written from the seed, not the slider) says "1.33×".
   const { $, win } = await ready(withSeedMultiplier(1.33));
 
   assertReachable($('#multiplier-slider'), 1.33);

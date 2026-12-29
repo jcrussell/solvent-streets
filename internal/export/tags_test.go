@@ -121,11 +121,9 @@ func TestGroupCitiesByTag(t *testing.T) {
 		t.Errorf("untagged cities = %v; want [Aspen Zephyr]", names)
 	}
 
-	// Why the index DATA_PREFIX alignment matters: the selector's
-	// first DOM <option> — the first city of the first tag group here, "Alameda"
-	// — differs from the flat alphabetical first city ("Aspen") that seeds
-	// CITIES[0]/DATA_PREFIX. Without the boot-time realignment the page would
-	// load Aspen's data while the dropdown shows Alameda.
+	// The selector's first option, the first city of the first tag group
+	// ("Alameda"), is not the first by name ("Aspen"): a site with no
+	// export.default_city features the selector's (defaultCity).
 	flatFirst := cityNames(got[2].Cities)[0] // "Aspen"
 	selectorFirst := got[0].Cities[0].Name   // "Alameda"
 	if selectorFirst == flatFirst {

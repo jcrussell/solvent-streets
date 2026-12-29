@@ -27,8 +27,8 @@ declare class Go {
 type WasmFn = (...args: any[]) => string;
 
 // window.PVMT_CONFIG, injected inline by the template as the whole config
-// payload. Shape is the union of IndexConfigJSON (index.html) and GameConfigJSON
-// (play.html); a given page only populates its own subset, so page-specific
+// payload. Shape is the union of IndexConfigJSON (the dashboard's pages) and
+// GameConfigJSON (Play); a given page only populates its own subset, so page-specific
 // fields are optional. forecast_seed/layer_colors are opaque json.RawMessage
 // blobs consumed loosely (forecast_seed is even reassigned from fetched JSON), so
 // they stay `any` — typing them fully is high effort, low payoff under checkJs.
@@ -110,7 +110,7 @@ interface PvmtSelectorsAPI {
   sameFilters(a: PvmtFilters, b: PvmtFilters): boolean;
   rebuildCitySelect(sel: HTMLSelectElement, cities: PvmtCity[], dims: PvmtTagDimension[] | undefined, filters: PvmtFilters, inView: string): void;
   onChoose(select: HTMLSelectElement, rest: string, fn: (value: string) => void): void;
-  cityMenu(sel: HTMLSelectElement, inView: string, href: (slug: string) => string): void;
+  pageMenu(sel: HTMLSelectElement, inView: string, href: (value: string) => string): void;
   syncFilterChip(doc: Document, cities: { tags?: string[] }[], filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): void;
   byName(a: Record<string, any>, b: Record<string, any>): number;
   tagQuery(filters: PvmtFilters, dims: PvmtTagDimension[] | undefined): string[][];

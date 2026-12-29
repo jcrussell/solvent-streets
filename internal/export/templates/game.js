@@ -45,7 +45,7 @@
                 syncLinks();
             };
             syncFilters();
-            PvmtSelectors.cityMenu(sel, CITY, slug => linkTo('play', slug));
+            PvmtSelectors.pageMenu(sel, CITY, slug => linkTo('play', slug));
             const chip = document.getElementById('filter-chip');
             if (chip) chip.addEventListener('click', () => {
                 filters = {};

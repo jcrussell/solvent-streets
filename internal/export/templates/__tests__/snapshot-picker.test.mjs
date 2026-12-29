@@ -93,6 +93,9 @@ test('choosing a snapshot opens the page at it, on the same tab', async () => {
     assert.equal(to.pathname, '/cities/alpha-ca/');
     assert.deepEqual([to.searchParams.get('snapshot'), to.searchParams.get('tab'), to.searchParams.get('tag')], [want, 'map', 'state:CA']);
   }
+  // Back restores the page as it was left, still at the served snapshot.
+  h.win.dispatchEvent(new h.win.Event('pageshow'));
+  assert.equal(h.$('#snapshot-picker').value, '');
   const at = load({ site: 'live', data: { ...fullData, snapshots }, url: '/cities/alpha-ca/?snapshot=v0.5.0' });
   await at.flush();
   choose(at.win, at.$('#snapshot-picker'), '');

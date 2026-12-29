@@ -141,7 +141,7 @@ func TestStaticMarkupFollowsForecastDefaults(t *testing.T) {
 			}
 			for _, want := range tc.play {
 				if !strings.Contains(play, want) {
-					t.Errorf("play.html lacks %s", want)
+					t.Errorf("the Play page lacks %s", want)
 				}
 			}
 		})

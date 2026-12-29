@@ -1,7 +1,7 @@
 // The Play page around the board: it follows the dashboard's stored theme,
 // and carries what the dashboard shows beside its figures — the build
-// version, the date of the data, the work-in-progress notice and a way to
-// the About tab.
+// version, the date of the data, what kind of figures they are and a way to
+// About.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, served, cityOptions } from './harness.mjs';

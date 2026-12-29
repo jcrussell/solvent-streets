@@ -28,7 +28,7 @@ type Server struct {
 	forecasts onceCache[[]export.ForecastExport] // "<slug>:<snapshot>"; shared by the forecast files (serveCityFile)
 	grids     sync.Map                           // "grid:<slug>:<snapshot>" → *export.DrawnGrid; shared by meta.json, hex-metrics.json, hexgrid.geojson and the pages (withDrawnGrid)
 
-	pages onceCache[[]byte]       // rendered HTML by pageKey; same lifetime as cache
+	pages onceCache[[]byte]       // rendered HTML, by cacheKey or a site page's name; same lifetime as cache
 	site  onceCache[*export.Site] // "site": what every page is rendered by
 
 	// UnitSystem is the display unit system the pages open in ("metric" or
