@@ -68,3 +68,31 @@ test('by keyboard the menu goes to a city on Enter, not at each arrow press', ()
   key('Enter');
   assert.equal(win.__went.pathname, '/cities/gamma-or/');
 });
+
+// keyPick is one key press and the value the browser moves the menu to on it.
+function keyPick(win, sel, init, value) {
+  sel.dispatchEvent(new win.KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+  if (value === undefined) return;
+  sel.value = value;
+  sel.dispatchEvent(new win.Event('change'));
+}
+
+// Picking from an open list is one change, made on purpose, even after arrow
+// presses that chose nothing.
+for (const [name, init] of [['Alt+ArrowDown', { key: 'ArrowDown', altKey: true }], ['F4', { key: 'F4' }], ['Space', { key: ' ' }]]) {
+  test('a city picked from the list ' + name + ' opened is gone to at once', () => {
+    const { win, $ } = load({});
+    const sel = $('#city-select');
+    keyPick(win, sel, { key: 'ArrowUp' });
+    keyPick(win, sel, init, 'beta-ca');
+    assert.equal(win.__went?.pathname, '/cities/beta-ca/');
+  });
+}
+
+test('a space typed in a city’s name does not open the list', () => {
+  const { win, $ } = load({});
+  const sel = $('#city-select');
+  keyPick(win, sel, { key: 'b' }, 'beta-ca');
+  keyPick(win, sel, { key: ' ' }, 'gamma-or');
+  assert.equal(win.__went, undefined, 'typing left the page');
+});
