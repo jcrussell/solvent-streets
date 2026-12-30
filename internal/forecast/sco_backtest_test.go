@@ -1,9 +1,8 @@
 package forecast
 
 import (
-	"encoding/json"
+	"fmt"
 	"math"
-	"os"
 	"slices"
 	"testing"
 )
@@ -28,8 +27,16 @@ var scoGateCities = []string{"berkeley-ca", "dublin-ca", "hayward-ca", "livermor
 // and returns the last year's PCI. Simulate takes one budget, so each year is a
 // run of its own from the state the last one left.
 func runSpending(cohorts []Cohort, spending []float64, p *Params) float64 {
+	return runBudgets(cohorts, len(spending), p, func(year int, _ float64) float64 { return spending[year] })
+}
+
+// runBudgets is runSpending with each year's budget worked out from that
+// year's hold-steady need.
+func runBudgets(cohorts []Cohort, years int, p *Params, budgetFor func(year int, need float64) float64) float64 {
 	pci := blendCohorts(cohorts)
-	for _, budget := range spending {
+	for year := range years {
+		need := Simulate(Scenario{Strategy: StrategyDoNothing}, cohorts, 1, p).Years[0].AnnualNeed
+		budget := budgetFor(year, need)
 		r := Simulate(Scenario{Strategy: StrategyWorstFirst, AnnualBudget: budget}, cohorts, 1, p)
 		pci = r.Years[0].PCI
 		next := slices.Clone(cohorts)
@@ -51,18 +58,12 @@ func blendCohorts(cohorts []Cohort) float64 {
 	return sum / area
 }
 
-func loadSCOBacktest(t *testing.T) []scoCity {
+func loadSCOCities(t *testing.T, path string) []scoCity {
 	t.Helper()
-	raw, err := os.ReadFile("testdata/sco_backtest.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	var f struct {
 		Cities []scoCity `json:"cities"`
 	}
-	if err := json.Unmarshal(raw, &f); err != nil {
-		t.Fatal(err)
-	}
+	readJSON(t, path, &f)
 	return f.Cities
 }
 
@@ -77,7 +78,7 @@ func (c scoCity) cohorts(pci float64) []Cohort {
 // TestRunSpending_MatchesSimulate: a constant budget run year by year lands
 // where one run at that budget does.
 func TestRunSpending_MatchesSimulate(t *testing.T) {
-	for _, c := range loadSCOBacktest(t) {
+	for _, c := range loadSCOCities(t, "testdata/sco_backtest.json") {
 		p := NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1)
 		const pci, budget = 65, 3e6
 		whole := Simulate(Scenario{Strategy: StrategyWorstFirst, AnnualBudget: budget}, c.cohorts(pci), BacktestYears, p)
@@ -92,37 +93,63 @@ func TestRunSpending_MatchesSimulate(t *testing.T) {
 // spent, lands on its 2024 condition. The pass mark was fixed in
 // solvent-streets-e5pa before any run.
 func TestBacktest_ReportedSpending(t *testing.T) {
-	var predicted, actual, resid []float64
-	var sse, still float64
-	for _, c := range loadSCOBacktest(t) {
+	var cities []scoCity
+	var predicted []float64
+	for _, c := range loadSCOCities(t, "testdata/sco_backtest.json") {
 		got := runSpending(c.cohorts(c.PCI2019), c.Spending, NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1))
-		r := got - c.PCI2024
 		gate := slices.Contains(scoGateCities, c.Slug)
-		t.Logf("%-22s 2019 %2.0f -> %5.1f, audited %2.0f, residual %+5.1f, in the fit: %v", c.Slug, c.PCI2019, got, c.PCI2024, r, gate)
-		if gate {
-			continue
+		t.Logf("%-22s 2019 %2.0f -> %5.1f, audited %2.0f, residual %+5.1f, in the fit: %v", c.Slug, c.PCI2019, got, c.PCI2024, got-c.PCI2024, gate)
+		if !gate {
+			cities, predicted = append(cities, c), append(predicted, got)
 		}
-		predicted, actual = append(predicted, got-c.PCI2019), append(actual, c.PCI2024-c.PCI2019)
-		resid = append(resid, r)
-		sse += r * r
-		still += (c.PCI2024 - c.PCI2019) * (c.PCI2024 - c.PCI2019)
 	}
-	n := float64(len(resid))
-	within := 0.0
-	for _, r := range resid {
+	s := scoreOf(cities, predicted)
+	t.Log(s)
+	if !s.passes() {
+		t.Error("the backtest does not meet its pass mark (solvent-streets-e5pa)")
+	}
+}
+
+// score is how predicted 2024 scores compare with the audited ones.
+type score struct {
+	n                                   int
+	median, within, rho, rmse, noChange float64
+}
+
+func (s score) String() string {
+	return fmt.Sprintf("%d cities: median residual %+.2f, within 6 PCI %.0f%%, Spearman %.2f, RMSE %.2f against %.2f for no change",
+		s.n, s.median, 100*s.within, s.rho, s.rmse, s.noChange)
+}
+
+// passes is the mark fixed in solvent-streets-e5pa.
+func (s score) passes() bool {
+	return math.Abs(s.median) <= 3 && s.within >= 2.0/3 && s.rho >= 0.3 && s.rmse < s.noChange
+}
+
+func scoreOf(cities []scoCity, predicted []float64) score {
+	var change, actual, resid []float64
+	var sse, still, within float64
+	n := float64(len(cities))
+	for i, c := range cities {
+		r, moved := predicted[i]-c.PCI2024, c.PCI2024-c.PCI2019
+		change, actual, resid = append(change, predicted[i]-c.PCI2019), append(actual, moved), append(resid, r)
+		sse += r * r
+		still += moved * moved
 		if math.Abs(r) <= 6 {
 			within++
 		}
 	}
 	slices.Sort(resid)
-	mid := (resid[(len(resid)-1)/2] + resid[len(resid)/2]) / 2
-	rho := pearson(ranks(predicted), ranks(actual))
-	rmse, noChange := math.Sqrt(sse/n), math.Sqrt(still/n)
-	t.Logf("%d cities: median residual %+.2f, within 6 PCI %.0f%%, Spearman %.2f, RMSE %.2f against %.2f for no change",
-		len(resid), mid, 100*within/n, rho, rmse, noChange)
-	if math.Abs(mid) > 3 || within/n < 2.0/3 || rho < 0.3 || rmse >= noChange {
-		t.Error("the backtest does not meet its pass mark (solvent-streets-e5pa)")
+	return score{
+		n: len(cities), median: median(resid), within: within / n,
+		rho:  pearson(ranks(change), ranks(actual)),
+		rmse: math.Sqrt(sse / n), noChange: math.Sqrt(still / n),
 	}
+}
+
+// median is the middle of v, which is sorted.
+func median(v []float64) float64 {
+	return (v[(len(v)-1)/2] + v[len(v)/2]) / 2
 }
 
 // ranks are the 1-based ranks of v, ties sharing their mean.

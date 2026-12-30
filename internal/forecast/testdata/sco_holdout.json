@@ -1,0 +1,541 @@
+{
+ "_comment": "Cities the reported-spending backtest left out, with paving in at least 3 of the 5 years (solvent-streets-o7cs). Scores: mtc_pci.json. Spending: State Controller lines of sco_backtest.json, FY2020 to FY2024. cohorts: city-maintained road areas (m2) of examples/bay-area-ca.",
+ "cities": [
+  {
+   "slug": "albany-ca",
+   "pci_2019": 57,
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "spending": [
+    50645,
+    0,
+    0,
+    4610866,
+    1728293
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 315944
+    },
+    {
+     "classification": "secondary",
+     "area": 59048
+    },
+    {
+     "classification": "service",
+     "area": 518
+    },
+    {
+     "classification": "tertiary",
+     "area": 101556
+    }
+   ]
+  },
+  {
+   "slug": "american-canyon-ca",
+   "pci_2019": 63,
+   "pci_2024": 58,
+   "growth_rate": 0.005,
+   "spending": [
+    0,
+    0,
+    306267,
+    3425478,
+    1627399
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 752806
+    },
+    {
+     "classification": "secondary",
+     "area": 143449
+    },
+    {
+     "classification": "tertiary",
+     "area": 246065
+    }
+   ]
+  },
+  {
+   "slug": "belmont-ca",
+   "pci_2019": 59,
+   "pci_2024": 68,
+   "growth_rate": 0.005,
+   "spending": [
+    268,
+    0,
+    0,
+    320605,
+    78832
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 746763
+    },
+    {
+     "classification": "secondary",
+     "area": 121173
+    },
+    {
+     "classification": "service",
+     "area": 3272
+    },
+    {
+     "classification": "tertiary",
+     "area": 101280
+    }
+   ]
+  },
+  {
+   "slug": "brisbane-ca",
+   "pci_2019": 77,
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "spending": [
+    0,
+    388353,
+    379270,
+    155157,
+    371290
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 126977
+    },
+    {
+     "classification": "residential",
+     "area": 127473
+    },
+    {
+     "classification": "secondary",
+     "area": 33223
+    },
+    {
+     "classification": "service",
+     "area": 868
+    },
+    {
+     "classification": "tertiary",
+     "area": 182657
+    }
+   ]
+  },
+  {
+   "slug": "cloverdale-ca",
+   "pci_2019": 57,
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "spending": [
+    60225,
+    367464,
+    525419,
+    0,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 518253
+    },
+    {
+     "classification": "secondary",
+     "area": 103757
+    },
+    {
+     "classification": "service",
+     "area": 2324
+    },
+    {
+     "classification": "tertiary",
+     "area": 36334
+    }
+   ]
+  },
+  {
+   "slug": "gilroy-ca",
+   "pci_2019": 65,
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "spending": [
+    98520,
+    2519329,
+    0,
+    3094539,
+    8209190
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 70880
+    },
+    {
+     "classification": "residential",
+     "area": 1867121
+    },
+    {
+     "classification": "secondary",
+     "area": 250854
+    },
+    {
+     "classification": "service",
+     "area": 38886
+    },
+    {
+     "classification": "tertiary",
+     "area": 672651
+    }
+   ]
+  },
+  {
+   "slug": "half-moon-bay-ca",
+   "pci_2019": 64,
+   "pci_2024": 64,
+   "growth_rate": 0.005,
+   "spending": [
+    1283288,
+    3768119,
+    1549414,
+    12097,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 527
+    },
+    {
+     "classification": "residential",
+     "area": 387199
+    },
+    {
+     "classification": "secondary",
+     "area": 27316
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 47929
+    }
+   ]
+  },
+  {
+   "slug": "healdsburg-ca",
+   "pci_2019": 61,
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "spending": [
+    1578999,
+    0,
+    10523,
+    658066,
+    495975
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 589703
+    },
+    {
+     "classification": "secondary",
+     "area": 122358
+    },
+    {
+     "classification": "service",
+     "area": 5137
+    },
+    {
+     "classification": "tertiary",
+     "area": 156016
+    }
+   ]
+  },
+  {
+   "slug": "hillsborough-ca",
+   "pci_2019": 79,
+   "pci_2024": 81,
+   "growth_rate": 0.005,
+   "spending": [
+    1820496,
+    1596466,
+    3389719,
+    225079,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 963411
+    },
+    {
+     "classification": "secondary",
+     "area": 42352
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 58083
+    }
+   ]
+  },
+  {
+   "slug": "martinez-ca",
+   "pci_2019": 63,
+   "pci_2024": 69,
+   "growth_rate": 0.005,
+   "spending": [
+    5097270,
+    3139374,
+    40494495,
+    0,
+    4829728
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 1476871
+    },
+    {
+     "classification": "secondary",
+     "area": 251473
+    },
+    {
+     "classification": "service",
+     "area": 344
+    },
+    {
+     "classification": "tertiary",
+     "area": 416032
+    }
+   ]
+  },
+  {
+   "slug": "milpitas-ca",
+   "pci_2019": 75,
+   "pci_2024": 71,
+   "growth_rate": 0.005,
+   "spending": [
+    4200,
+    0,
+    2984902,
+    4983554,
+    4134422
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 244159
+    },
+    {
+     "classification": "residential",
+     "area": 1694601
+    },
+    {
+     "classification": "secondary",
+     "area": 517037
+    },
+    {
+     "classification": "service",
+     "area": 6609
+    },
+    {
+     "classification": "tertiary",
+     "area": 467780
+    }
+   ]
+  },
+  {
+   "slug": "napa-ca",
+   "pci_2019": 70,
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "spending": [
+    2696507,
+    2286941,
+    3384379,
+    2742900,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 3685
+    },
+    {
+     "classification": "residential",
+     "area": 3083116
+    },
+    {
+     "classification": "secondary",
+     "area": 441811
+    },
+    {
+     "classification": "service",
+     "area": 4941
+    },
+    {
+     "classification": "tertiary",
+     "area": 618885
+    }
+   ]
+  },
+  {
+   "slug": "redwood-city-ca",
+   "pci_2019": 74,
+   "pci_2024": 68,
+   "growth_rate": 0.005,
+   "spending": [
+    230687,
+    0,
+    0,
+    8984867,
+    3485269
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 62619
+    },
+    {
+     "classification": "residential",
+     "area": 2070006
+    },
+    {
+     "classification": "secondary",
+     "area": 456720
+    },
+    {
+     "classification": "service",
+     "area": 7061
+    },
+    {
+     "classification": "tertiary",
+     "area": 439062
+    }
+   ]
+  },
+  {
+   "slug": "saratoga-ca",
+   "pci_2019": 68,
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "spending": [
+    0,
+    1533358,
+    1526416,
+    2111851,
+    43453
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 181747
+    },
+    {
+     "classification": "residential",
+     "area": 1927802
+    },
+    {
+     "classification": "secondary",
+     "area": 111736
+    },
+    {
+     "classification": "service",
+     "area": 1737
+    },
+    {
+     "classification": "tertiary",
+     "area": 106113
+    }
+   ]
+  },
+  {
+   "slug": "sonoma-ca",
+   "pci_2019": 72,
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "spending": [
+    36113,
+    4385,
+    337221,
+    0,
+    3728805
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 421
+    },
+    {
+     "classification": "residential",
+     "area": 519200
+    },
+    {
+     "classification": "secondary",
+     "area": 10164
+    },
+    {
+     "classification": "service",
+     "area": 1795
+    },
+    {
+     "classification": "tertiary",
+     "area": 61538
+    }
+   ]
+  },
+  {
+   "slug": "union-city-ca",
+   "pci_2019": 78,
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "spending": [
+    158587,
+    5834,
+    44598,
+    0,
+    78089
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 176398
+    },
+    {
+     "classification": "residential",
+     "area": 1938101
+    },
+    {
+     "classification": "secondary",
+     "area": 279452
+    },
+    {
+     "classification": "service",
+     "area": 3576
+    },
+    {
+     "classification": "tertiary",
+     "area": 344259
+    }
+   ]
+  }
+ ]
+}

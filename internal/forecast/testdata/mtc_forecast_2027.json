@@ -1,0 +1,2577 @@
+{
+ "_comment": "Frozen 2026-12-30, to be scored once MTC publishes 2027 scores. Rule and pass marks: solvent-streets-o7cs and docs/validation.md section 2. Do not edit the numbers. predicted_2027 is the model at commit 709c8a8f on each city's average FY2020 to FY2024 paving spending; it is null where too few years were reported. baseline: 3-year change = intercept + slope * score, least squares on MTC's 2016-19 and 2019-22 changes.",
+ "baseline": {
+  "intercept": 7.334,
+  "slope": -0.1104
+ },
+ "cities": [
+  {
+   "slug": "alameda-ca",
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "assumed_spending": 3765671,
+   "predicted_2027": 62.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 15008
+    },
+    {
+     "classification": "residential",
+     "area": 1675467
+    },
+    {
+     "classification": "secondary",
+     "area": 399254
+    },
+    {
+     "classification": "service",
+     "area": 22801
+    },
+    {
+     "classification": "tertiary",
+     "area": 556906
+    }
+   ]
+  },
+  {
+   "slug": "albany-ca",
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "assumed_spending": 1277961,
+   "predicted_2027": 57.8,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 315944
+    },
+    {
+     "classification": "secondary",
+     "area": 59048
+    },
+    {
+     "classification": "service",
+     "area": 518
+    },
+    {
+     "classification": "tertiary",
+     "area": 101556
+    }
+   ]
+  },
+  {
+   "slug": "american-canyon-ca",
+   "pci_2024": 58,
+   "growth_rate": 0.005,
+   "assumed_spending": 1071829,
+   "predicted_2027": 55.3,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 752806
+    },
+    {
+     "classification": "secondary",
+     "area": 143449
+    },
+    {
+     "classification": "tertiary",
+     "area": 246065
+    }
+   ]
+  },
+  {
+   "slug": "antioch-ca",
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "assumed_spending": 2385506,
+   "predicted_2027": 59.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 186189
+    },
+    {
+     "classification": "residential",
+     "area": 4291762
+    },
+    {
+     "classification": "secondary",
+     "area": 715180
+    },
+    {
+     "classification": "service",
+     "area": 5956
+    },
+    {
+     "classification": "tertiary",
+     "area": 925204
+    }
+   ]
+  },
+  {
+   "slug": "belmont-ca",
+   "pci_2024": 68,
+   "growth_rate": 0.005,
+   "assumed_spending": 79941,
+   "predicted_2027": 62.6,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 746763
+    },
+    {
+     "classification": "secondary",
+     "area": 121173
+    },
+    {
+     "classification": "service",
+     "area": 3272
+    },
+    {
+     "classification": "tertiary",
+     "area": 101280
+    }
+   ]
+  },
+  {
+   "slug": "belvedere-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": 304145,
+   "predicted_2027": 70.9,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 135753
+    },
+    {
+     "classification": "service",
+     "area": 656
+    },
+    {
+     "classification": "tertiary",
+     "area": 21868
+    }
+   ]
+  },
+  {
+   "slug": "benicia-ca",
+   "pci_2024": 53,
+   "growth_rate": 0.005,
+   "assumed_spending": 3041142,
+   "predicted_2027": 50.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 11311
+    },
+    {
+     "classification": "residential",
+     "area": 1199188
+    },
+    {
+     "classification": "secondary",
+     "area": 315650
+    },
+    {
+     "classification": "service",
+     "area": 27278
+    },
+    {
+     "classification": "tertiary",
+     "area": 370842
+    }
+   ]
+  },
+  {
+   "slug": "brentwood-ca",
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "assumed_spending": 2207645,
+   "predicted_2027": 74.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 105564
+    },
+    {
+     "classification": "residential",
+     "area": 2698799
+    },
+    {
+     "classification": "secondary",
+     "area": 356031
+    },
+    {
+     "classification": "service",
+     "area": 14321
+    },
+    {
+     "classification": "tertiary",
+     "area": 673030
+    }
+   ]
+  },
+  {
+   "slug": "brisbane-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": 258814,
+   "predicted_2027": 69,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 126977
+    },
+    {
+     "classification": "residential",
+     "area": 127473
+    },
+    {
+     "classification": "secondary",
+     "area": 33223
+    },
+    {
+     "classification": "service",
+     "area": 868
+    },
+    {
+     "classification": "tertiary",
+     "area": 182657
+    }
+   ]
+  },
+  {
+   "slug": "burlingame-ca",
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "assumed_spending": 3334430,
+   "predicted_2027": 76.8,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 190
+    },
+    {
+     "classification": "residential",
+     "area": 785661
+    },
+    {
+     "classification": "secondary",
+     "area": 271524
+    },
+    {
+     "classification": "service",
+     "area": 2297
+    },
+    {
+     "classification": "tertiary",
+     "area": 134347
+    }
+   ]
+  },
+  {
+   "slug": "calistoga-ca",
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "assumed_spending": 647272,
+   "predicted_2027": 55.3,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 71
+    },
+    {
+     "classification": "residential",
+     "area": 269213
+    },
+    {
+     "classification": "secondary",
+     "area": 19334
+    },
+    {
+     "classification": "tertiary",
+     "area": 17569
+    }
+   ]
+  },
+  {
+   "slug": "campbell-ca",
+   "pci_2024": 66,
+   "growth_rate": 0.005,
+   "assumed_spending": 2827148,
+   "predicted_2027": 64.3,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 189054
+    },
+    {
+     "classification": "residential",
+     "area": 1162000
+    },
+    {
+     "classification": "secondary",
+     "area": 87723
+    },
+    {
+     "classification": "service",
+     "area": 9418
+    },
+    {
+     "classification": "tertiary",
+     "area": 240725
+    }
+   ]
+  },
+  {
+   "slug": "clayton-ca",
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "assumed_spending": 337718,
+   "predicted_2027": 72.2,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 666886
+    },
+    {
+     "classification": "secondary",
+     "area": 92101
+    },
+    {
+     "classification": "service",
+     "area": 162
+    },
+    {
+     "classification": "tertiary",
+     "area": 59906
+    }
+   ]
+  },
+  {
+   "slug": "cloverdale-ca",
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "assumed_spending": 190622,
+   "predicted_2027": 55,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 518253
+    },
+    {
+     "classification": "secondary",
+     "area": 103757
+    },
+    {
+     "classification": "service",
+     "area": 2324
+    },
+    {
+     "classification": "tertiary",
+     "area": 36334
+    }
+   ]
+  },
+  {
+   "slug": "colma-ca",
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 50250
+    },
+    {
+     "classification": "secondary",
+     "area": 110808
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 21000
+    }
+   ]
+  },
+  {
+   "slug": "concord-ca",
+   "pci_2024": 55,
+   "growth_rate": 0.005,
+   "assumed_spending": 16039615,
+   "predicted_2027": 53.7,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 291632
+    },
+    {
+     "classification": "residential",
+     "area": 4314086
+    },
+    {
+     "classification": "secondary",
+     "area": 400932
+    },
+    {
+     "classification": "service",
+     "area": 6394
+    },
+    {
+     "classification": "tertiary",
+     "area": 859692
+    }
+   ]
+  },
+  {
+   "slug": "corte-madera-ca",
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "assumed_spending": 907784,
+   "predicted_2027": 65.3,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 347108
+    },
+    {
+     "classification": "secondary",
+     "area": 76140
+    },
+    {
+     "classification": "service",
+     "area": 815
+    },
+    {
+     "classification": "tertiary",
+     "area": 114792
+    }
+   ]
+  },
+  {
+   "slug": "cotati-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 5509
+    },
+    {
+     "classification": "residential",
+     "area": 321058
+    },
+    {
+     "classification": "secondary",
+     "area": 85188
+    },
+    {
+     "classification": "service",
+     "area": 684
+    },
+    {
+     "classification": "tertiary",
+     "area": 5218
+    }
+   ]
+  },
+  {
+   "slug": "cupertino-ca",
+   "pci_2024": 82,
+   "growth_rate": 0.005,
+   "assumed_spending": 3093170,
+   "predicted_2027": 81.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 180322
+    },
+    {
+     "classification": "residential",
+     "area": 1639039
+    },
+    {
+     "classification": "secondary",
+     "area": 278407
+    },
+    {
+     "classification": "service",
+     "area": 1876
+    },
+    {
+     "classification": "tertiary",
+     "area": 251692
+    }
+   ]
+  },
+  {
+   "slug": "daly-city-ca",
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "assumed_spending": 5462891,
+   "predicted_2027": 78.8,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 127353
+    },
+    {
+     "classification": "residential",
+     "area": 1419594
+    },
+    {
+     "classification": "secondary",
+     "area": 214220
+    },
+    {
+     "classification": "service",
+     "area": 5955
+    },
+    {
+     "classification": "tertiary",
+     "area": 349505
+    }
+   ]
+  },
+  {
+   "slug": "dixon-ca",
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "assumed_spending": 348522,
+   "predicted_2027": 60.6,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 612
+    },
+    {
+     "classification": "residential",
+     "area": 1135172
+    },
+    {
+     "classification": "secondary",
+     "area": 67926
+    },
+    {
+     "classification": "service",
+     "area": 6912
+    },
+    {
+     "classification": "tertiary",
+     "area": 266181
+    }
+   ]
+  },
+  {
+   "slug": "east-palo-alto-ca",
+   "pci_2024": 60,
+   "growth_rate": 0.005,
+   "assumed_spending": 6570809,
+   "predicted_2027": 65.4,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 34622
+    },
+    {
+     "classification": "residential",
+     "area": 471285
+    },
+    {
+     "classification": "secondary",
+     "area": 45751
+    },
+    {
+     "classification": "service",
+     "area": 1253
+    },
+    {
+     "classification": "tertiary",
+     "area": 111007
+    }
+   ]
+  },
+  {
+   "slug": "el-cerrito-ca",
+   "pci_2024": 68,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 16467
+    },
+    {
+     "classification": "residential",
+     "area": 736417
+    },
+    {
+     "classification": "secondary",
+     "area": 55394
+    },
+    {
+     "classification": "service",
+     "area": 1932
+    },
+    {
+     "classification": "tertiary",
+     "area": 189678
+    }
+   ]
+  },
+  {
+   "slug": "emeryville-ca",
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 3510
+    },
+    {
+     "classification": "residential",
+     "area": 178019
+    },
+    {
+     "classification": "secondary",
+     "area": 78196
+    },
+    {
+     "classification": "service",
+     "area": 3265
+    },
+    {
+     "classification": "tertiary",
+     "area": 99537
+    }
+   ]
+  },
+  {
+   "slug": "fairfax-ca",
+   "pci_2024": 53,
+   "growth_rate": 0.005,
+   "assumed_spending": 829200,
+   "predicted_2027": 51.3,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 37622
+    },
+    {
+     "classification": "residential",
+     "area": 316040
+    },
+    {
+     "classification": "secondary",
+     "area": 12497
+    },
+    {
+     "classification": "service",
+     "area": 825
+    },
+    {
+     "classification": "tertiary",
+     "area": 21640
+    }
+   ]
+  },
+  {
+   "slug": "fairfield-ca",
+   "pci_2024": 64,
+   "growth_rate": 0.005,
+   "assumed_spending": 3392653,
+   "predicted_2027": 60.5,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 246288
+    },
+    {
+     "classification": "residential",
+     "area": 4560223
+    },
+    {
+     "classification": "secondary",
+     "area": 982367
+    },
+    {
+     "classification": "service",
+     "area": 18670
+    },
+    {
+     "classification": "tertiary",
+     "area": 773813
+    }
+   ]
+  },
+  {
+   "slug": "foster-city-ca",
+   "pci_2024": 77,
+   "growth_rate": 0.005,
+   "assumed_spending": 1281864,
+   "predicted_2027": 75.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 49293
+    },
+    {
+     "classification": "residential",
+     "area": 782099
+    },
+    {
+     "classification": "secondary",
+     "area": 298203
+    },
+    {
+     "classification": "service",
+     "area": 385
+    },
+    {
+     "classification": "tertiary",
+     "area": 63619
+    }
+   ]
+  },
+  {
+   "slug": "fremont-ca",
+   "pci_2024": 71,
+   "growth_rate": 0.005,
+   "assumed_spending": 14396202,
+   "predicted_2027": 69.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 937078
+    },
+    {
+     "classification": "residential",
+     "area": 7442246
+    },
+    {
+     "classification": "secondary",
+     "area": 1311207
+    },
+    {
+     "classification": "service",
+     "area": 6636
+    },
+    {
+     "classification": "tertiary",
+     "area": 549246
+    }
+   ]
+  },
+  {
+   "slug": "gilroy-ca",
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "assumed_spending": 2784316,
+   "predicted_2027": 60.3,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 70880
+    },
+    {
+     "classification": "residential",
+     "area": 1867121
+    },
+    {
+     "classification": "secondary",
+     "area": 250854
+    },
+    {
+     "classification": "service",
+     "area": 38886
+    },
+    {
+     "classification": "tertiary",
+     "area": 672651
+    }
+   ]
+  },
+  {
+   "slug": "half-moon-bay-ca",
+   "pci_2024": 64,
+   "growth_rate": 0.005,
+   "assumed_spending": 1322584,
+   "predicted_2027": 63.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 527
+    },
+    {
+     "classification": "residential",
+     "area": 387199
+    },
+    {
+     "classification": "secondary",
+     "area": 27316
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 47929
+    }
+   ]
+  },
+  {
+   "slug": "healdsburg-ca",
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "assumed_spending": 548713,
+   "predicted_2027": 66.7,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 589703
+    },
+    {
+     "classification": "secondary",
+     "area": 122358
+    },
+    {
+     "classification": "service",
+     "area": 5137
+    },
+    {
+     "classification": "tertiary",
+     "area": 156016
+    }
+   ]
+  },
+  {
+   "slug": "hercules-ca",
+   "pci_2024": 62,
+   "growth_rate": 0.005,
+   "assumed_spending": 387580,
+   "predicted_2027": 58.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 30988
+    },
+    {
+     "classification": "residential",
+     "area": 708351
+    },
+    {
+     "classification": "secondary",
+     "area": 94672
+    },
+    {
+     "classification": "service",
+     "area": 23055
+    },
+    {
+     "classification": "tertiary",
+     "area": 338650
+    }
+   ]
+  },
+  {
+   "slug": "hillsborough-ca",
+   "pci_2024": 81,
+   "growth_rate": 0.005,
+   "assumed_spending": 1406352,
+   "predicted_2027": 80,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 963411
+    },
+    {
+     "classification": "secondary",
+     "area": 42352
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 58083
+    }
+   ]
+  },
+  {
+   "slug": "lafayette-ca",
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "assumed_spending": 2289141,
+   "predicted_2027": 73.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 45556
+    },
+    {
+     "classification": "residential",
+     "area": 1290295
+    },
+    {
+     "classification": "secondary",
+     "area": 184937
+    },
+    {
+     "classification": "service",
+     "area": 461
+    },
+    {
+     "classification": "tertiary",
+     "area": 276129
+    }
+   ]
+  },
+  {
+   "slug": "larkspur-ca",
+   "pci_2024": 87,
+   "growth_rate": 0.005,
+   "assumed_spending": 8680625,
+   "predicted_2027": 89.3,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 41743
+    },
+    {
+     "classification": "residential",
+     "area": 387632
+    },
+    {
+     "classification": "secondary",
+     "area": 62149
+    },
+    {
+     "classification": "service",
+     "area": 19
+    },
+    {
+     "classification": "tertiary",
+     "area": 78496
+    }
+   ]
+  },
+  {
+   "slug": "los-altos-ca",
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "assumed_spending": 1847134,
+   "predicted_2027": 70.6,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 46624
+    },
+    {
+     "classification": "residential",
+     "area": 1468617
+    },
+    {
+     "classification": "secondary",
+     "area": 106241
+    },
+    {
+     "classification": "service",
+     "area": 4582
+    },
+    {
+     "classification": "tertiary",
+     "area": 217842
+    }
+   ]
+  },
+  {
+   "slug": "los-altos-hills-ca",
+   "pci_2024": 80,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 741212
+    },
+    {
+     "classification": "secondary",
+     "area": 11413
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 194555
+    }
+   ]
+  },
+  {
+   "slug": "los-gatos-ca",
+   "pci_2024": 77,
+   "growth_rate": 0.005,
+   "assumed_spending": 5063360,
+   "predicted_2027": 78.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 89514
+    },
+    {
+     "classification": "residential",
+     "area": 1279614
+    },
+    {
+     "classification": "secondary",
+     "area": 192351
+    },
+    {
+     "classification": "service",
+     "area": 7992
+    },
+    {
+     "classification": "tertiary",
+     "area": 166519
+    }
+   ]
+  },
+  {
+   "slug": "martinez-ca",
+   "pci_2024": 69,
+   "growth_rate": 0.005,
+   "assumed_spending": 10712173,
+   "predicted_2027": 71.5,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 1476871
+    },
+    {
+     "classification": "secondary",
+     "area": 251473
+    },
+    {
+     "classification": "service",
+     "area": 344
+    },
+    {
+     "classification": "tertiary",
+     "area": 416032
+    }
+   ]
+  },
+  {
+   "slug": "menlo-park-ca",
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "assumed_spending": 3697184,
+   "predicted_2027": 76.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 50371
+    },
+    {
+     "classification": "residential",
+     "area": 1126332
+    },
+    {
+     "classification": "secondary",
+     "area": 114729
+    },
+    {
+     "classification": "service",
+     "area": 5592
+    },
+    {
+     "classification": "tertiary",
+     "area": 202940
+    }
+   ]
+  },
+  {
+   "slug": "mill-valley-ca",
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "assumed_spending": 4864083,
+   "predicted_2027": 79.5,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 730313
+    },
+    {
+     "classification": "secondary",
+     "area": 122194
+    },
+    {
+     "classification": "service",
+     "area": 888
+    },
+    {
+     "classification": "tertiary",
+     "area": 32642
+    }
+   ]
+  },
+  {
+   "slug": "millbrae-ca",
+   "pci_2024": 52,
+   "growth_rate": 0.005,
+   "assumed_spending": 1501622,
+   "predicted_2027": 49.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 21736
+    },
+    {
+     "classification": "residential",
+     "area": 704336
+    },
+    {
+     "classification": "secondary",
+     "area": 61746
+    },
+    {
+     "classification": "service",
+     "area": 3978
+    },
+    {
+     "classification": "tertiary",
+     "area": 128830
+    }
+   ]
+  },
+  {
+   "slug": "milpitas-ca",
+   "pci_2024": 71,
+   "growth_rate": 0.005,
+   "assumed_spending": 2421416,
+   "predicted_2027": 68.3,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 244159
+    },
+    {
+     "classification": "residential",
+     "area": 1694601
+    },
+    {
+     "classification": "secondary",
+     "area": 517037
+    },
+    {
+     "classification": "service",
+     "area": 6609
+    },
+    {
+     "classification": "tertiary",
+     "area": 467780
+    }
+   ]
+  },
+  {
+   "slug": "monte-sereno-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 208270
+    },
+    {
+     "classification": "secondary",
+     "area": 8327
+    },
+    {
+     "classification": "service",
+     "area": 320
+    },
+    {
+     "classification": "tertiary",
+     "area": 17257
+    }
+   ]
+  },
+  {
+   "slug": "moraga-ca",
+   "pci_2024": 74,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 844975
+    },
+    {
+     "classification": "secondary",
+     "area": 123196
+    },
+    {
+     "classification": "service",
+     "area": 280
+    },
+    {
+     "classification": "tertiary",
+     "area": 97511
+    }
+   ]
+  },
+  {
+   "slug": "morgan-hill-ca",
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "assumed_spending": 3198865,
+   "predicted_2027": 72.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 185725
+    },
+    {
+     "classification": "residential",
+     "area": 2067291
+    },
+    {
+     "classification": "secondary",
+     "area": 454422
+    },
+    {
+     "classification": "service",
+     "area": 2706
+    },
+    {
+     "classification": "tertiary",
+     "area": 237072
+    }
+   ]
+  },
+  {
+   "slug": "mountain-view-ca",
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "assumed_spending": 5767057,
+   "predicted_2027": 65.8,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 84684
+    },
+    {
+     "classification": "residential",
+     "area": 1714199
+    },
+    {
+     "classification": "secondary",
+     "area": 578830
+    },
+    {
+     "classification": "service",
+     "area": 6431
+    },
+    {
+     "classification": "tertiary",
+     "area": 271891
+    }
+   ]
+  },
+  {
+   "slug": "napa-ca",
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "assumed_spending": 2222145,
+   "predicted_2027": 59.5,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 3685
+    },
+    {
+     "classification": "residential",
+     "area": 3083116
+    },
+    {
+     "classification": "secondary",
+     "area": 441811
+    },
+    {
+     "classification": "service",
+     "area": 4941
+    },
+    {
+     "classification": "tertiary",
+     "area": 618885
+    }
+   ]
+  },
+  {
+   "slug": "newark-ca",
+   "pci_2024": 71,
+   "growth_rate": 0.005,
+   "assumed_spending": 1332264,
+   "predicted_2027": 67.7,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 117410
+    },
+    {
+     "classification": "residential",
+     "area": 1452858
+    },
+    {
+     "classification": "secondary",
+     "area": 339782
+    },
+    {
+     "classification": "service",
+     "area": 202
+    },
+    {
+     "classification": "tertiary",
+     "area": 356983
+    }
+   ]
+  },
+  {
+   "slug": "novato-ca",
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "assumed_spending": 2235450,
+   "predicted_2027": 59.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 2188143
+    },
+    {
+     "classification": "secondary",
+     "area": 397055
+    },
+    {
+     "classification": "service",
+     "area": 4061
+    },
+    {
+     "classification": "tertiary",
+     "area": 312926
+    }
+   ]
+  },
+  {
+   "slug": "oakley-ca",
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "assumed_spending": 2277690,
+   "predicted_2027": 67.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 161356
+    },
+    {
+     "classification": "residential",
+     "area": 1967990
+    },
+    {
+     "classification": "secondary",
+     "area": 189724
+    },
+    {
+     "classification": "service",
+     "area": 948
+    },
+    {
+     "classification": "tertiary",
+     "area": 439124
+    }
+   ]
+  },
+  {
+   "slug": "orinda-ca",
+   "pci_2024": 83,
+   "growth_rate": 0.005,
+   "assumed_spending": 6755320,
+   "predicted_2027": 85.7,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 53521
+    },
+    {
+     "classification": "residential",
+     "area": 1305116
+    },
+    {
+     "classification": "secondary",
+     "area": 68927
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 170313
+    }
+   ]
+  },
+  {
+   "slug": "pacifica-ca",
+   "pci_2024": 50,
+   "growth_rate": 0.005,
+   "assumed_spending": 717671,
+   "predicted_2027": 46.8,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 841
+    },
+    {
+     "classification": "residential",
+     "area": 1059469
+    },
+    {
+     "classification": "secondary",
+     "area": 92879
+    },
+    {
+     "classification": "service",
+     "area": 2206
+    },
+    {
+     "classification": "tertiary",
+     "area": 357117
+    }
+   ]
+  },
+  {
+   "slug": "palo-alto-ca",
+   "pci_2024": 83,
+   "growth_rate": 0.005,
+   "assumed_spending": 2778872,
+   "predicted_2027": 81.4,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 127954
+    },
+    {
+     "classification": "residential",
+     "area": 2009184
+    },
+    {
+     "classification": "secondary",
+     "area": 387587
+    },
+    {
+     "classification": "service",
+     "area": 20652
+    },
+    {
+     "classification": "tertiary",
+     "area": 447962
+    }
+   ]
+  },
+  {
+   "slug": "petaluma-ca",
+   "pci_2024": 50,
+   "growth_rate": 0.005,
+   "assumed_spending": 6326351,
+   "predicted_2027": 48.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 85192
+    },
+    {
+     "classification": "residential",
+     "area": 2591323
+    },
+    {
+     "classification": "secondary",
+     "area": 526688
+    },
+    {
+     "classification": "service",
+     "area": 5272
+    },
+    {
+     "classification": "tertiary",
+     "area": 287201
+    }
+   ]
+  },
+  {
+   "slug": "piedmont-ca",
+   "pci_2024": 62,
+   "growth_rate": 0.005,
+   "assumed_spending": 1123014,
+   "predicted_2027": 60.4,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 419419
+    },
+    {
+     "classification": "secondary",
+     "area": 28769
+    },
+    {
+     "classification": "service",
+     "area": 1629
+    },
+    {
+     "classification": "tertiary",
+     "area": 89110
+    }
+   ]
+  },
+  {
+   "slug": "pinole-ca",
+   "pci_2024": 55,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 55274
+    },
+    {
+     "classification": "residential",
+     "area": 678898
+    },
+    {
+     "classification": "secondary",
+     "area": 142095
+    },
+    {
+     "classification": "service",
+     "area": 2399
+    },
+    {
+     "classification": "tertiary",
+     "area": 90589
+    }
+   ]
+  },
+  {
+   "slug": "pittsburg-ca",
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "assumed_spending": 7226815,
+   "predicted_2027": 57.5,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 11329
+    },
+    {
+     "classification": "residential",
+     "area": 2247829
+    },
+    {
+     "classification": "secondary",
+     "area": 485669
+    },
+    {
+     "classification": "service",
+     "area": 13616
+    },
+    {
+     "classification": "tertiary",
+     "area": 448842
+    }
+   ]
+  },
+  {
+   "slug": "pleasant-hill-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": 3698285,
+   "predicted_2027": 71,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 82355
+    },
+    {
+     "classification": "residential",
+     "area": 1267165
+    },
+    {
+     "classification": "secondary",
+     "area": 225154
+    },
+    {
+     "classification": "service",
+     "area": 3316
+    },
+    {
+     "classification": "tertiary",
+     "area": 301704
+    }
+   ]
+  },
+  {
+   "slug": "portola-valley-ca",
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 431312
+    },
+    {
+     "classification": "secondary",
+     "area": 78302
+    },
+    {
+     "classification": "tertiary",
+     "area": 27117
+    }
+   ]
+  },
+  {
+   "slug": "redwood-city-ca",
+   "pci_2024": 68,
+   "growth_rate": 0.005,
+   "assumed_spending": 2540165,
+   "predicted_2027": 65.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 62619
+    },
+    {
+     "classification": "residential",
+     "area": 2070006
+    },
+    {
+     "classification": "secondary",
+     "area": 456720
+    },
+    {
+     "classification": "service",
+     "area": 7061
+    },
+    {
+     "classification": "tertiary",
+     "area": 439062
+    }
+   ]
+  },
+  {
+   "slug": "richmond-ca",
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "assumed_spending": 3975031,
+   "predicted_2027": 56.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 259025
+    },
+    {
+     "classification": "residential",
+     "area": 3054848
+    },
+    {
+     "classification": "secondary",
+     "area": 423413
+    },
+    {
+     "classification": "service",
+     "area": 23198
+    },
+    {
+     "classification": "tertiary",
+     "area": 922585
+    }
+   ]
+  },
+  {
+   "slug": "rio-vista-ca",
+   "pci_2024": 60,
+   "growth_rate": 0.005,
+   "assumed_spending": 156123,
+   "predicted_2027": 55.5,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 701589
+    },
+    {
+     "classification": "secondary",
+     "area": 3081
+    },
+    {
+     "classification": "service",
+     "area": 9154
+    },
+    {
+     "classification": "tertiary",
+     "area": 208213
+    }
+   ]
+  },
+  {
+   "slug": "rohnert-park-ca",
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "assumed_spending": 4077254,
+   "predicted_2027": 63.6,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 53929
+    },
+    {
+     "classification": "residential",
+     "area": 1459219
+    },
+    {
+     "classification": "secondary",
+     "area": 139734
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 322009
+    }
+   ]
+  },
+  {
+   "slug": "ross-ca",
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "assumed_spending": 358076,
+   "predicted_2027": 74.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 12453
+    },
+    {
+     "classification": "residential",
+     "area": 140075
+    },
+    {
+     "classification": "secondary",
+     "area": 0
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 38285
+    }
+   ]
+  },
+  {
+   "slug": "san-anselmo-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": 2239566,
+   "predicted_2027": 73.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 62302
+    },
+    {
+     "classification": "residential",
+     "area": 516077
+    },
+    {
+     "classification": "secondary",
+     "area": 16199
+    },
+    {
+     "classification": "service",
+     "area": 1560
+    },
+    {
+     "classification": "tertiary",
+     "area": 34444
+    }
+   ]
+  },
+  {
+   "slug": "san-bruno-ca",
+   "pci_2024": 62,
+   "growth_rate": 0.005,
+   "assumed_spending": 3220011,
+   "predicted_2027": 60.6,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 37787
+    },
+    {
+     "classification": "residential",
+     "area": 1123471
+    },
+    {
+     "classification": "secondary",
+     "area": 100295
+    },
+    {
+     "classification": "service",
+     "area": 1356
+    },
+    {
+     "classification": "tertiary",
+     "area": 154515
+    }
+   ]
+  },
+  {
+   "slug": "san-carlos-ca",
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "assumed_spending": 3690521,
+   "predicted_2027": 55.7,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 190
+    },
+    {
+     "classification": "residential",
+     "area": 1006356
+    },
+    {
+     "classification": "secondary",
+     "area": 245024
+    },
+    {
+     "classification": "service",
+     "area": 9503
+    },
+    {
+     "classification": "tertiary",
+     "area": 122192
+    }
+   ]
+  },
+  {
+   "slug": "san-francisco-ca",
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "assumed_spending": 55100374,
+   "predicted_2027": 76.4,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 1237813
+    },
+    {
+     "classification": "residential",
+     "area": 10822914
+    },
+    {
+     "classification": "secondary",
+     "area": 2351711
+    },
+    {
+     "classification": "service",
+     "area": 76865
+    },
+    {
+     "classification": "tertiary",
+     "area": 2351882
+    }
+   ]
+  },
+  {
+   "slug": "san-jose-ca",
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "assumed_spending": 75770830,
+   "predicted_2027": 72.4,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 2999137
+    },
+    {
+     "classification": "residential",
+     "area": 21543744
+    },
+    {
+     "classification": "secondary",
+     "area": 4952189
+    },
+    {
+     "classification": "service",
+     "area": 119044
+    },
+    {
+     "classification": "tertiary",
+     "area": 4677595
+    }
+   ]
+  },
+  {
+   "slug": "san-leandro-ca",
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "assumed_spending": 10839235,
+   "predicted_2027": 56.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 50213
+    },
+    {
+     "classification": "residential",
+     "area": 2412254
+    },
+    {
+     "classification": "secondary",
+     "area": 349627
+    },
+    {
+     "classification": "service",
+     "area": 4267
+    },
+    {
+     "classification": "tertiary",
+     "area": 523298
+    }
+   ]
+  },
+  {
+   "slug": "san-mateo-ca",
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "assumed_spending": 8665548,
+   "predicted_2027": 71.6,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 89230
+    },
+    {
+     "classification": "residential",
+     "area": 2434745
+    },
+    {
+     "classification": "secondary",
+     "area": 529935
+    },
+    {
+     "classification": "service",
+     "area": 20367
+    },
+    {
+     "classification": "tertiary",
+     "area": 326149
+    }
+   ]
+  },
+  {
+   "slug": "san-pablo-ca",
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "assumed_spending": 702826,
+   "predicted_2027": 62.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 93690
+    },
+    {
+     "classification": "residential",
+     "area": 516626
+    },
+    {
+     "classification": "secondary",
+     "area": 109143
+    },
+    {
+     "classification": "service",
+     "area": 2257
+    },
+    {
+     "classification": "tertiary",
+     "area": 116291
+    }
+   ]
+  },
+  {
+   "slug": "san-rafael-ca",
+   "pci_2024": 61,
+   "growth_rate": 0.005,
+   "assumed_spending": 7919141,
+   "predicted_2027": 59.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 61635
+    },
+    {
+     "classification": "residential",
+     "area": 1940238
+    },
+    {
+     "classification": "secondary",
+     "area": 336957
+    },
+    {
+     "classification": "service",
+     "area": 2671
+    },
+    {
+     "classification": "tertiary",
+     "area": 525753
+    }
+   ]
+  },
+  {
+   "slug": "san-ramon-ca",
+   "pci_2024": 77,
+   "growth_rate": 0.005,
+   "assumed_spending": 9442913,
+   "predicted_2027": 76.9,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 2695646
+    },
+    {
+     "classification": "secondary",
+     "area": 1011697
+    },
+    {
+     "classification": "service",
+     "area": 1382
+    },
+    {
+     "classification": "tertiary",
+     "area": 528502
+    }
+   ]
+  },
+  {
+   "slug": "santa-clara-ca",
+   "pci_2024": 74,
+   "growth_rate": 0.005,
+   "assumed_spending": 8986460,
+   "predicted_2027": 73.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 488901
+    },
+    {
+     "classification": "residential",
+     "area": 2468455
+    },
+    {
+     "classification": "secondary",
+     "area": 909554
+    },
+    {
+     "classification": "service",
+     "area": 20558
+    },
+    {
+     "classification": "tertiary",
+     "area": 693802
+    }
+   ]
+  },
+  {
+   "slug": "saratoga-ca",
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "assumed_spending": 1043016,
+   "predicted_2027": 63.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 181747
+    },
+    {
+     "classification": "residential",
+     "area": 1927802
+    },
+    {
+     "classification": "secondary",
+     "area": 111736
+    },
+    {
+     "classification": "service",
+     "area": 1737
+    },
+    {
+     "classification": "tertiary",
+     "area": 106113
+    }
+   ]
+  },
+  {
+   "slug": "sausalito-ca",
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 282153
+    },
+    {
+     "classification": "secondary",
+     "area": 68754
+    },
+    {
+     "classification": "service",
+     "area": 321
+    },
+    {
+     "classification": "tertiary",
+     "area": 25226
+    }
+   ]
+  },
+  {
+   "slug": "sebastopol-ca",
+   "pci_2024": 54,
+   "growth_rate": 0.005,
+   "assumed_spending": 894642,
+   "predicted_2027": 52.4,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 598
+    },
+    {
+     "classification": "residential",
+     "area": 350461
+    },
+    {
+     "classification": "secondary",
+     "area": 24912
+    },
+    {
+     "classification": "service",
+     "area": 779
+    },
+    {
+     "classification": "tertiary",
+     "area": 7467
+    }
+   ]
+  },
+  {
+   "slug": "sonoma-ca",
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "assumed_spending": 821305,
+   "predicted_2027": 60.7,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 421
+    },
+    {
+     "classification": "residential",
+     "area": 519200
+    },
+    {
+     "classification": "secondary",
+     "area": 10164
+    },
+    {
+     "classification": "service",
+     "area": 1795
+    },
+    {
+     "classification": "tertiary",
+     "area": 61538
+    }
+   ]
+  },
+  {
+   "slug": "south-san-francisco-ca",
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "assumed_spending": 11872821,
+   "predicted_2027": 79.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 77064
+    },
+    {
+     "classification": "residential",
+     "area": 1541283
+    },
+    {
+     "classification": "secondary",
+     "area": 416047
+    },
+    {
+     "classification": "service",
+     "area": 35913
+    },
+    {
+     "classification": "tertiary",
+     "area": 305019
+    }
+   ]
+  },
+  {
+   "slug": "st-helena-ca",
+   "pci_2024": 54,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 420123
+    },
+    {
+     "classification": "secondary",
+     "area": 7913
+    },
+    {
+     "classification": "service",
+     "area": 2284
+    },
+    {
+     "classification": "tertiary",
+     "area": 51751
+    }
+   ]
+  },
+  {
+   "slug": "suisun-city-ca",
+   "pci_2024": 53,
+   "growth_rate": 0.005,
+   "assumed_spending": 1037945,
+   "predicted_2027": 50.2,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 47978
+    },
+    {
+     "classification": "residential",
+     "area": 998396
+    },
+    {
+     "classification": "secondary",
+     "area": 72810
+    },
+    {
+     "classification": "service",
+     "area": 2109
+    },
+    {
+     "classification": "tertiary",
+     "area": 132505
+    }
+   ]
+  },
+  {
+   "slug": "sunnyvale-ca",
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "assumed_spending": 15352018,
+   "predicted_2027": 75.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 345174
+    },
+    {
+     "classification": "residential",
+     "area": 3020248
+    },
+    {
+     "classification": "secondary",
+     "area": 814286
+    },
+    {
+     "classification": "service",
+     "area": 14958
+    },
+    {
+     "classification": "tertiary",
+     "area": 893993
+    }
+   ]
+  },
+  {
+   "slug": "tiburon-ca",
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "assumed_spending": 1185123,
+   "predicted_2027": 72.6,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 418446
+    },
+    {
+     "classification": "secondary",
+     "area": 555
+    },
+    {
+     "classification": "service",
+     "area": 1164
+    },
+    {
+     "classification": "tertiary",
+     "area": 61976
+    }
+   ]
+  },
+  {
+   "slug": "union-city-ca",
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "assumed_spending": 57422,
+   "predicted_2027": 61.1,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 176398
+    },
+    {
+     "classification": "residential",
+     "area": 1938101
+    },
+    {
+     "classification": "secondary",
+     "area": 279452
+    },
+    {
+     "classification": "service",
+     "area": 3576
+    },
+    {
+     "classification": "tertiary",
+     "area": 344259
+    }
+   ]
+  },
+  {
+   "slug": "vacaville-ca",
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "assumed_spending": 6873404,
+   "predicted_2027": 70.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 120405
+    },
+    {
+     "classification": "residential",
+     "area": 3967755
+    },
+    {
+     "classification": "secondary",
+     "area": 889061
+    },
+    {
+     "classification": "service",
+     "area": 14183
+    },
+    {
+     "classification": "tertiary",
+     "area": 956449
+    }
+   ]
+  },
+  {
+   "slug": "vallejo-ca",
+   "pci_2024": 44,
+   "growth_rate": 0.005,
+   "assumed_spending": 4447421,
+   "predicted_2027": 41.4,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 180849
+    },
+    {
+     "classification": "residential",
+     "area": 3942610
+    },
+    {
+     "classification": "secondary",
+     "area": 1058266
+    },
+    {
+     "classification": "service",
+     "area": 76941
+    },
+    {
+     "classification": "tertiary",
+     "area": 989652
+    }
+   ]
+  },
+  {
+   "slug": "walnut-creek-ca",
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "assumed_spending": 3886684,
+   "predicted_2027": 67.9,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 7365
+    },
+    {
+     "classification": "residential",
+     "area": 2388527
+    },
+    {
+     "classification": "secondary",
+     "area": 341496
+    },
+    {
+     "classification": "service",
+     "area": 6948
+    },
+    {
+     "classification": "tertiary",
+     "area": 347724
+    }
+   ]
+  },
+  {
+   "slug": "windsor-ca",
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "assumed_spending": 1986998,
+   "predicted_2027": 68,
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 1109142
+    },
+    {
+     "classification": "secondary",
+     "area": 193460
+    },
+    {
+     "classification": "service",
+     "area": 361
+    },
+    {
+     "classification": "tertiary",
+     "area": 188956
+    }
+   ]
+  },
+  {
+   "slug": "woodside-ca",
+   "pci_2024": 74,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 575892
+    },
+    {
+     "classification": "secondary",
+     "area": 76237
+    },
+    {
+     "classification": "service",
+     "area": 568
+    },
+    {
+     "classification": "tertiary",
+     "area": 65181
+    }
+   ]
+  },
+  {
+   "slug": "yountville-ca",
+   "pci_2024": 79,
+   "growth_rate": 0.005,
+   "assumed_spending": null,
+   "predicted_2027": null,
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 5673
+    },
+    {
+     "classification": "residential",
+     "area": 149736
+    },
+    {
+     "classification": "tertiary",
+     "area": 51641
+    }
+   ]
+  }
+ ]
+}

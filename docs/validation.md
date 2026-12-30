@@ -12,10 +12,13 @@ output and condition distribution. Every figure has a [source](#sources).
 | Stage | Result | Evidence |
 |---|---|---|
 | Pavement area | Matches the one published area | with measured widths Berkeley's area is 2% over its published ~3.3M m²; on tags alone it is 31% under (§1) |
+| Pavement area, other cities | In line with the eight | 77 more Bay Area cities: median 16.9 ft per lane-mile against 17.7, a mark set beforehand (§1) |
 | Decay form | Sound | the do-nothing curve is a lower bound on every city (§2) |
 | Decay rate | Not verifiable from public data | published PCI already includes maintenance (§2) |
 | Spending response | Set by five-year budgeted history | six cities at their cited budgets: RMSE 4.1 PCI (§2) |
 | Spending response, held out | Passes a mark set beforehand, narrowly | 63 Bay Area cities on the spending they reported: 81% within 6 PCI; one city decides whether it beats predicting no change (§2) |
+| Spending response, stop-start cities | Misses a mark set beforehand | 16 cities with a year or two of no reported paving: 56% within 6 PCI, 4 PCI low (§2) |
+| Price level | Not twice as high; could be half | the reported-spending backtest rules out doubled prices, not halved ones (§2) |
 | Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
 | Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
@@ -96,6 +99,20 @@ alleys ([scopes](methodology.md#the-two-scopes)). In these eight cities the
 streets alone carry 0.93 to 1.21 times the lane-miles each city reports to
 MTC, and 1.03 to 1.81 times once service roads with no `service` tag are
 added.
+
+### Lane miles in the other cities
+
+Do the other Bay Area cities look like these eight? For the 77 with road areas
+in the backtest data below, area was divided by MTC's 2024 lane miles
+(`TestLaneMiles_RoadArea`). The pass mark was written down first: a median
+within 10% of the eight's (15.9 to 19.4 ft), and 80% of cities within 12 to
+21 ft.
+
+It passes: the median is 16.9 ft and 97% are within 12 to 21. Two fall
+outside, Gilroy at 21.6 ft and Rio Vista at 34.4 ft, whose road area is
+therefore suspect. The check compares cities with each other, so an error the
+eight share, such as a network longer than the one a city reports, would not
+show.
 
 ## 2. Decay: form and rate
 
@@ -198,11 +215,80 @@ which were planned:
   drops the correlation to 0.27, under the mark. Shifting the spending a year
   either way still passes.
 
-So the model is typically within a few points and has some skill at telling
+So on these 63 cities the model is typically within a few points and has some skill at telling
 which cities gain and which lose, but for most cities "no change" is about as
 good a five-year guess. The test is of prices, repair cycle, wear rate and spending
 response together, and cannot say any one of them is right. MTC's scores are
 three-year averages, partly modeled.
+
+### What the backtest can rule out
+
+A pass means little if a wrong model would pass too. The same 63 cities were
+rerun with one thing changed at a time (`TestBacktest_WhatItRulesOut`). A
+change counts as ruled out if it misses the pass mark above and its RMSE is
+worse than the default's in at least 95% of 2,000 resamples of the cities. That
+rule was fixed first; the spending and scores had already been seen.
+
+| Change | Median residual | Within 6 PCI | Correlation | RMSE | Worse than default | Ruled out |
+|---|---|---|---|---|---|---|
+| none (default) | −0.95 | 81% | 0.39 | 5.34 | | |
+| prices × 0.5 | +2.39 | 75% | 0.40 | 5.52 | 71% | no |
+| prices × 0.75 | +0.23 | 83% | 0.38 | 5.20 | 17% | no |
+| prices × 1.5 | −2.25 | 75% | 0.43 | 5.91 | 100% | no |
+| prices × 2 | −3.00 | 73% | 0.44 | 6.47 | 100% | yes |
+| decay × 0.5 | +1.24 | 87% | 0.37 | 5.05 | 4% | no |
+| decay × 1.5 | −2.82 | 75% | 0.42 | 6.28 | 100% | yes |
+| straight-line spending response | −4.10 | 67% | 0.44 | 6.87 | 100% | yes |
+
+- **It bounds one side only.** With the rest of the model as it is, prices
+  twice as high, wear half as fast again, or a response with no diminishing
+  returns do not fit. Prices half as high, or wear half as fast, do. The
+  backtest does not confirm the price level or the decay rate.
+- **No default was changed.** Slower wear scores slightly better, but prices,
+  wear and response trade off, and tuning to this data would leave nothing to
+  check against.
+- **It beats a simple rule, though not decisively.** Low scores tend to rise
+  and high ones to fall. That tendency, estimated on 2013 to 2018 scores alone,
+  gives an RMSE of 6.09 and a correlation of 0.14; it does worse than the model
+  in 87% of resamples. Without Larkspur, its 4.70 and the model's 4.43 both
+  trail no change, 4.34.
+
+### Cities the backtest left out
+
+Sixteen cities were left out above because they reported no paving in one or
+two of the five years. They had not been looked at, so they were run once, as
+a holdout (`TestBacktest_Holdout`). The mark was a median residual within
+3 PCI and at least 11 of the 16 within 6.
+
+**It misses.** The median residual is −3.87, 9 of 16 are within 6, and the RMSE
+is 7.5 against 6.0 for no change. The model runs low on these cities.
+
+Looked at afterwards: with the same dollars spread evenly over the five years,
+13 of 16 are within 6 and the median residual is −2.0, though the RMSE, 6.5, is
+still worse than no change. Either the empty years are gaps in reporting or in
+the timing of the books, or the model is too hard on a city that paves in some
+years and not others. This data cannot say which. The site's forecasts hold a
+budget constant, so they do not meet the second case.
+
+### A forecast frozen for 2027
+
+Everything above looks back at scores already published. On 2026-12-30 a
+forecast was frozen for scores that do not exist yet
+(`internal/forecast/testdata/mtc_forecast_2027.json`): 92 Bay Area cities, their
+2024 scores and road areas, and for 79 of them a 2027 score if they keep
+spending what they reported on average over FY2020 to FY2024.
+
+When MTC publishes 2027 scores, the first to share no year with 2024's:
+
+1. Take the model at commit 709c8a8f, every setting the default, worst-first.
+2. Run it three years from the 2024 score on the paving spending each city
+   reported for FY2025, FY2026 and FY2027, in the same lines as above.
+3. Score the cities with spending above zero in all three years.
+
+It passes only if all five hold: median residual within 2 PCI; two thirds of
+cities within 4; rank correlation at least 0.3; RMSE below no change; and RMSE
+below the tendency of scores to even out, frozen as change = 7.334 − 0.1104 ×
+score.
 
 ## 3. Cost basis: bare construction vs. loaded program cost
 
@@ -399,7 +485,7 @@ between $4.5 and $6.5.
 Three things remain open:
 
 - **Road width.** Measured widths are checked against one published area,
-  Berkeley's, and six of the eight cities are measured on a sample (§1) ([what
+  Berkeley's, and against lane miles elsewhere, and six of the eight cities are measured on a sample (§1) ([what
   is not tested](widths.md#what-is-not-tested)). These eight cities are all
   measured. A city with no measured widths is priced on other cities' mean
   widths ([how far off](widths.md#no-readings)).
@@ -415,8 +501,8 @@ All accessed 2026-06-27 unless noted.
 
 | # | Source | Used for |
 |---|---|---|
-| 1 | MTC PCI tables (`mtc.ca.gov`), 2016/2018/2019/2021/2022/2023/2024 | §2 decay series and reported-spending backtest; provenance |
-| 2 | MTC 2024 PCI table, "Total Lane Miles" column (`mtc.ca.gov`) | §1 area (8 cities) |
+| 1 | MTC PCI tables (`mtc.ca.gov`), 2015/2016/2018/2019/2021/2022/2023/2024 | §2 decay series, reported-spending backtests and frozen forecast; provenance |
+| 2 | MTC 2024 PCI table, "Total Lane Miles" column (`mtc.ca.gov`) | §1 area |
 | 3 | Caltrans Contract Cost Database (`sv08data.dot.ca.gov`), 2022–2026 | §3 bare bid prices |
 | 4 | FHWA `FHWA-HIF-10-020` (2010), `fhwa.dot.gov` | §3 historical costs |
 | 5 | Berkeley StreetSaver unit-cost schedule (2022 PMP "Table 1", `berkeleyca.gov`) | §3 loaded municipal cost |
@@ -434,6 +520,11 @@ MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 - 2023: `/documents/2024-10/PCI_table_2023_data_10-30-2024.pdf`
 - 2021: `/documents/2022-10/PCI_table-2021_data.pdf`
 - 2019: `/PCI_table_2019_data.pdf`
+
+The scores and lane miles of the 2015, 2016, 2018, 2019, 2022 and 2024 (January
+2026 update) tables are in `internal/forecast/testdata/mtc_pci.json`, with each
+file's name and SHA-256. Between those editions only 2018 scores were revised,
+by up to 4 points in 63 of 109 jurisdictions.
 
 Berkeley report: `berkeleyca.gov/sites/default/files/documents/City of
 Berkeley_2022 PMP Update_PTAP 23 Final Report.pdf`.
