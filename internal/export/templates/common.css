@@ -65,10 +65,14 @@
     --play-gravel: #6b7280;
     /* Chart colors, one group per chart family, which keeps its colors on
        every page it appears on. Green, amber and red (--good, --fair,
-       --poor) mean good to bad and nothing else, anywhere. A resource is
-       always its own color (from Go, ResourceColors). Within one tab no
-       color means two things. Every color token has a dark value below,
+       --poor) mean good to bad and nothing else, anywhere. Within one tab
+       no color means two things. Every color token has a dark value below,
        even where it equals the light one. */
+    /* Which resource, always its own color. meta.json carries the light
+       values too (ResourceColors in meta.go). */
+    --res-roads: #6b7280;
+    --res-parking: #3b82f6;
+    --res-sidewalks: #f59e0b;
     --status-unknown: #9ca3af;
     /* Which scenario: by identity, never by list position. Blues, since
        no resource is charted on the tabs that show scenarios. */
@@ -169,6 +173,11 @@
     --metric-div-6: #ff6b6b;
     --metric-none: #c7c7c7;
     --play-gravel: #6b7280;
+    /* The resources read on the dark page as they are; a lighter gray or
+       blue would pass for the muted series. */
+    --res-roads: #6b7280;
+    --res-parking: #3b82f6;
+    --res-sidewalks: #f59e0b;
     --status-unknown: #9ca3af;
     --scenario-baseline: #cbd5e1;
     --scenario-full: #0e64e5;

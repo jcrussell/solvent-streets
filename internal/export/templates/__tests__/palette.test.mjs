@@ -72,10 +72,12 @@ function assertApart(colors, where) {
 const pick = (theme, names) => Object.fromEntries(names.map((n) => { assert.match(theme[n] || '', /^#/, `no ${n}`); return [n, theme[n]]; }));
 
 const STATUS = ['--good', '--fair', '--poor'];
+const RESOURCES = ['--res-roads', '--res-parking', '--res-sidewalks'];
 const SCENARIOS = ['--scenario-baseline', '--scenario-full', '--scenario-today', '--scenario-whatif'];
 
 for (const [name, theme] of Object.entries(THEMES)) {
   test(`${name}: good, fair and poor are told apart`, () => assertApart(pick(theme, STATUS), name));
+  test(`${name}: the resources are told apart`, () => assertApart(pick(theme, RESOURCES), name));
   test(`${name}: the scenario lines are told apart`, () => assertApart(pick(theme, SCENARIOS), name));
 
   test(`${name}: Compare's columns are told apart, and none passes for a condition`, () => {
@@ -93,8 +95,6 @@ for (const [name, theme] of Object.entries(THEMES)) {
   // resource colors (Data, Compare, Aggregate); the scenario lines do not.
   test(`${name}: no scenario or series color passes for a condition, and no series color for a resource`, () => {
     const status = pick(theme, STATUS);
-    const resources = readFixture('meta.json').stats.reduce((o, s) => ({ ...o, [s.resource_type]: s.color }), {});
-    assert.ok(Object.keys(resources).length > 0, 'the fixture has no resource colors');
     /** @param {string[]} names @param {Record<string, string>} others */
     const clear = (names, others) => {
       for (const [token, hex] of Object.entries(pick(theme, names))) {
@@ -104,7 +104,7 @@ for (const [name, theme] of Object.entries(THEMES)) {
       }
     };
     clear(SCENARIOS.slice(1), status);
-    clear(['--series', '--series-muted'], { ...status, ...resources });
+    clear(['--series', '--series-muted'], { ...status, ...pick(theme, RESOURCES) });
   });
 
   test(`${name}: each ramp runs one way in lightness, in steps that show`, () => {

@@ -9,7 +9,6 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -83,10 +82,9 @@ type TemplateData struct {
 	// Forecasts are the city's, as forecast.json carries them; what the
 	// page's Headline is written from.
 	Forecasts    []ForecastExport
-	LayerColors  template.JS // JSON map of resource type → color
-	RawTOML      string      // original pvmt.toml contents
-	ResolvedTOML string      // config with all defaults filled in
-	UnitSystem   string      // "metric" or "imperial"
+	RawTOML      string // original pvmt.toml contents
+	ResolvedTOML string // config with all defaults filled in
+	UnitSystem   string // "metric" or "imperial"
 	Cities       []CityInfo
 	// TagDimensions is the same cities as Cities, grouped per tag dimension
 	// (see GroupCitiesByDimension): the default "group" dimension first, whose
@@ -406,20 +404,6 @@ func (d TemplateData) ForecastDefaults() ForecastDefaults {
 // without remembering to set it.
 func (TemplateData) BandCount() int { return game.BandCount }
 
-// resourceColorsJSOnce lazily marshals ResourceColors. Lazy so a binary
-// like `pvmt --version` that never touches the exporter doesn't pay
-// the marshal cost at import time. ResourceColors is a constant
-// map[string]string so the marshal cannot realistically fail; the
-// closure swallows the error for the same reason fmt.Sprintf does not
-// — the inputs are statically known.
-var resourceColorsJSOnce = sync.OnceValue(func() template.JS {
-	data, _ := json.Marshal(ResourceColors)
-	return template.JS(data)
-})
-
-// ResourceColorsJS returns ResourceColors as a template.JS JSON object.
-func ResourceColorsJS() template.JS { return resourceColorsJSOnce() }
-
 // parkingConfig is PVMT_CONFIG.parking: what the Data tab's parking view
 // needs from compute, so the page holds no copy of it. SpaceM2 is the ground
 // one parked car takes, aisles included (resource.ParkingSpaceAreaM2), and
@@ -493,7 +477,7 @@ func geoJSONBBox(b [4]float64) [4]float64 {
 }
 
 // rawOrNull adapts a template.JS holding a pre-marshaled JSON fragment (e.g.
-// LayerColors, ForecastSeed) into a json.RawMessage for nesting inside the
+// ForecastSeed) into a json.RawMessage for nesting inside the
 // PVMT_CONFIG object. An empty fragment becomes `null` so the enclosing
 // json.Marshal cannot fail on invalid JSON — a zero TemplateData (rendered by
 // the a11y tests) leaves these fields empty.
@@ -509,7 +493,7 @@ func rawOrNull(js template.JS) json.RawMessage {
 // and the live server emit it without any change to how they build TemplateData.
 // json.Marshal's default HTML escaping renders a city name containing
 // "</script>" as an escaped fragment, so the template.JS blob is safe inside an
-// inline <script> — the same guarantee LayerColors/ForecastSeed already rely on.
+// inline <script> — the same guarantee ForecastSeed already relies on.
 //
 // city is the slug of the page's city ("" on a single-city site, and on a page
 // about no city), site_page the SitePage's name on one of those, and nav_city
@@ -521,7 +505,6 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 	}
 	cfg := struct {
 		Center       [2]float64        `json:"center"`
-		LayerColors  json.RawMessage   `json:"layer_colors"`
 		UnitSystem   string            `json:"unit_system"`
 		ForecastSeed json.RawMessage   `json:"forecast_seed"`
 		Defaults     ForecastDefaults  `json:"forecast_defaults"`
@@ -539,7 +522,6 @@ func (d TemplateData) IndexConfigJSON() template.JS {
 		Assets       map[string]string `json:"assets"`
 	}{
 		Center:       d.Center,
-		LayerColors:  rawOrNull(d.LayerColors),
 		UnitSystem:   d.UnitSystem,
 		ForecastSeed: rawOrNull(d.ForecastSeed),
 		Defaults:     d.ForecastDefaults(),
@@ -680,7 +662,9 @@ type StatJSON struct {
 	Parking *ParkingJSON `json:"parking,omitempty"`
 }
 
-// ResourceColors maps resource type names to their display colors.
+// ResourceColors are the resources' colors as meta.json publishes them, for
+// readers of the file: the light values of the pages' own --res-* tokens
+// (templates/common.css), which are what the pages draw with.
 var ResourceColors = map[string]string{
 	string(resource.TypeRoads):     "#6b7280",
 	string(resource.TypeParking):   "#3b82f6",

@@ -137,23 +137,19 @@ test('Area-Weighted PCI weights each city by the area its PCI describes', async 
   assert.equal(headline(doc, CARD.pci), want.toFixed(0));
 });
 
-// The resource colors are the page config's
-// (PVMT_CONFIG.layer_colors, which also colors the map toggles), so the
-// Aggregate mix chart cannot drift from them.
-test('the resource chart takes its colors from the page config', async () => {
-  const { win, get, chartsOn } = await page([city('Alpha'), city('Beta')]);
-  const config = get('PVMT_CONFIG.layer_colors');
-  for (const t of ['roads', 'parking', 'sidewalks']) {
-    assert.match(config[t], /^#[0-9a-f]{6}$/, `the page config has no ${t} color`);
-  }
-  // Recolor the config: charts drawn afterward must follow it.
-  Object.assign(config, { roads: '#010101', parking: '#020202', sidewalks: '#030303' });
-  win.__charts.length = 0;
-  win.renderAggregate([city('Alpha'), city('Beta')]);
-
+// Each resource's bar is its own theme token, read as the chart is drawn, so
+// it is the map toggles' color and follows a theme switch.
+test('the resource chart takes its colors from the theme', async () => {
+  const { win, doc, chartsOn } = await page([city('Alpha'), city('Beta')]);
   const mix = chartsOn('#aggregate-mix-chart').at(-1);
   assert.ok(mix, 'the Aggregate mix chart did not render');
-  assert.deepEqual(Array.from(mix.data.datasets[0].backgroundColor), ['#010101', '#020202', '#030303']);
+  const drawn = () => mix.data.labels.map((_, dataIndex) => mix.data.datasets[0].backgroundColor({ dataIndex }));
+  const tokens = ['roads', 'parking', 'sidewalks'].map((t) => win.PvmtCommon.cssVar('--res-' + t));
+  for (const color of tokens) assert.match(color, /^#[0-9a-f]{6}$/);
+  assert.deepEqual(Array.from(drawn()), tokens);
+
+  tokens.forEach((_, i) => doc.documentElement.style.setProperty('--res-' + ['roads', 'parking', 'sidewalks'][i], '#01010' + i));
+  assert.deepEqual(Array.from(drawn()), ['#010100', '#010101', '#010102']);
 });
 
 // A per-area figure shows the area it divides by: the Aggregate card names the

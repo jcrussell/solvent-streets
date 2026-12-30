@@ -50,7 +50,6 @@ func NewSite(cfg *config.Config, cities []CityInfo, opts SiteOptions) (*Site, er
 		cfg:  cfg,
 		opts: opts,
 		base: TemplateData{
-			LayerColors:   ResourceColorsJS(),
 			UnitSystem:    opts.UnitSystem,
 			Cities:        cities,
 			TagDimensions: GroupCitiesByDimension(cities),

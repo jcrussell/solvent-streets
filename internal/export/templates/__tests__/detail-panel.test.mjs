@@ -122,7 +122,7 @@ test('a hex click opens a popup with its details and keeps the city summary in t
   const p = popup(h);
   assert.ok(p, 'the click opened no popup');
   assert.equal(p.querySelector('.hex-detail').dataset.hex, 'hex:0:0');
-  assert.deepEqual(hexRows(h), ['parking', 'roads']);
+  assert.deepEqual(hexRows(h), ['roads', 'parking']);
   // The hex's 120 parking spaces sit under its pavement table, named as the
   // Color by option for them is.
   assert.deepEqual(Array.from(pavementGroup(h).querySelectorAll('.stat-row'), (r) =>
@@ -199,7 +199,7 @@ test('the hex popup follows a scope switch', async () => {
   clickHex(h, 'hex:0:0');
   assert.deepEqual(hexRows(h), ['roads'], 'city scope has no parking in this hex');
   h.win.selectScope('all', { push: false });
-  assert.deepEqual(hexRows(h), ['parking', 'roads'], 'the open popup kept the old scope');
+  assert.deepEqual(hexRows(h), ['roads', 'parking'], 'the open popup kept the old scope');
 });
 
 test('the hex popup stays open across a units switch and follows it', async () => {
@@ -299,7 +299,7 @@ test('the hex popup groups pavement, people and services', async () => {
   const sub = p.querySelector('.hex-sub').textContent;
   assert.ok(sub.includes('1.1 ' + h.win.areaLargeUnit()), sub);
   assert.match(sub, /\b100%/);
-  assert.deepEqual(hexRows(h), ['parking', 'roads']);
+  assert.deepEqual(hexRows(h), ['roads', 'parking']);
   // Three groups, each under a heading of its own, pavement first.
   const groups = Array.from(p.querySelectorAll('.hex-group'));
   assert.equal(groups.length, 3);

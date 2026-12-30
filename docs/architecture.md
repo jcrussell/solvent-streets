@@ -353,8 +353,8 @@ Every color scheme has a light and a dark value: each token has a dark entry,
 written out even where it equals the light one. The map's basemap and the
 Play board are light in both themes, so most of what is drawn on them keeps
 its light value. The page script reads the tokens and holds no color of its
-own. The resource colors are the exception for now: they come from Go
-(`export.ResourceColors`) and have no dark value (solvent-streets-no9z).
+own. `meta.json` also carries each resource's light value, from
+`export.ResourceColors`, for other readers of the file.
 
 | Chart family | Colors |
 |---|---|

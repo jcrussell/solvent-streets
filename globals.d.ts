@@ -29,9 +29,9 @@ type WasmFn = (...args: any[]) => string;
 // window.PVMT_CONFIG, injected inline by the template as the whole config
 // payload. Shape is the union of IndexConfigJSON (the dashboard's pages) and
 // GameConfigJSON (Play); a given page only populates its own subset, so page-specific
-// fields are optional. forecast_seed/layer_colors are opaque json.RawMessage
-// blobs consumed loosely (forecast_seed is even reassigned from fetched JSON), so
-// they stay `any` — typing them fully is high effort, low payoff under checkJs.
+// fields are optional. forecast_seed is an opaque json.RawMessage blob consumed
+// loosely (it is even reassigned from fetched JSON), so it stays `any` — typing
+// it fully is high effort, low payoff under checkJs.
 // One city as PVMT_SITE.cities carries it (CityInfo in
 // meta.go). bbox/center are present on every emitted entry; they are optional
 // here only so selectors.js can also take hand-built test cities.
@@ -210,7 +210,6 @@ interface PvmtConfig {
   // down (TemplateData.Root). PvmtCommon.siteURL applies it.
   root: string;
   center: [number, number];
-  layer_colors?: any;
   // index page only: the derived metrics (hexmetric.DerivedSpecs), each
   // carrying its key.
   hex_metrics?: Array<PvmtHexMetric & { key: string }>;

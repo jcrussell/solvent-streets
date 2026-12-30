@@ -72,6 +72,17 @@ test('a bar per kind of pavement, the largest full width, each with its area and
   assert.match($('#pavement-scope-note').textContent, /the city itself maintains/);
 });
 
+// A resource is its own theme color wherever it is shown: the Data bars and
+// the map's layer boxes, listed in the same order, name the same tokens.
+test('the bars and the map\'s layer boxes paint each resource its theme color', async () => {
+  const { $$ } = await open();
+  const want = ['roads', 'parking', 'sidewalks'].map((type) => [type, `var(--res-${type})`]);
+  assert.deepEqual($$('#pavement-areas .bar-row').map((r) =>
+    [r.querySelector('.bar-label').textContent.toLowerCase(), r.querySelector('.bar-fill').style.background]), want);
+  assert.deepEqual($$('#toggles input[data-type]').map((box) =>
+    [box.dataset.type, box.parentElement.querySelector('.legend-dot').style.background]), want);
+});
+
 test('roads by type, largest first, with length, area and share, and a row for all roads', async () => {
   const { $$ } = await open();
   const rows = $$('#roads-types tbody tr').map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.textContent));

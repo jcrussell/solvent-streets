@@ -710,12 +710,14 @@
         });
         // Map
         const CENTER = PVMT_CONFIG.center;
-        const layerColors = PVMT_CONFIG.layer_colors;
         // RESOURCE_NAMES are the pavement resources' names for a reader.
         /** @type {Object<string, string>} */
         const RESOURCE_NAMES = { roads: 'Roads', parking: 'Parking', sidewalks: 'Sidewalks' };
         // RESOURCE_TYPES are the resource types, in display order.
         const RESOURCE_TYPES = Object.keys(RESOURCE_NAMES);
+        // resourceToken is the theme token of a resource's color.
+        /** @param {string} type */
+        function resourceToken(type) { return '--res-' + type; }
         // Display units are a client-side preference. All emitted data is raw
         // metric and the area/mass helpers below convert on the fly, so the unit
         // system can change at runtime (see the gear-menu Units toggle) without a
@@ -836,7 +838,7 @@
         const hexDataByScope = { city: {}, all: {} };       // { scope: { type: [features] } }
         /** @type {Record<string, Record<string, HexCost>>} */
         const costSummaryByScope = { city: {}, all: {} };   // { scope: { type: {year1_need,area} } }
-        const activeTypes = new Set(Object.keys(layerColors));
+        const activeTypes = new Set(RESOURCE_TYPES);
         // #stats shows either the city summary or the region detail panel (a
         // dragged region) over it; a clicked hex opens a popup on the map
         // instead (openHexPopup), leaving the summary in place. savedPanelHTML is the summary the
@@ -1790,7 +1792,7 @@
                     : 'All pavement inside the city boundary, whoever maintains it.') + '</p>';
             html += barRows(stats.map((s) => {
                 return {
-                    label: RESOURCE_NAMES[s.resource_type] || s.resource_type, value: s.area, color: layerColors[s.resource_type] || '',
+                    label: RESOURCE_NAMES[s.resource_type] || s.resource_type, value: s.area, color: s.resource_type in RESOURCE_NAMES ? 'var(' + resourceToken(s.resource_type) + ')' : '',
                     text: areaText(s.area),
                     sub: !(s.area > 0) ? noneText(meta, s.resource_type) : meta.city_area > 0 ? shareText(s.area, meta.city_area) + ' of the city\'s land' : '',
                 };
@@ -2650,8 +2652,8 @@
             // no per-resource fill layer; empty data-layers skips the
             // visibility-setter while data-type still drives activeTypes and
             // updateHexGrid().
-            for (const type of Object.keys(layerColors)) {
-                toggles += '<label><input type="checkbox" checked data-layers="" data-type="' + type + '"><span class="legend-dot" style="background:' + layerColors[type] + '"></span>' + type + '</label>';
+            for (const type of RESOURCE_TYPES) {
+                toggles += '<label><input type="checkbox" checked data-layers="" data-type="' + type + '"><span class="legend-dot" style="background:var(' + resourceToken(type) + ')"></span>' + type + '</label>';
             }
 
             // Load hex cost summary: map[scope]map[resource]{...}, scope in
@@ -2975,7 +2977,7 @@
             const types = [];
             const total = { area: 0, share: 0, spaces: 0, cost: 0, hasCost: false };
             let land = 0, landShare = 0;
-            for (const type of Object.keys(layerColors)) {
+            for (const type of RESOURCE_TYPES) {
                 if (!activeTypes.has(type)) continue;
                 const match = hexFeature(hexDataByType[type] || [], hexId);
                 if (!match) continue;
@@ -8122,7 +8124,7 @@
                 type: 'bar',
                 data: {
                     labels: RESOURCE_TYPES.map(t => RESOURCE_NAMES[t]),
-                    datasets: [{ label: 'Maintained area (' + unit + ')', data: typeTotals, backgroundColor: RESOURCE_TYPES.map(t => layerColors[t]) }]
+                    datasets: [{ label: 'Maintained area (' + unit + ')', data: typeTotals, backgroundColor: (/** @type {{dataIndex: number}} */ c) => cssVar(resourceToken(RESOURCE_TYPES[c.dataIndex])) }]
                 },
                 options: {
                     indexAxis: 'y',
