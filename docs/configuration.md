@@ -150,7 +150,7 @@ value is everything after the first colon.
 - Every dimension with at least two values can be filtered by, from Explore,
   Totals or a city's pills. A city passes with any of the values picked
   in a dimension, and must pass every dimension. The filters narrow the city
-  menu, Explore, Totals and Play, and are recorded in the URL as
+  menu, Explore, Totals and the game, and are recorded in the URL as
   `?tag=dimension:value`, repeated.
 - Any tag can be a column on Compare, as `?vs=dimension:value`. With nothing
   picked, Compare sets the city last viewed against its own `group`, `size` and

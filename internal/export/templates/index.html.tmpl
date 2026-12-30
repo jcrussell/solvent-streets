@@ -40,7 +40,7 @@
             <div class="nav-group" role="group" aria-labelledby="nav-site-heading">
                 <span class="nav-heading" id="nav-site-heading">This site</span>
                 {{template "tab_link" .Tab "about"}}
-                <a class="nav-link" href="{{.PlayHref}}" title="Play the Solvent Streets game">Play &#9656;</a>
+                <a class="nav-link" href="{{.PlayHref}}" title="Play the Solvent Streets game">Game</a>
             </div>
             <div class="nav-version">{{template "build_line" .}}</div>
         </nav>
@@ -49,8 +49,8 @@
         {{template "filter_chip" .}}
         {{end}}
         <div class="jurisdiction-toggle" id="scope-toggle" role="group" aria-label="Whose pavement the figures count" hidden>
-            <button class="active" aria-pressed="true" data-scope="city" aria-label="City-maintained" title="Roads, parking and sidewalks the city itself maintains"><span class="scope-long" aria-hidden="true">City-maintained</span><span class="scope-short" aria-hidden="true">City</span></button>
-            <button aria-pressed="false" data-scope="all" aria-label="All owners" title="Every owner's roads, parking and sidewalks: the city's, the county's, the state's and private ones"><span class="scope-long" aria-hidden="true">All owners</span><span class="scope-short" aria-hidden="true">All</span></button>
+            <button class="active" aria-pressed="true" data-scope="city" title="Roads, parking and sidewalks the city itself maintains"><span class="scope-long">City-maintained</span><span class="scope-short">City’s</span></button>
+            <button aria-pressed="false" data-scope="all" title="Every owner's roads, parking and sidewalks: the city's, the county's, the state's and private ones"><span class="scope-long">All owners</span><span class="scope-short">Everyone’s</span></button>
         </div>
         {{if .Cities}}
         {{template "city_select" .}}
@@ -96,7 +96,7 @@
             <!-- The headline is one element, shown on the page in view that
                  has a slot for it (showTab). -->
             <div class="headline-slot">{{template "solvency_headline" .}}</div>
-            <div class="agg-note" id="summary-none" hidden role="status"><span id="summary-none-why"></span> Its streets, parking and sidewalks are on the <a href="{{.TabHref "map"}}" data-page-link="map-tab">Map</a> and <a href="{{.TabHref "data"}}" data-page-link="data-tab">Data</a> pages.</div>
+            <div class="agg-note" id="summary-none" hidden role="status"><span id="summary-none-why"></span> Its streets, parking and sidewalks are on the <a href="{{.TabHref "map"}}" data-page-link="map-tab">Map</a> and <a href="{{.TabHref "data"}}" data-page-link="data-tab">Facts</a> pages.</div>
             <section class="summary-whatif" id="summary-whatif" aria-labelledby="summary-whatif-h" hidden>
                 <h3 id="summary-whatif-h">What would a different budget do?</h3>
                 <div class="control-group">
@@ -152,6 +152,7 @@
                     <div class="layer-toggle" id="toggles"></div>
                 </div>
             </div>
+            <p class="map-scope-note" id="map-scope-note" role="status" hidden>Showing pavement the city maintains</p>
         </div>
         <div id="region-rubberband" hidden></div>
         <div id="panel">
@@ -340,7 +341,7 @@
                 <div class="detail">What is paved in this city and how that was worked out. The figures below are what every forecast on this site starts from.</div>
             </div>
             <div class="headlines" id="data-header-tiles"></div>
-            <div class="subtab-list" id="data-views" role="tablist" aria-label="Data sections">
+            <div class="subtab-list" id="data-views" role="tablist" aria-label="Facts sections">
                 <button class="subtab-btn" data-view="overview" id="data-view-overview-btn" role="tab" aria-selected="true" aria-controls="data-view-overview" tabindex="0">Overview</button>
                 <button class="subtab-btn" data-view="roads" id="data-view-roads-btn" role="tab" aria-selected="false" aria-controls="data-view-roads" tabindex="-1">Roads</button>
                 <button class="subtab-btn" data-view="parking" id="data-view-parking-btn" role="tab" aria-selected="false" aria-controls="data-view-parking" tabindex="-1" hidden>Parking</button>
@@ -434,6 +435,7 @@
                     <span id="compare-full" role="status"></span>
                     <button type="button" class="filter-clear" id="compare-reset" hidden>Start over</button>
                 </div>
+                <p class="compare-more" id="compare-more" hidden></p>
                 <div class="table-scroll"><table class="cohort-table compare-table" id="compare-table"></table></div>
                 <div class="compare-charts">
                     <div class="compare-chart-card compare-chart-wide">

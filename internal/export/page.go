@@ -114,7 +114,7 @@ func (d TemplateData) PageMeta() PageMeta {
 
 // GameMeta is the Play page's PageMeta.
 func (d TemplateData) GameMeta() PageMeta {
-	return d.about("Play: "+d.Name, "Keep "+d.Name+"’s streets from falling a full round of repairs behind: a street-repair game on its real road network, "+
+	return d.about("Game: "+d.Name, "Keep "+d.Name+"’s streets from falling a full round of repairs behind: a street-repair game on its real road network, "+
 		"its pavement’s decay and its budget.")
 }
 

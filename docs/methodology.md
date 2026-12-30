@@ -38,7 +38,7 @@ city is *solvent* when its budget covers the need.
   starting condition matches reality. Changing this input is the way to
   explore sensitivity to it.
 
-A city's Data tab lists its sources and when each was fetched, and, under
+A city's Facts page lists its sources and when each was fetched, and, under
 Settings, the settings it is computed and forecast under.
 
 ## Road widths
@@ -90,7 +90,7 @@ class means between cities. A class with thirty readings keeps its own mean
 almost whole, and a class with two leans on the other cities.
 
 How the widths are measured and how far to trust them is in
-[widths](widths.md#summary). The Data tab, under Roads, says how much of a
+[widths](widths.md#summary). The Facts page, under Roads, says how much of a
 city's road length takes its width from each step.
 
 ## Decay model
@@ -636,7 +636,7 @@ maintained area, or its year-1 need, by the residents or the homes of the
 same hexes, over the resources toggled on. Homes are the Census count of
 housing units, so an empty home counts as one.
 
-- Data's People figures divide paved area instead, with shared ground counted
+- Facts' People figures divide paved area instead, with shared ground counted
   once, whatever layers are on. Summary's "Needed per resident" divides the
   hold-steady budget, for streets only.
 - They are not offered per hex. A hex holds a few dozen residents, so

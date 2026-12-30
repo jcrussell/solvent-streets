@@ -75,13 +75,13 @@ test('a city whose tags are all small is set against every city', async () => {
 test('columns are added and dropped, kept in the URL, and Back undoes it', async () => {
   const h = await page('');
   await add(h, 'gamma-or');
-  assert.deepEqual(columns(h), ['alpha-ca', 'all', 'gamma-or']);
-  assert.deepEqual(picked(h), ['alpha-ca', 'all', 'gamma-or']);
+  assert.deepEqual(columns(h), ['alpha-ca', 'gamma-or', 'all']);
+  assert.deepEqual(picked(h), ['alpha-ca', 'gamma-or', 'all']);
   await click(h, '[data-unpick="all"]');
   assert.deepEqual(picked(h), ['alpha-ca', 'gamma-or']);
   h.win.history.back();
   await h.flush(20);
-  assert.deepEqual(columns(h), ['alpha-ca', 'all', 'gamma-or']);
+  assert.deepEqual(columns(h), ['alpha-ca', 'gamma-or', 'all']);
 
   await click(h, '#compare-reset');
   assert.deepEqual(picked(h), ['alpha-ca', 'all']);
@@ -331,4 +331,48 @@ test('"Compare these tags" keeps the cities picked and says when they do not all
   // The fixture has no fourth tag to filter by, so repeat one.
   h.win.eval("selectedTags = { ...selectedTags, group: ['Metro', 'Metro'] }; syncPicks()");
   assert.match(h.$('#compare-tags').textContent, /first 6/);
+});
+
+test('an added city goes beside the first one, ahead of the tags', async () => {
+  const h = load({ data: fullData, url: '/compare/' });
+  await h.flush(12);
+  const add = h.$('#compare-add');
+  const before = h.$$('#compare-table [data-unpick]').map((b) => b.dataset.unpick);
+  const slug = h.get('CITIES').map((c) => c.slug).find((s) => !before.includes(s));
+  assert.ok(before.length > 1, 'fixture: the opening set has a tag or all cities');
+  add.value = slug;
+  add.dispatchEvent(new h.win.Event('change', { bubbles: true }));
+  await h.flush(12);
+  assert.deepEqual(h.$$('#compare-table [data-unpick]').map((b) => b.dataset.unpick), [before[0], slug, ...before.slice(1)]);
+});
+
+test('Compare says how many columns are past the edge', async () => {
+  const h = load({ data: fullData, url: '/compare/' });
+  await h.flush(12);
+  const box = h.$('#compare-table').parentElement, note = h.$('#compare-more');
+  assert.equal(note.hidden, true, 'said with nothing past the edge');
+  const ths = h.$$('#compare-table thead th');
+  Object.defineProperty(box, 'scrollWidth', { value: 900, configurable: true });
+  Object.defineProperty(box, 'clientWidth', { value: 350, configurable: true });
+  box.getBoundingClientRect = () => ({ right: 350 });
+  ths.forEach((th, i) => { th.getBoundingClientRect = () => ({ left: 200 + 150 * i, right: 350 + 150 * i }); });
+  box.dispatchEvent(new h.win.Event('scroll'));
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, new RegExp('for ' + (ths.length - 1) + ' more column'));
+  ths.forEach((th) => { th.getBoundingClientRect = () => ({ left: 150, right: 300 }); });
+  box.dispatchEvent(new h.win.Event('scroll'));
+  assert.equal(note.hidden, false, 'the line went and the table jumped');
+  assert.equal(note.textContent.trim(), '');
+});
+
+test('Compare gives the road length the city page gives', async () => {
+  const h = load({ data: fullData, url: '/compare/' });
+  await h.flush(12);
+  const meta = readFixture('meta.json');
+  meta.city_stats.find((s) => s.resource_type === 'roads').length_m = 90000;
+  const m = h.win.extractMetrics({ name: 'c', meta, scenarios: null, seed: null, forecast: [] });
+  assert.equal(m.roadLengthM, 90000);
+  const row = h.get('figures')(30).find((f) => f.key === 'road-length');
+  assert.equal(row.label, 'Road miles');
+  assert.equal(row.fmt(row.value(m)), '56');
 });

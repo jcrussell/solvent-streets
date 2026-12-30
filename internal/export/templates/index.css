@@ -198,6 +198,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .color-by label { font-weight: 600; }
 .color-by select { box-sizing: border-box; height: calc(var(--map-ctrl-h) - 12px); background: var(--bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 6px; padding: 0 8px; font-size: 0.875rem; line-height: 1.2; cursor: pointer; }
 #region-select-btn, #layers-btn { display: inline-flex; align-items: center; padding: 0 14px; cursor: pointer; }
+/* Whose pavement the map draws, on a line of its own under the controls. */
+.map-scope-note { margin: 0; padding: 4px 10px; background: var(--panel); color: var(--text); border: 1px solid var(--map-ctrl-border); border-radius: 8px; font-size: 0.75rem; }
 /* Layers: which resources the map draws and the hexes total. The
    list opens under its button. */
 .layers-ctrl { position: relative; }
@@ -823,6 +825,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .cat-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
 /* Compare's table: a column per city or tag, the figures' names fixed
    at the left as it scrolls sideways. */
+.compare-more { margin: 0 0 6px; text-align: right; font-size: 0.8125rem; color: var(--text-muted); }
 .compare-table { margin-bottom: 32px; }
 .compare-table th, .compare-table th:hover { cursor: default; color: var(--text); }
 .compare-table thead th { min-width: 150px; vertical-align: top; text-align: right; }
@@ -995,6 +998,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
         box-sizing: border-box;
         padding: 6px 10px;
     }
+    /* The line on whose pavement it is takes a third row. */
+    #map-tab:has(#map-scope-note:not([hidden])) #legend { top: 144px; }
     /* The longest labels ("> 800K sq ft") otherwise widen it to the
        screen's edge. */
     #legend .legend-labels.discrete { font-size: 0.75rem; }
@@ -1095,3 +1100,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-
 .about-prose a { color: var(--meth-link); text-decoration: none; }
 .about-prose a:hover { text-decoration: underline; }
 .about-prose strong { color: var(--meth-strong); }
+/* The narrowest phones: the page's name beside the menu icon gives its room
+   to the city selector, and stays the button's name. The map's line on whose
+   pavement it is can wrap, so the legend starts lower. */
+@media (max-width: 374px) {
+    #nav-here { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    #map-tab:has(#map-scope-note:not([hidden])) #legend { top: 158px; }
+}

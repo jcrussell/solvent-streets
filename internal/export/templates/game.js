@@ -130,7 +130,7 @@
             zoom: 13,
             // Always the full line: the panels sit above it (#bottom-dock).
             attributionControl: { compact: false }
-        }, 'This browser can\u2019t draw the map, so Play can\u2019t run here: it needs WebGL, which is turned off or unsupported.');
+        }, 'This browser can\u2019t draw the map, so the game can\u2019t run here: it needs WebGL, which is turned off or unsupported.');
         const map = drawnMap || PvmtCommon.inertMap();
         if (drawnMap) map.addControl(new maplibregl.NavigationControl(), 'top-right');
         else elementById('loading').style.display = 'none';
@@ -918,13 +918,13 @@
         // startFailed ends the wait: the loading note says there is no game,
         // under the error banner that says why.
         function startFailed() {
-            elementById('loading').textContent = 'Play couldn\u2019t start. Reload the page to try again.';
+            elementById('loading').textContent = 'The game couldn\u2019t start. Reload the page to try again.';
         }
 
         // Without WebAssembly there is no engine to play against: the
         // loading note says so instead of waiting for good.
         if (drawnMap && typeof WebAssembly === 'undefined') {
-            elementById('loading').textContent = 'Play can\u2019t run in this browser: it needs WebAssembly, which is turned off or unsupported here.';
+            elementById('loading').textContent = 'The game can\u2019t run in this browser: it needs WebAssembly, which is turned off or unsupported here.';
         } else if (drawnMap) {
             PvmtCommon.loadWasm().then(onWasmReady)
                 .catch(err => {

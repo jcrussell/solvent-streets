@@ -254,7 +254,15 @@ func (d TemplateData) OpenTab() string {
 }
 
 // OpenTitle is what the page calls what it opens on.
-func (d TemplateData) OpenTitle() string { return capitalize(d.OpenTab()) }
+func (d TemplateData) OpenTitle() string { return tabLabel(d.OpenTab()) }
+
+// tabLabel is what a reader sees a tab called. Its name in addresses stays.
+func tabLabel(name string) string {
+	if name == "data" {
+		return "Facts"
+	}
+	return capitalize(name)
+}
 
 // TabLink is a tab's entry in the nav.
 type TabLink struct {
@@ -264,7 +272,7 @@ type TabLink struct {
 
 // Tab is the tab name's entry in the page's nav.
 func (d TemplateData) Tab(name string) TabLink {
-	return TabLink{Name: name, Label: capitalize(name), Href: d.TabHref(name), Open: d.Opens(name)}
+	return TabLink{Name: name, Label: tabLabel(name), Href: d.TabHref(name), Open: d.Opens(name)}
 }
 
 // Region is a heading of the landing page's city list and the links under it.

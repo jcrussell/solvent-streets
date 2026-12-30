@@ -125,7 +125,7 @@ for (const [tab, note, file, start] of [
 test('on Play, a browser that cannot draw the map gets a message and no loading note', async () => {
   const h = load({ url: '/cities/alpha-ca/play/', data: fullData, before: noWebGL });
   await h.flush();
-  assert.match(h.$('#map .map-unavailable').textContent, /Play/);
+  assert.match(h.$('#map .map-unavailable').textContent, /the game can/);
   assert.equal(h.$('#loading').style.display, 'none');
   assert.equal(h.win.__goRuns || 0, 0, 'the game engine booted with no map');
   // The city select still works: the top bar was wired.

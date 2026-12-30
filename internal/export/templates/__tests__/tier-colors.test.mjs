@@ -1,5 +1,5 @@
 // What the page derives from the city's cost tiers:
-// the cohort table's PCI badge, the tier colors and the chart legend all
+// the tier colors and the chart legend
 // follow forecast_seed.json's cost_tiers, including a config's own bands and
 // labels.
 import { test } from 'node:test';
@@ -36,10 +36,20 @@ test('the fixture schedule is three tiers split at 50 and 70', () => {
     [[70, 'preventive'], [50, 'rehab'], [0, 'reconstruction']]);
 });
 
-test('the PCI badge follows the city\'s tier bands', async () => {
-  const { win } = await page();
-  assert.deepEqual(badges(win, [85, 70, 65, 50, 45, 10]),
+test('the PCI badge and the words follow the fixed condition bands', async () => {
+  const h = await page();
+  assert.deepEqual(badges(h.win, [80, 70, 69, 50, 49, 10]),
     ['pci-good', 'pci-good', 'pci-fair', 'pci-fair', 'pci-poor', 'pci-poor']);
+  assert.deepEqual([100, 80, 79, 70, 69, 60, 59, 50, 49, 25, 24, 0].map((pci) => h.win.conditionBand(pci).word),
+    ['very good', 'very good', 'good', 'good', 'fair', 'fair', 'at risk', 'at risk', 'poor', 'poor', 'failed', 'failed']);
+});
+
+test('the condition line says what each score is like, once when they share a word', async () => {
+  const { win } = await page();
+  assert.equal(win.conditionText(75, 46, 2055),
+    'Pavement Condition Index, out of 100: good today, poor in 2055. Good means mostly smooth, a few cracks. Poor means bumpy, with widespread cracks and potholes');
+  assert.equal(win.conditionText(75, 72, 2055, true),
+    'Pavement Condition Index, out of 100: good today (assumed, as no survey is on file), good in 2055. Good means mostly smooth, a few cracks');
 });
 
 // The site shows PCI as a whole number, and the badge follows that number:
@@ -64,17 +74,9 @@ test('the PCI Over Time tooltip shows a whole-number PCI', async () => {
   assert.equal(label({ dataset: { label: 'Do nothing' }, parsed: { y: 72.34 } }), 'Do nothing: 72');
 });
 
-test('the PCI badge moves with a config\'s own bands', async () => {
+test('a config\'s own cost tiers do not move the condition words', async () => {
   const { win } = await page([tier(80, 101, 'preventive'), tier(30, 80, 'rehab'), tier(0, 30, 'reconstruction')]);
-  assert.deepEqual(badges(win, [85, 75, 45, 35, 25]),
-    ['pci-good', 'pci-fair', 'pci-fair', 'pci-fair', 'pci-poor']);
-});
-
-test('a PCI in a gap between bands takes the nearest band', async () => {
-  const { win } = await page([tier(70, 101, 'preventive'), tier(0, 40, 'reconstruction')]);
-  assert.equal(win.tierForPCI(65).label, 'preventive');
-  assert.equal(win.tierForPCI(45).label, 'reconstruction');
-  assert.deepEqual(badges(win, [65, 45]), ['pci-good', 'pci-poor']);
+  assert.deepEqual(badges(win, [85, 75, 55, 45]), ['pci-good', 'pci-good', 'pci-fair', 'pci-poor']);
 });
 
 test('the default three tiers keep green, amber and red', async () => {

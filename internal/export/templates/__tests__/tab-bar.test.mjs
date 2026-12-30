@@ -18,7 +18,7 @@ const isOpen = (h, btn, panel) => {
   return open;
 };
 
-test('the pages come in three named groups, Play among them as a link', async () => {
+test('the pages come in three named groups, the game among them as a link', async () => {
   const { $, $$, doc } = await page();
   const groups = $$('#site-nav [role="group"]').map((g) => [
     doc.getElementById(g.getAttribute('aria-labelledby')).textContent,
@@ -40,7 +40,7 @@ test('the page in view is marked, and named on the sidebar button', async () => 
   const h = await page();
   assert.deepEqual(state(h), [['summary-tab'], 'Summary']);
   h.$('#data-tab-btn').click();
-  assert.deepEqual(state(h), [['data-tab'], 'Data']);
+  assert.deepEqual(state(h), [['data-tab'], 'Facts']);
 });
 
 test('the sidebar closes on a page, Escape, a click outside and a hidden button', async () => {

@@ -6,11 +6,11 @@ Summary gives the answer for that city: the share of its streets' upkeep it
 funds, and what a different budget would do. The Map shows the city's
 streets, parking lots and sidewalks. Forecast projects the streets'
 condition and repair costs year by year, by default over the next 30 years,
-and the asphalt that work takes. Data lays out what the figures are built from: the
+and the asphalt that work takes. Facts lays out what the figures are built from: the
 city's pavement, roads and their widths, parking, people and services, the
 sources behind each, and the settings they are computed under. Where several
 cities are loaded, Explore lists them in a table to search and sort, Compare
-sets a few side by side, and Totals adds them up as one network. Play turns
+sets a few side by side, and Totals adds them up as one network. Game turns
 the paving budget into a game.
 
 ### Where the data comes from
@@ -24,7 +24,7 @@ the paving budget into a game.
   Department of Agriculture) where a city's streets have been measured.
   Otherwise its main and side streets take the mean measured width of their
   class across 30 cities, and other roads a width from their map tags. The
-  Data page says which, under Roads, and how far off the result could be.
+  Facts page says which, under Roads, and how far off the result could be.
 - **City boundaries:** OpenStreetMap's administrative boundaries, with open
   water removed.
 - **Fire stations:** OpenStreetMap, plus any a city's settings add.
@@ -38,12 +38,25 @@ the paving budget into a game.
 ### How the forecast works
 
 Pavement condition is scored from 0 to 100, the Pavement Condition Index
-(PCI). In the model every street wears down a little each year, side
+(PCI). The site's words for a score, and what a street like that is like to
+drive on:
+
+- **Very good** (80 to 100): smooth, like new.
+- **Good** (70 to 79): mostly smooth, a few cracks.
+- **Fair** (60 to 69): noticeable cracks and patches.
+- **At risk** (50 to 59): rough in places, wearing out fast.
+- **Poor** (25 to 49): bumpy, with widespread cracks and potholes.
+- **Failed** (0 to 24): very rough, needs rebuilding.
+
+The bands are the ones the San Francisco Bay Area's [Metropolitan
+Transportation
+Commission](https://mtc.ca.gov/news/bay-area-pavement-marked-mediocrity-pothole-problems-persist)
+reports by; the descriptions are ours. In the model every street wears down a little each year, side
 streets faster than main roads, and repairs cost more the worse a road gets:
 about $5 per square meter to seal a good road, $50 to resurface a worn one
 and $150 to rebuild a failed one. Those prices and the 30 years are the
 model's defaults. Some cities set their own repair prices, often in more
-condition tiers, and Data's Settings section shows the prices and the horizon
+condition tiers, and Facts' Settings section shows the prices and the horizon
 each city uses. The **hold-steady budget** is what a city would have to
 spend each year to keep its streets from falling further behind.
 

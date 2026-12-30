@@ -1898,7 +1898,7 @@
                 '<p class="widths-note" id="parking-scope-note">' + (sc.fellBack ? 'This city maintains no pavement of its own in the data, so this is every owner\'s parking.'
                     : sc.city ? 'Parking the map marks as public or as the city\'s: curbside bays, lots open to the public and lots with a municipal owner. ' +
                         'The map rarely records who owns a lot, so a city lot with no such tag is left out, and some lots open to the public are privately owned. ' +
-                        'For all mapped parking, choose All owners at the top of the page.'
+                        'For all mapped parking, choose ' + elementById('scope-toggle').querySelector('[data-scope="all"]')?.innerHTML + ' at the top of the page.'
                     : 'All mapped parking inside the city boundary, whoever owns it.') + '</p>';
             const p = s.parking, spaces = s.parking_spaces || 0;
             if (!p) {
@@ -3934,27 +3934,13 @@
         // ({min_pci, max_pci, cost_per_sqm, label}; the defaults are
         // preventive / rehab / reconstruction, and a config can set its own
         // bands and labels). Everything the page derives from a tier goes
-        // through the helpers below: which tier a PCI falls in, a tier's
-        // color, the chart legend, and the cohort table's PCI badge.
+        // through the helpers below: a tier's color and the chart legend.
         //
         // rankedCostTiers is the schedule from the best condition (highest
         // PCI, cheapest work) to the worst.
         function rankedCostTiers() {
             const tiers = (FORECAST_SEED && FORECAST_SEED.cost_tiers) || [];
             return tiers.slice().sort((a, b) => b.min_pci - a.min_pci);
-        }
-        // tierForPCI is the tier whose band [min_pci, max_pci) holds pci. A
-        // schedule may leave gaps, so a PCI in none takes the nearest band (as
-        // Go's TieredCostProjector.TierForPCI does). null with no schedule.
-        /** @param {number} pci @returns {PvmtCostTier | null} */
-        function tierForPCI(pci) {
-            let best = null, bestDist = Infinity;
-            for (const t of rankedCostTiers()) {
-                if (pci >= t.min_pci && pci < t.max_pci) return t;
-                const d = pci < t.min_pci ? t.min_pci - pci : pci - t.max_pci;
-                if (d < bestDist) { bestDist = d; best = t; }
-            }
-            return best;
         }
         // Tier colors run good (best) to poor (worst) by rank, through fair:
         // three tiers get exactly the three stops. They are the theme's
@@ -4031,14 +4017,31 @@
         function pciTooltipLabel(ctx) {
             return ctx.dataset.label + ': ' + shownPCI(ctx.parsed.y);
         }
-        // pciBadgeClass is the cohort table's condition badge for a PCI: good
-        // in the best tier, poor in the worst, fair in between.
+        // CONDITION_BANDS are the words for a PCI, best first: the bands the
+        // Bay Area's Metropolitan Transportation Commission reports by, with
+        // what such a street is like. They do not follow a city's cost tiers,
+        // which say what a repair costs, so a word means the same condition in
+        // every city. About lists the same bands.
+        const CONDITION_BANDS = [
+            { min: 80, word: 'very good', like: 'smooth, like new', badge: 'pci-good' },
+            { min: 70, word: 'good', like: 'mostly smooth, a few cracks', badge: 'pci-good' },
+            { min: 60, word: 'fair', like: 'noticeable cracks and patches', badge: 'pci-fair' },
+            { min: 50, word: 'at risk', like: 'rough in places, wearing out fast', badge: 'pci-fair' },
+            { min: 25, word: 'poor', like: 'bumpy, with widespread cracks and potholes', badge: 'pci-poor' },
+            { min: -Infinity, word: 'failed', like: 'very rough, needs rebuilding', badge: 'pci-poor' },
+        ];
         /** @param {number} pci */
-        function pciBadgeClass(pci) {
-            const tiers = rankedCostTiers();
-            const rank = tiers.indexOf(/** @type {PvmtCostTier} */ (tierForPCI(pci)));
-            if (rank <= 0) return 'pci-good';
-            return rank === tiers.length - 1 ? 'pci-poor' : 'pci-fair';
+        function conditionBand(pci) {
+            return CONDITION_BANDS.find(b => pci >= b.min) || CONDITION_BANDS[CONDITION_BANDS.length - 1];
+        }
+        // conditionText says in words where a run takes the streets, under
+        // the two scores.
+        /** @param {number} start @param {number} end @param {number} endYear @param {boolean} [assumed] no survey is on file */
+        function conditionText(start, end, endYear, assumed) {
+            const a = conditionBand(start), b = conditionBand(end);
+            return 'Pavement Condition Index, out of 100: ' + a.word + ' today' + (assumed ? ' (assumed, as no survey is on file)' : '') +
+                ', ' + b.word + ' in ' + endYear + '. ' +
+                (a === b ? [a] : [a, b]).map(x => capitalize(x.word) + ' means ' + x.like).join('. ');
         }
         // The forecast horizon. A config has one (forecast.horizon_years), exported as
         // horizon_years on every city's seed. Every "N-Year" label and every
@@ -4601,7 +4604,7 @@
                 col('wear', 'Wear per year', c => c.decay_rate, c => (100 * c.decay_rate).toFixed(1) + '%',
                     { title: 'The share of its condition a street loses each year with no repairs (the decay rate)' }),
                 // The badge follows the number it shows.
-                col('pci', 'End PCI', c => c.end_pci, c => '<span class="pci-badge ' + pciBadgeClass(shownPCI(c.end_pci)) + '">' + shownPCI(c.end_pci) + '</span>',
+                col('pci', 'End PCI', c => c.end_pci, c => '<span class="pci-badge ' + conditionBand(shownPCI(c.end_pci)).badge + '">' + shownPCI(c.end_pci) + '</span>',
                     { title: 'Pavement Condition Index, out of 100, at the end of the forecast' }),
                 col('spend', yrs + '-year spend', c => c.total_spend || 0, c => money(c.total_spend), { total: money(sum(c => c.total_spend)) }),
                 col('backlog', yrs + '-year backlog', c => c.deferred_backlog || 0, c => money(c.deferred_backlog), { total: money(sum(c => c.deferred_backlog)) }),
@@ -5222,6 +5225,8 @@
             const row = elementById('scope-toggle');
             const revealed = reveal && row.hidden;
             row.hidden = !reveal;
+            const note = document.getElementById('map-scope-note');
+            if (note) note.hidden = !reveal;
             // Router.current writes ?scope= only while the row shows, and the
             // boot replace runs before any data reveals it, so a deep-linked
             // ?scope=all is rewritten into the address bar once it does.
@@ -5424,6 +5429,8 @@
         // syncScopeToggle marks the scope toggle's button for currentScope.
         function syncScopeToggle() {
             markPressed(queryAll('#scope-toggle button'), b => b.dataset.scope === currentScope);
+            const note = document.getElementById('map-scope-note');
+            if (note) note.textContent = currentScope === 'all' ? 'Showing everyone\u2019s pavement: city, county, state and private' : 'Showing pavement the city maintains';
         }
         /** @param {string} scope @param {{push?: boolean}} [opts] */
         function selectScope(scope, opts) {
@@ -6597,8 +6604,8 @@
             // Under a what-if each figure that moved says where today's
             // budget leaves it, since the headline above stays at today's.
             elementById('summary-tiles').innerHTML =
-                headlineTile('Street condition <abbr title="Pavement Condition Index">(PCI)</abbr>', start + ' → ' + f.endPCI,
-                    'Out of 100: ' + pciWord(start) + ' today' + (assumed ? ' (assumed, as no survey is on file)' : '') + ', ' + pciWord(f.endPCI) + ' in ' + endYear +
+                headlineTile('Street condition (PCI)', start + ' → ' + f.endPCI,
+                    conditionText(start, f.endPCI, endYear, assumed) +
                     (t ? '. At today’s budget: ' + t.endPCI : '')) +
                 headlineTile('Yearly budget', fmtMoney(budgetDollars),
                     (hold > 0 ? capitalize(coverageText(budgetDollars, hold)) + ' what holding steady takes' : 'Spent on street repairs') +
@@ -6609,13 +6616,6 @@
                     'Work the streets need that the budget did not cover' + (t ? '. At today’s budget: ' + fmtMoney(t.backlog) : ''));
             elementById('summary-whatif').hidden = false;
             elementById('summary-none').hidden = true;
-        }
-
-        // pciWord is the plain word for a PCI: good in the best cost tier,
-        // poor in the worst, fair in between, as the table's badges color it.
-        /** @param {number} pci */
-        function pciWord(pci) {
-            return pciBadgeClass(pci).replace('pci-', '');
         }
 
         // fillTiles fills the Forecast tiles from the controls' run. budget
@@ -6632,7 +6632,7 @@
             set('start-pci', String(start));
             set('end-pci', String(f.endPCI));
             const endYear = forecastYearOne() + financialsHorizon() - 1;
-            set('pci-sub', 'Out of 100: ' + pciWord(start) + ' today, ' + pciWord(f.endPCI) + ' in ' + endYear);
+            set('pci-sub', conditionText(start, f.endPCI, endYear));
             set('total-spend', fmtMoney(f.spend));
             const budgeted = (budget || 0) * f.years;
             set('spend-sub', budgeted > 0 && f.spend < budgeted * 0.995
@@ -7220,6 +7220,7 @@
             } else {
                 m.totalAreaLarge = 0; m.totalSqM = 0;
             }
+            m.roadLengthM = statByType.roads ? statByType.roads.length_m || 0 : 0;
             // roadsAreaLarge, roadsSqM and the like for each resource type.
             // A layer without a row is none of it: one nobody has data for is
             // in m.missing.
@@ -7415,6 +7416,8 @@
                   fmt: v => v === Infinity ? noTippingHTML(horizon) : String(Math.round(v)),
                   note: 'The year the repairs put off at today\u2019s budget add up to a full round, every street once: more than the city could catch up on.' },
 
+                { key: 'road-length', label: 'Road ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'miles'), group: 'streets', needs: ['roads'], value: m => some(m.roadLengthM && toLengthLong(m.roadLengthM)), fmt: fmtNum,
+                  note: 'The length of the paved roads, as on the city\u2019s own page.' },
                 { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
                 { key: 'population', label: 'Residents', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'From the 2020 Census.' },
                 { key: 'city-area', label: 'City ' + areaLargeUnit(), group: 'streets', value: m => some(m.cityAreaLarge), fmt: fmtNum,
@@ -7704,6 +7707,32 @@
             await loadCompareData();
         }
 
+        // withPick is the picks with one more: a city goes after the last city,
+        // ahead of the tags, so on a phone two cities sit side by side.
+        /** @param {string} id @returns {string[]} */
+        function withPick(id) {
+            if (!cityBySlug(id)) return comparePicks.concat(id);
+            const at = comparePicks.reduce((n, p, i) => cityBySlug(p) ? i + 1 : n, 0);
+            return [...comparePicks.slice(0, at), id, ...comparePicks.slice(at)];
+        }
+
+        // syncCompareMore says how many columns are past the table's right
+        // edge, by at least half. Its line keeps its height at the end of the scroll, so the
+        // table does not move under the finger.
+        function syncCompareMore() {
+            const table = document.getElementById('compare-table'), note = document.getElementById('compare-more');
+            const box = table && table.parentElement;
+            if (!box || !note) return;
+            const edge = box.getBoundingClientRect().right;
+            const more = queryAll('#compare-table thead th').filter((th) => {
+                const r = th.getBoundingClientRect();
+                return (r.left + r.right) / 2 > edge;
+            }).length;
+            const touch = !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            note.hidden = box.scrollWidth <= box.clientWidth + 1;
+            note.textContent = more === 0 ? '\u00a0' : (touch ? 'Swipe' : 'Scroll sideways') + ' for ' + more + ' more column' + (more === 1 ? '' : 's');
+        }
+
         // focusUnpick moves the focus to the i-th button in list that drops a
         // column, or the last, or, with none left, the control that adds one.
         /** @param {Element} list @param {number} i */
@@ -7787,9 +7816,14 @@
             // Both buttons hide themselves.
             onClick('pick-clear', () => { setPicks([]); elementById('explore-search').focus(); });
             onClick('compare-reset', async () => { await setPicks([]); elementById('compare-add').focus(); });
+            const compared = document.getElementById('compare-table');
+            if (compared && compared.parentElement) {
+                compared.parentElement.addEventListener('scroll', syncCompareMore, { passive: true });
+                window.addEventListener('resize', syncCompareMore);
+            }
             const add = selectById('compare-add');
             if (add) PvmtSelectors.onChoose(add, '', async (id) => {
-                await setPicks(comparePicks.concat(id));
+                await setPicks(withPick(id));
                 // The sixth column turns the list off under the focus.
                 if (add.disabled) focusUnpick(elementById('compare-table'), COMPARE_MAX);
             });
@@ -7847,6 +7881,7 @@
             renderCompareAdd(ids);
             elementById('compare-table').innerHTML = compareTableHTML(cols, metrics.horizon);
             elementById('compare-content').hidden = false;
+            syncCompareMore();
             drawCompareCharts(cols, metrics.horizon);
         }
 
