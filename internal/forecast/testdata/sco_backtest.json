@@ -1,0 +1,2816 @@
+{
+ "cities": [
+  {
+   "slug": "alameda-ca",
+   "pci_2019": null,
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "spending": [
+    6695224,
+    3020431,
+    994098,
+    5343598,
+    2775005
+   ],
+   "other_maintenance": [
+    3313945,
+    7334509,
+    7057716,
+    7174836,
+    6173522
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 15008
+    },
+    {
+     "classification": "residential",
+     "area": 1675467
+    },
+    {
+     "classification": "secondary",
+     "area": 399254
+    },
+    {
+     "classification": "service",
+     "area": 22801
+    },
+    {
+     "classification": "tertiary",
+     "area": 556906
+    }
+   ]
+  },
+  {
+   "slug": "antioch-ca",
+   "pci_2019": null,
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "spending": [
+    4632303,
+    3315097,
+    2567462,
+    1095604,
+    317064
+   ],
+   "other_maintenance": [
+    5483958,
+    7394064,
+    5263308,
+    6061617,
+    7045641
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 186189
+    },
+    {
+     "classification": "residential",
+     "area": 4291762
+    },
+    {
+     "classification": "secondary",
+     "area": 715180
+    },
+    {
+     "classification": "service",
+     "area": 5956
+    },
+    {
+     "classification": "tertiary",
+     "area": 925204
+    }
+   ]
+  },
+  {
+   "slug": "belvedere-ca",
+   "pci_2019": null,
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "spending": [
+    58866,
+    100762,
+    472159,
+    538850,
+    350086
+   ],
+   "other_maintenance": [
+    519685,
+    326311,
+    78618,
+    189831,
+    141599
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 135753
+    },
+    {
+     "classification": "service",
+     "area": 656
+    },
+    {
+     "classification": "tertiary",
+     "area": 21868
+    }
+   ]
+  },
+  {
+   "slug": "benicia-ca",
+   "pci_2019": null,
+   "pci_2024": 53,
+   "growth_rate": 0.005,
+   "spending": [
+    1649811,
+    1153026,
+    8057558,
+    3142381,
+    1202936
+   ],
+   "other_maintenance": [
+    1569473,
+    3445297,
+    1709113,
+    -386695,
+    2370868
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 11311
+    },
+    {
+     "classification": "residential",
+     "area": 1199188
+    },
+    {
+     "classification": "secondary",
+     "area": 315650
+    },
+    {
+     "classification": "service",
+     "area": 27278
+    },
+    {
+     "classification": "tertiary",
+     "area": 370842
+    }
+   ]
+  },
+  {
+   "slug": "berkeley-ca",
+   "pci_2019": null,
+   "pci_2024": 56,
+   "growth_rate": 0.005,
+   "spending": [
+    17115197,
+    9888142,
+    13265745,
+    5558322,
+    22512470
+   ],
+   "other_maintenance": [
+    7313056,
+    8002586,
+    5227471,
+    4519439,
+    3140294
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 349
+    },
+    {
+     "classification": "residential",
+     "area": 2314613
+    },
+    {
+     "classification": "secondary",
+     "area": 297806
+    },
+    {
+     "classification": "service",
+     "area": 13571
+    },
+    {
+     "classification": "tertiary",
+     "area": 733453
+    }
+   ]
+  },
+  {
+   "slug": "brentwood-ca",
+   "pci_2019": null,
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "spending": [
+    5210951,
+    914831,
+    469849,
+    2944624,
+    1497970
+   ],
+   "other_maintenance": [
+    3388210,
+    3209910,
+    5162093,
+    4106366,
+    1202527
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 105564
+    },
+    {
+     "classification": "residential",
+     "area": 2698799
+    },
+    {
+     "classification": "secondary",
+     "area": 356031
+    },
+    {
+     "classification": "service",
+     "area": 14321
+    },
+    {
+     "classification": "tertiary",
+     "area": 673030
+    }
+   ]
+  },
+  {
+   "slug": "burlingame-ca",
+   "pci_2019": null,
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "spending": [
+    2674681,
+    4309139,
+    2254039,
+    3309929,
+    4124360
+   ],
+   "other_maintenance": [
+    3001356,
+    3433107,
+    3321102,
+    3454750,
+    4526960
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 190
+    },
+    {
+     "classification": "residential",
+     "area": 785661
+    },
+    {
+     "classification": "secondary",
+     "area": 271524
+    },
+    {
+     "classification": "service",
+     "area": 2297
+    },
+    {
+     "classification": "tertiary",
+     "area": 134347
+    }
+   ]
+  },
+  {
+   "slug": "calistoga-ca",
+   "pci_2019": null,
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "spending": [
+    259230,
+    616057,
+    570708,
+    697507,
+    1092856
+   ],
+   "other_maintenance": [
+    890417,
+    1267406,
+    1038275,
+    654301,
+    2542150
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 71
+    },
+    {
+     "classification": "residential",
+     "area": 269213
+    },
+    {
+     "classification": "secondary",
+     "area": 19334
+    },
+    {
+     "classification": "tertiary",
+     "area": 17569
+    }
+   ]
+  },
+  {
+   "slug": "campbell-ca",
+   "pci_2019": null,
+   "pci_2024": 66,
+   "growth_rate": 0.005,
+   "spending": [
+    1658036,
+    6653168,
+    4405150,
+    23455,
+    1395931
+   ],
+   "other_maintenance": [
+    2619046,
+    2454690,
+    2112846,
+    2993195,
+    2631976
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 189054
+    },
+    {
+     "classification": "residential",
+     "area": 1162000
+    },
+    {
+     "classification": "secondary",
+     "area": 87723
+    },
+    {
+     "classification": "service",
+     "area": 9418
+    },
+    {
+     "classification": "tertiary",
+     "area": 240725
+    }
+   ]
+  },
+  {
+   "slug": "clayton-ca",
+   "pci_2019": null,
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "spending": [
+    56813,
+    50105,
+    1241081,
+    196371,
+    144222
+   ],
+   "other_maintenance": [
+    11176,
+    7855,
+    17949,
+    7409,
+    31513
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 666886
+    },
+    {
+     "classification": "secondary",
+     "area": 92101
+    },
+    {
+     "classification": "service",
+     "area": 162
+    },
+    {
+     "classification": "tertiary",
+     "area": 59906
+    }
+   ]
+  },
+  {
+   "slug": "concord-ca",
+   "pci_2019": null,
+   "pci_2024": 55,
+   "growth_rate": 0.005,
+   "spending": [
+    11381653,
+    2555335,
+    4112701,
+    24460906,
+    37687482
+   ],
+   "other_maintenance": [
+    6112439,
+    4425540,
+    7078039,
+    4404561,
+    1474890
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 291632
+    },
+    {
+     "classification": "residential",
+     "area": 4314086
+    },
+    {
+     "classification": "secondary",
+     "area": 400932
+    },
+    {
+     "classification": "service",
+     "area": 6394
+    },
+    {
+     "classification": "tertiary",
+     "area": 859692
+    }
+   ]
+  },
+  {
+   "slug": "corte-madera-ca",
+   "pci_2019": null,
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "spending": [
+    2923822,
+    1165127,
+    1846,
+    301704,
+    146419
+   ],
+   "other_maintenance": [
+    1269226,
+    3931248,
+    4172796,
+    3105515,
+    2286578
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 347108
+    },
+    {
+     "classification": "secondary",
+     "area": 76140
+    },
+    {
+     "classification": "service",
+     "area": 815
+    },
+    {
+     "classification": "tertiary",
+     "area": 114792
+    }
+   ]
+  },
+  {
+   "slug": "cupertino-ca",
+   "pci_2019": null,
+   "pci_2024": 82,
+   "growth_rate": 0.005,
+   "spending": [
+    4343751,
+    2839702,
+    2135469,
+    4207238,
+    1939692
+   ],
+   "other_maintenance": [
+    7989171,
+    7293014,
+    6051544,
+    4429805,
+    4223791
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 180322
+    },
+    {
+     "classification": "residential",
+     "area": 1639039
+    },
+    {
+     "classification": "secondary",
+     "area": 278407
+    },
+    {
+     "classification": "service",
+     "area": 1876
+    },
+    {
+     "classification": "tertiary",
+     "area": 251692
+    }
+   ]
+  },
+  {
+   "slug": "daly-city-ca",
+   "pci_2019": null,
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "spending": [
+    5544524,
+    2825175,
+    2066616,
+    6213110,
+    10665032
+   ],
+   "other_maintenance": [
+    3568391,
+    3950759,
+    6843890,
+    1796977,
+    -862732
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 127353
+    },
+    {
+     "classification": "residential",
+     "area": 1419594
+    },
+    {
+     "classification": "secondary",
+     "area": 214220
+    },
+    {
+     "classification": "service",
+     "area": 5955
+    },
+    {
+     "classification": "tertiary",
+     "area": 349505
+    }
+   ]
+  },
+  {
+   "slug": "dixon-ca",
+   "pci_2019": null,
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "spending": [
+    152698,
+    638755,
+    54415,
+    548360,
+    348382
+   ],
+   "other_maintenance": [
+    1746809,
+    985404,
+    1116623,
+    1341994,
+    1280628
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 612
+    },
+    {
+     "classification": "residential",
+     "area": 1135172
+    },
+    {
+     "classification": "secondary",
+     "area": 67926
+    },
+    {
+     "classification": "service",
+     "area": 6912
+    },
+    {
+     "classification": "tertiary",
+     "area": 266181
+    }
+   ]
+  },
+  {
+   "slug": "dublin-ca",
+   "pci_2019": null,
+   "pci_2024": 78,
+   "growth_rate": 0.005,
+   "spending": [
+    2975860,
+    2060283,
+    1825470,
+    3725030,
+    2281420
+   ],
+   "other_maintenance": [
+    3330382,
+    3122411,
+    3597217,
+    3299240,
+    3530939
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 170009
+    },
+    {
+     "classification": "residential",
+     "area": 2262654
+    },
+    {
+     "classification": "secondary",
+     "area": 416267
+    },
+    {
+     "classification": "service",
+     "area": 29491
+    },
+    {
+     "classification": "tertiary",
+     "area": 339063
+    }
+   ]
+  },
+  {
+   "slug": "east-palo-alto-ca",
+   "pci_2019": null,
+   "pci_2024": 60,
+   "growth_rate": 0.005,
+   "spending": [
+    2737901,
+    9056389,
+    6777357,
+    5781430,
+    8500969
+   ],
+   "other_maintenance": [
+    0,
+    0,
+    0,
+    -316,
+    180085
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 34622
+    },
+    {
+     "classification": "residential",
+     "area": 471285
+    },
+    {
+     "classification": "secondary",
+     "area": 45751
+    },
+    {
+     "classification": "service",
+     "area": 1253
+    },
+    {
+     "classification": "tertiary",
+     "area": 111007
+    }
+   ]
+  },
+  {
+   "slug": "fairfax-ca",
+   "pci_2019": null,
+   "pci_2024": 53,
+   "growth_rate": 0.005,
+   "spending": [
+    319661,
+    167626,
+    1067123,
+    980247,
+    1611343
+   ],
+   "other_maintenance": [
+    393535,
+    429358,
+    351355,
+    455708,
+    533828
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 37622
+    },
+    {
+     "classification": "residential",
+     "area": 316040
+    },
+    {
+     "classification": "secondary",
+     "area": 12497
+    },
+    {
+     "classification": "service",
+     "area": 825
+    },
+    {
+     "classification": "tertiary",
+     "area": 21640
+    }
+   ]
+  },
+  {
+   "slug": "fairfield-ca",
+   "pci_2019": null,
+   "pci_2024": 64,
+   "growth_rate": 0.005,
+   "spending": [
+    2862892,
+    3160851,
+    1574987,
+    3102167,
+    6262370
+   ],
+   "other_maintenance": [
+    7026022,
+    7478996,
+    5911088,
+    7989172,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 246288
+    },
+    {
+     "classification": "residential",
+     "area": 4560223
+    },
+    {
+     "classification": "secondary",
+     "area": 982367
+    },
+    {
+     "classification": "service",
+     "area": 18670
+    },
+    {
+     "classification": "tertiary",
+     "area": 773813
+    }
+   ]
+  },
+  {
+   "slug": "foster-city-ca",
+   "pci_2019": null,
+   "pci_2024": 77,
+   "growth_rate": 0.005,
+   "spending": [
+    1518315,
+    2220131,
+    8951,
+    1373863,
+    1288061
+   ],
+   "other_maintenance": [
+    1305480,
+    1179710,
+    1190126,
+    1439248,
+    1603337
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 49293
+    },
+    {
+     "classification": "residential",
+     "area": 782099
+    },
+    {
+     "classification": "secondary",
+     "area": 298203
+    },
+    {
+     "classification": "service",
+     "area": 385
+    },
+    {
+     "classification": "tertiary",
+     "area": 63619
+    }
+   ]
+  },
+  {
+   "slug": "fremont-ca",
+   "pci_2019": null,
+   "pci_2024": 71,
+   "growth_rate": 0.005,
+   "spending": [
+    24172543,
+    14022031,
+    9324129,
+    10358123,
+    14104182
+   ],
+   "other_maintenance": [
+    11777122,
+    11284323,
+    11172635,
+    10336656,
+    8922930
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 937078
+    },
+    {
+     "classification": "residential",
+     "area": 7442246
+    },
+    {
+     "classification": "secondary",
+     "area": 1311207
+    },
+    {
+     "classification": "service",
+     "area": 6636
+    },
+    {
+     "classification": "tertiary",
+     "area": 549246
+    }
+   ]
+  },
+  {
+   "slug": "hayward-ca",
+   "pci_2019": null,
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "spending": [
+    16827133,
+    11725274,
+    15867539,
+    13131501,
+    19119564
+   ],
+   "other_maintenance": [
+    4550024,
+    5360002,
+    9330182,
+    8959571,
+    16953890
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 392748
+    },
+    {
+     "classification": "residential",
+     "area": 4043634
+    },
+    {
+     "classification": "secondary",
+     "area": 821288
+    },
+    {
+     "classification": "service",
+     "area": 15871
+    },
+    {
+     "classification": "tertiary",
+     "area": 823616
+    }
+   ]
+  },
+  {
+   "slug": "hercules-ca",
+   "pci_2019": null,
+   "pci_2024": 62,
+   "growth_rate": 0.005,
+   "spending": [
+    720572,
+    65273,
+    764378,
+    361147,
+    26532
+   ],
+   "other_maintenance": [
+    2514333,
+    2676592,
+    2712470,
+    4050869,
+    2838412
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 30988
+    },
+    {
+     "classification": "residential",
+     "area": 708351
+    },
+    {
+     "classification": "secondary",
+     "area": 94672
+    },
+    {
+     "classification": "service",
+     "area": 23055
+    },
+    {
+     "classification": "tertiary",
+     "area": 338650
+    }
+   ]
+  },
+  {
+   "slug": "lafayette-ca",
+   "pci_2019": null,
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "spending": [
+    1797331,
+    2861082,
+    4311549,
+    556324,
+    1919418
+   ],
+   "other_maintenance": [
+    1734336,
+    1929545,
+    1262287,
+    1950484,
+    1478221
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 45556
+    },
+    {
+     "classification": "residential",
+     "area": 1290295
+    },
+    {
+     "classification": "secondary",
+     "area": 184937
+    },
+    {
+     "classification": "service",
+     "area": 461
+    },
+    {
+     "classification": "tertiary",
+     "area": 276129
+    }
+   ]
+  },
+  {
+   "slug": "larkspur-ca",
+   "pci_2019": null,
+   "pci_2024": 87,
+   "growth_rate": 0.005,
+   "spending": [
+    14269995,
+    8010930,
+    9294269,
+    8873644,
+    2954285
+   ],
+   "other_maintenance": [
+    68536,
+    134819,
+    1518900,
+    345632,
+    12000
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 41743
+    },
+    {
+     "classification": "residential",
+     "area": 387632
+    },
+    {
+     "classification": "secondary",
+     "area": 62149
+    },
+    {
+     "classification": "service",
+     "area": 19
+    },
+    {
+     "classification": "tertiary",
+     "area": 78496
+    }
+   ]
+  },
+  {
+   "slug": "livermore-ca",
+   "pci_2019": null,
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "spending": [
+    6438999,
+    10784669,
+    4793013,
+    3071085,
+    9959794
+   ],
+   "other_maintenance": [
+    3758446,
+    1462010,
+    2744299,
+    3870258,
+    4403673
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 153026
+    },
+    {
+     "classification": "residential",
+     "area": 3924488
+    },
+    {
+     "classification": "secondary",
+     "area": 1031428
+    },
+    {
+     "classification": "service",
+     "area": 4628
+    },
+    {
+     "classification": "tertiary",
+     "area": 1131402
+    }
+   ]
+  },
+  {
+   "slug": "los-altos-ca",
+   "pci_2019": null,
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "spending": [
+    809725,
+    1054864,
+    1266659,
+    5939497,
+    164925
+   ],
+   "other_maintenance": [
+    2472934,
+    883197,
+    2891465,
+    2439416,
+    1535599
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 46624
+    },
+    {
+     "classification": "residential",
+     "area": 1468617
+    },
+    {
+     "classification": "secondary",
+     "area": 106241
+    },
+    {
+     "classification": "service",
+     "area": 4582
+    },
+    {
+     "classification": "tertiary",
+     "area": 217842
+    }
+   ]
+  },
+  {
+   "slug": "los-gatos-ca",
+   "pci_2019": null,
+   "pci_2024": 77,
+   "growth_rate": 0.005,
+   "spending": [
+    4886671,
+    2365292,
+    5191597,
+    5216284,
+    7656955
+   ],
+   "other_maintenance": [
+    1361004,
+    870910,
+    591296,
+    33569,
+    220617
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 89514
+    },
+    {
+     "classification": "residential",
+     "area": 1279614
+    },
+    {
+     "classification": "secondary",
+     "area": 192351
+    },
+    {
+     "classification": "service",
+     "area": 7992
+    },
+    {
+     "classification": "tertiary",
+     "area": 166519
+    }
+   ]
+  },
+  {
+   "slug": "menlo-park-ca",
+   "pci_2019": null,
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "spending": [
+    4538751,
+    2467668,
+    4612873,
+    2421766,
+    4444862
+   ],
+   "other_maintenance": [
+    2246974,
+    2615396,
+    4961438,
+    5028170,
+    3748062
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 50371
+    },
+    {
+     "classification": "residential",
+     "area": 1126332
+    },
+    {
+     "classification": "secondary",
+     "area": 114729
+    },
+    {
+     "classification": "service",
+     "area": 5592
+    },
+    {
+     "classification": "tertiary",
+     "area": 202940
+    }
+   ]
+  },
+  {
+   "slug": "mill-valley-ca",
+   "pci_2019": null,
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "spending": [
+    4380835,
+    1912926,
+    5196398,
+    9527271,
+    3302987
+   ],
+   "other_maintenance": [
+    841345,
+    628764,
+    728069,
+    840892,
+    968186
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 730313
+    },
+    {
+     "classification": "secondary",
+     "area": 122194
+    },
+    {
+     "classification": "service",
+     "area": 888
+    },
+    {
+     "classification": "tertiary",
+     "area": 32642
+    }
+   ]
+  },
+  {
+   "slug": "millbrae-ca",
+   "pci_2019": null,
+   "pci_2024": 52,
+   "growth_rate": 0.005,
+   "spending": [
+    3458157,
+    872712,
+    769609,
+    1753771,
+    653863
+   ],
+   "other_maintenance": [
+    310991,
+    1097934,
+    1073154,
+    1203348,
+    2094483
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 21736
+    },
+    {
+     "classification": "residential",
+     "area": 704336
+    },
+    {
+     "classification": "secondary",
+     "area": 61746
+    },
+    {
+     "classification": "service",
+     "area": 3978
+    },
+    {
+     "classification": "tertiary",
+     "area": 128830
+    }
+   ]
+  },
+  {
+   "slug": "morgan-hill-ca",
+   "pci_2019": null,
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "spending": [
+    4124051,
+    1469195,
+    2930432,
+    4133768,
+    3336881
+   ],
+   "other_maintenance": [
+    0,
+    32482,
+    0,
+    0,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 185725
+    },
+    {
+     "classification": "residential",
+     "area": 2067291
+    },
+    {
+     "classification": "secondary",
+     "area": 454422
+    },
+    {
+     "classification": "service",
+     "area": 2706
+    },
+    {
+     "classification": "tertiary",
+     "area": 237072
+    }
+   ]
+  },
+  {
+   "slug": "mountain-view-ca",
+   "pci_2019": null,
+   "pci_2024": 67,
+   "growth_rate": 0.005,
+   "spending": [
+    6243160,
+    7150954,
+    2491287,
+    3909704,
+    9040182
+   ],
+   "other_maintenance": [
+    838638,
+    976492,
+    936379,
+    1216167,
+    3167231
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 84684
+    },
+    {
+     "classification": "residential",
+     "area": 1714199
+    },
+    {
+     "classification": "secondary",
+     "area": 578830
+    },
+    {
+     "classification": "service",
+     "area": 6431
+    },
+    {
+     "classification": "tertiary",
+     "area": 271891
+    }
+   ]
+  },
+  {
+   "slug": "newark-ca",
+   "pci_2019": null,
+   "pci_2024": 71,
+   "growth_rate": 0.005,
+   "spending": [
+    1661184,
+    157796,
+    2544468,
+    119368,
+    2178506
+   ],
+   "other_maintenance": [
+    2180797,
+    2666634,
+    2782983,
+    3480204,
+    5694807
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 117410
+    },
+    {
+     "classification": "residential",
+     "area": 1452858
+    },
+    {
+     "classification": "secondary",
+     "area": 339782
+    },
+    {
+     "classification": "service",
+     "area": 202
+    },
+    {
+     "classification": "tertiary",
+     "area": 356983
+    }
+   ]
+  },
+  {
+   "slug": "novato-ca",
+   "pci_2019": null,
+   "pci_2024": 63,
+   "growth_rate": 0.005,
+   "spending": [
+    2525212,
+    4215268,
+    552538,
+    1971828,
+    1912405
+   ],
+   "other_maintenance": [
+    2110039,
+    1162732,
+    3245542,
+    2388865,
+    6012869
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 0
+    },
+    {
+     "classification": "residential",
+     "area": 2188143
+    },
+    {
+     "classification": "secondary",
+     "area": 397055
+    },
+    {
+     "classification": "service",
+     "area": 4061
+    },
+    {
+     "classification": "tertiary",
+     "area": 312926
+    }
+   ]
+  },
+  {
+   "slug": "oakley-ca",
+   "pci_2019": null,
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "spending": [
+    702069,
+    6046887,
+    3520561,
+    656909,
+    462024
+   ],
+   "other_maintenance": [
+    938691,
+    671741,
+    909101,
+    3102413,
+    6381045
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 161356
+    },
+    {
+     "classification": "residential",
+     "area": 1967990
+    },
+    {
+     "classification": "secondary",
+     "area": 189724
+    },
+    {
+     "classification": "service",
+     "area": 948
+    },
+    {
+     "classification": "tertiary",
+     "area": 439124
+    }
+   ]
+  },
+  {
+   "slug": "orinda-ca",
+   "pci_2019": null,
+   "pci_2024": 83,
+   "growth_rate": 0.005,
+   "spending": [
+    13106351,
+    6884113,
+    3992133,
+    5156856,
+    4637147
+   ],
+   "other_maintenance": [
+    1772621,
+    1978578,
+    769909,
+    717261,
+    2728661
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 53521
+    },
+    {
+     "classification": "residential",
+     "area": 1305116
+    },
+    {
+     "classification": "secondary",
+     "area": 68927
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 170313
+    }
+   ]
+  },
+  {
+   "slug": "pacifica-ca",
+   "pci_2019": null,
+   "pci_2024": 50,
+   "growth_rate": 0.005,
+   "spending": [
+    27779,
+    24744,
+    28102,
+    1483644,
+    2024088
+   ],
+   "other_maintenance": [
+    1880841,
+    3921174,
+    4588162,
+    3351728,
+    3450613
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 841
+    },
+    {
+     "classification": "residential",
+     "area": 1059469
+    },
+    {
+     "classification": "secondary",
+     "area": 92879
+    },
+    {
+     "classification": "service",
+     "area": 2206
+    },
+    {
+     "classification": "tertiary",
+     "area": 357117
+    }
+   ]
+  },
+  {
+   "slug": "palo-alto-ca",
+   "pci_2019": null,
+   "pci_2024": 83,
+   "growth_rate": 0.005,
+   "spending": [
+    2616364,
+    6073182,
+    2163404,
+    2542815,
+    498595
+   ],
+   "other_maintenance": [
+    10977223,
+    10932425,
+    10580730,
+    13124041,
+    14435998
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 127954
+    },
+    {
+     "classification": "residential",
+     "area": 2009184
+    },
+    {
+     "classification": "secondary",
+     "area": 387587
+    },
+    {
+     "classification": "service",
+     "area": 20652
+    },
+    {
+     "classification": "tertiary",
+     "area": 447962
+    }
+   ]
+  },
+  {
+   "slug": "petaluma-ca",
+   "pci_2019": null,
+   "pci_2024": 50,
+   "growth_rate": 0.005,
+   "spending": [
+    1872689,
+    2992565,
+    4671696,
+    9671870,
+    12422935
+   ],
+   "other_maintenance": [
+    2305383,
+    3467533,
+    2900958,
+    4145450,
+    2353525
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 85192
+    },
+    {
+     "classification": "residential",
+     "area": 2591323
+    },
+    {
+     "classification": "secondary",
+     "area": 526688
+    },
+    {
+     "classification": "service",
+     "area": 5272
+    },
+    {
+     "classification": "tertiary",
+     "area": 287201
+    }
+   ]
+  },
+  {
+   "slug": "piedmont-ca",
+   "pci_2019": null,
+   "pci_2024": 62,
+   "growth_rate": 0.005,
+   "spending": [
+    2125417,
+    289251,
+    935147,
+    2025267,
+    239989
+   ],
+   "other_maintenance": [
+    680908,
+    655453,
+    1490645,
+    748103,
+    828148
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 419419
+    },
+    {
+     "classification": "secondary",
+     "area": 28769
+    },
+    {
+     "classification": "service",
+     "area": 1629
+    },
+    {
+     "classification": "tertiary",
+     "area": 89110
+    }
+   ]
+  },
+  {
+   "slug": "pittsburg-ca",
+   "pci_2019": null,
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "spending": [
+    3375797,
+    6439693,
+    5850708,
+    5622533,
+    14845345
+   ],
+   "other_maintenance": [
+    3004280,
+    2479608,
+    2851838,
+    4721721,
+    8158832
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 11329
+    },
+    {
+     "classification": "residential",
+     "area": 2247829
+    },
+    {
+     "classification": "secondary",
+     "area": 485669
+    },
+    {
+     "classification": "service",
+     "area": 13616
+    },
+    {
+     "classification": "tertiary",
+     "area": 448842
+    }
+   ]
+  },
+  {
+   "slug": "pleasant-hill-ca",
+   "pci_2019": null,
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "spending": [
+    4460694,
+    7346377,
+    1073788,
+    5296863,
+    313705
+   ],
+   "other_maintenance": [
+    648572,
+    1285972,
+    1378226,
+    1081646,
+    2117884
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 82355
+    },
+    {
+     "classification": "residential",
+     "area": 1267165
+    },
+    {
+     "classification": "secondary",
+     "area": 225154
+    },
+    {
+     "classification": "service",
+     "area": 3316
+    },
+    {
+     "classification": "tertiary",
+     "area": 301704
+    }
+   ]
+  },
+  {
+   "slug": "pleasanton-ca",
+   "pci_2019": null,
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "spending": [
+    534186,
+    6941742,
+    8320463,
+    11675132,
+    5063478
+   ],
+   "other_maintenance": [
+    5613418,
+    6990156,
+    7081647,
+    7379145,
+    7469901
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 108251
+    },
+    {
+     "classification": "residential",
+     "area": 3185218
+    },
+    {
+     "classification": "secondary",
+     "area": 807770
+    },
+    {
+     "classification": "service",
+     "area": 12931
+    },
+    {
+     "classification": "tertiary",
+     "area": 478330
+    }
+   ]
+  },
+  {
+   "slug": "richmond-ca",
+   "pci_2019": null,
+   "pci_2024": 59,
+   "growth_rate": 0.005,
+   "spending": [
+    1084297,
+    1775456,
+    8473561,
+    5083905,
+    3457938
+   ],
+   "other_maintenance": [
+    2824634,
+    5179047,
+    5050947,
+    6123068,
+    5488010
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 259025
+    },
+    {
+     "classification": "residential",
+     "area": 3054848
+    },
+    {
+     "classification": "secondary",
+     "area": 423413
+    },
+    {
+     "classification": "service",
+     "area": 23198
+    },
+    {
+     "classification": "tertiary",
+     "area": 922585
+    }
+   ]
+  },
+  {
+   "slug": "rio-vista-ca",
+   "pci_2019": null,
+   "pci_2024": 60,
+   "growth_rate": 0.005,
+   "spending": [
+    50000,
+    150000,
+    150000,
+    221339,
+    209278
+   ],
+   "other_maintenance": [
+    259571,
+    294621,
+    351680,
+    316317,
+    306517
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 701589
+    },
+    {
+     "classification": "secondary",
+     "area": 3081
+    },
+    {
+     "classification": "service",
+     "area": 9154
+    },
+    {
+     "classification": "tertiary",
+     "area": 208213
+    }
+   ]
+  },
+  {
+   "slug": "rohnert-park-ca",
+   "pci_2019": null,
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "spending": [
+    6749500,
+    3400452,
+    6052273,
+    2659592,
+    1524453
+   ],
+   "other_maintenance": [
+    2062356,
+    2630271,
+    2798847,
+    1463061,
+    1094621
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 53929
+    },
+    {
+     "classification": "residential",
+     "area": 1459219
+    },
+    {
+     "classification": "secondary",
+     "area": 139734
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 322009
+    }
+   ]
+  },
+  {
+   "slug": "ross-ca",
+   "pci_2019": null,
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "spending": [
+    313678,
+    610979,
+    391310,
+    289872,
+    184541
+   ],
+   "other_maintenance": [
+    218237,
+    243699,
+    360749,
+    438528,
+    389962
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 12453
+    },
+    {
+     "classification": "residential",
+     "area": 140075
+    },
+    {
+     "classification": "secondary",
+     "area": 0
+    },
+    {
+     "classification": "service",
+     "area": 0
+    },
+    {
+     "classification": "tertiary",
+     "area": 38285
+    }
+   ]
+  },
+  {
+   "slug": "san-anselmo-ca",
+   "pci_2019": null,
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "spending": [
+    2432517,
+    1610013,
+    1964371,
+    2600985,
+    2589942
+   ],
+   "other_maintenance": [
+    1616515,
+    722708,
+    2358372,
+    1455315,
+    2233746
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 62302
+    },
+    {
+     "classification": "residential",
+     "area": 516077
+    },
+    {
+     "classification": "secondary",
+     "area": 16199
+    },
+    {
+     "classification": "service",
+     "area": 1560
+    },
+    {
+     "classification": "tertiary",
+     "area": 34444
+    }
+   ]
+  },
+  {
+   "slug": "san-bruno-ca",
+   "pci_2019": null,
+   "pci_2024": 62,
+   "growth_rate": 0.005,
+   "spending": [
+    1290477,
+    1228666,
+    5783201,
+    1040802,
+    6756907
+   ],
+   "other_maintenance": [
+    574506,
+    1969577,
+    -1627933,
+    3248191,
+    3790482
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 37787
+    },
+    {
+     "classification": "residential",
+     "area": 1123471
+    },
+    {
+     "classification": "secondary",
+     "area": 100295
+    },
+    {
+     "classification": "service",
+     "area": 1356
+    },
+    {
+     "classification": "tertiary",
+     "area": 154515
+    }
+   ]
+  },
+  {
+   "slug": "san-carlos-ca",
+   "pci_2019": null,
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "spending": [
+    884561,
+    6672221,
+    3043171,
+    5924626,
+    1928024
+   ],
+   "other_maintenance": [
+    2239677,
+    436067,
+    1012336,
+    3551287,
+    4041212
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 190
+    },
+    {
+     "classification": "residential",
+     "area": 1006356
+    },
+    {
+     "classification": "secondary",
+     "area": 245024
+    },
+    {
+     "classification": "service",
+     "area": 9503
+    },
+    {
+     "classification": "tertiary",
+     "area": 122192
+    }
+   ]
+  },
+  {
+   "slug": "san-francisco-ca",
+   "pci_2019": null,
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "spending": [
+    103307758,
+    46713218,
+    39903331,
+    36232602,
+    49344959
+   ],
+   "other_maintenance": [
+    72609364,
+    127415142,
+    96296842,
+    91289961,
+    100034957
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 1237813
+    },
+    {
+     "classification": "residential",
+     "area": 10822914
+    },
+    {
+     "classification": "secondary",
+     "area": 2351711
+    },
+    {
+     "classification": "service",
+     "area": 76865
+    },
+    {
+     "classification": "tertiary",
+     "area": 2351882
+    }
+   ]
+  },
+  {
+   "slug": "san-jose-ca",
+   "pci_2019": null,
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "spending": [
+    96408628,
+    65064077,
+    52535356,
+    89612413,
+    75233677
+   ],
+   "other_maintenance": [
+    13632434,
+    10653367,
+    13954821,
+    15104448,
+    14742165
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 2999137
+    },
+    {
+     "classification": "residential",
+     "area": 21543744
+    },
+    {
+     "classification": "secondary",
+     "area": 4952189
+    },
+    {
+     "classification": "service",
+     "area": 119044
+    },
+    {
+     "classification": "tertiary",
+     "area": 4677595
+    }
+   ]
+  },
+  {
+   "slug": "san-leandro-ca",
+   "pci_2019": null,
+   "pci_2024": 57,
+   "growth_rate": 0.005,
+   "spending": [
+    14943657,
+    9722123,
+    12272278,
+    8986581,
+    8271537
+   ],
+   "other_maintenance": [
+    3143557,
+    3703951,
+    3561740,
+    4023910,
+    3021157
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 50213
+    },
+    {
+     "classification": "residential",
+     "area": 2412254
+    },
+    {
+     "classification": "secondary",
+     "area": 349627
+    },
+    {
+     "classification": "service",
+     "area": 4267
+    },
+    {
+     "classification": "tertiary",
+     "area": 523298
+    }
+   ]
+  },
+  {
+   "slug": "san-mateo-ca",
+   "pci_2019": null,
+   "pci_2024": 72,
+   "growth_rate": 0.005,
+   "spending": [
+    12896823,
+    14770188,
+    4645722,
+    7235841,
+    3779167
+   ],
+   "other_maintenance": [
+    8638217,
+    4382922,
+    4143937,
+    6502516,
+    8648138
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 89230
+    },
+    {
+     "classification": "residential",
+     "area": 2434745
+    },
+    {
+     "classification": "secondary",
+     "area": 529935
+    },
+    {
+     "classification": "service",
+     "area": 20367
+    },
+    {
+     "classification": "tertiary",
+     "area": 326149
+    }
+   ]
+  },
+  {
+   "slug": "san-pablo-ca",
+   "pci_2019": null,
+   "pci_2024": 65,
+   "growth_rate": 0.005,
+   "spending": [
+    535121,
+    1339815,
+    604563,
+    143988,
+    890642
+   ],
+   "other_maintenance": [
+    292970,
+    320241,
+    501671,
+    610061,
+    565437
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 93690
+    },
+    {
+     "classification": "residential",
+     "area": 516626
+    },
+    {
+     "classification": "secondary",
+     "area": 109143
+    },
+    {
+     "classification": "service",
+     "area": 2257
+    },
+    {
+     "classification": "tertiary",
+     "area": 116291
+    }
+   ]
+  },
+  {
+   "slug": "san-rafael-ca",
+   "pci_2019": null,
+   "pci_2024": 61,
+   "growth_rate": 0.005,
+   "spending": [
+    1570127,
+    6031833,
+    7557624,
+    14187239,
+    10248884
+   ],
+   "other_maintenance": [
+    8779525,
+    4880022,
+    4305531,
+    4800543,
+    4506435
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 61635
+    },
+    {
+     "classification": "residential",
+     "area": 1940238
+    },
+    {
+     "classification": "secondary",
+     "area": 336957
+    },
+    {
+     "classification": "service",
+     "area": 2671
+    },
+    {
+     "classification": "tertiary",
+     "area": 525753
+    }
+   ]
+  },
+  {
+   "slug": "san-ramon-ca",
+   "pci_2019": null,
+   "pci_2024": 77,
+   "growth_rate": 0.005,
+   "spending": [
+    5461805,
+    18830592,
+    5640827,
+    10530996,
+    6750347
+   ],
+   "other_maintenance": [
+    15143192,
+    4119654,
+    11773290,
+    4562794,
+    1555212
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 2695646
+    },
+    {
+     "classification": "secondary",
+     "area": 1011697
+    },
+    {
+     "classification": "service",
+     "area": 1382
+    },
+    {
+     "classification": "tertiary",
+     "area": 528502
+    }
+   ]
+  },
+  {
+   "slug": "santa-clara-ca",
+   "pci_2019": null,
+   "pci_2024": 74,
+   "growth_rate": 0.005,
+   "spending": [
+    6169447,
+    16695991,
+    6194870,
+    6988072,
+    8883920
+   ],
+   "other_maintenance": [
+    12555338,
+    8880029,
+    12395198,
+    12984020,
+    14646493
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 488901
+    },
+    {
+     "classification": "residential",
+     "area": 2468455
+    },
+    {
+     "classification": "secondary",
+     "area": 909554
+    },
+    {
+     "classification": "service",
+     "area": 20558
+    },
+    {
+     "classification": "tertiary",
+     "area": 693802
+    }
+   ]
+  },
+  {
+   "slug": "sebastopol-ca",
+   "pci_2019": null,
+   "pci_2024": 54,
+   "growth_rate": 0.005,
+   "spending": [
+    570949,
+    691510,
+    1275140,
+    940429,
+    995184
+   ],
+   "other_maintenance": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 598
+    },
+    {
+     "classification": "residential",
+     "area": 350461
+    },
+    {
+     "classification": "secondary",
+     "area": 24912
+    },
+    {
+     "classification": "service",
+     "area": 779
+    },
+    {
+     "classification": "tertiary",
+     "area": 7467
+    }
+   ]
+  },
+  {
+   "slug": "south-san-francisco-ca",
+   "pci_2019": null,
+   "pci_2024": 76,
+   "growth_rate": 0.005,
+   "spending": [
+    10477728,
+    4678882,
+    10269902,
+    22063123,
+    11874469
+   ],
+   "other_maintenance": [
+    6510770,
+    7712109,
+    5357549,
+    2949375,
+    2034912
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 77064
+    },
+    {
+     "classification": "residential",
+     "area": 1541283
+    },
+    {
+     "classification": "secondary",
+     "area": 416047
+    },
+    {
+     "classification": "service",
+     "area": 35913
+    },
+    {
+     "classification": "tertiary",
+     "area": 305019
+    }
+   ]
+  },
+  {
+   "slug": "suisun-city-ca",
+   "pci_2019": null,
+   "pci_2024": 53,
+   "growth_rate": 0.005,
+   "spending": [
+    501513,
+    642647,
+    853635,
+    714246,
+    2477683
+   ],
+   "other_maintenance": [
+    641600,
+    626256,
+    494248,
+    269815,
+    1119305
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 47978
+    },
+    {
+     "classification": "residential",
+     "area": 998396
+    },
+    {
+     "classification": "secondary",
+     "area": 72810
+    },
+    {
+     "classification": "service",
+     "area": 2109
+    },
+    {
+     "classification": "tertiary",
+     "area": 132505
+    }
+   ]
+  },
+  {
+   "slug": "sunnyvale-ca",
+   "pci_2019": null,
+   "pci_2024": 75,
+   "growth_rate": 0.005,
+   "spending": [
+    10874107,
+    16786319,
+    16762755,
+    14405944,
+    17930963
+   ],
+   "other_maintenance": [
+    6326528,
+    3874138,
+    2803308,
+    3475268,
+    1875681
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 345174
+    },
+    {
+     "classification": "residential",
+     "area": 3020248
+    },
+    {
+     "classification": "secondary",
+     "area": 814286
+    },
+    {
+     "classification": "service",
+     "area": 14958
+    },
+    {
+     "classification": "tertiary",
+     "area": 893993
+    }
+   ]
+  },
+  {
+   "slug": "tiburon-ca",
+   "pci_2019": null,
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "spending": [
+    697730,
+    1561438,
+    879851,
+    166070,
+    2620527
+   ],
+   "other_maintenance": [
+    644130,
+    997293,
+    617110,
+    1109207,
+    1440821
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 418446
+    },
+    {
+     "classification": "secondary",
+     "area": 555
+    },
+    {
+     "classification": "service",
+     "area": 1164
+    },
+    {
+     "classification": "tertiary",
+     "area": 61976
+    }
+   ]
+  },
+  {
+   "slug": "vacaville-ca",
+   "pci_2019": null,
+   "pci_2024": 73,
+   "growth_rate": 0.005,
+   "spending": [
+    7690513,
+    8077214,
+    2417030,
+    7771460,
+    8410805
+   ],
+   "other_maintenance": [
+    4229262,
+    4042539,
+    4480275,
+    3245103,
+    5566212
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 120405
+    },
+    {
+     "classification": "residential",
+     "area": 3967755
+    },
+    {
+     "classification": "secondary",
+     "area": 889061
+    },
+    {
+     "classification": "service",
+     "area": 14183
+    },
+    {
+     "classification": "tertiary",
+     "area": 956449
+    }
+   ]
+  },
+  {
+   "slug": "vallejo-ca",
+   "pci_2019": null,
+   "pci_2024": 44,
+   "growth_rate": 0.005,
+   "spending": [
+    4068722,
+    3801741,
+    8822518,
+    2772464,
+    2771659
+   ],
+   "other_maintenance": [
+    4126164,
+    5568642,
+    5881135,
+    7900335,
+    5402928
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 180849
+    },
+    {
+     "classification": "residential",
+     "area": 3942610
+    },
+    {
+     "classification": "secondary",
+     "area": 1058266
+    },
+    {
+     "classification": "service",
+     "area": 76941
+    },
+    {
+     "classification": "tertiary",
+     "area": 989652
+    }
+   ]
+  },
+  {
+   "slug": "walnut-creek-ca",
+   "pci_2019": null,
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "spending": [
+    3138253,
+    3329757,
+    1592506,
+    3375119,
+    7997783
+   ],
+   "other_maintenance": [
+    1990513,
+    2713267,
+    4010614,
+    4171781,
+    4400345
+   ],
+   "cohorts": [
+    {
+     "classification": "primary",
+     "area": 7365
+    },
+    {
+     "classification": "residential",
+     "area": 2388527
+    },
+    {
+     "classification": "secondary",
+     "area": 341496
+    },
+    {
+     "classification": "service",
+     "area": 6948
+    },
+    {
+     "classification": "tertiary",
+     "area": 347724
+    }
+   ]
+  },
+  {
+   "slug": "windsor-ca",
+   "pci_2019": null,
+   "pci_2024": 70,
+   "growth_rate": 0.005,
+   "spending": [
+    1042284,
+    1743999,
+    705176,
+    5546760,
+    896769
+   ],
+   "other_maintenance": [
+    2174712,
+    2944664,
+    3390064,
+    935469,
+    2480555
+   ],
+   "cohorts": [
+    {
+     "classification": "residential",
+     "area": 1109142
+    },
+    {
+     "classification": "secondary",
+     "area": 193460
+    },
+    {
+     "classification": "service",
+     "area": 361
+    },
+    {
+     "classification": "tertiary",
+     "area": 188956
+    }
+   ]
+  }
+ ]
+}
