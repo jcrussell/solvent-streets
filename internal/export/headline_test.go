@@ -51,18 +51,18 @@ func TestHeadline(t *testing.T) {
 			"It spends $15.0M of the $18.9M a year it takes to hold its streets steady: $3.9M a year short.",
 			"Test City funds an estimated 79% of its streets’ upkeep: $15.0M of the $18.9M a year it takes to hold them steady.",
 		},
-		"with a tipping point": {
+		"a full round of repairs behind within the forecast": {
 			ForecastExport{BreakEvenBudget: 10e6, CurrentBudget: 5e6, TippingPointYear: year(9)},
 			"Test City funds 50% of its streets’ upkeep.",
 			"It spends $5.0M of the $10.0M a year it takes to hold its streets steady: $5.0M a year short." +
-				" By 2034 the repairs it has put off add up to 12 years’ worth of upkeep: its tipping point.",
+				" If it keeps spending that, by 2034 it will be a full round of repairs behind, more than it could catch up on.",
 			"Test City funds an estimated 50% of its streets’ upkeep: $5.0M of the $10.0M a year it takes to hold them steady.",
 		},
 		"a budget that is a lower bound": {
 			ForecastExport{BreakEvenBudget: 10e6, CurrentBudget: 5e6, TippingPointYear: year(1), Funding: &FundingJSON{Grade: config.BudgetGradeC}},
 			"Test City funds at least 50% of its streets’ upkeep.",
 			"It spends at least $5.0M of the $10.0M a year it takes to hold its streets steady: up to $5.0M a year short." +
-				" If that is all it spends, by 2026 the repairs it has put off add up to 12 years’ worth of upkeep: its tipping point.",
+				" If that is all it spends, by 2026 it will be a full round of repairs behind, more than it could catch up on.",
 			"Test City funds at least an estimated 50% of its streets’ upkeep: $5.0M of the $10.0M a year it takes to hold them steady.",
 		},
 		"a dollar short": {

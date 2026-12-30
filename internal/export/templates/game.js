@@ -612,10 +612,10 @@
                 if (!el) return;
                 if (!res) { el.className = ''; el.textContent = ''; return; }
                 const yr = res.insolvency_year;
-                // The projection is the tipping point (the repairs put off
-                // add up to a full treatment cycle), not whether the budget
+                // The projection is when the repairs put off add up to a full
+                // treatment cycle (a full round), not whether the budget
                 // holds the streets steady: a budget short of that can still
-                // reach no tipping point within the horizon. So it is named as
+                // stay less than a round behind to the horizon. So it is named as
                 // such, with the share of hold steady the budget funds, the
                 // dashboard's measure of solvent.
                 const budget = gameConfig.annual_budget;
@@ -628,11 +628,11 @@
                     // horizon" would misdescribe it — the projection only covers a
                     // finite preview window (horizon_years). Word it as a floor.
                     el.textContent = (gameConfig.endless
-                        ? 'No tipping point for at least ' + gameConfig.horizon_years + ' years at this budget'
-                        : 'No tipping point within the horizon at this budget') + share;
+                        ? 'Less than a full round of repairs behind for at least ' + gameConfig.horizon_years + ' years at this budget'
+                        : 'Less than a full round of repairs behind at the horizon at this budget') + share;
                 } else {
                     el.className = 'bad';
-                    el.innerHTML = 'Reaches its tipping point <span class="num">' + inYearsText(yr).toLowerCase() + '</span> at this budget' + share;
+                    el.innerHTML = 'A full round of repairs behind <span class="num">' + inYearsText(yr).toLowerCase() + '</span> at this budget' + share;
                 }
             }, 60);
         }

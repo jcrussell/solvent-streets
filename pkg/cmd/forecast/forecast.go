@@ -318,10 +318,10 @@ func renderCurrentBudget(ios *iostreams.IOStreams, run *currentRun, funding *con
 	fmt.Fprintf(ios.Out, "  %s funds %s%.0f%% of the %s a year it takes to hold these streets steady.\n",
 		what, atLeast, math.Floor(100*budget/run.breakEven), units.FormatDollars(run.breakEven))
 	if run.tippingPoint > 0 {
-		fmt.Fprintf(ios.Out, "  Tipping point: year %d, when the repairs put off add up to a full treatment cycle.\n\n", run.tippingPoint)
+		fmt.Fprintf(ios.Out, "  A full round of repairs behind: year %d, when the repairs put off add up to a full treatment cycle.\n\n", run.tippingPoint)
 		return
 	}
-	fmt.Fprintf(ios.Out, "  Tipping point: not within %d years.\n\n", years)
+	fmt.Fprintf(ios.Out, "  A full round of repairs behind: not within %d years.\n\n", years)
 }
 
 func renderScenarioComparisons(ios *iostreams.IOStreams, scenarios []fcpkg.ScenarioResult, years int) error {

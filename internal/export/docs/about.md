@@ -61,10 +61,10 @@ would need twice today's budget. A city that cites no budget cannot be
 scored and shows a dash, and neither can one whose budget is over three times
 its hold-steady cost, since the two likely cover different streets.
 
-A city that falls far enough behind reaches its **tipping point**: the year
-its postponed repairs add up to a full repair cycle of work, a whole network's
-worth, more than it could catch up on. The headline names that year only when
-it comes within the forecast. [How both are
+A city that keeps falling short ends up a **full round of repairs behind**:
+the work it has put off adds up to repairing every one of its streets once,
+more than it could catch up on. The headline names the year that happens only
+when it comes within the forecast. [How both are
 computed](../../../docs/methodology.md#solvency-metrics-streetsroads-only).
 
 ### Map colorings

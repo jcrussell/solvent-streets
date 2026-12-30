@@ -53,10 +53,10 @@ type DataNote struct {
 // Phrase is a sentence around one figure, Num, which may be "".
 type Phrase struct{ Before, Num, After string }
 
-// TippingPoint is the year the repairs a city puts off add up to CycleYears
-// years of upkeep.
+// TippingPoint is the year a city falls a full round of repairs behind: the
+// work it puts off adds up to a treatment cycle's, every street once.
 type TippingPoint struct {
-	Year, CycleYears int
+	Year int
 	// AtLeast marks a budget that is a lower bound: the city may spend more
 	// and get there later.
 	AtLeast bool
@@ -71,9 +71,8 @@ func (d TemplateData) Headline() *Headline {
 	h := newHeadline(d.Name, d.Forecasts[i])
 	if yr := d.Forecasts[i].TippingPointYear; h.HasBudget && yr != nil {
 		h.Tipping = &TippingPoint{
-			Year:       forecastYearOne(d.SnapshotDate) + *yr - 1,
-			CycleYears: int(math.Round(d.ForecastDefaults().TreatmentCycleYears)),
-			AtLeast:    d.Forecasts[i].Funding.isLowerBound(),
+			Year:    forecastYearOne(d.SnapshotDate) + *yr - 1,
+			AtLeast: d.Forecasts[i].Funding.isLowerBound(),
 		}
 	}
 	if m := d.seed().CostMultiplier; m > 1 {

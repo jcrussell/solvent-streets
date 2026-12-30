@@ -68,12 +68,12 @@ test('play: a start that fails says so in place of "Loading board"', async () =>
 });
 
 // Forecast year 13 is twelve years after the snapshot's own, as Compare says.
-test('play: the tipping point is counted in years from now, as on the other pages', async () => {
+test('play: the year a full round behind is counted in years from now, as on the other pages', async () => {
   const h = await bootBoard(boardData(seedJSON));
   h.win.gameProjectInsolvency = () => JSON.stringify({ insolvency_year: 13 });
   h.get('refreshProjection()');
   await new Promise((r) => setTimeout(r, 100));
-  assert.match(h.$('#start-projection').textContent, /tipping point in 12 yrs at this budget/);
+  assert.match(h.$('#start-projection').textContent, /A full round of repairs behind in 12 yrs at this budget/);
 });
 
 test('play: the map is fitted to the board, not left on the region', async () => {

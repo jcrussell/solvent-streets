@@ -170,7 +170,8 @@ overhead twice
 the Forecast tab exposes it as a slider. It scales every treatment cost, so
 the need and the hold-steady budget move with it. A budget in dollars does
 not, so at a higher multiplier the same budget funds a smaller share, and the
-condition, backlog, tipping point and asphalt laid under it change too.
+condition, backlog, asphalt laid and the year it falls a full round of repairs
+behind change too.
 
 ## Condition spread
 
@@ -341,7 +342,7 @@ reported for every city. Read it precisely:
 **Funding gap.** `(break-even − current budget) / current budget`. Negative
 when a city budgets at or above hold-steady. Needs a current budget.
 
-**Tipping point.** The first forecast year in which the cumulative deferred
+**Full round behind** (`tipping_point_year`). The first forecast year in which the cumulative deferred
 backlog reaches one full treatment cycle of deferred work: `N` times the
 first year's scheduled need. Past it the city is a whole cycle behind and
 does not recover within the model. Needs a current budget.
@@ -351,7 +352,7 @@ does not recover within the model. Needs a current budget.
   optimistic: an underfunded network's need rises, so the simulated year
   comes sooner.
 - The headline names the year only when it falls within the horizon. Explore
-  and Compare show "None in N yrs" otherwise, for the configured horizon.
+  and Compare show "Not in N yrs" otherwise, for the configured horizon.
 - It says nothing about condition. A city that starts in good shape can cross
   while its streets are still better than another city's today. The share
   funded is the primary signal.
@@ -535,8 +536,8 @@ includes them stays comparable
 cities that carry the tag and have the figure. The column says how many that is
 when some lack it. Each figure's median is taken on its own, so a column is no
 one city, and its budget over its hold-steady cost need not equal its score. A
-tipping point past the forecast counts as later than any year within it. The
-per-area charts take the median year by year, and the road-class bars average
+city not a full round behind within the forecast counts as later than any year
+in it. The per-area charts take the median year by year, and the road-class bars average
 each class's share, so that they add up to 100%.
 
 ## Parking space estimate

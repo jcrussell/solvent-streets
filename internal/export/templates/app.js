@@ -8,7 +8,7 @@
 
         const { pageLink } = PvmtCommon;
         const { storageGet, storageSet, cssVar } = PvmtCommon;
-        const { roadsForecast, citedBudget, fundedShareText, inYearsText, hexgridReadable, hexScope } = PvmtCommon;
+        const { roadsForecast, citedBudget, fundedShareText, hexgridReadable, hexScope } = PvmtCommon;
         // CITIES is the site's city list (site-data.js): [] on a single-city page.
         var CITIES = PvmtSelectors.site().cities;
         /** @param {string} slug */
@@ -523,7 +523,7 @@
                 setFilters(init.tags);
                 PvmtSelectors.pageMenu(sel, PAGE_CITY, slug => cityLink(slug));
             }
-            // A link to a section of a page (the headline's tipping point)
+            // A link to a section of a page (the headline's year a full round behind)
             // opens at it. The address the Router writes has no fragment, so
             // it is read first, and About, which has no state of its own,
             // keeps its address.
@@ -5238,20 +5238,22 @@
         // forecastYearOne is the calendar year of forecast year 1: the year of
         // the loaded city's snapshot_date, so the page names the same years
         // whenever it is viewed. Without a meta.json it is the viewer's year.
-        function forecastYearOne() {
-            const d = cityMeta && cityMeta.snapshot_date;
+        function forecastYearOne() { return dataYear(cityMeta); }
+        /** @param {PvmtMeta | null | undefined} meta */
+        function dataYear(meta) {
+            const d = meta && meta.snapshot_date;
             const y = typeof d === 'string' && /^\d{4}-/.test(d) ? parseInt(d.slice(0, 4), 10) : NaN;
             return y > 0 ? y : new Date().getFullYear();
         }
 
         // noTippingHTML says a city's backlog does not pass a full repair cycle
-        // within the forecast ("None in 30 yrs"), which is good news, and all
+        // within the forecast ("Not in 30 yrs"), which is good news, and all
         // a fully funded city can have. It names no calendar year: compared
         // cities can be snapshotted in different years.
         /** @param {number} horizon */
         function noTippingHTML(horizon) {
-            return '<span title="No tipping point within the ' + horizon +
-                '-year forecast">None in ' + horizon + ' yrs</span>';
+            return '<span title="Less than a full round of repairs behind throughout the ' + horizon +
+                '-year forecast">Not in ' + horizon + ' yrs</span>';
         }
 
         // gapText is a funding gap in percent of today's budget: "+83%" is
@@ -7195,6 +7197,8 @@
             const listed = cityBySlug(city.slug);
             // The Data tab's count; a site without it in the rollup lists one.
             m.population = metaPopulation(city.meta) || (listed && listed.population) || 0;
+            // The calendar year of forecast year 1 (forecastYearOne's rule).
+            m.yearOne = dataYear(city.meta);
             m.initialPCI = city.seed && city.seed.initial_pci > 0 ? city.seed.initial_pci : null;
             m.width = cityWidth(city.meta);
             m.missing = missingLayers(city.meta);
@@ -7406,10 +7410,10 @@
                   note: 'How much the budget would have to grow to hold the streets steady, or how much of it is to spare.' },
                 // Not within the forecast is an answer, later than any year; a
                 // city with no paved streets to keep has none.
-                { key: 'tipping', label: 'Tipping point', group: 'money', cityOnly: true, needs: ['roads'],
-                  value: m => m.currentBudget > 0 && some(m.breakEvenBudget) ? (m.tippingPointYear || Infinity) : null, why: noBudget,
-                  fmt: v => v === Infinity ? noTippingHTML(horizon) : inYearsText(Math.round(v)),
-                  note: 'When, at today\u2019s budget, the repairs put off add up to a full cycle of work: more than the city could catch up on.' },
+                { key: 'tipping', label: 'Full round behind', group: 'money', cityOnly: true, needs: ['roads'],
+                  value: m => m.currentBudget > 0 && some(m.breakEvenBudget) ? (m.tippingPointYear ? m.yearOne + m.tippingPointYear - 1 : Infinity) : null, why: noBudget,
+                  fmt: v => v === Infinity ? noTippingHTML(horizon) : String(Math.round(v)),
+                  note: 'The year the repairs put off at today\u2019s budget add up to a full round, every street once: more than the city could catch up on.' },
 
                 { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
                 { key: 'population', label: 'Residents', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'From the 2020 Census.' },

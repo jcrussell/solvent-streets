@@ -374,7 +374,7 @@ means is in the [methodology](methodology.md). Every setting except
 | `cost_tiers` | 3 tiers | PCI 0–101 | treatment cost per m² by PCI band ([Cost model](methodology.md#cost-model)) |
 | `cost_multiplier` | 1.0 | 0–5 | a factor on every tier's cost ([Bare construction cost vs. loaded program cost](methodology.md#bare-construction-cost-vs-loaded-program-cost)) |
 | `treatment_cycle_years` | 12 | 1–40 | the share of the network treated per year, 1/N ([Treatment cycle](methodology.md#treatment-cycle)) |
-| `current_budget` | unset | > 0 | the annual pavement budget in dollars; enables the tipping point and funding gap ([Solvency metrics](methodology.md#solvency-metrics-streetsroads-only)) |
+| `current_budget` | unset | > 0 | the annual pavement budget in dollars; enables the year the city falls a full round of repairs behind, and the funding gap ([Solvency metrics](methodology.md#solvency-metrics-streetsroads-only)) |
 | `initial_pci_cite` | unset | | where `initial_pci` comes from |
 | `funding` | unset | | what `current_budget` covers and where it comes from |
 

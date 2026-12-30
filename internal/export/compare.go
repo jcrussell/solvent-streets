@@ -24,8 +24,8 @@ const CompareFileName = "compare.json"
 // absent (`pvmt serve` does not serve it).
 //
 // History: 2 adds the city scope's stats, paved area and paved share, and
-// the widths block.
-const CompareFileVersion = 2
+// the widths block. 3 adds the data's date and the length of each stat.
+const CompareFileVersion = 3
 
 // CompareJSON is compare.json: one entry per exported city, each holding the
 // parts of its data files the Compare and Totals pages read. Every field
@@ -49,10 +49,11 @@ type CompareCity struct {
 }
 
 type compareMeta struct {
-	Stats      []compareStat `json:"stats"`
-	CityArea   float64       `json:"city_area,omitempty"`
-	TotalPaved float64       `json:"total_paved,omitempty"`
-	PavedShare float64       `json:"paved_share,omitempty"`
+	SnapshotDate string        `json:"snapshot_date,omitempty"`
+	Stats        []compareStat `json:"stats"`
+	CityArea     float64       `json:"city_area,omitempty"`
+	TotalPaved   float64       `json:"total_paved,omitempty"`
+	PavedShare   float64       `json:"paved_share,omitempty"`
 	// CityStats, CityTotalPaved and CityPavedShare are the city scope's
 	// (MetaJSON's), which the tabs show under the city scope.
 	CityStats      []compareStat `json:"city_stats,omitempty"`
@@ -100,6 +101,7 @@ type compareWidthTotal struct {
 type compareStat struct {
 	ResourceType  string  `json:"resource_type"`
 	Area          float64 `json:"area"`
+	LengthM       float64 `json:"length_m,omitempty"`
 	ParkingSpaces int     `json:"parking_spaces,omitempty"`
 }
 

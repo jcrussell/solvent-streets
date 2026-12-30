@@ -235,7 +235,7 @@ test('Compare follows the scope toggle and Back, and a units round trip leaves i
   assert.equal(text(), city, 'Back left the all-owner figures');
 });
 
-test('a city with no paved streets of its own has no tipping point, and none of every owner\'s area', async () => {
+test('a city with no paved streets of its own has no year it falls a round behind, and none of every owner\'s area', async () => {
   const forecast = readFixture('forecast.json');
   Object.assign(roadsOf(forecast), { current_budget: 1e6, tipping_point_year: null, break_even_budget: 0 });
   const seed = readFixture('forecast_seed.json');
@@ -252,7 +252,7 @@ test('a city with no paved streets of its own has no tipping point, and none of 
   assert.equal(m.scopeAreaLarge, 0);
 });
 
-test('a tipping point past the forecast names the horizon, explained in a tooltip', async () => {
+test('a full round behind past the forecast names the horizon, explained in a tooltip', async () => {
   const at = (year) => {
     const forecast = readFixture('forecast.json');
     Object.assign(roadsOf(forecast), { current_budget: 1e6, tipping_point_year: year });
@@ -264,8 +264,8 @@ test('a tipping point past the forecast names the horizon, explained in a toolti
   const never = figure(h, 'tipping', 0);
   assert.match(never.textContent, new RegExp('\\b' + horizon + '\\b'));
   assert.match(never.querySelector('[title]').title, new RegExp('\\b' + horizon + '\\b'));
-  // Forecast year 1 is this year, so year 12 is 11 years off.
-  assert.equal(figure(h, 'tipping', 1).textContent, 'In 11 yrs');
+  // Forecast year 1 is the year of the data, so year 12 is 11 years on.
+  assert.equal(figure(h, 'tipping', 1).textContent, String(h.win.dataYear(readFixture('meta.json')) + 11));
   assert.equal(h.win.PvmtCommon.inYearsText(2), 'In 1 yr');
   assert.equal(h.win.PvmtCommon.inYearsText(1), 'This year');
 });

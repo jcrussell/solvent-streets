@@ -311,7 +311,7 @@ func TestForecast_CurrentBudget(t *testing.T) {
 		return stdout.String()
 	}
 	out := text()
-	for _, want := range []string{"Current Budget", "Current budget funds at least ", "Tipping point: year "} {
+	for _, want := range []string{"Current Budget", "Current budget funds at least ", "A full round of repairs behind: year "} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
