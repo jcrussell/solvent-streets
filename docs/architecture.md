@@ -437,8 +437,8 @@ tags, which every page loads instead of carrying a copy. It is generated from
 the config (`export.SiteDataJS`), so it is not one of the built-in assets, but
 its address carries a hash the same way.
 
-**The Data tab** (Facts to a reader). Everything on it comes from `meta.json`. Its sub-tabs have
-classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
+**The Data tab** (Facts to a reader). Everything on it comes from
+`meta.json`. Its sub-tabs have classes of their own (`.subtab-btn`, `.subtab-panel`), because the page's tab
 code selects `.tab-btn` and `.tab-content` across the whole document. They
 are an ARIA tablist; the page tabs are not, but links in a `<nav>`: each has
 an address of its own, and on a narrow screen they are a menu, in a sidebar.

@@ -3411,6 +3411,7 @@
         // block per band, labeled with its range ("≤ 5:20", "5:20–6:40", …,
         // "> 11:20").
         function renderLegend() {
+            syncMapScopeNote();
             const bar = queryEl('#legend .legend-bar');
             const labels = queryEl('#legend .legend-labels');
             if (!bar || !labels) return;
@@ -5225,8 +5226,7 @@
             const row = elementById('scope-toggle');
             const revealed = reveal && row.hidden;
             row.hidden = !reveal;
-            const note = document.getElementById('map-scope-note');
-            if (note) note.hidden = !reveal;
+            syncMapScopeNote();
             // Router.current writes ?scope= only while the row shows, and the
             // boot replace runs before any data reveals it, so a deep-linked
             // ?scope=all is rewritten into the address bar once it does.
@@ -5429,8 +5429,21 @@
         // syncScopeToggle marks the scope toggle's button for currentScope.
         function syncScopeToggle() {
             markPressed(queryAll('#scope-toggle button'), b => b.dataset.scope === currentScope);
+            syncMapScopeNote();
+        }
+        // syncMapScopeNote says whose pavement the hexes are colored by: only
+        // the pavement colorings follow the scope, so under another (Residents,
+        // fire response) it says nothing.
+        function syncMapScopeNote() {
             const note = document.getElementById('map-scope-note');
-            if (note) note.textContent = currentScope === 'all' ? 'Showing everyone\u2019s pavement: city, county, state and private' : 'Showing pavement the city maintains';
+            if (!note) return;
+            // The switch is hidden until a city's data is in: before that, at
+            // boot, there is no metric to ask for.
+            note.hidden = true;
+            if (elementById('scope-toggle').hidden) return;
+            const metric = shownMetric();
+            note.hidden = !metric || !metric.derive;
+            note.textContent = currentScope === 'all' ? 'Showing everyone\u2019s pavement: city, county, state and private' : 'Showing pavement the city maintains';
         }
         /** @param {string} scope @param {{push?: boolean}} [opts] */
         function selectScope(scope, opts) {
@@ -7414,10 +7427,10 @@
                 { key: 'tipping', label: 'Full round behind', group: 'money', cityOnly: true, needs: ['roads'],
                   value: m => m.currentBudget > 0 && some(m.breakEvenBudget) ? (m.tippingPointYear ? m.yearOne + m.tippingPointYear - 1 : Infinity) : null, why: noBudget,
                   fmt: v => v === Infinity ? noTippingHTML(horizon) : String(Math.round(v)),
-                  note: 'The year the repairs put off at today\u2019s budget add up to a full round, every street once: more than the city could catch up on.' },
+                  note: 'The year the repairs put off at today\u2019s budget cost as much as a full round, repairing every street once: more than the city could catch up on.' },
 
-                { key: 'road-length', label: 'Road ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'miles'), group: 'streets', needs: ['roads'], value: m => some(m.roadLengthM && toLengthLong(m.roadLengthM)), fmt: fmtNum,
-                  note: 'The length of the paved roads, as on the city\u2019s own page.' },
+                { key: 'road-length', label: 'Road ' + (UNIT_SYSTEM === 'metric' ? 'km' : 'miles'), group: 'streets', needs: ['roads'], value: m => some(m.roadLengthM && toLengthLong(m.roadLengthM)), fmt: v => v < 10 ? ratioText(v) : fmtNum(v),
+                  note: 'The total length of the roads, as on the city\u2019s own page.' },
                 { key: 'maintained', label: 'Maintained ' + areaLargeUnit(), group: 'streets', needs: RESOURCE_TYPES, value: m => some(m.totalAreaLarge), fmt: fmtNum, note: MAINTAINED_AREA_TIP },
                 { key: 'population', label: 'Residents', group: 'streets', value: m => some(m.population), fmt: fmtNum, note: 'From the 2020 Census.' },
                 { key: 'city-area', label: 'City ' + areaLargeUnit(), group: 'streets', value: m => some(m.cityAreaLarge), fmt: fmtNum,
@@ -7806,7 +7819,7 @@
                 const box = e.target;
                 if (!(box instanceof HTMLInputElement) || !box.dataset.pick) return;
                 const slug = box.dataset.pick;
-                setPicks(box.checked ? comparePicks.concat(slug) : comparePicks.filter(id => id !== slug));
+                setPicks(box.checked ? withPick(slug) : comparePicks.filter(id => id !== slug));
             });
             /** @param {string} id @param {() => void} fn */
             const onClick = (id, fn) => {

@@ -419,6 +419,32 @@ func TestCompareMeta_KeepsMissingAndFailingLayers(t *testing.T) {
 	}
 }
 
+// TestCompareMeta_KeepsDateAndLengths: the rollup carries meta.json's date,
+// which Compare counts forecast years from, and each stat's length.
+func TestCompareMeta_KeepsDateAndLengths(t *testing.T) {
+	raw, err := json.Marshal(MetaJSON{
+		SnapshotDate: "2019-05-01",
+		Stats:        []StatJSON{{ResourceType: "roads", LengthM: 2000}},
+		CityStats:    []StatJSON{{ResourceType: "roads", LengthM: 1000}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got compareMeta
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	out, err := json.Marshal(CompareCity{Slug: "alpha-ca", Meta: &got})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"snapshot_date":"2019-05-01"`, `"length_m":2000`, `"length_m":1000`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("compare.json entry lacks %s: %s", want, out)
+		}
+	}
+}
+
 // TestCompareMeta_KeepsResidents: the rollup carries meta.json's count of
 // residents, so Compare shows the Data tab's.
 func TestCompareMeta_KeepsResidents(t *testing.T) {

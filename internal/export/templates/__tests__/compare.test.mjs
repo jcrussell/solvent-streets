@@ -376,3 +376,10 @@ test('Compare gives the road length the city page gives', async () => {
   assert.equal(row.label, 'Road miles');
   assert.equal(row.fmt(row.value(m)), '56');
 });
+
+test('a city ticked on Explore goes ahead of the tags already picked', async () => {
+  const h = load({ data: fullData, url: '/explore/?vs=alpha-ca&vs=all' });
+  await h.flush(12);
+  await click(h, '.row-pick[data-pick="gamma-or"]');
+  assert.deepEqual(Array.from(h.get('comparePicks')), ['alpha-ca', 'gamma-or', 'all']);
+});

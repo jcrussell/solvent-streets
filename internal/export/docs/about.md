@@ -51,9 +51,10 @@ drive on:
 The bands are the ones the San Francisco Bay Area's [Metropolitan
 Transportation
 Commission](https://mtc.ca.gov/news/bay-area-pavement-marked-mediocrity-pothole-problems-persist)
-reports by; the descriptions are ours. In the model every street wears down a little each year, side
-streets faster than main roads, and repairs cost more the worse a road gets:
-about $5 per square meter to seal a good road, $50 to resurface a worn one
+reports by; the descriptions are ours.
+
+In the model every street wears down a little each year, side streets faster
+than main roads, and repairs cost more the worse a road gets: about $5 per square meter to seal a good road, $50 to resurface a worn one
 and $150 to rebuild a failed one. Those prices and the 30 years are the
 model's defaults. Some cities set their own repair prices, often in more
 condition tiers, and Facts' Settings section shows the prices and the horizon
@@ -75,8 +76,8 @@ scored and shows a dash, and neither can one whose budget is over three times
 its hold-steady cost, since the two likely cover different streets.
 
 A city that keeps falling short ends up a **full round of repairs behind**:
-the work it has put off adds up to repairing every one of its streets once,
-more than it could catch up on. The headline names the year that happens only
+the work it has put off would cost as much as repairing every one of its
+streets once does today, more than it could catch up on. The headline names the year that happens only
 when it comes within the forecast. [How both are
 computed](../../../docs/methodology.md#solvency-metrics-streetsroads-only).
 

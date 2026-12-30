@@ -54,7 +54,7 @@ type DataNote struct {
 type Phrase struct{ Before, Num, After string }
 
 // TippingPoint is the year a city falls a full round of repairs behind: the
-// work it puts off adds up to a treatment cycle's, every street once.
+// work it puts off costs as much as a treatment cycle's at year 1's need.
 type TippingPoint struct {
 	Year int
 	// AtLeast marks a budget that is a lower bound: the city may spend more

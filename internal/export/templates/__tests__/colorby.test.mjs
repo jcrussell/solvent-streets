@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bandPaint, openCity, plain, hexFC, hexMetricsFile, pageConfig } from './harness.mjs';
-import { metaJSON } from './fixtures.mjs';
+import { fullData, metaJSON } from './fixtures.mjs';
 
 const grid = hexFC([
   { all: { roads: { area: 1000, share: 0.4 }, parking: { area: 3000, share: 0.7, spaces: 120 } }, city_same: 1 },
@@ -310,4 +310,19 @@ test('Color by sits in the map toolbar and the legend is titled by the chosen me
 test('the legend names the default metric before any choice', async () => {
   const h = await loadGrid();
   assert.equal(h.$('#legend-title').textContent, h.$('#hex-metric').selectedOptions[0].textContent);
+});
+
+test('the map says whose pavement it is colored by, under the pavement colorings only', async () => {
+  const { $, win, flush } = await openCity({ data: { ...fullData, 'hexgrid.geojson': grid, 'hex-metrics.json': hexMetricsFile({ population }) } });
+  const note = $('#map-scope-note');
+  assert.equal($('#scope-toggle').hidden, false, 'fixture: the city has both scopes');
+  assert.equal(note.hidden, false);
+  assert.match(note.textContent, /the city maintains/);
+  win.selectScope('all', { push: false });
+  await flush();
+  assert.match(note.textContent, /everyone/);
+  win.selectHexMetric('population');
+  assert.equal(note.hidden, true, 'residents are nobody\'s pavement');
+  win.selectHexMetric('maintained_share');
+  assert.equal(note.hidden, false);
 });

@@ -92,7 +92,7 @@ whatever these say.
 An `arcgis_url` may carry an access token in its query string. pvmt prints
 and records the URL with the value of every parameter named like a token,
 key, secret, password or signature replaced by `REDACTED`, including on an
-exported site's Settings section (under Data). When TOML escapes spell a token
+exported site's Settings section (under Facts). When TOML escapes spell a token
 so that pvmt cannot be sure it caught it, that section shows only the resolved
 settings.
 
