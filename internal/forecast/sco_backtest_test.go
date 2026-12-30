@@ -10,10 +10,10 @@ import (
 
 // scoCity is a city of testdata/sco_backtest.json: the paving spending it
 // reported to the California State Controller for FY2020 to FY2024, and its MTC
-// condition before and after. PCI2019 is nil until MTC's 2019 table is in hand.
+// condition before and after.
 type scoCity struct {
 	Slug       string           `json:"slug"`
-	PCI2019    *float64         `json:"pci_2019"`
+	PCI2019    float64          `json:"pci_2019"`
 	PCI2024    float64          `json:"pci_2024"`
 	GrowthRate float64          `json:"growth_rate"`
 	Spending   []float64        `json:"spending"`
@@ -95,20 +95,17 @@ func TestBacktest_ReportedSpending(t *testing.T) {
 	var predicted, actual, resid []float64
 	var sse, still float64
 	for _, c := range loadSCOBacktest(t) {
-		if c.PCI2019 == nil {
-			t.Skip("sco_backtest.json has no 2019 PCI yet (solvent-streets-e5pa)")
-		}
-		got := runSpending(c.cohorts(*c.PCI2019), c.Spending, NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1))
+		got := runSpending(c.cohorts(c.PCI2019), c.Spending, NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1))
 		r := got - c.PCI2024
 		gate := slices.Contains(scoGateCities, c.Slug)
-		t.Logf("%-22s 2019 %2.0f -> %5.1f, audited %2.0f, residual %+5.1f, in the fit: %v", c.Slug, *c.PCI2019, got, c.PCI2024, r, gate)
+		t.Logf("%-22s 2019 %2.0f -> %5.1f, audited %2.0f, residual %+5.1f, in the fit: %v", c.Slug, c.PCI2019, got, c.PCI2024, r, gate)
 		if gate {
 			continue
 		}
-		predicted, actual = append(predicted, got-*c.PCI2019), append(actual, c.PCI2024-*c.PCI2019)
+		predicted, actual = append(predicted, got-c.PCI2019), append(actual, c.PCI2024-c.PCI2019)
 		resid = append(resid, r)
 		sse += r * r
-		still += (c.PCI2024 - *c.PCI2019) * (c.PCI2024 - *c.PCI2019)
+		still += (c.PCI2024 - c.PCI2019) * (c.PCI2024 - c.PCI2019)
 	}
 	n := float64(len(resid))
 	within := 0.0

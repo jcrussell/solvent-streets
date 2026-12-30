@@ -15,6 +15,7 @@ output and condition distribution. Every figure has a [source](#sources).
 | Decay form | Sound | the do-nothing curve is a lower bound on every city (§2) |
 | Decay rate | Not verifiable from public data | published PCI already includes maintenance (§2) |
 | Spending response | Set by five-year budgeted history | six cities at their cited budgets: RMSE 4.1 PCI (§2) |
+| Spending response, held out | Passes a mark set beforehand, narrowly | 63 Bay Area cities on the spending they reported: 81% within 6 PCI; one city decides whether it beats predicting no change (§2) |
 | Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
 | Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
@@ -162,6 +163,46 @@ recovers.
 - The gate fits and checks the same six cities, so it guards against a
   regression rather than validating independently.
 - Spending above need is not tested: no city's budget covers its need.
+
+### Backtest on reported spending
+
+The gate above has six cities, and today's budget stands in for what they
+spent. This one gives the model the paving spending each Bay Area city
+reported to the State Controller for each of FY2020 to FY2024, starts it at the
+city's 2019 score, and compares its fifth year with the 2024 score. 68 cities
+reported spending in every year. The five of them that the response was fitted
+on are left out, which leaves 63. Every setting is the default. The pass mark
+was written down before any run (`TestBacktest_ReportedSpending`):
+
+| Test | Pass mark | Result |
+|---|---|---|
+| Median residual | within 3 PCI | −0.95 |
+| Cities within 6 PCI | at least two thirds | 81% |
+| Rank correlation of predicted and actual change | at least 0.3 | 0.39 |
+| RMSE | below predicting no change (6.2) | 5.3 |
+
+It passes. What each city spent carries real information: giving cities each
+other's spending per m² did as well on neither the correlation nor the RMSE in
+any of 1,000 shuffles, and with nothing spent the model runs 10 PCI low.
+
+These were looked at after the result, except the lines and timing checks,
+which were planned:
+
+- **The last test hangs on one city.** Larkspur rose from 52 to 87. Without it
+  the RMSE is 4.4 against 4.3 for no change, a fail. The other three tests hold.
+- **An earlier window agrees.** From 2017 to 2022 on FY2018 to FY2022 spending
+  (55 cities), 82% are within 6 PCI, the correlation is 0.49 and the RMSE is 5.7
+  against 7.0; without Larkspur, 5.0 against 5.5. The two windows share three
+  years, so this is not a second independent test.
+- **The spending lines matter.** Adding "Other Street Purpose Maintenance"
+  drops the correlation to 0.27, under the mark. Shifting the spending a year
+  either way still passes.
+
+So the model is typically within a few points and has some skill at telling
+which cities gain and which lose, but for most cities "no change" is about as
+good a five-year guess. The test is of prices, repair cycle, wear rate and spending
+response together, and cannot say any one of them is right. MTC's scores are
+three-year averages, partly modeled.
 
 ## 3. Cost basis: bare construction vs. loaded program cost
 
@@ -374,7 +415,7 @@ All accessed 2026-06-27 unless noted.
 
 | # | Source | Used for |
 |---|---|---|
-| 1 | MTC PCI tables (`mtc.ca.gov`), 2016/2019/2021/2023/2024 | §2 decay series; provenance |
+| 1 | MTC PCI tables (`mtc.ca.gov`), 2016/2018/2019/2021/2022/2023/2024 | §2 decay series and reported-spending backtest; provenance |
 | 2 | MTC 2024 PCI table, "Total Lane Miles" column (`mtc.ca.gov`) | §1 area (8 cities) |
 | 3 | Caltrans Contract Cost Database (`sv08data.dot.ca.gov`), 2022–2026 | §3 bare bid prices |
 | 4 | FHWA `FHWA-HIF-10-020` (2010), `fhwa.dot.gov` | §3 historical costs |
@@ -385,7 +426,7 @@ All accessed 2026-06-27 unless noted.
 | 9 | Hayward FY2026 Pavement Improvement Project (`hayward-ca.gov`) | §2 Hayward budget |
 | 10 | Dublin Pavement Resurfacing, stated cycles (`dublin.ca.gov`) | §5 cadence; §2 Dublin budget |
 | 11 | Pleasanton FY23/24–26/27 CIP, programs 24503 and 24504 (`cityofpleasantonca.gov`), accessed 2026-06-28 | §2 Pleasanton budget |
-| 12 | California State Controller, Street Expenditures (`bythenumbers.sco.ca.gov/d/kpck-fpqv`), accessed 2026-12-22 | §6 reported spending |
+| 12 | California State Controller, Street Expenditures (`bythenumbers.sco.ca.gov/d/kpck-fpqv`), accessed 2026-12-22 | §2 reported-spending backtest; §6 reported spending |
 
 MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 

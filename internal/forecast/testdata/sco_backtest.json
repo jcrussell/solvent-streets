@@ -1,8 +1,9 @@
 {
+ "_comment": "Reported-spending backtest (solvent-streets-e5pa, docs/validation.md section 2). pci_2019, pci_2024: MTC, Pavement Condition of Bay Area Jurisdictions, 2019 table and 2024 table (January 2026 update), 3-year moving averages. spending: California State Controller, Street - Expenditures (kpck-fpqv, read 2026-12-22), patching + overlay and sealing + street reconstruction, all contract types, FY2020 to FY2024, nominal dollars. other_maintenance: its 'Other Street Purpose Maintenance' lines, not used by the test. cohorts: city-maintained road areas (m2) of examples/bay-area-ca. The cities are those with spending above zero in every year.",
  "cities": [
   {
    "slug": "alameda-ca",
-   "pci_2019": null,
+   "pci_2019": 70,
    "pci_2024": 65,
    "growth_rate": 0.005,
    "spending": [
@@ -44,7 +45,7 @@
   },
   {
    "slug": "antioch-ca",
-   "pci_2019": null,
+   "pci_2019": 68,
    "pci_2024": 63,
    "growth_rate": 0.005,
    "spending": [
@@ -86,7 +87,7 @@
   },
   {
    "slug": "belvedere-ca",
-   "pci_2019": null,
+   "pci_2019": 73,
    "pci_2024": 72,
    "growth_rate": 0.005,
    "spending": [
@@ -120,7 +121,7 @@
   },
   {
    "slug": "benicia-ca",
-   "pci_2019": null,
+   "pci_2019": 52,
    "pci_2024": 53,
    "growth_rate": 0.005,
    "spending": [
@@ -162,7 +163,7 @@
   },
   {
    "slug": "berkeley-ca",
-   "pci_2019": null,
+   "pci_2019": 57,
    "pci_2024": 56,
    "growth_rate": 0.005,
    "spending": [
@@ -204,7 +205,7 @@
   },
   {
    "slug": "brentwood-ca",
-   "pci_2019": null,
+   "pci_2019": 82,
    "pci_2024": 78,
    "growth_rate": 0.005,
    "spending": [
@@ -246,7 +247,7 @@
   },
   {
    "slug": "burlingame-ca",
-   "pci_2019": null,
+   "pci_2019": 77,
    "pci_2024": 76,
    "growth_rate": 0.005,
    "spending": [
@@ -288,7 +289,7 @@
   },
   {
    "slug": "calistoga-ca",
-   "pci_2019": null,
+   "pci_2019": 58,
    "pci_2024": 57,
    "growth_rate": 0.005,
    "spending": [
@@ -326,7 +327,7 @@
   },
   {
    "slug": "campbell-ca",
-   "pci_2019": null,
+   "pci_2019": 69,
    "pci_2024": 66,
    "growth_rate": 0.005,
    "spending": [
@@ -368,7 +369,7 @@
   },
   {
    "slug": "clayton-ca",
-   "pci_2019": null,
+   "pci_2019": 82,
    "pci_2024": 76,
    "growth_rate": 0.005,
    "spending": [
@@ -406,7 +407,7 @@
   },
   {
    "slug": "concord-ca",
-   "pci_2019": null,
+   "pci_2019": 60,
    "pci_2024": 55,
    "growth_rate": 0.005,
    "spending": [
@@ -448,7 +449,7 @@
   },
   {
    "slug": "corte-madera-ca",
-   "pci_2019": null,
+   "pci_2019": 67,
    "pci_2024": 67,
    "growth_rate": 0.005,
    "spending": [
@@ -486,7 +487,7 @@
   },
   {
    "slug": "cupertino-ca",
-   "pci_2019": null,
+   "pci_2019": 84,
    "pci_2024": 82,
    "growth_rate": 0.005,
    "spending": [
@@ -528,7 +529,7 @@
   },
   {
    "slug": "daly-city-ca",
-   "pci_2019": null,
+   "pci_2019": 81,
    "pci_2024": 78,
    "growth_rate": 0.005,
    "spending": [
@@ -570,7 +571,7 @@
   },
   {
    "slug": "dixon-ca",
-   "pci_2019": null,
+   "pci_2019": 64,
    "pci_2024": 65,
    "growth_rate": 0.005,
    "spending": [
@@ -612,7 +613,7 @@
   },
   {
    "slug": "dublin-ca",
-   "pci_2019": null,
+   "pci_2019": 85,
    "pci_2024": 78,
    "growth_rate": 0.005,
    "spending": [
@@ -654,7 +655,7 @@
   },
   {
    "slug": "east-palo-alto-ca",
-   "pci_2019": null,
+   "pci_2019": 65,
    "pci_2024": 60,
    "growth_rate": 0.005,
    "spending": [
@@ -696,7 +697,7 @@
   },
   {
    "slug": "fairfax-ca",
-   "pci_2019": null,
+   "pci_2019": 60,
    "pci_2024": 53,
    "growth_rate": 0.005,
    "spending": [
@@ -738,7 +739,7 @@
   },
   {
    "slug": "fairfield-ca",
-   "pci_2019": null,
+   "pci_2019": 71,
    "pci_2024": 64,
    "growth_rate": 0.005,
    "spending": [
@@ -780,7 +781,7 @@
   },
   {
    "slug": "foster-city-ca",
-   "pci_2019": null,
+   "pci_2019": 80,
    "pci_2024": 77,
    "growth_rate": 0.005,
    "spending": [
@@ -822,7 +823,7 @@
   },
   {
    "slug": "fremont-ca",
-   "pci_2019": null,
+   "pci_2019": 73,
    "pci_2024": 71,
    "growth_rate": 0.005,
    "spending": [
@@ -864,7 +865,7 @@
   },
   {
    "slug": "hayward-ca",
-   "pci_2019": null,
+   "pci_2019": 70,
    "pci_2024": 73,
    "growth_rate": 0.005,
    "spending": [
@@ -906,7 +907,7 @@
   },
   {
    "slug": "hercules-ca",
-   "pci_2019": null,
+   "pci_2019": 67,
    "pci_2024": 62,
    "growth_rate": 0.005,
    "spending": [
@@ -948,7 +949,7 @@
   },
   {
    "slug": "lafayette-ca",
-   "pci_2019": null,
+   "pci_2019": 76,
    "pci_2024": 75,
    "growth_rate": 0.005,
    "spending": [
@@ -990,7 +991,7 @@
   },
   {
    "slug": "larkspur-ca",
-   "pci_2019": null,
+   "pci_2019": 52,
    "pci_2024": 87,
    "growth_rate": 0.005,
    "spending": [
@@ -1032,7 +1033,7 @@
   },
   {
    "slug": "livermore-ca",
-   "pci_2019": null,
+   "pci_2019": 79,
    "pci_2024": 75,
    "growth_rate": 0.005,
    "spending": [
@@ -1074,7 +1075,7 @@
   },
   {
    "slug": "los-altos-ca",
-   "pci_2019": null,
+   "pci_2019": 69,
    "pci_2024": 73,
    "growth_rate": 0.005,
    "spending": [
@@ -1116,7 +1117,7 @@
   },
   {
    "slug": "los-gatos-ca",
-   "pci_2019": null,
+   "pci_2019": 68,
    "pci_2024": 77,
    "growth_rate": 0.005,
    "spending": [
@@ -1158,7 +1159,7 @@
   },
   {
    "slug": "menlo-park-ca",
-   "pci_2019": null,
+   "pci_2019": 77,
    "pci_2024": 76,
    "growth_rate": 0.005,
    "spending": [
@@ -1200,7 +1201,7 @@
   },
   {
    "slug": "mill-valley-ca",
-   "pci_2019": null,
+   "pci_2019": 68,
    "pci_2024": 76,
    "growth_rate": 0.005,
    "spending": [
@@ -1238,7 +1239,7 @@
   },
   {
    "slug": "millbrae-ca",
-   "pci_2019": null,
+   "pci_2019": 55,
    "pci_2024": 52,
    "growth_rate": 0.005,
    "spending": [
@@ -1280,7 +1281,7 @@
   },
   {
    "slug": "morgan-hill-ca",
-   "pci_2019": null,
+   "pci_2019": 72,
    "pci_2024": 75,
    "growth_rate": 0.005,
    "spending": [
@@ -1322,7 +1323,7 @@
   },
   {
    "slug": "mountain-view-ca",
-   "pci_2019": null,
+   "pci_2019": 66,
    "pci_2024": 67,
    "growth_rate": 0.005,
    "spending": [
@@ -1364,7 +1365,7 @@
   },
   {
    "slug": "newark-ca",
-   "pci_2019": null,
+   "pci_2019": 75,
    "pci_2024": 71,
    "growth_rate": 0.005,
    "spending": [
@@ -1406,7 +1407,7 @@
   },
   {
    "slug": "novato-ca",
-   "pci_2019": null,
+   "pci_2019": 69,
    "pci_2024": 63,
    "growth_rate": 0.005,
    "spending": [
@@ -1448,7 +1449,7 @@
   },
   {
    "slug": "oakley-ca",
-   "pci_2019": null,
+   "pci_2019": 77,
    "pci_2024": 70,
    "growth_rate": 0.005,
    "spending": [
@@ -1490,7 +1491,7 @@
   },
   {
    "slug": "orinda-ca",
-   "pci_2019": null,
+   "pci_2019": 75,
    "pci_2024": 83,
    "growth_rate": 0.005,
    "spending": [
@@ -1532,7 +1533,7 @@
   },
   {
    "slug": "pacifica-ca",
-   "pci_2019": null,
+   "pci_2019": 46,
    "pci_2024": 50,
    "growth_rate": 0.005,
    "spending": [
@@ -1574,7 +1575,7 @@
   },
   {
    "slug": "palo-alto-ca",
-   "pci_2019": null,
+   "pci_2019": 84,
    "pci_2024": 83,
    "growth_rate": 0.005,
    "spending": [
@@ -1616,7 +1617,7 @@
   },
   {
    "slug": "petaluma-ca",
-   "pci_2019": null,
+   "pci_2019": 45,
    "pci_2024": 50,
    "growth_rate": 0.005,
    "spending": [
@@ -1658,7 +1659,7 @@
   },
   {
    "slug": "piedmont-ca",
-   "pci_2019": null,
+   "pci_2019": 64,
    "pci_2024": 62,
    "growth_rate": 0.005,
    "spending": [
@@ -1696,7 +1697,7 @@
   },
   {
    "slug": "pittsburg-ca",
-   "pci_2019": null,
+   "pci_2019": 62,
    "pci_2024": 59,
    "growth_rate": 0.005,
    "spending": [
@@ -1738,7 +1739,7 @@
   },
   {
    "slug": "pleasant-hill-ca",
-   "pci_2019": null,
+   "pci_2019": 67,
    "pci_2024": 72,
    "growth_rate": 0.005,
    "spending": [
@@ -1780,7 +1781,7 @@
   },
   {
    "slug": "pleasanton-ca",
-   "pci_2019": null,
+   "pci_2019": 79,
    "pci_2024": 76,
    "growth_rate": 0.005,
    "spending": [
@@ -1822,7 +1823,7 @@
   },
   {
    "slug": "richmond-ca",
-   "pci_2019": null,
+   "pci_2019": 64,
    "pci_2024": 59,
    "growth_rate": 0.005,
    "spending": [
@@ -1864,7 +1865,7 @@
   },
   {
    "slug": "rio-vista-ca",
-   "pci_2019": null,
+   "pci_2019": 62,
    "pci_2024": 60,
    "growth_rate": 0.005,
    "spending": [
@@ -1902,7 +1903,7 @@
   },
   {
    "slug": "rohnert-park-ca",
-   "pci_2019": null,
+   "pci_2019": 68,
    "pci_2024": 65,
    "growth_rate": 0.005,
    "spending": [
@@ -1944,7 +1945,7 @@
   },
   {
    "slug": "ross-ca",
-   "pci_2019": null,
+   "pci_2019": 78,
    "pci_2024": 75,
    "growth_rate": 0.005,
    "spending": [
@@ -1986,7 +1987,7 @@
   },
   {
    "slug": "san-anselmo-ca",
-   "pci_2019": null,
+   "pci_2019": 66,
    "pci_2024": 72,
    "growth_rate": 0.005,
    "spending": [
@@ -2028,7 +2029,7 @@
   },
   {
    "slug": "san-bruno-ca",
-   "pci_2019": null,
+   "pci_2019": 62,
    "pci_2024": 62,
    "growth_rate": 0.005,
    "spending": [
@@ -2070,7 +2071,7 @@
   },
   {
    "slug": "san-carlos-ca",
-   "pci_2019": null,
+   "pci_2019": 62,
    "pci_2024": 57,
    "growth_rate": 0.005,
    "spending": [
@@ -2112,7 +2113,7 @@
   },
   {
    "slug": "san-francisco-ca",
-   "pci_2019": null,
+   "pci_2019": 74,
    "pci_2024": 75,
    "growth_rate": 0.005,
    "spending": [
@@ -2154,7 +2155,7 @@
   },
   {
    "slug": "san-jose-ca",
-   "pci_2019": null,
+   "pci_2019": 66,
    "pci_2024": 73,
    "growth_rate": 0.005,
    "spending": [
@@ -2196,7 +2197,7 @@
   },
   {
    "slug": "san-leandro-ca",
-   "pci_2019": null,
+   "pci_2019": 57,
    "pci_2024": 57,
    "growth_rate": 0.005,
    "spending": [
@@ -2238,7 +2239,7 @@
   },
   {
    "slug": "san-mateo-ca",
-   "pci_2019": null,
+   "pci_2019": 74,
    "pci_2024": 72,
    "growth_rate": 0.005,
    "spending": [
@@ -2280,7 +2281,7 @@
   },
   {
    "slug": "san-pablo-ca",
-   "pci_2019": null,
+   "pci_2019": 72,
    "pci_2024": 65,
    "growth_rate": 0.005,
    "spending": [
@@ -2322,7 +2323,7 @@
   },
   {
    "slug": "san-rafael-ca",
-   "pci_2019": null,
+   "pci_2019": 65,
    "pci_2024": 61,
    "growth_rate": 0.005,
    "spending": [
@@ -2364,7 +2365,7 @@
   },
   {
    "slug": "san-ramon-ca",
-   "pci_2019": null,
+   "pci_2019": 78,
    "pci_2024": 77,
    "growth_rate": 0.005,
    "spending": [
@@ -2402,7 +2403,7 @@
   },
   {
    "slug": "santa-clara-ca",
-   "pci_2019": null,
+   "pci_2019": 75,
    "pci_2024": 74,
    "growth_rate": 0.005,
    "spending": [
@@ -2444,7 +2445,7 @@
   },
   {
    "slug": "sebastopol-ca",
-   "pci_2019": null,
+   "pci_2019": 51,
    "pci_2024": 54,
    "growth_rate": 0.005,
    "spending": [
@@ -2486,7 +2487,7 @@
   },
   {
    "slug": "south-san-francisco-ca",
-   "pci_2019": null,
+   "pci_2019": 74,
    "pci_2024": 76,
    "growth_rate": 0.005,
    "spending": [
@@ -2528,7 +2529,7 @@
   },
   {
    "slug": "suisun-city-ca",
-   "pci_2019": null,
+   "pci_2019": 60,
    "pci_2024": 53,
    "growth_rate": 0.005,
    "spending": [
@@ -2570,7 +2571,7 @@
   },
   {
    "slug": "sunnyvale-ca",
-   "pci_2019": null,
+   "pci_2019": 76,
    "pci_2024": 75,
    "growth_rate": 0.005,
    "spending": [
@@ -2612,7 +2613,7 @@
   },
   {
    "slug": "tiburon-ca",
-   "pci_2019": null,
+   "pci_2019": 76,
    "pci_2024": 73,
    "growth_rate": 0.005,
    "spending": [
@@ -2650,7 +2651,7 @@
   },
   {
    "slug": "vacaville-ca",
-   "pci_2019": null,
+   "pci_2019": 69,
    "pci_2024": 73,
    "growth_rate": 0.005,
    "spending": [
@@ -2692,7 +2693,7 @@
   },
   {
    "slug": "vallejo-ca",
-   "pci_2019": null,
+   "pci_2019": 51,
    "pci_2024": 44,
    "growth_rate": 0.005,
    "spending": [
@@ -2734,7 +2735,7 @@
   },
   {
    "slug": "walnut-creek-ca",
-   "pci_2019": null,
+   "pci_2019": 73,
    "pci_2024": 70,
    "growth_rate": 0.005,
    "spending": [
@@ -2776,7 +2777,7 @@
   },
   {
    "slug": "windsor-ca",
-   "pci_2019": null,
+   "pci_2019": 77,
    "pci_2024": 70,
    "growth_rate": 0.005,
    "spending": [
