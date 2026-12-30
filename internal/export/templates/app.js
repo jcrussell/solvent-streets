@@ -1149,7 +1149,7 @@
             const err = pctText(u.area_error);
             const reader = 'Give or take about ' + err + ' on the total road area. The widths are read off aerial imagery by a program. Checked against careful readings of the same imagery in 30 cities, ' +
                 'its total for a city came out a little high in some and a little low in others, typically by about ' + err +
-                '. It has been set against a city\'s own published pavement area in only one city, Berkeley, where it came out 2% over: one city is too few to narrow the ' + err + ' figure, which stands for Berkeley too.';
+                '. It has been set against a city\'s own published pavement area in only two cities, Berkeley and Albany, where it came out 2% over and under 1% short: two cities are too few to narrow the ' + err + ' figure, which stands for them too.';
             switch (u.basis) {
             case 'full':
                 return reader;

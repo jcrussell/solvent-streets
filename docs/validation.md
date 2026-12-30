@@ -11,7 +11,7 @@ output and condition distribution. Every figure has a [source](#sources).
 
 | Stage | Result | Evidence |
 |---|---|---|
-| Pavement area | Matches the one published area | with measured widths Berkeley's area is 2% over its published ~3.3M m²; on tags alone it is 31% under (§1) |
+| Pavement area | Matches two published areas | with measured widths Berkeley's area is 2% over its published ~3.3M m² and Albany's 0.5% under its 0.48M m²; Berkeley's is 31% under on tags alone (§1) |
 | Pavement area, other cities | In line with the eight | 77 more Bay Area cities: median 16.9 ft per lane-mile against 17.7, a mark set beforehand (§1) |
 | Decay form | Sound | the do-nothing curve is a lower bound on every city (§2) |
 | Decay rate | Not verifiable from public data | published PCI already includes maintenance (§2) |
@@ -22,11 +22,12 @@ output and condition distribution. Every figure has a [source](#sources).
 | Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
 | Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
+| Break-even budget, other cities | Passes a mark set beforehand | Albany 9% under, San Diego 21% over, Long Beach 28% under (§6) |
 | Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.0M against the cited $18.3M (§6) |
 
-The solvency model reproduces the one city with an independent hold-steady
-figure, per square meter and in dollars. Both rest on that single city, and
-the area rests on street widths measured from aerial imagery
+The solvency model reproduces Berkeley's hold-steady figure, which its cycle
+was set from, and comes within 28% of the three other cities checked. The
+area rests on street widths measured from aerial imagery
 ([widths](widths.md)). Read the solvency dollars as a planning-grade
 estimate: right in scale, not a budget line item.
 
@@ -73,10 +74,14 @@ Tool area is 1.1–1.6× the bare travel-lane area, lowest in the dense grids
 (Oakland, Berkeley) and highest in the suburban networks, where streets carry
 parking lanes, shoulders and turn pockets beside their travel lanes.
 
-**Berkeley** is the one city that publishes a curb-to-curb area, about
+**Berkeley** is the one of the eight that publishes a curb-to-curb area, about
 3.3M m². The tool's 3.36M m² is 1.8% over it. The reader that measured
 Berkeley's streets was refitted without them, so it had never seen them. The
 published figure is itself a round one.
+
+**Albany**, next door, publishes 5,158,526 sq ft (479,000 m²), its lengths and
+widths field-measured in 2021. The tool's 477,000 m² is 0.5% under it, with
+89% of its street length read from imagery.
 
 **Livermore** publishes no area. There the reader, refitted without Livermore,
 gives a city area 0.8% under the one from widths an AI agent read off the same
@@ -441,8 +446,37 @@ residential default of 0.040, and cites no source for them. §2 finds no
 grounds to tune the rate per city, so the Berkeley match rests on that choice
 too.
 
-**The limit.** The anchor rests on Berkeley, the only city with an independent
-budget, hold-steady cost and cadence. Dublin cross-checks the cadence only.
+### Other cities' hold-steady figures
+
+Three more California cities publish what holding their condition would cost.
+Each was run from its own report's PCI, over the report's own years, on its
+city-maintained road classes, with every setting the default and no growth
+(`TestHoldSteady_OtherCities`). The mark was written down first: at least two
+of the three within 25%, and all within a factor of 1.5.
+
+| City | PCI | Published, per year | Model | Model against published |
+|---|---|---|---|---|
+| Albany | 56 | $2.8M, 2022–26 | $2.5M | −9% |
+| San Diego | 65 | $180M, FY2027–36 | $217M | +21% |
+| Long Beach | 61 | $95M, FY2028–32 | $69M | −28% |
+
+It passes, narrowly for San Diego. How far to trust it:
+
+- **Albany was not a blind test.** Its own figure per m², $5.84, was seen before
+  the run and is close to Berkeley's at nearly the same PCI.
+- **The figures are not alike.** Long Beach's allows for inflation,
+  complete-streets and safety work, which the model leaves out. Albany's prices
+  include design, ramps and contingency. San Diego and Long Beach publish no
+  pavement area, so an error in the tool's area would show up here as cost.
+- **It tests the product of prices and cycle**, as Berkeley does, not either
+  alone.
+
+Upland, CA publishes one too, $16.4M a year at PCI 53, but gives no area and is
+not in the examples. More cities surely do; this was not a full search.
+
+**The limit.** The anchor rests on Berkeley, the only city found with an
+independent budget, hold-steady cost and cadence. Dublin cross-checks the
+cadence only.
 The decay rate (§2) and the condition spread (§4) cannot be identified
 separately from this data.
 
@@ -474,7 +508,7 @@ more. Two cautions:
 `pvmt validate` runs offline, from data that ships with the binary and cites
 a source on every row. CI fails if Berkeley's break-even leaves a ±25% band
 around its published figure. The other cities are context and are not gated,
-because none publishes an independent hold-steady figure.
+because none has an independent hold-steady figure in that file.
 
 The band is wide on purpose: the model is calibrated on one city, with an
 unverifiable decay rate and an assumed spread. The gate exists to catch a
@@ -484,8 +518,8 @@ between $4.5 and $6.5.
 
 Three things remain open:
 
-- **Road width.** Measured widths are checked against one published area,
-  Berkeley's, and against lane miles elsewhere, and six of the eight cities are measured on a sample (§1) ([what
+- **Road width.** Measured widths are checked against two published
+  areas, Berkeley's and Albany's, and against lane miles elsewhere, and six of the eight cities are measured on a sample (§1) ([what
   is not tested](widths.md#what-is-not-tested)). These eight cities are all
   measured. A city with no measured widths is priced on other cities' mean
   widths ([how far off](widths.md#no-readings)).
@@ -513,6 +547,10 @@ All accessed 2026-06-27 unless noted.
 | 10 | Dublin Pavement Resurfacing, stated cycles (`dublin.ca.gov`) | §5 cadence; §2 Dublin budget |
 | 11 | Pleasanton FY23/24–26/27 CIP, programs 24503 and 24504 (`cityofpleasantonca.gov`), accessed 2026-06-28 | §2 Pleasanton budget |
 | 12 | California State Controller, Street Expenditures (`bythenumbers.sco.ca.gov/d/kpck-fpqv`), accessed 2026-12-22 | §2 reported-spending backtest; §6 reported spending |
+| 13 | City of Albany 2021 PMP Update, March 2022 (`albanyca.gov`), accessed 2026-12-30 | §1 area; §6 hold-steady cost |
+| 14 | City of San Diego Pavement Management Plan, FY26 Update, §4.4 (`sandiego.gov`), accessed 2026-12-30 | §6 hold-steady cost |
+| 15 | City of Long Beach, Pavement Management Program page (`longbeach.gov`), accessed 2026-12-30 | §6 hold-steady cost |
+| 16 | City of Upland, Pavement & Sidewalk Management page (`uplandca.gov`), accessed 2026-12-30 | §6 |
 
 MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 

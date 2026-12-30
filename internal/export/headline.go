@@ -33,6 +33,10 @@ type Headline struct {
 	// CostMultiplier is the factor the city's dollars carry over the
 	// calibrated default ("1.5"), "" at that default.
 	CostMultiplier string
+	// OwnCosts reports that the city's repair prices or treatment cycle are
+	// not the defaults, which are what other cities' figures were checked
+	// against.
+	OwnCosts bool
 	// Notes say how sure the city's own figures are, one for each the
 	// headline rests on.
 	Notes []DataNote
@@ -75,7 +79,10 @@ func (d TemplateData) Headline() *Headline {
 			AtLeast: d.Forecasts[i].Funding.isLowerBound(),
 		}
 	}
-	if m := d.seed().CostMultiplier; m > 1 {
+	seed := d.seed()
+	h.OwnCosts = seed.TreatmentCycleYears > 0 && seed.TreatmentCycleYears != forecast.DefaultTreatmentCycleYears ||
+		len(seed.CostTiers) > 0 && !slices.Equal(seed.CostTiers, forecast.DefaultCostTiers)
+	if m := seed.CostMultiplier; m > 1 {
 		h.CostMultiplier = strings.TrimSuffix(strconv.FormatFloat(m, 'f', 2, 64), "0")
 	}
 	h.Notes = d.dataNotes(d.Forecasts[i])

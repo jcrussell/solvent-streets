@@ -15,9 +15,9 @@
     "about geometry. §1 validates the geometry separately against MTC lane-mile",
     "counts.",
     "",
-    "published_break_even_budget is the only truly independent target, and only Berkeley",
-    "has one in citable form — see the §6 'Limit' note. Cities without it are",
-    "reported for context and are not gated."
+    "published_break_even_budget is the only truly independent target. Of these cities",
+    "only Berkeley has one in citable form; §6 checks three others apart from this",
+    "file. Cities without it are reported for context and are not gated."
   ],
   "yardstick_per_sqm_year": {
     "value": 5.5,

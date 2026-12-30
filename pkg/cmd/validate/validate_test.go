@@ -20,7 +20,7 @@ import (
 // TestEvaluate_BerkeleyMatchesItsPublishedFigure is the calibration gate itself,
 // asserted directly rather than through the CLI.
 //
-// Berkeley is the anchor: it is the only city with a clean, independent
+// Berkeley is the anchor: it is the only city found with a clean, independent
 // {budget, hold-steady $/m2-yr, paving cadence} triplet (docs/validation.md §6).
 // If the modeled break-even drifts away from its published $18.3M, either the
 // cost regime or the treatment cycle moved — those two are multiplicatively

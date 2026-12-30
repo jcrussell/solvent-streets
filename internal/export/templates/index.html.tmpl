@@ -521,9 +521,10 @@
                         <span id="headline-scope-note" hidden>These figures are for the streets {{.City}} maintains{{if .HasBudget}}, which its budget pays for{{end}}; the charts and tiles below cover every owner’s roads.</span></div>
                     <div class="detail your-settings" id="headline-your-settings" hidden></div>
                     <ul class="data-notes" aria-label="Where these figures come from">
-                        <li id="cost-regime-note"><strong>Modeled cost.</strong> What it takes to hold the streets steady is the model’s estimate,
-                            {{- if .CostMultiplier}} with a <strong>{{.CostMultiplier}}× cost multiplier</strong> set for this city in <code>forecast.cost_multiplier</code>.
-                            {{- else}} its default prices and repair cycle set to match Berkeley, CA, the one city whose published figures allow it.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                        <li id="cost-regime-note"><strong>Modeled cost.</strong> What it takes to hold the streets steady is our estimate, not the city’s own figure
+                            {{- if .CostMultiplier}}, with a <strong>{{.CostMultiplier}}× cost multiplier</strong> set for this city in <code>forecast.cost_multiplier</code>.
+                            {{- else if .OwnCosts}}, worked out from repair prices and a repair cycle set for this city.
+                            {{- else}}. It assumes typical contractor prices and work on each street about every 12 years. Those settings were chosen to fit Berkeley, CA. With them, our estimate came within about 30% of what three other California cities publish: Albany, San Diego and Long Beach.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
                         {{- range .Notes}}
                         <li><strong{{if .Weak}} class="weak"{{end}}>{{.Label}}.</strong>{{with .Note}} {{.}}.{{end}}{{with .More}} {{.}}{{end}}
                             {{- if .Sources}} Source: {{$many := gt (len .Sources) 1}}{{range $i, $s := .Sources}}{{if $i}}; {{end}}{{if $many}}{{$s.Money}}, {{end}}<a href="{{$s.URL}}" target="_blank" rel="noopener"{{with $s.Accessed}} title="Read {{.}}"{{end}}>{{$s.Source}}</a>{{end}}.{{end}}</li>

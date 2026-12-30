@@ -128,7 +128,10 @@ func TestHeadline_NamesTheCostBasis(t *testing.T) {
 		seed      string
 		want, not string
 	}{
-		{`"cost_multiplier":1`, "set to match Berkeley, CA", "cost multiplier"},
+		{`"cost_multiplier":1`, "three other California cities", "cost multiplier"},
+		{`"cost_multiplier":1,"treatment_cycle_years":12`, "three other California cities", "set for this city"},
+		{`"cost_multiplier":1,"treatment_cycle_years":15`, "set for this city", "Berkeley"},
+		{`"cost_multiplier":1,"cost_tiers":[{"min_pci":0,"max_pci":101,"cost_per_sqm":9,"label":"all"}]`, "set for this city", "Berkeley"},
 		{`"cost_multiplier":1.5`, "1.5× cost multiplier", "Berkeley"},
 		{`"cost_multiplier":1.25`, "1.25× cost multiplier", "Berkeley"},
 	} {

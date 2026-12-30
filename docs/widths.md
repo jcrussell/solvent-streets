@@ -391,9 +391,9 @@ compute:
 - **The reader against anything but its own teachers**, beyond 59 hand crops
   and 20 cities' pavement polygons. Five of the polygon cities are in
   California, where 13 of the 30 teaching cities are.
-- **A published area outside California.** Berkeley is the only city whose
-  published area has been set against measured widths, and it is a round
-  figure.
+- **A published area outside California.** Berkeley and Albany are the only cities
+  whose published areas have been set against measured widths, and Berkeley's
+  is a round figure.
 - **Divided streets.** Hand readings of streets mapped as two lines are 8
   crops in Vallejo.
 - **Streets under canopy.** Agents skip them. On the crops agents skipped,
