@@ -322,8 +322,8 @@ type ForecastConfig struct {
 	// (design, inspection, project management) and +10% contingency —
 	// 1.20 x 1.15 x 1.10 = 1.518. That stack is what this knob EXPRESSES, but
 	// it is NOT the default: DefaultCostMultiplier is 1.0, because the shipped
-	// tiers and treatment cycle are calibrated against real municipal
-	// hold-steady spending and so already absorb it. Applying 1.5 on top
+	// tiers and treatment cycle are calibrated against Berkeley's published
+	// hold-steady cost and so already absorb it. Applying 1.5 on top
 	// double-counts. See DefaultCostMultiplier and docs/validation.md §3.
 	//
 	// This is a separate knob from cost_tiers because the two vary

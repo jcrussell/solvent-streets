@@ -160,11 +160,14 @@ StreetSaver schedule itemizes +20% ADA curb-ramp compliance, +15% soft costs
 and +10% contingency, together roughly 1.5×.
 
 No such multiplier is applied by default, deliberately. The model's
-whole-program output already matches a loaded municipal budget: bare tiers,
-the condition spread and the treatment cycle together reproduce a real city's
-published hold-steady spend, so loading the tiers as well would count the
+whole-program output already matches one loaded municipal budget: bare tiers,
+the condition spread and the treatment cycle together reproduce Berkeley's
+published hold-steady cost, so loading the tiers as well would count the
 overhead twice
 ([evidence](validation.md#3-cost-basis-bare-construction-vs-loaded-program-cost)).
+Berkeley's cost is high: 18 other cities' own reports typically come to less
+than half of what the model gives them
+([evidence](validation.md#eighteen-more-city-reports)).
 
 `cost_multiplier` (default 1.0) makes the regime explicit and adjustable, and
 the Forecast tab exposes it as a slider. It scales every treatment cost, so
@@ -338,6 +341,10 @@ reported for every city. Read it precisely:
   early years the surplus raises condition.
 - It is in today's dollars. Compare it with a current budget, not with a
   future year's appropriation.
+- It is probably too high for most cities, most of all those with poor
+  streets ([evidence](validation.md#eighteen-more-city-reports)). A share
+  funded or a gap worked out from it then makes a city look worse off than
+  its own engineers would say.
 
 **Funding gap.** `(break-even − current budget) / current budget`. Negative
 when a city budgets at or above hold-steady. Needs a current budget.

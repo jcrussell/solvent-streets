@@ -1,6 +1,9 @@
 package forecast
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // TestHoldSteady_OtherCities sets the hold-steady estimate against what cities
 // other than Berkeley publish. The mark was fixed in solvent-streets-w2oi
@@ -34,4 +37,90 @@ func TestHoldSteady_OtherCities(t *testing.T) {
 		t.Logf("%-24s PCI %.0f, %.2fM m²: model $%.1fM ($%.2f/m²), published $%.1fM ($%.2f/m²), ratio %.2f",
 			c.name, c.pci, area/1e6, got/1e6, got/area, c.published/1e6, c.published/area, got/c.published)
 	}
+}
+
+// TestHoldSteady_CityReports is the second round: every city found whose own
+// report, 2015 or later, gives a measured average PCI, a yearly cost to hold
+// it and the pavement area both cover. Two readers worked separately on each
+// report. The set, the inputs and the marks were fixed in
+// solvent-streets-w2oi before the model was run on any of them. The report's
+// own area takes our area error out, so this tests prices, treatment cycle and
+// the assumed spread of conditions. It logs and does not gate;
+// docs/validation.md §6 has the result.
+func TestHoldSteady_CityReports(t *testing.T) {
+	const sf, sy = 0.09290304, 0.83612736
+	type report struct {
+		name      string
+		pci       float64
+		years     int
+		published float64 // $M/yr
+		area      float64
+		unit      float64
+	}
+	run := func(set string, reports []report) {
+		var ratios, model, published []float64
+		var within int
+		for _, r := range reports {
+			area := r.area * r.unit
+			in := []CohortInput{{"residential", area}}
+			got := BreakEvenBudget(CohortsFromInputs(in, r.pci, 0), r.years, NewParams(0, nil, DefaultTreatmentCycleYears, 1), StrategyWorstFirst)
+			ratio := got / (r.published * 1e6)
+			ratios, model, published = append(ratios, ratio), append(model, got/area), append(published, r.published*1e6/area)
+			if ratio >= 0.67 && ratio <= 1.5 {
+				within++
+			}
+			t.Logf("%-26s PCI %4.1f %2d yr  model $%5.2f/m²  published $%5.2f/m²  ratio %.2f", r.name, r.pci, r.years, got/area, r.published*1e6/area, ratio)
+		}
+		sorted := slices.Clone(ratios)
+		slices.Sort(sorted)
+		t.Logf("%s: %d cities, median ratio %.2f, range %.2f to %.2f, %d within 0.67 to 1.5, rank correlation %.2f",
+			set, len(ratios), median(sorted), sorted[0], sorted[len(sorted)-1], within, pearson(ranks(model), ranks(published)))
+	}
+	run("CITY REPORTS", []report{
+		{"Gardena, CA", 80.6, 5, 4.1327, 21564568, sf},
+		{"Hermosa Beach, CA", 70, 10, 1.0, 6900000, sf},
+		{"Lomita, CA", 74.8, 5, 0.807, 5825619, sf},
+		{"Oxnard, CA", 67, 5, 23.3, 95450658, sf},
+		{"Sierra Madre, CA", 76.7, 3, 0.7435, 5905861, sf},
+		{"South Gate, CA", 51.6, 5, 2.0, 25126523, sf},
+		{"West Covina, CA", 71.3, 5, 5.1042, 47638280, sf},
+		{"Signal Hill, CA", 73.7, 5, 0.6812, 7256964, sf},
+		{"Rohnert Park, CA", 66, 5, 4.016, 19050000, sf},
+		{"West Linn, OR", 65, 5, 1.529, 16106683, sf},
+		{"Veneta, OR", 84, 6, 0.4248, 3454018, sf},
+		{"Oak Harbor, WA", 78, 5, 0.5, 11710360, sf},
+		{"Glendale, AZ", 58, 10, 20.8, 15829355, sy},
+		{"Manhattan, KS", 70, 5, 3.0, 3747214, sy},
+		{"Berwyn, IL", 54, 5, 1.1, 1189901, sy},
+		{"Cincinnati, OH", 61, 5, 21.0, 17957188, sy},
+		{"Dunwoody, GA", 75, 5, 3.6, 22385181, sf},
+		{"Salem, NH", 79.77, 5, 5.25, 2777119, sy},
+	})
+	// Not part of the mark: reports the rules left out, and why.
+	run("LEFT OUT", []report{
+		{"Payson, AZ (ride)", 61, 5, 3.75, 1739697, sy},
+		{"Watertown, SD (ride)", 61, 5, 2.1, 3148757, sy},
+		{"Federal Way, WA (ride)", 75, 5, 10.86, 4708440, sy},
+		{"Tucker, GA (ride)", 71, 5, 3.65, 2698643, sy},
+		{"Oviedo, FL (other PCI)", 76, 10, 1.3, 17975854, sf},
+		{"Johnsburg, IL (partial)", 55, 5, 0.111, 6401763, sf},
+		{"Rolling Hills Est. (part.)", 68.6, 5, 0.55, 5242000, sf},
+		{"Palm Coast, FL (per year?)", 72, 5, 12.355, 7778334, sy},
+		{"Greensboro, NC (press)", 61, 5, 16.0, 18300000, sy},
+	})
+	// Not part of the mark: the area comes from the Fresno Council of
+	// Governments' 2025 memo, not from the city's own report.
+	run("FRESNO COUNTY", []report{
+		{"Coalinga, CA", 58, 10, 3.6, 10940289, sf},
+		{"Kerman, CA", 71, 10, 2.86, 12152573, sf},
+		{"Reedley, CA", 51, 10, 5.6, 19528938, sf},
+		{"San Joaquin, CA", 34, 10, 0.64, 2836451, sf},
+		{"Firebaugh, CA", 54, 10, 1.12, 4337338, sf},
+		{"Fowler, CA", 63, 10, 2.15, 7883475, sf},
+		{"Huron, CA", 46, 10, 0.7, 2324152, sf},
+		{"Kingsburg, CA", 66, 10, 2.4, 9379632, sf},
+		{"Orange Cove, CA", 34, 10, 2.0, 6207592, sf},
+		{"Sanger, CA", 66, 10, 6.5, 17694229, sf},
+		{"Selma, CA", 60, 10, 5.68, 16832112, sf},
+	})
 }

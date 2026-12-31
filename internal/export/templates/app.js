@@ -5751,7 +5751,7 @@
 
         // Cost multiplier: scales every cost tier. The default is 1.0 — the
         // shipped tiers plus the treatment cycle are already calibrated against
-        // real municipal hold-steady spending, so no load is applied on top (see
+        // Berkeley's published hold-steady cost, so no load is applied on top (see
         // Methodology). Seeded per city from forecast_seed.json so
         // the interactive line prices work the same way the static export lines
         // did — the same reason the treatment cycle is seeded rather than

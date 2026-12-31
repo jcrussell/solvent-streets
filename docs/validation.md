@@ -22,14 +22,16 @@ output and condition distribution. Every figure has a [source](#sources).
 | Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
 | Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
-| Break-even budget, other cities | Passes a mark set beforehand | Albany 9% under, San Diego 21% over, Long Beach 28% under (§6) |
+| Break-even budget, three California cities | Passes a mark set beforehand | Albany 9% under, San Diego 21% over, Long Beach 28% under (§6) |
+| Break-even budget, 18 city reports | **Misses a mark set beforehand** | typically 2.3 times what the city publishes; 5 of 18 within a factor of 1.5 (§6) |
 | Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.0M against the cited $18.3M (§6) |
 
 The solvency model reproduces Berkeley's hold-steady figure, which its cycle
-was set from, and comes within 28% of the three other cities checked. The
-area rests on street widths measured from aerial imagery
-([widths](widths.md)). Read the solvency dollars as a planning-grade
-estimate: right in scale, not a budget line item.
+was set from, and comes within 28% of three other large or nearby California
+cities. Against 18 more cities' own reports it is typically 2.3 times too
+high, and further off the worse the streets are. Read the solvency dollars as
+an upper estimate for most cities, not a budget line item. The area rests on
+street widths measured from aerial imagery ([widths](widths.md)).
 
 ## Method
 
@@ -479,11 +481,80 @@ It passes, narrowly for San Diego. How far to trust it:
 - **It tests the product of prices and cycle**, as Berkeley does, not either
   alone.
 
-Upland, CA publishes one too, $16.4M a year at PCI 53, but gives no area and is
-not in the examples. More cities surely do; this was not a full search.
+### Eighteen more city reports
+
+About 500 links to city pavement reports were collected by web search and 404
+downloaded. Eighteen cities' own reports, from 2015 or later, give all three
+things a direct test needs: a measured average PCI, a yearly cost to hold it,
+and the pavement area both cover. Two readers worked separately on each. The
+model priced each report's own area from its own PCI over its own years, with
+every setting the default (`TestHoldSteady_CityReports`). Using the report's
+area takes the tool's area error out.
+
+The mark and the list were written down before the run: a median of model over
+published between 0.75 and 1.33, and at least half the cities between 0.67 and
+1.5. **It misses both.** The median is 2.34, and 5 of 18 are in the band.
+
+| City | PCI | Published, $/m²·yr | Model, $/m²·yr | Model ÷ published |
+|---|---|---|---|---|
+| Salem, NH | 80 | 2.26 | 1.97 | 0.87 |
+| Gardena, CA | 81 | 2.06 | 1.89 | 0.91 |
+| Veneta, OR | 84 | 1.32 | 1.52 | 1.15 |
+| Oxnard, CA | 67 | 2.63 | 3.64 | 1.38 |
+| Dunwoody, GA | 75 | 1.73 | 2.54 | 1.47 |
+| Rohnert Park, CA | 66 | 2.27 | 3.79 | 1.67 |
+| Sierra Madre, CA | 77 | 1.36 | 2.32 | 1.71 |
+| Lomita, CA | 75 | 1.49 | 2.57 | 1.72 |
+| Hermosa Beach, CA | 70 | 1.56 | 3.21 | 2.06 |
+| West Covina, CA | 71 | 1.15 | 3.03 | 2.63 |
+| Signal Hill, CA | 74 | 1.01 | 2.71 | 2.68 |
+| Glendale, AZ | 58 | 1.57 | 5.04 | 3.21 |
+| Cincinnati, OH | 61 | 1.40 | 4.58 | 3.27 |
+| Manhattan, KS | 70 | 0.96 | 3.21 | 3.35 |
+| West Linn, OR | 65 | 1.02 | 3.95 | 3.86 |
+| Oak Harbor, WA | 78 | 0.46 | 2.17 | 4.72 |
+| Berwyn, IL | 54 | 1.11 | 5.64 | 5.10 |
+| South Gate, CA | 52 | 0.86 | 6.03 | 7.04 |
+
+Where the miss is:
+
+| | Cities | Published, median | Model ÷ published, median |
+|---|---|---|---|
+| PCI 75 and over | 6 | $1.55 | 1.31 |
+| PCI 65 to 75 | 8 | $1.32 | 2.34 |
+| PCI under 65 | 4 | $1.26 | 4.19 |
+| California | 9 | | 1.72 |
+| elsewhere | 9 | | 3.27 |
+| reports by one firm, Bucknam | 6 | | 2.18 |
+
+- **Condition is the main pattern.** The model charges far more to hold a poor
+  network than a good one. The cities' own figures hardly change with
+  condition, and across the 18 the two do not rank alike (rank correlation
+  −0.14).
+- **Berkeley is an expensive anchor.** Its $5.5 per m² is over twice the
+  highest of the 18.
+- **The reports price an easier target.** Most hold the average PCI while the
+  backlog grows. Four reports price both, and holding the backlog costs them
+  1.2 to 3.3 times as much (Tucker GA, Payson AZ, Federal Way WA, East Point
+  GA). In the model the two targets cost the same, and so do both repair
+  orders, so it cannot show the cheaper one. That was worked out after the
+  miss and does not excuse it.
+- **Not all of the gap need be ours.** A consultant's forecast is also a
+  model, and dollars run from 2017 to 2026 with no index applied. Neither
+  comes near a factor of two for the typical city.
+
+Nine reports were left out by the rules, for ride quality in the index, a cost
+for part of the network, a press source and the like. They miss the same way,
+at a median of 3.01. Eleven Fresno County cities give a cost but no area in
+their own reports. With areas from the county council's 2025 memo their median
+is 1.45, again worst where streets are worst.
+
+No default was changed on this result. It agrees with the reported-spending
+backtest (§2), which could not rule out prices half as high.
 
 **The limit.** The anchor rests on Berkeley, the only city found with an
-independent budget, hold-steady cost and cadence. Dublin cross-checks the
+independent budget, hold-steady cost and cadence, and the 18 reports say it is
+not a typical one. Dublin cross-checks the
 cadence only.
 The decay rate (§2) and the condition spread (§4) cannot be identified
 separately from this data.
@@ -524,13 +595,16 @@ change to the cost level or the cycle that moves the dollars by a factor.
 Separately, `internal/forecast/backtest_test.go` brackets Berkeley's $/m²·yr
 between $4.5 and $6.5.
 
-Three things remain open:
+Four things remain open:
 
 - **Road width.** Measured widths are checked against two published
   areas, Berkeley's and Albany's, and against lane miles elsewhere, and six of the eight cities are measured on a sample (§1) ([what
   is not tested](widths.md#what-is-not-tested)). These eight cities are all
   measured. A city with no measured widths is priced on other cities' mean
   widths ([how far off](widths.md#no-readings)).
+- **Cost level away from Berkeley.** The break-even is about twice what most
+  cities publish, and the gap grows as condition falls (§6). Whether to change
+  the anchor, and to what, is undecided.
 - **Decay rate.** It needs raw field-survey PCI over a low-maintenance period
   (§2).
 - **Real condition distribution.** Ingesting measured per-segment PCI would
@@ -558,7 +632,7 @@ All accessed 2026-06-27 unless noted.
 | 13 | City of Albany 2021 PMP Update, March 2022 (`albanyca.gov`), accessed 2026-12-30 | §1 area; §6 hold-steady cost |
 | 14 | City of San Diego Pavement Management Plan, FY26 Update, §4.4 (`sandiego.gov`), accessed 2026-12-30 | §6 hold-steady cost |
 | 15 | City of Long Beach, Pavement Management Program page (`longbeach.gov`), accessed 2026-12-30 | §6 hold-steady cost |
-| 16 | City of Upland, Pavement & Sidewalk Management page (`uplandca.gov`), accessed 2026-12-30 | §6 |
+| 16 | Pavement reports of the 18 cities in §6, and the Fresno Council of Governments' 2025 regional update, collected 2026-12-31 | §6 hold-steady cost |
 
 MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 
