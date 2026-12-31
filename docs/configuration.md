@@ -230,6 +230,20 @@ config, and export's warning names the setting that differs.
 Two configs that set the same `config_id` and define the same city share its
 row and overwrite each other's data.
 
+**A city whose slug changes starts empty.** Its stored data and snapshots stay
+under the old slug, so ingest, compute and snapshot it again:
+
+```
+pvmt --city <slug> all ingest && pvmt --city <slug> all compute && pvmt snapshots create <name>
+```
+
+Two things change a slug:
+
+- editing the city's `name`;
+- upgrading from pvmt 0.7.1 or older, for a name with an accented letter:
+  those versions store "La Cañada Flintridge, CA" as
+  `la-ca-ada-flintridge-ca`, not `la-canada-flintridge-ca`.
+
 ## Snapshots and the config hash
 
 Computed results are stored per city under a hash of just the resolved

@@ -120,6 +120,9 @@ Variants:
   (not snapshotted)`. With nothing computed either, it logs `no snapshot for
   <city>; serving it without data`. It refuses to start with `nothing to
   serve` (exit 3) only when no city has data.
+- **A city you have already ingested has no data**: its slug or `config_id`
+  changed, by an edit or by an upgrade, and the data is stored under the old
+  one ([config identity](configuration.md#config-identity-config_id)).
 - **`<slug> was computed, but not under the current settings`**, from
   `pvmt forecast`: a setting in the hash changed since the compute.
 
