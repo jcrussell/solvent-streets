@@ -47,6 +47,8 @@ overpass = true
 
 [[cities]]
 name = "Tigard, OR"
+forecast.initial_pci = 78
+forecast.initial_pci_cite = {source = "City report card, fiscal year 2018-19", url = "https://tigard-or.gov/home/showpublisheddocument/2201/637957158013070000", accessed = "2026-12-31"}
 overpass = true
 
 [[cities]]

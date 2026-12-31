@@ -27,6 +27,8 @@ title = "Inland Empire Pavement Analysis"
 
 [[cities]]
 name = "Riverside, CA"
+forecast.initial_pci = 61
+forecast.initial_pci_cite = {source = "City internal audit of Public Works, 2018 average", url = "https://RiversideCA.gov/sites/default/files/Internal_Audit/2019/Public%20Works%20_FinalReport.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 32830934.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true

@@ -68,6 +68,8 @@ overpass = true
 
 [[cities]]
 name = "Artesia, CA"
+forecast.initial_pci = 59
+forecast.initial_pci_cite = {source = "City pavement management plan, 2021 survey", url = "https://www.cityofartesia.us/DocumentCenter/View/7509/Pavement-Management-Plan-2021", accessed = "2026-12-31"}
 forecast.current_budget = 494167.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -285,6 +287,8 @@ overpass = true
 
 [[cities]]
 name = "Downey, CA"
+forecast.initial_pci = 57
+forecast.initial_pci_cite = {source = "City residential streets program, 2021 evaluation of all streets", url = "https://www.downeyca.org/our-city/departments/public-works/residential-streets-improvement-program", accessed = "2026-12-31"}
 forecast.current_budget = 11095238.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -313,6 +317,8 @@ overpass = true
 
 [[cities]]
 name = "El Segundo, CA"
+forecast.initial_pci = 66
+forecast.initial_pci_cite = {source = "City pavement report, 2015 survey: 65.7", url = "https://elsegundo.org/home/showpublisheddocument/1367/637163208422500000", accessed = "2026-12-31"}
 forecast.current_budget = 2467356.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -324,6 +330,8 @@ overpass = true
 
 [[cities]]
 name = "Gardena, CA"
+forecast.initial_pci = 81
+forecast.initial_pci_cite = {source = "City pavement management report, 2024: 80.6", url = "https://cityofgardena.org/wp-content/uploads/2026/05/Gardena-2024-PMP-Final-Report_.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 3266315.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -349,6 +357,8 @@ hex_edge_m = 150
 
 [[cities]]
 name = "Glendora, CA"
+forecast.initial_pci = 63
+forecast.initial_pci_cite = {source = "City capital projects page, 2025 citywide average: 63.2", url = "https://www.cityofglendora.gov/Explore/Public-Works/Capital-Projects", accessed = "2026-12-31"}
 overpass = true
 
 [[cities]]
@@ -375,6 +385,8 @@ overpass = true
 
 [[cities]]
 name = "Hermosa Beach, CA"
+forecast.initial_pci = 70
+forecast.initial_pci_cite = {source = "City pavement management report, 2021 survey", url = "https://hermosabeach.gov/home/showpublisheddocument/20235/638544653666230000", accessed = "2026-12-31"}
 overpass = true
 
 [[cities]]
@@ -516,6 +528,8 @@ overpass = true
 
 [[cities]]
 name = "Lomita, CA"
+forecast.initial_pci = 75
+forecast.initial_pci_cite = {source = "City pavement management report, 2023 survey: 74.8, alleys included", url = "https://lomitacity.com/wp-content/uploads/2023/10/2024-04-17-PSTC-Meeting-Full-Agenda-Packet.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 915444.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -721,6 +735,8 @@ boundary_relation_id = 2314272
 
 [[cities]]
 name = "Rolling Hills Estates, CA"
+forecast.initial_pci = 69
+forecast.initial_pci_cite = {source = "City pavement management report, 2020 survey: 68.6", url = "https://rollinghillsestates.gov/home/showpublisheddocument/20993/638118865866400000", accessed = "2026-12-31"}
 forecast.current_budget = 466323.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -814,6 +830,8 @@ overpass = true
 
 [[cities]]
 name = "Sierra Madre, CA"
+forecast.initial_pci = 77
+forecast.initial_pci_cite = {source = "City pavement management report, 2023 survey: 76.7", url = "https://www.sierramadreca.gov/our-community/streets-and-sidewalks/", accessed = "2026-12-31"}
 forecast.current_budget = 786586.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -825,6 +843,8 @@ overpass = true
 
 [[cities]]
 name = "Signal Hill, CA"
+forecast.initial_pci = 74
+forecast.initial_pci_cite = {source = "City pavement management report, 2022 survey: 73.7", url = "https://cityofsignalhill.org/DocumentCenter/View/14435", accessed = "2026-12-31"}
 forecast.current_budget = 753870.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -847,6 +867,8 @@ overpass = true
 
 [[cities]]
 name = "South Gate, CA"
+forecast.initial_pci = 52
+forecast.initial_pci_cite = {source = "City request for proposals, 2020 average", url = "https://projects.constructconnect.com/details/6507536-rfp-professional-services-for-the-pavement-management-system-2024&find_loc=california-90280", accessed = "2026-12-31"}
 forecast.current_budget = 10415468.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -909,6 +931,8 @@ overpass = true
 
 [[cities]]
 name = "West Covina, CA"
+forecast.initial_pci = 71
+forecast.initial_pci_cite = {source = "City pavement management report, 2023 survey: 71.3, alleys excluded", url = "https://www.westcovina.gov/DocumentCenter/View/2383", accessed = "2026-12-31"}
 forecast.current_budget = 3793448.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true

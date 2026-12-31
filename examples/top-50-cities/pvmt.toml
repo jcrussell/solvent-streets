@@ -309,6 +309,8 @@ overpass = true
 # 27.
 [[cities]]
 name = "Louisville, KY"
+forecast.initial_pci = 68
+forecast.initial_pci_cite = {source = "Louisville Metro paving plan, 2020 survey", url = "https://content.govdelivery.com/attachments/KYLOUISVILLE/2021/10/07/file_attachments/1960153/fy22-3-year-paving-plan-final.pdf", accessed = "2026-12-31"}
 # The boundary is the consolidated Louisville Metro: Jefferson County minus
 # its separately incorporated small cities, 841 km2. The Census splits it
 # into the "metro government (balance)" place plus the nonfunctioning
@@ -419,6 +421,8 @@ overpass = true
 # 37.
 [[cities]]
 name = "Kansas City, MO"
+forecast.initial_pci = 53
+forecast.initial_pci_cite = {source = "City paper on street condition, 2019 network average (Overall Condition Index)", url = "https://kcmo.gov/home/showdocument?id=3228", accessed = "2026-12-31"}
 forecast.current_budget = 39400000.0
 forecast.funding.scope = "pavement"
 forecast.funding.years = [2027]

@@ -297,6 +297,8 @@ forecast.growth_rate = 0.005
 #  27. 641,962 residents, = top-50-cities
 [[cities]]
 name = "Louisville, KY"
+forecast.initial_pci = 68
+forecast.initial_pci_cite = {source = "Louisville Metro paving plan, 2020 survey", url = "https://content.govdelivery.com/attachments/KYLOUISVILLE/2021/10/07/file_attachments/1960153/fy22-3-year-paving-plan-final.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 30000000.0
 forecast.funding.scope = "pavement"
 forecast.funding.years = [2025]
@@ -388,6 +390,8 @@ forecast.growth_rate = 0.005
 #  37. 521,220 residents, = top-50-cities
 [[cities]]
 name = "Kansas City, MO"
+forecast.initial_pci = 53
+forecast.initial_pci_cite = {source = "City paper on street condition, 2019 network average (Overall Condition Index)", url = "https://kcmo.gov/home/showdocument?id=3228", accessed = "2026-12-31"}
 forecast.current_budget = 39400000.0
 forecast.funding.scope = "pavement"
 forecast.funding.years = [2027]
@@ -631,6 +635,8 @@ hex_edge_m = 150
 #  62. 323,057 residents, = inland-empire-ca
 [[cities]]
 name = "Riverside, CA"
+forecast.initial_pci = 61
+forecast.initial_pci_cite = {source = "City internal audit of Public Works, 2018 average", url = "https://RiversideCA.gov/sites/default/files/Internal_Audit/2019/Public%20Works%20_FinalReport.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 32830934.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -666,6 +672,8 @@ hex_edge_m = 150
 #  66. 314,367 residents
 [[cities]]
 name = "Cincinnati, OH"
+forecast.initial_pci = 61
+forecast.initial_pci_cite = {source = "City pavement condition survey, 2025", url = "https://vendorselfservice.cincinnati-oh.gov/sites/dote/assets/Street%20Rehab%20Program/Cincinnati-2025-Results-of-Pavement-Condition-Survey-Final-Report.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -687,6 +695,8 @@ hex_edge_m = 150
 #  69. 306,684 residents, = state-capitals-us
 [[cities]]
 name = "Saint Paul, MN"
+forecast.initial_pci = 62
+forecast.initial_pci_cite = {source = "City street condition report, 2019, all roads", url = "https://streetsmn.s3.us-east-2.amazonaws.com/wp-content/uploads/2020/08/St_Paul_Street_Condition_Report.pdf", accessed = "2026-12-31"}
 overpass = true
 hex_edge_m = 100
 
@@ -811,6 +821,8 @@ hex_edge_m = 150
 #  86. 268,062 residents
 [[cities]]
 name = "Port St. Lucie, FL"
+forecast.initial_pci = 68
+forecast.initial_pci_cite = {source = "City resurfacing plan, 2025 survey: 67.9; the score includes ride quality", url = "https://www.cityofpsl.com/files/assets/public/v/2/departments/public-works/documents/25-26-update-roadway-preservation-and-resurfacing-plan.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -832,6 +844,8 @@ hex_edge_m = 150
 #  89. 260,572 residents
 [[cities]]
 name = "Glendale, AZ"
+forecast.initial_pci = 58
+forecast.initial_pci_cite = {source = "City pavement management update, 2023 survey", url = "https://public.destinyhosted.com/glenddocs/2023/AACC/20230912_4747/9175_Item_4_Pavement_Management_Program_Update.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1116,6 +1130,8 @@ hex_edge_m = 150
 # 124. 202,171 residents
 [[cities]]
 name = "Columbus, GA"
+forecast.initial_pci = 48
+forecast.initial_pci_cite = {source = "Pavement survey presented to City Council, Oct 2023", url = "https://mccmeetingspublic.blob.core.usgovcloudapi.net/columga-meet-09d1772fe2cf4269b6920390ef7c39b4/ITEM-Attachment-001-4ff6de578b854f669f0033c5d34006b6.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1130,6 +1146,8 @@ hex_edge_m = 150
 # 126. 201,999 residents
 [[cities]]
 name = "Augusta, GA"
+forecast.initial_pci = 74
+forecast.initial_pci_cite = {source = "City pavement survey, 2025; the score includes ride quality", url = "https://mccmeetingspublic.blob.core.usgovcloudapi.net/augustaga-meet-9e79592b85114b51970774813aeba7d6/ITEM-Attachment-001-79b771b7ba2b43cfa631313a6038ed13.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1158,6 +1176,8 @@ hex_edge_m = 150
 # 130. 199,698 residents
 [[cities]]
 name = "Vancouver, WA"
+forecast.initial_pci = 73
+forecast.initial_pci_cite = {source = "City staff memo, 2022", url = "https://www.cityofvancouver.us/wp-content/uploads/2023/10/22-03-01-TMC-Pavement-Management-Overview-Memo.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1165,6 +1185,8 @@ hex_edge_m = 150
 # 131. 199,651 residents
 [[cities]]
 name = "Oxnard, CA"
+forecast.initial_pci = 67
+forecast.initial_pci_cite = {source = "City pavement management report, 2023, alleys included", url = "https://www.oxnard.gov/wp-content/uploads/2024-04-02-Citywide-Pavement-Management-Program-Overview-Agenda-Report.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1434,6 +1456,8 @@ forecast.growth_rate = 0.01
 # 163. 161,883 residents
 [[cities]]
 name = "Killeen, TX"
+forecast.initial_pci = 76
+forecast.initial_pci_cite = {source = "City street maintenance report, 2019 survey", url = "https://www.killeentexas.gov/Archive.aspx?ADID=595", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1489,6 +1513,8 @@ hex_edge_m = 150
 # 169. 159,134 residents
 [[cities]]
 name = "Salinas, CA"
+forecast.initial_pci = 54
+forecast.initial_pci_cite = {source = "City pavement survey report, 2017, part of the network sampled", url = "https://www.cityofsalinas.org/files/sharedassets/city/v/1/public-works/documents/pms-salinas_2017_survey_report.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1496,6 +1522,8 @@ hex_edge_m = 150
 # 170. 157,805 residents
 [[cities]]
 name = "Kansas City, KS"
+forecast.initial_pci = 56
+forecast.initial_pci_cite = {source = "City infrastructure report, 2018 assessment", url = "https://www.wycokck.org/files/assets/public/v/1/public-works/documents/infrastructure-subcommittee-outcomes-strategies-2022-final.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1663,12 +1691,16 @@ hex_edge_m = 150
 # 190. 147,766 residents, = denver-metro-co
 [[cities]]
 name = "Thornton, CO"
+forecast.initial_pci = 72
+forecast.initial_pci_cite = {source = "City street funding presentation, 2016 average: 72.1", url = "https://capa.memberclicks.net/assets/docs/City-of-Thornton-Street-Rehabilitation-Funding-Program-April-2016.pdf", accessed = "2026-12-31"}
 overpass = true
 hex_edge_m = 100
 
 # 191. 147,615 residents
 [[cities]]
 name = "Midland, TX"
+forecast.initial_pci = 69
+forecast.initial_pci_cite = {source = "City pavement presentation, 2023 survey", url = "https://midlandtexas.gov/DocumentCenter/View/8425", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150

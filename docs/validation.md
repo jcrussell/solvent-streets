@@ -370,18 +370,26 @@ this project's.
 
 ### Starting condition
 
-A city with no cited PCI starts at 70. That is the middle of the 142 example
-cities that cite one (2026-12-22):
+A city with no cited PCI starts at 70. That was the middle of the 142 example
+cities that cited one when it was chosen (2026-12-22). The 36 added since are a
+check on it, and it holds:
 
-| | Cities | Mean | Quartiles | At 85 or above |
-|---|---|---|---|---|
-| all cited | 142 | 67.9 | 61.75 / 69.5 / 75 | 3 |
-| outside California | 27 | 69.6 | median 71 | |
+| | Cities | Mean | Quartiles | At 85 or above | Average miss from 70 |
+|---|---|---|---|---|---|
+| cited when 70 was chosen | 142 | 67.9 | 62 / 69.5 / 75 | 3 | 7.5 |
+| added 2026-12-31 | 36 | 66.3 | 60.75 / 68 / 73.25 | 0 | 7.0 |
+| all cited | 178 | 67.6 | 61 / 69 / 74.75 | 3 | 7.4 |
+| outside California | 46 | 68.1 | 63.25 / 69.5 / 74 | 2 | 7.2 |
 
-The default was 85 until then, which missed the cited figures by 17.1 points on
-average. 70 misses them by 7.5, so a city tagged Assumed PCI can easily be 10
-points off either way. The cited cities are those that publish a figure, and
-115 of them are in California, so they are not a random sample.
+The default was 85 before that, which missed the first 142 by 17.1 points on
+average. A miss of 7 on average means a city tagged Assumed PCI can easily be
+10 points off either way. The cited cities are those that publish a figure, and
+132 of the 178 are in California, so they are not a random sample.
+
+The 36 come from the cities' own reports, memos and web pages. Each is a
+measured average for the whole city network, from 2015 or later, and two
+readers working separately found the same figure in the document. Press
+articles, forecasts and figures for main roads only were left out.
 
 Most cited figures are averages a city or region published. For 19 cities the
 average is this project's own, taken over the street segments in a public map

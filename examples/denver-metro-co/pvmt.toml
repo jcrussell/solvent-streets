@@ -101,4 +101,6 @@ overpass = true
 
 [[cities]]
 name = "Thornton, CO"
+forecast.initial_pci = 72
+forecast.initial_pci_cite = {source = "City street funding presentation, 2016 average: 72.1", url = "https://capa.memberclicks.net/assets/docs/City-of-Thornton-Street-Rehabilitation-Funding-Program-April-2016.pdf", accessed = "2026-12-31"}
 overpass = true

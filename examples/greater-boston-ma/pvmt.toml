@@ -32,6 +32,8 @@ overpass = true
 
 [[cities]]
 name = "Cambridge, MA"
+forecast.initial_pci = 66
+forecast.initial_pci_cite = {source = "City five-year street and sidewalk plan, 2021 condition: 66.2", url = "https://cambridgema.gov/-/media/Files/publicworksdepartment/Engineering/5yearstreetsidewalkplan/cambridge5yp572023.pdf", accessed = "2026-12-31"}
 overpass = true
 hex_edge_m = 60  # compact, dense — finer grid
 min_hex_area = 36  # the 100 m² default scaled to a 60 m hex (100 x 0.6²)

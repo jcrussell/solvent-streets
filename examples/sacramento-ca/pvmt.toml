@@ -57,6 +57,8 @@ overpass = true
 
 [[cities]]
 name = "Folsom, CA"
+forecast.initial_pci = 74
+forecast.initial_pci_cite = {source = "City pavement management report, 2019 survey", url = "https://folsom.ca.us/home/showpublisheddocument/5013/637496177425800000", accessed = "2026-12-31"}
 forecast.current_budget = 2037406.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -90,6 +92,8 @@ overpass = true
 
 [[cities]]
 name = "Davis, CA"
+forecast.initial_pci = 62
+forecast.initial_pci_cite = {source = "Pavement survey presented to City Council, Apr 2025", url = "https://documents.cityofdavis.org/Media/CityCouncil/Documents/PDF/PW/Engineering-and-Transportation/Pavement-Management/2025-Update/PMP-2025-April-15-Council-Mtg-04152025-a.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 4149781.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
