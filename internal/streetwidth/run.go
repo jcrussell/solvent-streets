@@ -77,9 +77,10 @@ type Run struct {
 	Revision string
 	// Fetchers is how many exports are in flight at once.
 	Fetchers int
-	// StopAfter is how many cities in a row may fail on the imagery service
-	// before the run stops: that many is the service or the network, not
-	// the cities.
+	// StopAfter is how many cities in a row may fail on the first imagery
+	// service before the run stops: that many is the service or the network,
+	// not the cities. A city that fails on a later service does not count,
+	// since the first answered and may cover the cities after it.
 	StopAfter int
 	// Full reads every street of every city, whatever its size.
 	Full bool
@@ -90,10 +91,17 @@ type Run struct {
 	Log io.Writer
 	// streets is the sample's size; zero for SampleStreets.
 	streets int
-	// source is the imagery source; nil for the production one.
-	source *Source
+	// sources are the imagery sources, in the order a city is looked for in
+	// them; nil for the production ones.
+	sources []runSource
 	// freeBytes reports the free disk under a directory; nil for the real one.
 	freeBytes func(dir string) (uint64, error)
+}
+
+// A runSource is an imagery source and the name its tiles are cached under.
+type runSource struct {
+	name string
+	Source
 }
 
 func (r *Run) sampleStreets() int {
@@ -104,7 +112,7 @@ func (r *Run) sampleStreets() int {
 }
 
 // ErrServiceDown stops a run after StopAfter cities in a row failed on the
-// imagery service.
+// first imagery service.
 var ErrServiceDown = errors.New("the imagery service keeps failing")
 
 // Measure reads each of cities that the run has no width file of, in order,
@@ -179,9 +187,10 @@ func (r *Run) start() error {
 	if r.freeBytes == nil {
 		r.freeBytes = fsutil.FreeDisk
 	}
-	if r.source == nil {
-		src := Sources[ReaderSource]
-		r.source = &src
+	if r.sources == nil {
+		for _, name := range []string{ReaderSource, FallbackSource} {
+			r.sources = append(r.sources, runSource{name, Sources[name]})
+		}
 	}
 	return nil
 }
@@ -192,15 +201,24 @@ func (r *Run) say(format string, args ...any) {
 	}
 }
 
-// What a city's reading says of the imagery service.
+// What a city's reading says of the first imagery service.
 const (
 	// serviceUnasked: the city failed before the service was asked.
 	serviceUnasked = iota
 	// serviceAnswered: the service answered, whatever it holds of the city.
 	serviceAnswered
-	// serviceFailed: the catalog or the fetch failed.
+	// serviceFailed: its catalog or its fetch failed.
 	serviceFailed
 )
+
+// failedOn is what a failure of src says of the first service: nothing
+// against it when src is a later one, which is only asked once it answered.
+func (r *Run) failedOn(src runSource) int {
+	if src.name == r.sources[0].name {
+		return serviceFailed
+	}
+	return serviceAnswered
+}
 
 // pendingWidths is where a city's width file is written under its work
 // directory before its row is recorded.
@@ -228,56 +246,84 @@ func (r *Run) measureCity(ctx context.Context, city City) (row CityRow, service 
 		return failed(StatusFailedDraw, err), serviceUnasked
 	}
 
-	// Which flights cover the points: one catalog query, no imagery.
-	west, south, east, north := bounds(points)
-	rasters, err := Catalog(ctx, r.Client, *r.source, west, south, east, north)
+	src, enough, err := r.cover(ctx, points, &row)
 	if err != nil {
-		return failed(StatusFailedCoverage, err), serviceFailed
+		return failed(StatusFailedCoverage, err), r.failedOn(src)
 	}
-	flights, uncovered := Coverage(rasters, points)
-	summarizeFlights(&row, flights, uncovered)
-	if uncovered == len(points) {
-		row.Status = StatusNoImagery
-		row.FlownFrom, row.FlownTo, row.ResolutionM = "", "", ""
-		r.say("%s: NO IMAGERY, the service holds nothing of it (%d ways)", city.Slug, row.CandidateWays)
-		return row, serviceAnswered
-	}
-	if row.CoveredPct < minCoveredPct {
-		row.Status = StatusHeld
-		r.say("%s: HELD BACK, imagery covers %d%% of its points (%d ways)", city.Slug, row.CoveredPct, row.CandidateWays)
+	if !enough {
+		if row.Status == StatusNoImagery {
+			r.say("%s: NO IMAGERY, no service holds anything of it (%d ways)", city.Slug, row.CandidateWays)
+		} else {
+			r.say("%s: HELD BACK, imagery covers %d%% of its points (%d ways)", city.Slug, row.CoveredPct, row.CandidateWays)
+		}
 		return row, serviceAnswered
 	}
 
-	r.say("%s: %s, %d ways, %d points, flown %s to %s at %s m; fetching",
-		city.Slug, row.Mode, row.CandidateWays, row.Points, row.FlownFrom, row.FlownTo, row.ResolutionM)
-	if err := r.fetch(ctx, points); err != nil {
-		return failed(StatusFailedFetch, err), serviceFailed
+	r.say("%s: %s, %d ways, %d points, %s flown %s to %s at %s m; fetching",
+		city.Slug, row.Mode, row.CandidateWays, row.Points, src.name, row.FlownFrom, row.FlownTo, row.ResolutionM)
+	if err := r.fetch(ctx, src, points); err != nil {
+		return failed(StatusFailedFetch, err), r.failedOn(src)
 	}
-	if err := r.read(ctx, work, points, incidental, population, &row); err != nil {
+	if err := r.read(ctx, src, work, points, incidental, population, &row); err != nil {
 		return failed(StatusFailedRead, err), serviceAnswered
 	}
 	row.Status, row.Observed = StatusDone, row.FlownTo
-	row.Source = fmt.Sprintf("pvmt %s reader %s on %s; USDA NAIP color infrared, %s m, flown %s to %s",
-		r.Revision, r.Model.SHA, designOf(row.Mode), row.ResolutionM, row.FlownFrom, row.FlownTo)
+	row.Source = fmt.Sprintf("pvmt %s reader %s on %s; %s, %s m, flown %s to %s",
+		r.Revision, r.Model.SHA, designOf(row.Mode), src.Cite, row.ResolutionM, row.FlownFrom, row.FlownTo)
 	r.say("%s: DONE; %s, read %d of %d streets and %d more", city.Slug, row.Mode, row.StreetsRead, row.Streets, row.Incidental)
 	return row, serviceAnswered
 }
 
-// cache is the tile cache of the run's imagery.
-func (r *Run) cache() string { return r.Layout.TileCache(ReaderSource) }
+// cover picks the first of the run's sources whose flights cover enough of
+// points, asking each one's catalog and no imagery, and fills in row's
+// coverage. When none does, enough is false and row is of the source that
+// covers the most, the first of equals, with its status saying which of the
+// two ways the city fell short. With an error, src is the source that failed.
+func (r *Run) cover(ctx context.Context, points []Sample, row *CityRow) (src runSource, enough bool, err error) {
+	west, south, east, north := bounds(points)
+	best := -1 // the most points covered by a source before
+	for _, s := range r.sources {
+		var rasters []Raster
+		if err := tryAgain(ctx, func() (err error) {
+			rasters, err = Catalog(ctx, r.Client, s.Source, west, south, east, north)
+			return err
+		}); err != nil {
+			return s, false, err
+		}
+		flights, uncovered := Coverage(rasters, points)
+		covered := len(points) - uncovered
+		if covered <= best {
+			continue
+		}
+		best, src = covered, s
+		row.Imagery = s.name
+		summarizeFlights(row, flights, uncovered)
+		if covered > 0 && row.CoveredPct >= minCoveredPct {
+			return s, true, nil
+		}
+	}
+	row.Status = StatusHeld
+	if best <= 0 {
+		row.Status = StatusNoImagery
+		row.FlownFrom, row.FlownTo, row.ResolutionM, row.Imagery = "", "", "", ""
+	}
+	return src, false, nil
+}
+
+// cache is the tile cache of src.
+func (r *Run) cache(src runSource) string { return r.Layout.TileCache(src.name) }
 
 // fetch fills the tile cache with the tiles the crops of points draw on and
 // the cache lacks, planned into exports. One export that fails after its
 // tries fails the city: its widths would be read from part of its imagery
 // and pass for all of it. The tiles that did come are kept, so the next run
 // asks for less.
-func (r *Run) fetch(ctx context.Context, points []Sample) error {
-	src := *r.source
-	exports := PlanRects(Missing(NeededTiles(points, src.Zoom), r.cache(), src.Zoom), fetchFill, MaxExportTilesWide, MaxExportTilesHigh)
+func (r *Run) fetch(ctx context.Context, src runSource, points []Sample) error {
+	exports := PlanRects(Missing(NeededTiles(points, src.Zoom), r.cache(src), src.Zoom), fetchFill, MaxExportTilesWide, MaxExportTilesHigh)
 	if len(exports) == 0 {
 		return nil
 	}
-	stats, err := FetchExports(ctx, r.Client, src, r.cache(), src.Zoom, exports, r.Fetchers, max(3, len(exports)/50), nil)
+	stats, err := FetchExports(ctx, r.Client, src.Source, r.cache(src), src.Zoom, exports, r.Fetchers, max(3, len(exports)/50), nil)
 	if err == nil && stats.Failed > 0 {
 		err = fmt.Errorf("%d of %d exports failed", stats.Failed, len(exports))
 	}
@@ -289,15 +335,15 @@ func (r *Run) fetch(ctx context.Context, points []Sample) error {
 // to pendingWidths, filling in row's counts. Most of beside's points have no
 // tiles and are left out; incidental streets that cannot be read cost the
 // city nothing but themselves.
-func (r *Run) read(ctx context.Context, work string, points, beside []Sample, population []Candidate, row *CityRow) error {
-	widths, _, err := r.widthsOf(ctx, work, "", points)
+func (r *Run) read(ctx context.Context, src runSource, work string, points, beside []Sample, population []Candidate, row *CityRow) error {
+	widths, _, err := r.widthsOf(ctx, src, work, "", points)
 	if err != nil {
 		return err
 	}
 	GateWide(widths, SampleTags(points))
 	var incidental Incidental
 	if len(beside) > 0 {
-		hw, n, err := r.widthsOf(ctx, work, "h", beside)
+		hw, n, err := r.widthsOf(ctx, src, work, "h", beside)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -323,12 +369,12 @@ func (r *Run) read(ctx context.Context, work string, points, beside []Sample, po
 // <prefix>readings.csv under work, and returns each street's width and how
 // many samples had imagery. The grid is removed unless KeepGrids is set: it
 // is made again from the cache in seconds.
-func (r *Run) widthsOf(ctx context.Context, work, prefix string, samples []Sample) (map[string]StreetWidth, int, error) {
+func (r *Run) widthsOf(ctx context.Context, src runSource, work, prefix string, samples []Sample) (map[string]StreetWidth, int, error) {
 	grid := filepath.Join(work, prefix+"grid")
 	if !r.KeepGrids {
 		defer func() { _ = os.RemoveAll(grid) }() // best effort: a grid left behind is overwritten
 	}
-	n, err := ProfileCached(ctx, grid, CachedTiles(r.cache()), r.source.Zoom, samples)
+	n, err := ProfileCached(ctx, grid, CachedTiles(r.cache(src)), src.Zoom, samples)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -18,7 +18,7 @@ import (
 const (
 	// StatusDone: the city's width file is in the run's widths directory.
 	StatusDone = "done"
-	// StatusNoImagery: the imagery service holds nothing of the city.
+	// StatusNoImagery: no imagery service holds anything of the city.
 	StatusNoImagery = "no_imagery"
 	// StatusHeld: imagery covers less than minCoveredPct of the city's
 	// points, so its widths would stand for part of it.
@@ -92,17 +92,23 @@ type CityRow struct {
 	// Source and Observed are what an import stores the widths under: what
 	// they came from, and the date the streets were seen (FlownTo).
 	Source, Observed string
+	// Imagery is the name in Sources of the imagery the row is of.
+	Imagery string
 }
 
 var tableHeader = []string{"slug", "name", "mode", "candidate_ways", "streets", "streets_read", "incidental",
 	"points", "incidental_points", "covered_pct", "flown_from", "flown_to", "resolution_m", "status", "reason",
-	"revision", "model_sha", "source", "observed"}
+	"revision", "model_sha", "source", "observed", "imagery"}
+
+// tableHeaderNoImagery is the header of runs that read ReaderSource alone
+// and so did not name it.
+var tableHeaderNoImagery = tableHeader[:len(tableHeader)-1]
 
 // tableHeaderOld is the header runs before v0.6.0 was tagged wrote, which
-// called the incidental streets harvested. readTable reads either, and the
-// old statuses and modes (oldSpellings) in either.
+// called the incidental streets harvested. readTable reads all three, and the
+// old statuses and modes (oldSpellings) in any.
 var tableHeaderOld = func() []string {
-	h := slices.Clone(tableHeader)
+	h := slices.Clone(tableHeaderNoImagery)
 	h[slices.Index(h, "incidental")], h[slices.Index(h, "incidental_points")] = "harvested", "harvest_points"
 	return h
 }()
@@ -116,7 +122,7 @@ func (r CityRow) record() []string {
 	}
 	return []string{r.Slug, r.Name, r.Mode, n(r.CandidateWays), n(r.Streets), n(r.StreetsRead), n(r.Incidental),
 		n(r.Points), n(r.IncidentalPoints), n(r.CoveredPct), r.FlownFrom, r.FlownTo, r.ResolutionM, r.Status, oneLine(r.Reason),
-		r.Revision, r.ModelSHA, oneLine(r.Source), r.Observed}
+		r.Revision, r.ModelSHA, oneLine(r.Source), r.Observed, r.Imagery}
 }
 
 // oneLine is s with its tabs and line breaks turned to spaces, as a
@@ -145,20 +151,25 @@ func readTable(r io.Reader) ([]CityRow, error) {
 		return nil, err
 	}
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
-	if header := strings.Split(lines[0], "\t"); !slices.Equal(header, tableHeader) && !slices.Equal(header, tableHeaderOld) {
+	header := strings.Split(lines[0], "\t")
+	named := slices.Equal(header, tableHeader)
+	if !named && !slices.Equal(header, tableHeaderNoImagery) && !slices.Equal(header, tableHeaderOld) {
 		return nil, errors.New("not a status table of this pvmt: its header differs")
 	}
 	rows := make([]CityRow, 0, len(lines)-1)
 	for i, line := range lines[1:] {
 		rec := strings.Split(line, "\t")
-		if len(rec) != len(tableHeader) {
-			return nil, fmt.Errorf("line %d has %d fields, want %d", i+2, len(rec), len(tableHeader))
+		if len(rec) != len(header) {
+			return nil, fmt.Errorf("line %d has %d fields, want %d", i+2, len(rec), len(header))
+		}
+		if !named {
+			rec = append(rec, ReaderSource)
 		}
 		n := func(i int) int { v, _ := strconv.Atoi(rec[i]); return v } // empty for a city that was not counted
 		rows = append(rows, CityRow{Slug: rec[0], Name: rec[1], Mode: current(rec[2]), CandidateWays: n(3), Streets: n(4),
 			StreetsRead: n(5), Incidental: n(6), Points: n(7), IncidentalPoints: n(8), CoveredPct: n(9),
 			FlownFrom: rec[10], FlownTo: rec[11], ResolutionM: rec[12], Status: current(rec[13]), Reason: rec[14],
-			Revision: rec[15], ModelSHA: rec[16], Source: rec[17], Observed: rec[18]})
+			Revision: rec[15], ModelSHA: rec[16], Source: rec[17], Observed: rec[18], Imagery: rec[19]})
 	}
 	return rows, nil
 }

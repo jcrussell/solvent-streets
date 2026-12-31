@@ -22,13 +22,14 @@ func TestCatalogAndCoverage(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.Path + "?" + r.URL.RawQuery
 		// Two flights side by side, with the 2025 one lapping over the 2024,
-		// a raster named in the other style, and an overview a careless query
-		// would also get.
+		// a raster named in the other style, an overview a careless query would
+		// also get, and a raster of 1 m.
 		_, _ = w.Write([]byte(`{"features":[
 			{"attributes":{"Name":"m_4208343_sw_17_060_20241002"},"geometry":{"rings":` + square(-84) + `}},
 			{"attributes":{"Name":"m_4208344_se_17_030_20250905"},"geometry":{"rings":` + square(-83.5) + `}},
 			{"attributes":{"Name":"m_3709102_NE_15_30_20240806"},"geometry":{"rings":` + square(-84) + `}},
-			{"attributes":{"Name":"Ov_i02_L01_R0000018F_C00000122.tif"},"geometry":{"rings":` + square(-83.5) + `}}]}`))
+			{"attributes":{"Name":"Ov_i02_L01_R0000018F_C00000122.tif"},"geometry":{"rings":` + square(-83.5) + `}},
+			{"attributes":{"Name":"m_4712230_nw_10_1_20170815"},"geometry":{"rings":` + square(-84) + `}}]}`))
 	}))
 	defer srv.Close()
 	src := Source{ExportURL: srv.URL + "/ImageServer/exportImage", CatalogWhere: "year_ts IS NOT NULL"}
@@ -43,9 +44,10 @@ func TestCatalogAndCoverage(t *testing.T) {
 			t.Errorf("query %s lacks %s", query, want)
 		}
 	}
-	if len(rasters) != 4 || rasters[0].ResolutionM != 0.6 || rasters[0].Flown != "2024-10-02" ||
+	if len(rasters) != 5 || rasters[0].ResolutionM != 0.6 || rasters[0].Flown != "2024-10-02" ||
 		rasters[1].ResolutionM != 0.3 || rasters[1].Flown != "2025-09-05" ||
-		rasters[2].ResolutionM != 0.3 || rasters[2].Flown != "2024-08-06" || rasters[3].Flown != "" {
+		rasters[2].ResolutionM != 0.3 || rasters[2].Flown != "2024-08-06" || rasters[3].Flown != "" ||
+		rasters[4].ResolutionM != 1 || rasters[4].Flown != "2017-08-15" {
 		t.Fatalf("rasters = %+v", rasters)
 	}
 

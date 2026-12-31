@@ -31,25 +31,36 @@ type Source struct {
 	// CatalogWhere is the query that selects the source rasters, and not
 	// their overviews, in the service's catalog (see Catalog).
 	CatalogWhere string
+	// CoarsestM, when set, is the largest pixel a raster may have to count
+	// as imagery here; one whose name does not say its pixel does not count.
+	CoarsestM float64
+	// Cite is how a width's source names the imagery.
+	Cite string
+	// TrueColor is the name in Sources of the same flights in true color.
+	TrueColor string
 	// Zoom is the level crops are built from.
 	Zoom int
 	// License is what the service says of its terms.
 	License string
 }
 
-// The imagery sources a run reads and a review shows, by their names in
-// Sources.
+// The imagery sources a run reads, by their names in Sources.
 const (
 	// ReaderSource is the imagery the reader was fitted on and reads.
 	ReaderSource = "naip-cir"
-	// TrueColorSource is the same flights in true color, for a person.
-	TrueColorSource = "naip"
+	// FallbackSource is read for a city ReaderSource does not cover.
+	FallbackSource = "geoplatform-naip-cir"
 )
 
 // Sources are the imagery services, by the name their tiles are cached
 // under. NAIP covers most of the country, though not all of it (its service
 // held nothing of Colorado or Phoenix, 2026-11-27), at 30 or 60 cm by
 // flight, and is flown in leaf. Catalog tells which flight covers a place.
+//
+// The USDA service's catalog calls its overviews primary rasters
+// (Category = 1) like its flights; only their year_ts, which is null, tells
+// them apart. They cover states it holds no flight of, whose exports are
+// black (2026-12-30), so a query by Category would count those as covered.
 var Sources = map[string]Source{
 	// False color (near infrared, red, green), in which vegetation is red
 	// and so cannot be taken for pavement or its shadow: the imagery the
@@ -59,6 +70,8 @@ var Sources = map[string]Source{
 		ExportURL:    "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage",
 		ExportParams: "&bandIds=3,0,1",
 		CatalogWhere: "year_ts IS NOT NULL",
+		Cite:         "USDA NAIP color infrared",
+		TrueColor:    "naip",
 		Zoom:         19, // 0.3 m/px at the equator: the service's own pixel size
 		License:      `"Public access service, unknown terms." on the item that points at it (7b0a0fc0e0b34ef28975b9d556beff2f); NAIP itself is a USDA product in the public domain`,
 	},
@@ -70,6 +83,33 @@ var Sources = map[string]Source{
 		CatalogWhere: "year_ts IS NOT NULL",
 		Zoom:         19,
 		License:      `as "naip-cir"`,
+	},
+	// The Forest Service's mosaic of each place's latest flight on the
+	// GeoPlatform, older than the USDA service's where that has one: 2023 in
+	// Arizona, Maryland, Delaware and Washington state, 2021 in Colorado and
+	// 2022 in Hawaii, which that one lacks (2026-12-30), at 30 or 60 cm. Its
+	// defaults are the raw bands and bilinear resampling, as the USDA
+	// service's are. Its catalog lists its overviews and the mosaics it is
+	// made of beside the flights, whose names alone begin with m_.
+	"geoplatform-naip-cir": {
+		Name:         "GeoPlatform NAIP, latest mosaic, color infrared",
+		ExportURL:    "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP_plus/ImageServer/exportImage",
+		ExportParams: "&bandIds=3,0,1",
+		CatalogWhere: "name LIKE 'm_%'",
+		CoarsestM:    0.6,
+		Cite:         "NAIP color infrared from the GeoPlatform",
+		TrueColor:    "geoplatform-naip",
+		Zoom:         19,
+		License:      `none stated; the service's copyright text credits the USDA's Farm Production and Conservation office and the Forest Service, which serves it; NAIP is a USDA product in the public domain`,
+	},
+	"geoplatform-naip": {
+		Name:         "GeoPlatform NAIP, latest mosaic, true color",
+		ExportURL:    "https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP_plus/ImageServer/exportImage",
+		ExportParams: "&bandIds=0,1,2",
+		CatalogWhere: "name LIKE 'm_%'",
+		CoarsestM:    0.6,
+		Zoom:         19,
+		License:      `as "geoplatform-naip-cir"`,
 	},
 }
 

@@ -230,15 +230,22 @@ func TestSamplesRoundTrip(t *testing.T) {
 	}
 }
 
-// The two sources are the same service, read in false color and in true.
+// A source a run reads is false color, and names itself and its flights in
+// true color.
 func TestSources(t *testing.T) {
 	for key, src := range Sources {
 		if src.ExportURL == "" || src.CatalogWhere == "" || src.Zoom == 0 || src.License == "" || src.Name == "" {
 			t.Errorf("source %s is incomplete: %+v", key, src)
 		}
 	}
-	if Sources[ReaderSource].ExportParams != "&bandIds=3,0,1" || Sources[TrueColorSource].ExportParams != "" {
-		t.Error("want the reader's source in color infrared and the other in true color")
+	for _, key := range []string{ReaderSource, FallbackSource} {
+		src := Sources[key]
+		if !strings.HasPrefix(src.ExportParams, "&bandIds=3,0,1") || src.Cite == "" {
+			t.Errorf("source %s: %+v, want color infrared and a citation", key, src)
+		}
+		if trueColor, ok := Sources[src.TrueColor]; !ok || strings.Contains(trueColor.ExportParams, "bandIds=3") || trueColor.ExportURL != src.ExportURL {
+			t.Errorf("source %s: true color %q is not the same service in true color", key, src.TrueColor)
+		}
 	}
 }
 

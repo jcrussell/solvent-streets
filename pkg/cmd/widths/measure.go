@@ -74,14 +74,15 @@ A small city is read in full and a large one by a sample of its streets
 of a large city too, which takes the sampling out of its error and many
 times as long.
 
-For each city the streets are drawn from its stored roads, the flights of
-the imagery service over them are looked up, the imagery the points need is
-fetched into the tile cache, and the reader finds the curbs. The city's
-width file is written to the run's widths directory and its row of the
-status table says what became of it:
+For each city the streets are drawn from its stored roads, the flights over
+them are looked up at the USDA's imagery service, and at the GeoPlatform's
+when the first covers under 90% of the city's points, the imagery the points
+need is fetched into the tile cache, and the reader finds the curbs. The
+city's width file is written to the run's widths directory and its row of
+the status table says what became of it:
 
   done                the width file is written
-  no_imagery          the service holds nothing of it
+  no_imagery          neither service holds anything of it
   held_low_coverage   imagery covers under 90% of its points
   failed_sample_draw, failed_coverage, failed_fetch, failed_read
                       with the reason
@@ -92,8 +93,10 @@ again.
 Without --run the newest run is gone on with, and the first run is named
 for the day it starts. The run can be stopped and run again: a city that is
 done is skipped, and tiles are kept. It stops by itself when --stop-after
-cities in a row fail on the imagery service, which is the service or the
-network and not the cities, and when under 2 GB of disk is free.
+cities in a row fail on the USDA's imagery service, which is the service or
+the network and not the cities, and when under 2 GB of disk is free. A city
+that fails on the GeoPlatform's does not count, since the USDA's may cover
+the cities after it.
 
 The command fails when a city failed, so that a script does not go on to
 import a run that is not whole; 'pvmt widths status' says which.
@@ -120,7 +123,7 @@ Nothing is stored in the database: 'pvmt widths import' does that.`,
 	cmd.Flags().BoolVar(&opts.KeepGrids, "keep-grids", false, "Keep each city's grids of crops in its work directory, for 'pvmt widths fit'")
 	cmd.Flags().IntVar(&opts.Fetchers, "fetchers", streetwidth.MaxFetchers,
 		fmt.Sprintf("Imagery requests in flight at once, at most %d", streetwidth.MaxFetchers))
-	cmd.Flags().IntVar(&opts.StopAfter, "stop-after", 3, "Stop when this many cities in a row fail on the imagery service")
+	cmd.Flags().IntVar(&opts.StopAfter, "stop-after", 3, "Stop when this many cities in a row fail on the USDA's imagery service")
 	// For fitting the reader again, which a run does not need.
 	_ = cmd.Flags().MarkHidden("model")      // the flag is defined above
 	_ = cmd.Flags().MarkHidden("keep-grids") // as model
@@ -218,7 +221,7 @@ func runMeasure(ctx context.Context, opts *MeasureOptions) error {
 	}
 	fmt.Fprintf(opts.IO.ErrOut, "Widths are in %s; 'pvmt widths import' stores them.\n", layout.WidthsDir())
 	if errors.Is(err, streetwidth.ErrServiceDown) {
-		return hint.Withf(fmt.Errorf("stopped after %d cities in a row failed on the imagery service: %w", opts.StopAfter, err),
+		return hint.Withf(fmt.Errorf("stopped after %d cities in a row failed on the USDA's imagery service: %w", opts.StopAfter, err),
 			"run 'pvmt widths measure' again when the service answers")
 	}
 	if err != nil {

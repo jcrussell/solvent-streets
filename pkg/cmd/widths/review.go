@@ -258,14 +258,7 @@ func (o *ReviewOptions) draw(ctx context.Context, layout streetwidth.Layout, slu
 	if err != nil {
 		return nil, err
 	}
-	read := streetwidth.Sources[streetwidth.ReaderSource]
-	infrared := streetwidth.SharedTiles(streetwidth.CachedTiles(layout.TileCache(streetwidth.ReaderSource)), streetwidth.SharedTilesKept)
-	var trueColor streetwidth.TileFetcher // none with --infrared-only
-	if !o.InfraredOnly {
-		if trueColor, err = o.trueColor(layout); err != nil {
-			return nil, err
-		}
-	}
+	imagery := map[string]cityImagery{} // by the name of the source a city was read on
 	var streets []streetwidth.ReviewStreet
 	for _, slug := range slugs {
 		i := slices.IndexFunc(rows, func(r streetwidth.CityRow) bool { return r.Slug == slug && r.Status == streetwidth.StatusDone })
@@ -277,8 +270,16 @@ func (o *ReviewOptions) draw(ctx context.Context, layout streetwidth.Layout, slu
 		if err != nil {
 			return nil, err
 		}
+		name := rows[i].Imagery
+		im, ok := imagery[name]
+		if !ok {
+			if im, err = o.imagery(layout, name); err != nil {
+				return nil, fmt.Errorf("%s: %w", slug, err)
+			}
+			imagery[name] = im
+		}
 		city, err := streetwidth.ReviewCity(ctx, root, layout, rows[i], ids[slug], file.ByID(), floor,
-			infrared, trueColor, read.Zoom, o.Out)
+			im.infrared, im.trueColor, im.zoom, o.Out)
 		if err != nil {
 			return nil, reviewFailed(slug, err)
 		}
@@ -299,13 +300,37 @@ func reviewFailed(slug string, err error) error {
 	return fmt.Errorf("%s: %w", slug, err)
 }
 
-// trueColor is the fetcher of the true-color crops.
-func (o *ReviewOptions) trueColor(layout streetwidth.Layout) (streetwidth.TileFetcher, error) {
+// cityImagery is what a city's crops are drawn from.
+type cityImagery struct {
+	infrared  streetwidth.TileFetcher
+	trueColor streetwidth.TileFetcher // nil with --infrared-only
+	zoom      int
+}
+
+// imagery is the imagery of the source named name: the infrared the reader
+// read, from the cache, and the same flights in true color.
+func (o *ReviewOptions) imagery(layout streetwidth.Layout, name string) (cityImagery, error) {
+	src, ok := streetwidth.Sources[name]
+	if !ok {
+		return cityImagery{}, fmt.Errorf("was read on imagery this pvmt does not know: %q", name)
+	}
+	im := cityImagery{zoom: src.Zoom,
+		infrared: streetwidth.SharedTiles(streetwidth.CachedTiles(layout.TileCache(name)), streetwidth.SharedTilesKept)}
+	if o.InfraredOnly {
+		return im, nil
+	}
+	var err error
+	im.trueColor, err = o.trueColor(layout, src.TrueColor)
+	return im, err
+}
+
+// trueColor is the fetcher of the true-color crops of the source named name.
+func (o *ReviewOptions) trueColor(layout streetwidth.Layout, name string) (streetwidth.TileFetcher, error) {
 	client, err := imageryClient(o.HttpClient, time.Minute)
 	if err != nil {
 		return nil, err
 	}
-	tiles := streetwidth.HTTPTiles(client, streetwidth.Sources[streetwidth.TrueColorSource], layout.TileCache(streetwidth.TrueColorSource), 2)
+	tiles := streetwidth.HTTPTiles(client, streetwidth.Sources[name], layout.TileCache(name), 2)
 	return streetwidth.SharedTiles(tiles, streetwidth.SharedTilesKept), nil
 }
 

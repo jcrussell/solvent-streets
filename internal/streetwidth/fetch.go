@@ -183,9 +183,23 @@ func FetchExports(ctx context.Context, client *http.Client, src Source, cacheDir
 func fetchExport(ctx context.Context, client *http.Client, src Source, cacheDir string, zoom int, e Export) (int64, int, int, error) {
 	var b []byte
 	var img image.Image
+	err := tryAgain(ctx, func() (err error) {
+		b, img, err = getImage(ctx, client, exportRectAddress(src, zoom, e), maxBlockBytes)
+		return err
+	})
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	kept, black, err := keepRect(cacheDir, zoom, e, img)
+	return int64(len(b)), kept, black, err
+}
+
+// tryAgain calls ask until it succeeds, exportTries times at most, and
+// returns its last error.
+func tryAgain(ctx context.Context, ask func() error) error {
 	var err error
 	for try := range exportTries {
-		if b, img, err = getImage(ctx, client, exportRectAddress(src, zoom, e), maxBlockBytes); err == nil || ctx.Err() != nil {
+		if err = ask(); err == nil || ctx.Err() != nil {
 			break
 		}
 		if try < exportTries-1 {
@@ -195,15 +209,11 @@ func fetchExport(ctx context.Context, client *http.Client, src Source, cacheDir 
 			}
 		}
 	}
-	if err != nil {
-		return 0, 0, 0, err
-	}
-	kept, black, err := keepRect(cacheDir, zoom, e, img)
-	return int64(len(b)), kept, black, err
+	return err
 }
 
-// exportTries is how often one export is asked for before it counts as
-// failed, and exportRetryWait the wait before the second try, which grows
+// exportTries is how often one export, or a catalog, is asked for before it
+// counts as failed, and exportRetryWait the wait before the second try, which grows
 // by as much again before each later one. A test shortens the wait.
 const exportTries = 4
 

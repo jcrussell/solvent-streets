@@ -81,12 +81,23 @@ domain. It is flown at 60 cm a pixel in some states and years and 30 cm in
 others, mostly from May to September with trees in leaf.
 
 **Coverage.** Before any imagery is fetched, the service's catalog says which
-flights cover a city's points. It held nothing of the cities tried in Arizona,
-Colorado, Maryland, Washington state, Alaska and Hawaii, nor of Dover,
-Delaware, and only part of Washington, DC and Newark, Delaware. A city with
-under 90% of its points covered is held back.
+flights cover a city's points. The USDA's service held nothing of the cities
+tried in Arizona, Colorado, Maryland, Washington state, Alaska and Hawaii, nor
+of Dover, Delaware, and only part of Washington, DC and Newark, Delaware.
 
-**Compression.** The service draws each picture as JPEG at quality 75. Read
+**A second service.** Where the USDA's covers under 90% of a city's points,
+the city is read on the GeoPlatform's NAIP mosaic, served by the Forest
+Service, if that covers 90%. It holds an earlier flight of most places and of
+states the USDA's lacks: 2023 in Arizona, Maryland, Delaware and Washington
+state, 2021 in Colorado and 2022 in Hawaii, at 30 or 60 cm. Rasters coarser
+than 60 cm do not count. A city's stored source names the service and the
+flight dates. A city neither service covers, as in Alaska, is held back.
+On 2,051 streets of 20 cities with curb polygons, read on both, the
+within-city street error is 0.84 m on the USDA's flight and 0.88 m on the
+GeoPlatform's (+0.04 m, 95% interval −0.01 to +0.10), and widths come out
+0.03 m wider on average, from 0.45 m narrower to 0.41 m wider by city.
+
+**Compression.** The USDA's service draws each picture as JPEG at quality 75. Read
 from lossless pictures of the same flight, street widths come out the same
 (within 0.001 m on average over 1,128 streets).
 

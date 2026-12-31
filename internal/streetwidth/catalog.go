@@ -53,6 +53,7 @@ const maxCatalogBytes = 64 << 20
 // Catalog returns the rasters of src whose footprints meet the box, which is
 // in longitude and latitude. An export service draws black where it holds
 // none (ErrNoImagery), so an empty answer says a fetch there is wasted.
+// Rasters coarser than src.CoarsestM are left out.
 func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLat, maxLon, maxLat float64) ([]Raster, error) {
 	if src.ExportURL == "" || src.CatalogWhere == "" {
 		return nil, ErrNoCatalog
@@ -106,6 +107,9 @@ func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLa
 	for _, f := range answer.Features {
 		r := Raster{Name: f.Attributes.Name, rings: f.Geometry.Rings}
 		r.ResolutionM, r.Flown = naipName(r.Name)
+		if src.CoarsestM > 0 && (r.ResolutionM == 0 || r.ResolutionM > src.CoarsestM) {
+			continue
+		}
 		rasters = append(rasters, r)
 	}
 	return rasters, nil
@@ -115,8 +119,9 @@ func Catalog(ctx context.Context, client *http.Client, src Source, minLon, minLa
 // quadrangle, its quarter, the UTM zone, the pixel in centimeters and the
 // flight date. Some states' rasters write the quarter in capitals and the
 // pixel in two digits, as m_3709102_NE_15_30_20240806 (Missouri, Pennsylvania
-// and West Virginia, 2026-11-28).
-var naipRaster = regexp.MustCompile(`^m_\d+_[a-zA-Z]{2}_\d+_(\d{2,3})_(\d{4})(\d{2})(\d{2})`)
+// and West Virginia, 2026-11-28). A single digit is meters, as
+// m_4712230_nw_10_1_20170815 (Washington state, 2017).
+var naipRaster = regexp.MustCompile(`^m_\d+_[a-zA-Z]{2}_\d+_(\d{1,3})_(\d{4})(\d{2})(\d{2})`)
 
 // naipName reads the pixel size, in meters, and the flight date from a NAIP
 // raster name, or returns zero and "" for another name.
@@ -125,8 +130,12 @@ func naipName(name string) (resolutionM float64, flown string) {
 	if m == nil {
 		return 0, ""
 	}
-	cm, _ := strconv.Atoi(m[1])
-	return float64(cm) / 100, m[2] + "-" + m[3] + "-" + m[4]
+	pixel, _ := strconv.Atoi(m[1])
+	resolutionM = float64(pixel)
+	if len(m[1]) > 1 {
+		resolutionM /= 100
+	}
+	return resolutionM, m[2] + "-" + m[3] + "-" + m[4]
 }
 
 // Flight is the samples under the rasters of one flight date and pixel size.

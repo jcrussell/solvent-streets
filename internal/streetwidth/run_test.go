@@ -32,6 +32,7 @@ type imagery struct {
 	noRasters  atomic.Bool // the catalog holds nothing
 	badCatalog atomic.Bool // the catalog answers with something that is no catalog
 	halfFlown  atomic.Bool // the one flight stops halfway along the test city's streets
+	coarse     atomic.Bool // the one flight is of 1 m
 }
 
 func newImagery(t *testing.T) *imagery {
@@ -51,8 +52,12 @@ func newImagery(t *testing.T) *imagery {
 			if im.halfFlown.Load() {
 				east = "-122.002"
 			}
-			fmt.Fprintf(w, `{"features":[{"attributes":{"Name":"m_3812201_ne_10_060_20240520"},
-				"geometry":{"rings":[[[-123,37],[-123,39],[%s,39],[%s,37],[-123,37]]]}}]}`, east, east)
+			pixel := "060"
+			if im.coarse.Load() {
+				pixel = "1"
+			}
+			fmt.Fprintf(w, `{"features":[{"attributes":{"Name":"m_3812201_ne_10_%s_20240520"},
+				"geometry":{"rings":[[[-123,37],[-123,39],[%s,39],[%s,37],[-123,37]]]}}]}`, pixel, east, east)
 			return
 		}
 		im.exports.Add(1)
@@ -76,8 +81,8 @@ func newImagery(t *testing.T) *imagery {
 	return im
 }
 
-func (im *imagery) source() *Source {
-	return &Source{Name: "test", ExportURL: im.srv.URL + "/exportImage", CatalogWhere: "1=1", Zoom: 19}
+func (im *imagery) source() runSource {
+	return runSource{ReaderSource, Source{Name: "test", ExportURL: im.srv.URL + "/exportImage", CatalogWhere: "1=1", Cite: "USDA NAIP color infrared", Zoom: 19}}
 }
 
 // testCity stores a city of streets east-west streets, 350 m long and 55 m
@@ -113,7 +118,7 @@ func testRun(t *testing.T, root *db.RootStore, im *imagery) *Run {
 		t.Fatal(err)
 	}
 	return &Run{Layout: Layout{Dir: t.TempDir(), Run: "trial"}, DB: root, Client: im.srv.Client(), Model: model,
-		Revision: "abc123", streets: 5, Fetchers: 2, StopAfter: 2, source: im.source(),
+		Revision: "abc123", streets: 5, Fetchers: 2, StopAfter: 2, sources: []runSource{im.source()},
 		freeBytes: func(string) (uint64, error) { return 1 << 40, nil }}
 }
 
@@ -196,6 +201,35 @@ func TestMeasure_StopsWhenTheServiceKeepsFailing(t *testing.T) {
 	}
 }
 
+// Cities failing on the second service alone do not stop the run: the first
+// answers, and may cover the cities after them.
+func TestMeasure_GoesOnWhenTheSecondServiceKeepsFailing(t *testing.T) {
+	for name, fail := range map[string]func(*imagery){
+		"catalog": func(im *imagery) { im.badCatalog.Store(true) },
+		"fetch":   func(im *imagery) { im.failExport.Store(true) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			first, second := newImagery(t), newImagery(t)
+			first.noRasters.Store(true)
+			fail(second)
+			run := testRun(t, testCity(t, 6), first)
+			fallback := second.source()
+			fallback.name = FallbackSource
+			run.sources = append(run.sources, fallback)
+			cities := []City{testville[0], testville[0], testville[0]}
+			rows, err := run.Measure(context.Background(), cities)
+			if err != nil || len(rows) != 3 {
+				t.Fatalf("%d rows, err %v; want all 3 cities tried", len(rows), err)
+			}
+			for _, r := range rows {
+				if !Failed(r.Status) {
+					t.Errorf("status %q, want the city recorded as failed", r.Status)
+				}
+			}
+		})
+	}
+}
+
 // A city the service has no imagery of is recorded as such and is not a
 // failure of the service.
 func TestMeasure_NoImagery(t *testing.T) {
@@ -209,6 +243,69 @@ func TestMeasure_NoImagery(t *testing.T) {
 	}
 	if im.exports.Load() != 0 {
 		t.Errorf("%d exports asked for of a city with no imagery", im.exports.Load())
+	}
+}
+
+// A city the first service does not cover is read on the second, and its
+// row, its source and its tiles say so.
+func TestMeasure_FallsBackToTheSecondService(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		first, second func(*imagery)
+		status        string
+		imagery       string
+		covered       int
+		firstExports  bool
+	}{
+		{name: "first covers", status: StatusDone, imagery: ReaderSource, covered: 100, firstExports: true},
+		{name: "first has none", first: func(im *imagery) { im.noRasters.Store(true) }, status: StatusDone, imagery: FallbackSource, covered: 100},
+		{name: "first covers part", first: func(im *imagery) { im.halfFlown.Store(true) }, status: StatusDone, imagery: FallbackSource, covered: 100},
+		{name: "neither has any", first: func(im *imagery) { im.noRasters.Store(true) }, second: func(im *imagery) { im.noRasters.Store(true) }, status: StatusNoImagery},
+		{name: "second too coarse", first: func(im *imagery) { im.noRasters.Store(true) }, second: func(im *imagery) { im.coarse.Store(true) }, status: StatusNoImagery},
+		{name: "second fails", first: func(im *imagery) { im.noRasters.Store(true) }, second: func(im *imagery) { im.badCatalog.Store(true) }, status: StatusFailedCoverage},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			first, second := newImagery(t), newImagery(t)
+			if tt.first != nil {
+				tt.first(first)
+			}
+			if tt.second != nil {
+				tt.second(second)
+			}
+			run := testRun(t, testCity(t, 6), first)
+			fallback := second.source()
+			fallback.name, fallback.Cite, fallback.CoarsestM = FallbackSource, "the other NAIP", 0.6
+			run.sources = append(run.sources, fallback)
+			rows, err := run.Measure(context.Background(), testville)
+			if err != nil || len(rows) != 1 {
+				t.Fatalf("rows = %+v, %v", rows, err)
+			}
+			r := rows[0]
+			if r.Status != tt.status {
+				t.Fatalf("status %q (%s), want %q", r.Status, r.Reason, tt.status)
+			}
+			if (first.exports.Load() > 0) != tt.firstExports || (second.exports.Load() > 0) != (tt.imagery == FallbackSource) {
+				t.Errorf("%d and %d exports asked of the two services", first.exports.Load(), second.exports.Load())
+			}
+			if tt.status == StatusFailedCoverage {
+				return
+			}
+			if r.Imagery != tt.imagery || r.CoveredPct != tt.covered {
+				t.Errorf("imagery %q over %d%%, want %q over %d%%", r.Imagery, r.CoveredPct, tt.imagery, tt.covered)
+			}
+			if tt.imagery != FallbackSource {
+				return
+			}
+			if !strings.Contains(r.Source, "; the other NAIP, 0.60 m, flown") {
+				t.Errorf("source = %q, want it to name the second service", r.Source)
+			}
+			if _, err := os.Stat(run.Layout.TileCache(FallbackSource)); err != nil {
+				t.Errorf("the second service's tiles: %v", err)
+			}
+			if _, err := os.Stat(run.Layout.TileCache(ReaderSource)); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the first service's cache: %v, want none", err)
+			}
+		})
 	}
 }
 
@@ -292,7 +389,7 @@ func TestTable_BeforeV060(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 7 || got[0].Incidental != 40 || got[0].IncidentalPoints != 2000 || got[0].Mode != ModeSample || got[0].Status != StatusDone {
+	if len(got) != 7 || got[0].Incidental != 40 || got[0].IncidentalPoints != 2000 || got[0].Mode != ModeSample || got[0].Status != StatusDone || got[0].Imagery != ReaderSource {
 		t.Fatalf("read %+v, want first a sampled row with 40 incidental streets and 2000 incidental points", got)
 	}
 	for _, r := range got[1:] {
@@ -302,12 +399,26 @@ func TestTable_BeforeV060(t *testing.T) {
 	}
 }
 
+// A table written before a run named its imagery is of the USDA service's.
+func TestTable_BeforeTheImageryColumn(t *testing.T) {
+	path := t.TempDir() + "/status.tsv"
+	table := strings.Join(tableHeaderNoImagery, "\t") + "\n" +
+		"a-ca\tA, CA\tfull\t5\t5\t5\t0\t9\t0\t100\t2024-05-01\t2024-05-02\t0.30\tdone\t\tabc\tdef\tsrc\t2024-05-02\n"
+	if err := os.WriteFile(path, []byte(table), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadTable(path)
+	if err != nil || len(got) != 1 || got[0].Observed != "2024-05-02" || got[0].Imagery != ReaderSource {
+		t.Errorf("read %+v, %v; want one row of %s", got, err, ReaderSource)
+	}
+}
+
 func TestTable_RoundTrip(t *testing.T) {
 	path := t.TempDir() + "/status.tsv"
 	rows := []CityRow{
 		{Slug: "a-ca", Name: "A, CA", Mode: ModeSample, CandidateWays: 500, Streets: 120, StreetsRead: 110, Incidental: 40, Points: 900,
 			IncidentalPoints: 2000, CoveredPct: 100, FlownFrom: "2024-05-01", FlownTo: "2024-05-02", ResolutionM: "0.30+0.60",
-			Status: StatusDone, Revision: "abc", ModelSHA: "def", Source: "a source; with, punctuation", Observed: "2024-05-02"},
+			Status: StatusDone, Revision: "abc", ModelSHA: "def", Source: "a source; with, punctuation", Observed: "2024-05-02", Imagery: FallbackSource},
 		{Slug: "b-ca", Name: "B, CA", Status: StatusFailedDraw, Reason: "a reason\twith a tab\nand a line", Revision: "abc", ModelSHA: "def"},
 	}
 	if err := WriteTable(path, rows); err != nil {
@@ -465,7 +576,7 @@ func TestReviewCity_RefusesRoadsThatChanged(t *testing.T) {
 	}
 	review := func() error {
 		_, err := ReviewCity(ctx, root, run.Layout, rows[0], []string{"osm:way:1"}, map[string]WidthStreet{"osm:way:1": {Width: "9", Basis: BasisSample}},
-			run.Model.Forest.ConfFloor, CachedTiles(run.Layout.TileCache("test")), nil, 19, t.TempDir())
+			run.Model.Forest.ConfFloor, CachedTiles(run.Layout.TileCache(ReaderSource)), nil, 19, t.TempDir())
 		return err
 	}
 	if err := review(); err != nil {
@@ -504,7 +615,7 @@ func TestReviewCity_RefusesADrawThatChanged(t *testing.T) {
 	}
 	review := func() error {
 		_, err := ReviewCity(ctx, root, run.Layout, rows[0], []string{"osm:way:1"}, map[string]WidthStreet{"osm:way:1": {Width: "9", Basis: BasisSample}},
-			run.Model.Forest.ConfFloor, CachedTiles(run.Layout.TileCache("test")), nil, 19, t.TempDir())
+			run.Model.Forest.ConfFloor, CachedTiles(run.Layout.TileCache(ReaderSource)), nil, 19, t.TempDir())
 		return err
 	}
 	if err := review(); err != nil {

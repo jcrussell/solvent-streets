@@ -286,7 +286,7 @@ means. Nothing is wrong with its other figures.
 
 | Status | What to do |
 |---|---|
-| `no_imagery`, `held_low_coverage` | Nothing. The city is outside [NAIP's coverage](widths.md#imagery), in whole or part. A later run asks again |
+| `no_imagery`, `held_low_coverage` | Nothing. Neither NAIP service [covers](widths.md#imagery) 90% of the city. A later run asks again |
 | `failed_sample_draw` | The usual reason is no roads stored: `pvmt --city <slug> all ingest`, then measure again |
 | `failed_coverage`, `failed_fetch` | The imagery service did not answer. Run `pvmt widths measure` again: done cities are skipped and fetched imagery is kept |
 | `failed_read` | Run it again. If it repeats, report the reason in the city's row |

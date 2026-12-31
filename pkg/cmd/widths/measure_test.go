@@ -28,8 +28,13 @@ import (
 
 // imageryService answers as the imagery service does, without a network: a
 // catalog of one flight over everything, and gray pictures. With broken set
-// its catalog is no catalog.
-type imageryService struct{ broken bool }
+// its catalog is no catalog, and the host lacking names holds no flight.
+// asked, when set, collects the hosts and bands of the pictures drawn.
+type imageryService struct {
+	broken  bool
+	lacking string
+	asked   map[string]bool
+}
 
 func (s *imageryService) RoundTrip(r *http.Request) (*http.Response, error) {
 	answer := func(status int, body []byte) (*http.Response, error) {
@@ -40,12 +45,18 @@ func (s *imageryService) RoundTrip(r *http.Request) (*http.Response, error) {
 		if s.broken {
 			return answer(http.StatusOK, []byte(`<html>maintenance</html>`))
 		}
+		if s.lacking != "" && r.URL.Host == s.lacking {
+			return answer(http.StatusOK, []byte(`{"features":[]}`))
+		}
 		return answer(http.StatusOK, []byte(`{"features":[{"attributes":{"Name":"m_3812201_ne_10_060_20240520"},
 			"geometry":{"rings":[[[-123,37],[-123,39],[-121,39],[-121,37],[-123,37]]]}}]}`))
 	}
 	var w, h int
 	if _, err := fmt.Sscanf(r.URL.Query().Get("size"), "%d,%d", &w, &h); err != nil {
 		return answer(http.StatusBadRequest, nil)
+	}
+	if s.asked != nil {
+		s.asked[r.URL.Host+" "+r.URL.Query().Get("bandIds")] = true
 	}
 	img := image.NewGray(image.Rect(0, 0, w, h))
 	for i := range img.Pix {
@@ -182,5 +193,36 @@ func TestImageryClient_RefusesARedirectToPlainHTTP(t *testing.T) {
 	}
 	if shared, _ := f.UncachedHttpClient(); shared.Timeout != 0 {
 		t.Errorf("the factory's client has timeout %v: the widths timeout is set on a copy", shared.Timeout)
+	}
+}
+
+// A city read on the second service is reviewed on it: the infrared crops
+// from its tiles, and the true color fetched from it.
+func TestReview_DrawsACityOnTheImageryItWasReadOn(t *testing.T) {
+	const usda, geoplatform = "apps.geo.fpac.usda.gov", "imagery.geoplatform.gov"
+	f, _, dir := measureFixture(t)
+	if err := measure(t, f, dir, &imageryService{lacking: usda}); err != nil {
+		t.Fatal(err)
+	}
+	streets := filepath.Join(t.TempDir(), "streets.csv")
+	if err := os.WriteFile(streets, []byte("slug,id\ntestville,osm:way:1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service := &imageryService{asked: map[string]bool{}}
+	out := t.TempDir()
+	cmd := NewCmdReview(f, func(ctx context.Context, o *ReviewOptions) error {
+		o.HttpClient = func() (*http.Client, error) { return &http.Client{Transport: service}, nil }
+		return runReview(ctx, o)
+	})
+	if err := cmdtest.RunContext(context.Background(), cmd, "--dir", dir, "--streets", streets, "--out", out); err != nil {
+		t.Fatal(err)
+	}
+	if len(service.asked) != 1 || !service.asked[geoplatform+" 0,1,2"] {
+		t.Errorf("pictures asked of %v, want true color of %s alone", service.asked, geoplatform)
+	}
+	for _, kind := range []string{"cir", "rgb"} {
+		if crops, err := filepath.Glob(filepath.Join(out, kind, "*.jpg")); err != nil || len(crops) == 0 {
+			t.Errorf("%d %s crops, %v; want the street's", len(crops), kind, err)
+		}
 	}
 }
