@@ -60,7 +60,10 @@ one. Those are typical prices from cities' own reports. They and the 30 years
 are the model's defaults. Some cities set their own repair prices, often in more
 condition tiers, and Facts' Settings section shows the prices and the horizon
 each city uses. The **hold-steady budget** is what a city would have to
-spend each year to keep its streets from falling further behind.
+spend each year to keep put-off repairs from piling up. It is our
+estimate. Some cities publish a cost of their own, usually an easier target:
+keeping the average condition level while put-off repairs pile up. We show that
+figure beside ours, and use it only where it is the higher of the two.
 
 ### What "solvent" means here
 
@@ -71,7 +74,7 @@ headline on Summary and Forecast says what share of the upkeep the city
 funds, and the tiles below it where its streets are headed at that rate.
 
 The **Solvency Score** puts that share on a scale of 0 to 100. A score of
-100 means the city spends enough to hold its streets steady; 50 means it
+100 means the city spends enough that put-off repairs don't pile up; 50 means it
 would need twice today's budget. A city that cites no budget cannot be
 scored and shows a dash, and neither can one whose budget is over three times
 its hold-steady cost, since the two likely cover different streets.

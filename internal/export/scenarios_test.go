@@ -67,7 +67,7 @@ func TestBuildResourceForecast_CityBaselineGatedOnCityScope(t *testing.T) {
 		// Empty maps for both all and city scopes — no cohort stats stored.
 		cohorts := map[resource.Type][]results.Cohort{}
 
-		fe, err := buildResourceForecast(pavement, fc, latest, cohorts)
+		fe, err := buildResourceForecast(pavement, fc, latest, newCityCohorts(latest, cohorts, fc))
 		if err != nil {
 			t.Fatalf("buildResourceForecast: %v", err)
 		}
@@ -87,7 +87,7 @@ func TestBuildResourceForecast_CityBaselineGatedOnCityScope(t *testing.T) {
 			tCity: {{Class: "residential", Area: 500}},
 		}
 
-		fe, err := buildResourceForecast(pavement, fc, latest, cohorts)
+		fe, err := buildResourceForecast(pavement, fc, latest, newCityCohorts(latest, cohorts, fc))
 		if err != nil {
 			t.Fatalf("buildResourceForecast: %v", err)
 		}

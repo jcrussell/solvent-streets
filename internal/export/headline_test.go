@@ -189,6 +189,24 @@ func TestHeadline_SaysWhereItsFiguresComeFrom(t *testing.T) {
 				"Assumed PCI. No pavement survey is cited, so the forecast starts at the default PCI. The default is 62.",
 			},
 		},
+		"a published cost above ours": {
+			ForecastExport{InitialPCISource: config.SourceDefault, HoldPCIBudget: 1e7, ModeledBreakEvenBudget: 8e6, HoldPCIBudgetCite: new(cite("report"))},
+			nil,
+			[]string{
+				"Published cost. The city has published what it would cost to keep its streets’ average condition level. It is $10.0M a year, more than the $8.0M we estimate it takes to keep put-off repairs from piling up, so the city’s figure is used here. Source: report.",
+				"No budget. No street budget is on file, so the city has no score.",
+				"Assumed PCI. No pavement survey is cited, so the forecast starts at the default PCI. The default is 62.",
+			},
+		},
+		"a published cost below ours": {
+			ForecastExport{InitialPCISource: config.SourceDefault, HoldPCIBudget: 6e6, HoldPCIBudgetCite: new(cite("report"))},
+			nil,
+			[]string{
+				"Published cost. The city has published what it would cost to keep its streets’ average condition level. It is $6.0M a year. Repairs usually still pile up at that level, so the cost used here is our higher estimate of what stops that. Source: report.",
+				"No budget. No street budget is on file, so the city has no score.",
+				"Assumed PCI. No pavement survey is cited, so the forecast starts at the default PCI. The default is 62.",
+			},
+		},
 		"one part of the program": {
 			ForecastExport{CurrentBudget: 1, InitialPCISource: config.SourceDefault,
 				Funding: newFundingJSON(&config.Funding{Scope: config.BudgetScopePavement, Partial: true, Years: []int{2026}})},

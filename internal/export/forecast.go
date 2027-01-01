@@ -45,8 +45,9 @@ func BuildScopedCohorts(ctx context.Context, store db.Store, fc *config.Forecast
 	if err != nil {
 		return nil, "", fmt.Errorf("loading compute results: %w", err)
 	}
+	cohorts := newCityCohorts(totals, cohortStats, fc)
 	scope := ForecastScopeAll
-	if !all && cityHasScope(cohortStats) {
+	if !all && cohorts.hasCity() {
 		scope = ForecastScopeCity
 	}
 	out := make(map[resource.Type]ScopedCohorts, len(resource.All))
@@ -58,49 +59,83 @@ func BuildScopedCohorts(ctx context.Context, store db.Store, fc *config.Forecast
 			continue
 		}
 		if scope == ForecastScopeCity {
-			cityT := t.With(resource.ScopeCity)
-			out[t] = ScopedCohorts{
-				Area:     totals[cityT].Area,
-				Cohorts:  forecast.CohortsFromInputs(cohortInputs(cohortStats[cityT]), fc.InitialPCI, fc.DecayRate),
-				Computed: true,
-			}
+			out[t] = ScopedCohorts{Area: totals[t.With(resource.ScopeCity)].Area, Cohorts: cohorts.primary(t, total.Area), Computed: true}
 			continue
 		}
-		out[t] = ScopedCohorts{Area: total.Area, Cohorts: buildCohortsFromStats(t, total.Area, cohortStats[t], fc), Computed: true}
+		out[t] = ScopedCohorts{Area: total.Area, Cohorts: cohorts.all(t, total.Area), Computed: true}
 	}
 	return out, scope, nil
 }
 
-// buildCohortsFromStats builds a resource's all-jurisdiction cohorts from its
-// stored cohort stats, falling back to one cohort of its whole area when it
-// has no class split.
-func buildCohortsFromStats(t resource.Type, area float64, stats []results.Cohort, fc *config.ForecastConfig) []forecast.Cohort {
-	inputs := cohortInputs(stats)
-	if len(inputs) == 0 {
-		// No per-class stats yet: one synthetic cohort of the resource's whole
-		// area, decaying at its class rate under the override.
-		inputs = []forecast.CohortInput{{Classification: string(t), Area: area}}
-	}
-	// CohortsFromInputs spreads the single configured mean PCI into a condition
-	// distribution so the cost figures reflect the failed/poor tail
-	// (docs/validation.md §4); every downstream consumer (baseline, scenarios,
-	// break-even, insolvency) sees the same corrected cohorts.
-	return forecast.CohortsFromInputs(inputs, fc.InitialPCI, fc.DecayRate)
+// cityCohorts builds a city's forecast cohorts from its stored class splits.
+type cityCohorts struct {
+	stats map[resource.Type][]results.Cohort
+	fc    *config.ForecastConfig
+	// roadScale is the CostScale of the city's roads (forecast.BreakEvenScale),
+	// 0 unless the city publishes an upkeep cost above the modeled one.
+	roadScale float64
 }
 
-// cohortInputs converts stored cohort stats to forecast inputs.
-func cohortInputs(stats []results.Cohort) []forecast.CohortInput {
-	if len(stats) == 0 {
-		return nil
+func newCityCohorts(totals map[resource.Type]results.Totals, stats map[resource.Type][]results.Cohort, fc *config.ForecastConfig) cityCohorts {
+	cc := cityCohorts{stats: stats, fc: fc}
+	if fc.HoldPCIBudget > 0 {
+		roads := cc.primary(resource.TypeRoads, totals[resource.TypeRoads].Area)
+		if scale := forecast.BreakEvenScale(fc.HoldPCIBudget, roads, fc.HorizonYears, fc.Params(string(resource.TypeRoads))); scale > 1 {
+			cc.roadScale = scale
+		}
 	}
+	return cc
+}
+
+// costScale is the CostScale of resource t's cohorts.
+func (cc cityCohorts) costScale(t resource.Type) float64 {
+	if t == resource.TypeRoads {
+		return cc.roadScale
+	}
+	return 0
+}
+
+// hasCity reports whether the city has a city-maintained view: some resource
+// has city-scope cohorts.
+func (cc cityCohorts) hasCity() bool {
+	return slices.ContainsFunc(resource.All, func(rt resource.Source) bool {
+		return len(cc.stats[rt.Type().With(resource.ScopeCity)]) > 0
+	})
+}
+
+// primary is t's cohorts in the scope the headline forecasts: what the city
+// maintains, or every jurisdiction's when it has no city-maintained view. In a
+// city that has one, a resource with no city-maintained features is one the
+// city maintains none of: its primary forecast is empty (all zeros), the same
+// way scenarios.json and the forecast seed leave it out of the city set.
+func (cc cityCohorts) primary(t resource.Type, area float64) []forecast.Cohort {
+	if cc.hasCity() {
+		return cc.build(t, cc.stats[t.With(resource.ScopeCity)])
+	}
+	return cc.all(t, area)
+}
+
+// all is t's cohorts over every jurisdiction, falling back to one cohort of
+// its whole area, decaying at its class rate under the override, when it has
+// no class split.
+func (cc cityCohorts) all(t resource.Type, area float64) []forecast.Cohort {
+	stats := cc.stats[t]
+	if len(stats) == 0 {
+		stats = []results.Cohort{{Class: string(t), Area: area}}
+	}
+	return cc.build(t, stats)
+}
+
+// build spreads the single configured mean PCI into a condition distribution
+// (forecast.CohortsFromInputs), so the cost figures reflect the failed/poor
+// tail (docs/validation.md §4); every downstream consumer (baseline,
+// scenarios, break-even, insolvency) sees the same corrected cohorts.
+func (cc cityCohorts) build(t resource.Type, stats []results.Cohort) []forecast.Cohort {
 	inputs := make([]forecast.CohortInput, 0, len(stats))
 	for _, st := range stats {
-		inputs = append(inputs, forecast.CohortInput{
-			Classification: st.Class,
-			Area:           st.Area,
-		})
+		inputs = append(inputs, forecast.CohortInput{Classification: st.Class, Area: st.Area, CostScale: cc.costScale(t)})
 	}
-	return inputs
+	return forecast.CohortsFromInputs(inputs, cc.fc.InitialPCI, cc.fc.DecayRate)
 }
 
 // ForecastExport holds per-resource forecast results.
@@ -126,6 +161,13 @@ type ForecastExport struct {
 	BreakEvenBudget  float64  `json:"break_even_budget,omitempty"`  // smallest constant annual budget that holds the network steady
 	CurrentBudget    float64  `json:"current_budget,omitempty"`     // the configured budget the metrics are measured against; omitted when unset
 	FundingGap       *float64 `json:"funding_gap,omitempty"`        // (break_even_budget - current_budget)/current_budget; omitted when no budget is configured
+	// HoldPCIBudget is the city's own published cost of holding its average
+	// PCI, and HoldPCIBudgetCite where it comes from. Where it is above the
+	// modeled break-even budget, BreakEvenBudget is raised to it and
+	// ModeledBreakEvenBudget is the modeled one; otherwise that is omitted.
+	HoldPCIBudget          float64       `json:"hold_pci_budget,omitempty"`
+	HoldPCIBudgetCite      *CitationJSON `json:"hold_pci_budget_cite,omitempty"`
+	ModeledBreakEvenBudget float64       `json:"modeled_break_even_budget,omitempty"`
 	// RoadsArea is the year-1 area of the baseline the solvency figures are
 	// measured on (city-maintained roads when the city has them), so a page can
 	// show the network the hold-steady budget maintains rather than an
@@ -184,10 +226,11 @@ func BuildForecastsForCity(ctx context.Context, entry CityEntry, fc *config.Fore
 		return nil, fmt.Errorf("loading compute results: %w", err)
 	}
 
+	cohorts := newCityCohorts(latestByType, cohortStats, fc)
 	var forecasts []ForecastExport
 	var errs []error
 	for _, rt := range resource.All {
-		fe, err := buildResourceForecast(rt, fc, latestByType, cohortStats)
+		fe, err := buildResourceForecast(rt, fc, latestByType, cohorts)
 		if errors.Is(err, errSkipResource) {
 			continue
 		}
@@ -210,7 +253,7 @@ func BuildForecastsForCity(ctx context.Context, entry CityEntry, fc *config.Fore
 // buildResourceForecast builds the forecast for a single resource from
 // pre-batched DB results. Returns errSkipResource when the resource has
 // no compute run yet — a legitimate skip on a fresh DB.
-func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latestByType map[resource.Type]results.Totals, cohortStats map[resource.Type][]results.Cohort) (ForecastExport, error) {
+func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latestByType map[resource.Type]results.Totals, cohorts cityCohorts) (ForecastExport, error) {
 	t := rt.Type()
 	tName := string(t)
 	result, ok := latestByType[t]
@@ -221,19 +264,9 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 	years := fc.HorizonYears
 	rtParams := fc.Params(tName)
 
-	allCohorts := buildCohortsFromStats(t, result.Area, cohortStats[t], fc)
-
-	// The primary baseline is what the city maintains. A city with no
-	// city-scope data at all has only the all-jurisdiction view, so that is
-	// its primary. In a city that has city scope, a resource with no
-	// city-maintained features is one the city maintains none of: its primary
-	// forecast is empty (all zeros), not its all-jurisdiction one, the same
-	// way scenarios.json and the forecast seed leave it out of the city set.
-	primaryCohorts := allCohorts
-	hasCityScope := cityHasScope(cohortStats)
-	if hasCityScope {
-		primaryCohorts = forecast.CohortsFromInputs(cohortInputs(cohortStats[t.With(resource.ScopeCity)]), fc.InitialPCI, fc.DecayRate)
-	}
+	allCohorts := cohorts.all(t, result.Area)
+	hasCityScope := cohorts.hasCity()
+	primaryCohorts := cohorts.primary(t, result.Area)
 
 	// The baseline, then the funding levels sized off its year-1 need.
 	reference := forecast.CollapseAllBands(forecast.ReferenceScenarios(primaryCohorts, years, rtParams))
@@ -262,6 +295,14 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 		if len(baseline.Years) > 0 {
 			fe.RoadsArea = baseline.Years[0].Area
 		}
+		if cohorts.roadScale > 0 {
+			fe.ModeledBreakEvenBudget = fe.BreakEvenBudget / cohorts.roadScale
+		}
+		fe.HoldPCIBudget = fc.HoldPCIBudget
+		if fc.HoldPCIBudgetCite != nil {
+			cite := newCitationJSON(*fc.HoldPCIBudgetCite)
+			fe.HoldPCIBudgetCite = &cite
+		}
 		if fc.CurrentBudget > 0 {
 			fe.CurrentBudget = fc.CurrentBudget
 			fe.Funding = newFundingJSON(fc.Funding)
@@ -274,19 +315,10 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 	return fe, nil
 }
 
-// cityHasScope reports whether the city has a city-maintained view: some
-// resource has city-scope cohorts. collectCohortSeeds' City set is non-empty
-// under the same condition.
-func cityHasScope(cohortStats map[resource.Type][]results.Cohort) bool {
-	return slices.ContainsFunc(resource.All, func(rt resource.Source) bool {
-		return len(cohortStats[rt.Type().With(resource.ScopeCity)]) > 0
-	})
-}
-
 // BuildScenariosData builds the aggregate scenarios JSON structure for a city:
 // {"city": [...], "all": [...]}. "city" (city-maintained
 // features, what a city budget covers) is present when the city has a
-// city-maintained view (cityHasScope), its years all zeros when none of what
+// city-maintained view (cityCohorts.hasCity), its years all zeros when none of what
 // it maintains is paved; "all" covers every jurisdiction.
 //
 // The static Baseline/25%/50%/Full lines are built from the SAME multi-cohort
@@ -561,6 +593,8 @@ func RoundForecastsForEmission(fes []ForecastExport) []ForecastExport {
 		}
 		fe.Scenarios = roundScenarioResults(fe.Scenarios)
 		fe.BreakEvenBudget = roundMoney(fe.BreakEvenBudget)
+		fe.ModeledBreakEvenBudget = roundMoney(fe.ModeledBreakEvenBudget)
+		fe.HoldPCIBudget = roundMoney(fe.HoldPCIBudget)
 		fe.RoadsArea = roundArea(fe.RoadsArea)
 		fe.CurrentBudget = roundMoney(fe.CurrentBudget)
 		if fe.FundingGap != nil {

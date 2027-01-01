@@ -618,6 +618,8 @@ var configFieldRules = map[string]fieldRule{
 	"ForecastConfig.TreatmentCycleYears": {simulated, func(c *Config) { c.Forecast.TreatmentCycleYears = 8 }},
 	"ForecastConfig.CurrentBudget":       {simulated, func(c *Config) { c.Forecast.CurrentBudget = 1e6 }},
 	"ForecastConfig.InitialPCICite":      {class: nested},
+	"ForecastConfig.HoldPCIBudget":       {simulated, func(c *Config) { c.Forecast.HoldPCIBudget = 1e6 }},
+	"ForecastConfig.HoldPCIBudgetCite":   {class: nested},
 	"ForecastConfig.Funding":             {class: nested},
 	"ForecastConfig.CostMultiplier":      {simulated, func(c *Config) { c.Forecast.CostMultiplier = 1.5 }},
 	"ForecastConfig.growthRateSet":       {class: plumbing},

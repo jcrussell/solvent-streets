@@ -560,9 +560,9 @@ Where the miss is:
 - **Berkeley is an expensive anchor.** Its $5.5 per m² is over twice the
   highest of the 18.
 - **The reports price an easier target.** Most hold the average PCI while the
-  backlog grows. Four reports price both, and holding the backlog costs them
-  1.2 to 3.3 times as much (Tucker GA, Payson AZ, Federal Way WA, East Point
-  GA). In the model the two targets cost the same, and so do both repair
+  backlog grows. Five reports price both. Holding the backlog costs four of
+  them 1.2 to 3.3 times as much (Tucker GA, Payson AZ, Federal Way WA, East
+  Point GA), and Augusta GA 0.6 times. In the model the two targets cost the same, and so do both repair
   orders, so it cannot show the cheaper one. That was worked out after the
   miss and does not excuse it.
 - **Not all of the gap need be ours.** A consultant's forecast is also a

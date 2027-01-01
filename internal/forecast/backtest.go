@@ -31,16 +31,22 @@ type BacktestCohort struct {
 // BacktestYears is the backtest's horizon: 2019 to 2024.
 const BacktestYears = 5
 
+// backtestCohorts are the cohorts of a backtest city at a starting PCI, at the
+// default decay rates.
+func backtestCohorts(stored []BacktestCohort, initialPCI float64) []Cohort {
+	inputs := make([]CohortInput, len(stored))
+	for i, k := range stored {
+		inputs[i] = CohortInput{Classification: k.Classification, Area: k.Area}
+	}
+	return CohortsFromInputs(inputs, initialPCI, 0)
+}
+
 // Run simulates c worst-first at its cited budget for BacktestYears from its
 // 2019 PCI, as the dashboard's "Today's budget" line runs it, and doing
 // nothing over the same years. It returns the final year's PCI of each.
 // Default cost tiers, cost multiplier 1, the default treatment cycle.
 func (c BacktestCity) Run() (budgeted, doNothing float64) {
-	inputs := make([]CohortInput, len(c.Cohorts))
-	for i, k := range c.Cohorts {
-		inputs[i] = CohortInput(k)
-	}
-	cohorts := CohortsFromInputs(inputs, c.PCI2019, 0)
+	cohorts := backtestCohorts(c.Cohorts, c.PCI2019)
 	p := NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1)
 	r := Simulate(Scenario{Strategy: StatusQuoStrategy, AnnualBudget: c.CurrentBudget}, cohorts, BacktestYears, p)
 	dn := Simulate(Scenario{Strategy: StrategyDoNothing}, cohorts, BacktestYears, p)

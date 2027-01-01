@@ -402,26 +402,26 @@ func TestResolvedTOML_RedactsArcGISToken(t *testing.T) {
 	}
 }
 
-// TestResolvedTOML_StripsZeroCurrentBudget guards the Settings tab against a
-// fabricated `current_budget = 0.0` for uncalibrated cities. current_budget
-// uses 0 as a "not provided" sentinel and BurntSushi emits zero floats
-// (its isEmpty has no float case), so the encoded TOML must be stripped.
-// A configured budget must still survive.
-func TestResolvedTOML_StripsZeroCurrentBudget(t *testing.T) {
-	uncalibrated := &config.Config{
-		Cities: []config.CityConfig{{Name: "Nowhere", Forecast: &config.ForecastConfig{}}},
-	}
-	if out := ResolvedTOML(uncalibrated); strings.Contains(out, "current_budget") {
-		t.Errorf("ResolvedTOML leaked a zero current_budget for an uncalibrated config:\n%s", out)
-	}
-
-	calibrated := &config.Config{
-		Forecast: config.ForecastConfig{CurrentBudget: 4_850_000},
-		Cities:   []config.CityConfig{{Name: "Somewhere"}},
-	}
-	out := ResolvedTOML(calibrated)
-	if !strings.Contains(out, "current_budget") {
-		t.Errorf("ResolvedTOML dropped a configured current_budget:\n%s", out)
+// TestResolvedTOML_LeavesOutUnsetBudgets: a city with no budget or no
+// published hold-steady cost on file is not shown one of $0.
+func TestResolvedTOML_LeavesOutUnsetBudgets(t *testing.T) {
+	for _, tt := range []struct {
+		key string
+		set config.ForecastConfig
+	}{
+		{"current_budget", config.ForecastConfig{CurrentBudget: 4_850_000}},
+		{"hold_pci_budget", config.ForecastConfig{HoldPCIBudget: 4_850_000}},
+	} {
+		t.Run(tt.key, func(t *testing.T) {
+			unset := &config.Config{Cities: []config.CityConfig{{Name: "Nowhere", Forecast: &config.ForecastConfig{}}}}
+			if out := ResolvedTOML(unset); strings.Contains(out, tt.key) {
+				t.Errorf("an unset %s is shown:\n%s", tt.key, out)
+			}
+			set := &config.Config{Forecast: tt.set, Cities: []config.CityConfig{{Name: "Somewhere"}}}
+			if out := ResolvedTOML(set); !strings.Contains(out, tt.key+" = 4850000") {
+				t.Errorf("a configured %s is not shown:\n%s", tt.key, out)
+			}
+		})
 	}
 }
 

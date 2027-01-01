@@ -167,6 +167,25 @@ func FundingGap(breakEven, current float64) float64 {
 	return (breakEven - current) / current
 }
 
+// BreakEvenScale is theCostScale that brings cohorts' break-even budget up
+// to holdPCI, the city's own published cost of holding its average PCI: 1 when
+// the modeled budget is already at least that, or nothing is published.
+// Keeping the backlog from growing should cost no less than keeping the
+// average level, so a published figure above the modeled one says the model
+// prices this city too low. One below it says nothing against the model.
+// Scaling every dollar of its streets together keeps the rest of the forecast
+// in step with the budget.
+func BreakEvenScale(holdPCI float64, cohorts []Cohort, years int, p *Params) float64 {
+	if holdPCI <= 0 {
+		return 1
+	}
+	modeled := BreakEvenBudget(cohorts, years, p, StatusQuoStrategy)
+	if modeled <= 0 {
+		return 1
+	}
+	return max(1, holdPCI/modeled)
+}
+
 // Solvency is how a city's street budget stands against the cost of holding
 // its streets steady.
 type Solvency struct {

@@ -70,6 +70,9 @@ func TestFunding_Refused(t *testing.T) {
 		"unknown key":     {fundingTOML("5", "pavement", "forecast.funding.oneoff = true\n", "5"), "one_off"},
 		"cite without PCI": {pciOnly + `forecast.initial_pci_cite = {source = "s", url = "https://example.com"}` + "\n",
 			"initial_pci, which is not set"},
+		"cite without hold-PCI budget": {pciOnly + `forecast.hold_pci_budget_cite = {source = "s", url = "https://example.com"}` + "\n",
+			"hold_pci_budget, which is not set"},
+		"negative hold-PCI budget": {pciOnly + "forecast.hold_pci_budget = -5\n", "hold_pci_budget"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Load(writeTOML(t, t.TempDir(), "pvmt.toml", tc.toml))
@@ -87,17 +90,20 @@ func TestCitations_FollowTheirFigure(t *testing.T) {
 [forecast]
 initial_pci = 60
 initial_pci_cite = {source = "region", url = "https://example.com/region"}
+hold_pci_budget = 8
+hold_pci_budget_cite = {source = "region", url = "https://example.com/region"}
 current_budget = 5
 [forecast.funding]
 scope = "pavement"
 lines = [{source = "region", amount = 5, url = "https://example.com/region"}]
 `
 	const city = "[[cities]]\nname = \"Reno, NV\"\noverpass = true\n"
+	const ownFigures = "forecast.initial_pci = 70\nforecast.hold_pci_budget = 7\nforecast.current_budget = 9\n"
 
 	t.Run("city figure drops the top-level source", func(t *testing.T) {
-		cfg, c := loadCity(t, writeTOML(t, t.TempDir(), "pvmt.toml", top+city+"forecast.initial_pci = 70\nforecast.current_budget = 9\n"), "reno-nv")
-		if fc := cfg.ResolvedForecast(c); fc.InitialPCICite != nil || fc.Funding != nil {
-			t.Errorf("cite = %+v, budget = %+v, want neither", fc.InitialPCICite, fc.Funding)
+		cfg, c := loadCity(t, writeTOML(t, t.TempDir(), "pvmt.toml", top+city+ownFigures), "reno-nv")
+		if fc := cfg.ResolvedForecast(c); fc.InitialPCICite != nil || fc.Funding != nil || fc.HoldPCIBudget != 7 || fc.HoldPCIBudgetCite != nil {
+			t.Errorf("forecast = %+v, want the city's uncited figures", fc)
 		}
 	})
 	t.Run("env figure drops the source", func(t *testing.T) {
@@ -118,12 +124,14 @@ lines = [{source = "region", amount = 5, url = "https://example.com/region"}]
 		return cfg.ResolvedForecast(c)
 	}
 	t.Run("include backfills both", func(t *testing.T) {
-		if fc := union(t, "", ""); fc.CurrentBudget != 5 || fc.Funding == nil || fc.InitialPCICite == nil {
+		if fc := union(t, "", ""); fc.CurrentBudget != 5 || fc.Funding == nil || fc.InitialPCICite == nil ||
+			fc.HoldPCIBudget != 8 || fc.HoldPCIBudgetCite == nil {
 			t.Errorf("forecast = %+v, want the second include's figures with their sources", fc)
 		}
 	})
 	t.Run("include with another figure keeps its source out", func(t *testing.T) {
-		if fc := union(t, "forecast.initial_pci = 70\nforecast.current_budget = 9\n", ""); fc.CurrentBudget != 9 || fc.Funding != nil || fc.InitialPCICite != nil {
+		if fc := union(t, ownFigures, ""); fc.CurrentBudget != 9 || fc.Funding != nil || fc.InitialPCICite != nil ||
+			fc.HoldPCIBudget != 7 || fc.HoldPCIBudgetCite != nil {
 			t.Errorf("forecast = %+v, want the first include's uncited figures", fc)
 		}
 	})

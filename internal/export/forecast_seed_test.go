@@ -88,26 +88,30 @@ func decodeSeed(t *testing.T, fc *config.ForecastConfig) ForecastSeedJSON {
 	return seed
 }
 
-// TestCohortSeeds_ScopeReadsItsOwnSubjects: each scope's cohorts are read under
-// that scope's subjects alone.
-func TestCohortSeeds_ScopeReadsItsOwnSubjects(t *testing.T) {
-	for _, scope := range []resource.Scope{resource.ScopeAll, resource.ScopeCity} {
-		var seen []string
-		store := &dbtest.MockStore{ListCityMetricsFunc: func(_ context.Context, subjects []string) ([]db.CityMetric, error) {
-			seen = append(seen, subjects...)
-			return nil, nil
-		}}
-		if _, _, err := scopeCohortSeeds(context.Background(), store, &config.ForecastConfig{}, scope); err != nil {
-			t.Fatal(err)
-		}
-		if len(seen) == 0 {
-			t.Errorf("scope %q read no cohorts", scope)
-		}
-		for _, subject := range seen {
-			if resource.Type(subject).Scope() != scope {
-				t.Errorf("scope %q read subject %q", scope, subject)
+// TestCohortSeeds_ScopesStayApart: each scope's cohorts are the ones stored
+// under that scope alone.
+func TestCohortSeeds_ScopesStayApart(t *testing.T) {
+	store := &dbtest.MockStore{CityMetrics: cohortsFixture(map[resource.Type][]results.Cohort{
+		resource.TypeRoads:                          {{Class: "residential", Area: 700}},
+		resource.TypeRoads.With(resource.ScopeCity): {{Class: "arterial", Area: 400}},
+	})}
+	got, err := collectCohortSeeds(context.Background(), store, &config.ForecastConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name  string
+		seeds []CohortSeed
+		class string
+	}{
+		{"all", got.All, "residential"},
+		{"city", got.City, "arterial"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if len(tt.seeds) != 1 || tt.seeds[0].Classification != tt.class {
+				t.Errorf("seeds = %+v, want the one %s cohort", tt.seeds, tt.class)
 			}
-		}
+		})
 	}
 }
 

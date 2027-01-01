@@ -29,11 +29,13 @@ const SizeTagDimension = "size"
 
 // The dimensions that say how good a city's data is, each derived at export
 // unless the config names one: where the starting PCI comes from, what kind of
-// budget is on file, and whether its street widths were measured. A label
+// budget is on file, whether the city publishes an upkeep cost of its own, and
+// whether its street widths were measured. A label
 // makes sense on its own, since the site shows it as a pill with no heading.
 const (
 	ConditionTagDimension = "condition"
 	BudgetTagDimension    = "budget"
+	PublishedTagDimension = "published"
 	WidthsTagDimension    = "widths"
 
 	ConditionCited   = "Cited PCI"
@@ -43,6 +45,9 @@ const (
 	BudgetPartial  = "Partial budget"
 	BudgetReported = "Reported spending"
 	BudgetNone     = "No budget"
+
+	PublishedCost = "Published cost"
+	PublishedNone = "No published cost"
 
 	WidthsMeasured  = "Measured widths"
 	WidthsEstimated = "Estimated widths"
@@ -75,6 +80,7 @@ var tagValueOrder = map[string][]string{
 	}(),
 	ConditionTagDimension: {ConditionCited, ConditionAssumed},
 	BudgetTagDimension:    {BudgetCity, BudgetPartial, BudgetReported, BudgetNone},
+	PublishedTagDimension: {PublishedCost, PublishedNone},
 	WidthsTagDimension:    {WidthsMeasured, WidthsEstimated},
 }
 
@@ -93,6 +99,8 @@ var dataTags = map[string]DataTag{
 	BudgetPartial:    {Note: "The cited budget is one project or one part of the pavement program, so the city may spend more", Weak: true},
 	BudgetReported:   {Note: "No budget was found, so this is the average the city reported spending on its streets, which can be far from what it budgets", Weak: true},
 	BudgetNone:       {Note: "No street budget is on file, so the city has no score", Weak: true},
+	PublishedCost:    {Note: "The city has published what it would cost to keep its streets’ average condition level"},
+	PublishedNone:    {Note: "The city has published no upkeep cost to set beside our estimate", Weak: true},
 	WidthsMeasured:   {Note: "Street widths were measured from aerial imagery"},
 	WidthsEstimated:  {Note: "No street here has been measured, so the road area is an estimate from other cities’ averages and map tags", Weak: true},
 }
@@ -108,7 +116,7 @@ func DataTagFor(dim, value string) DataTag {
 
 // dataTagDimensions are the data-quality dimensions in the order the site
 // lists them, after every dimension that describes the city itself.
-var dataTagDimensions = []string{ConditionTagDimension, BudgetTagDimension, WidthsTagDimension}
+var dataTagDimensions = []string{ConditionTagDimension, BudgetTagDimension, PublishedTagDimension, WidthsTagDimension}
 
 // CompareTagDimensions orders dimensions for the site: the default dimension,
 // then the others by name, then the data-quality ones in their own order.
@@ -172,6 +180,14 @@ func BudgetValue(budget float64, grade BudgetGrade, reported bool) string {
 		return BudgetReported
 	}
 	return BudgetCity
+}
+
+// PublishedTagValue is the published cost value of a city forecast under fc.
+func PublishedTagValue(fc *ForecastConfig) string {
+	if fc.HoldPCIBudget > 0 {
+		return PublishedCost
+	}
+	return PublishedNone
 }
 
 // SizeTagValue is the size value for a city of population residents: its band

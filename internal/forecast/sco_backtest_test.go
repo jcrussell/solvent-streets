@@ -48,11 +48,7 @@ func loadSCOCities(t *testing.T, path string) []scoCity {
 }
 
 func (c scoCity) cohorts(pci float64) []Cohort {
-	inputs := make([]CohortInput, len(c.Cohorts))
-	for i, k := range c.Cohorts {
-		inputs[i] = CohortInput(k)
-	}
-	return CohortsFromInputs(inputs, pci, 0)
+	return backtestCohorts(c.Cohorts, pci)
 }
 
 // TestRunSpending_MatchesSimulate: a constant budget run year by year lands

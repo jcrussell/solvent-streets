@@ -37,6 +37,10 @@ type Headline struct {
 	// not the defaults, which are what other cities' figures were checked
 	// against.
 	OwnCosts bool
+	// CitedCost reports that the cost of holding the streets steady is the
+	// city's own published one (ForecastExport.ModeledBreakEvenBudget); Notes
+	// then say where it is from.
+	CitedCost bool
 	// Notes say how sure the city's own figures are, one for each the
 	// headline rests on.
 	Notes []DataNote
@@ -85,6 +89,7 @@ func (d TemplateData) Headline() *Headline {
 	if m := seed.CostMultiplier; m > 1 {
 		h.CostMultiplier = strings.TrimSuffix(strconv.FormatFloat(m, 'f', 2, 64), "0")
 	}
+	h.CitedCost = d.Forecasts[i].ModeledBreakEvenBudget > 0
 	h.Notes = d.dataNotes(d.Forecasts[i])
 	return &h
 }
@@ -92,6 +97,9 @@ func (d TemplateData) Headline() *Headline {
 // dataNotes are the Headline's Notes for the roads forecast fe.
 func (d TemplateData) dataNotes(fe ForecastExport) []DataNote {
 	notes := []DataNote{budgetNote(fe), conditionNote(fe, d.seed().InitialPCI)}
+	if fe.HoldPCIBudget > 0 {
+		notes = append([]DataNote{publishedCostNote(fe)}, notes...)
+	}
 	if d.Widths != nil {
 		notes = append(notes, widthsNote(d.Widths))
 	}
@@ -140,6 +148,23 @@ func conditionNote(fe ForecastExport, initialPCI float64) DataNote {
 	}
 	if fe.InitialPCICite != nil {
 		n = n.cite(FundingLineJSON{CitationJSON: *fe.InitialPCICite})
+	}
+	return n
+}
+
+// publishedCostNote is the note on a city's own published upkeep cost: what it
+// pays for, and whether it or the modeled cost is the one used.
+func publishedCostNote(fe ForecastExport) DataNote {
+	n := newDataNote(config.PublishedTagDimension, config.PublishedCost)
+	n.More = "It is " + formatMoney(fe.HoldPCIBudget) + " a year"
+	if fe.ModeledBreakEvenBudget > 0 {
+		n.More += ", more than the " + formatMoney(fe.ModeledBreakEvenBudget) +
+			" we estimate it takes to keep put-off repairs from piling up, so the city’s figure is used here."
+	} else {
+		n.More += ". Repairs usually still pile up at that level, so the cost used here is our higher estimate of what stops that."
+	}
+	if fe.HoldPCIBudgetCite != nil {
+		n.Sources = []FundingLineJSON{{CitationJSON: *fe.HoldPCIBudgetCite}}
 	}
 	return n
 }

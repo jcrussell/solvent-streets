@@ -332,6 +332,8 @@ overpass = true
 name = "Gardena, CA"
 forecast.initial_pci = 81
 forecast.initial_pci_cite = {source = "City pavement management report, 2024: 80.6", url = "https://cityofgardena.org/wp-content/uploads/2026/05/Gardena-2024-PMP-Final-Report_.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 4132700.0
+forecast.hold_pci_budget_cite = {source = "2024 pavement management report", url = "https://cityofgardena.org/wp-content/uploads/2026/05/Gardena-2024-PMP-Final-Report_.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 3266315.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -530,6 +532,8 @@ overpass = true
 name = "Lomita, CA"
 forecast.initial_pci = 75
 forecast.initial_pci_cite = {source = "City pavement management report, 2023 survey: 74.8, alleys included", url = "https://lomitacity.com/wp-content/uploads/2023/10/2024-04-17-PSTC-Meeting-Full-Agenda-Packet.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 807000.0
+forecast.hold_pci_budget_cite = {source = "2024 pavement management update, in a commission agenda", url = "https://lomitacity.com/wp-content/uploads/2023/10/2024-04-17-PSTC-Meeting-Full-Agenda-Packet.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 915444.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -832,6 +836,8 @@ overpass = true
 name = "Sierra Madre, CA"
 forecast.initial_pci = 77
 forecast.initial_pci_cite = {source = "City pavement management report, 2023 survey: 76.7", url = "https://www.sierramadreca.gov/our-community/streets-and-sidewalks/", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 743500.0
+forecast.hold_pci_budget_cite = {source = "City pavement management report", url = "https://www.sierramadreca.gov/media/zwjmt0at/pavement-management-program-final-report-bucknam-street-road-assessment.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 786586.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -845,6 +851,8 @@ overpass = true
 name = "Signal Hill, CA"
 forecast.initial_pci = 74
 forecast.initial_pci_cite = {source = "City pavement management report, 2022 survey: 73.7", url = "https://cityofsignalhill.org/DocumentCenter/View/14435", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 681200.0
+forecast.hold_pci_budget_cite = {source = "City pavement management report", url = "https://cityofsignalhill.org/DocumentCenter/View/14435", accessed = "2026-12-31"}
 forecast.current_budget = 753870.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -933,6 +941,8 @@ overpass = true
 name = "West Covina, CA"
 forecast.initial_pci = 71
 forecast.initial_pci_cite = {source = "City pavement management report, 2023 survey: 71.3, alleys excluded", url = "https://www.westcovina.gov/DocumentCenter/View/2383", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 5104200.0
+forecast.hold_pci_budget_cite = {source = "City pavement management report, 2023", url = "https://www.westcovina.gov/DocumentCenter/View/2383", accessed = "2026-12-31"}
 forecast.current_budget = 3793448.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true

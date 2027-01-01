@@ -217,9 +217,9 @@
                         </div>
                         <input type="range" id="budget-slider" min="0" max="1" value="0" step="1" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" aria-describedby="budget-share budget-scale-note">
                         <div class="budget-scale" id="budget-scale">
-                            <button type="button" class="budget-hold" id="budget-hold" hidden title="Hold steady: the budget that holds this network's condition steady at these settings (worst-first)"><span class="num"></span></button>
+                            <button type="button" class="budget-hold" id="budget-hold" hidden title="Hold steady: the budget that keeps put-off repairs from piling up at these settings (worst-first)"><span class="num"></span></button>
                         </div>
-                        <span class="control-sub" id="budget-scale-note" hidden>The percentages compare the budget with <strong>hold steady</strong>, the yearly amount that keeps the streets from getting worse.</span>
+                        <span class="control-sub" id="budget-scale-note" hidden>The percentages compare the budget with <strong>hold steady</strong>, the yearly amount that keeps put-off repairs from piling up.</span>
                     </div>
                     <div class="control-group">
                         <label>Strategy</label>
@@ -237,7 +237,7 @@
                         <input type="range" id="pci-slider" min="50" max="100" value="{{.ForecastDefaults.PCISlider}}" step="1" aria-valuemin="50" aria-valuemax="100" aria-valuenow="{{.ForecastDefaults.PCISlider}}">
                     </div>
                     <div class="control-group">
-                        <label for="multiplier-slider" title="Scales every cost tier. The default 1.0 matches what Berkeley, CA says it needs to hold steady; most cities we checked report less (see the methodology, linked from About). Lower it if your city's costs run lower.">Cost multiplier: <span class="control-value" id="multiplier-value">1&times;</span></label>
+                        <label for="multiplier-slider" title="Scales every cost tier. At 1.0, holding the streets steady costs our own estimate, which is probably too high for most cities, or what the city has published where that is higher.">Cost multiplier: <span class="control-value" id="multiplier-value">1&times;</span></label>
                         <input type="range" id="multiplier-slider" min="1" max="2.5" value="1" step="0.05" aria-valuemin="1" aria-valuemax="2.5" aria-valuenow="1">
                     </div>
                     </div>
@@ -521,10 +521,12 @@
                         <span id="headline-scope-note" hidden>These figures are for the streets {{.City}} maintains{{if .HasBudget}}, which its budget pays for{{end}}; the charts and tiles below cover every owner’s roads.</span></div>
                     <div class="detail your-settings" id="headline-your-settings" hidden></div>
                     <ul class="data-notes" aria-label="Where these figures come from">
+                        {{- if not .CitedCost}}
                         <li id="cost-regime-note"><strong>Modeled cost.</strong> What it takes to hold the streets steady is our estimate, not the city’s own figure
                             {{- if .CostMultiplier}}, with a <strong>{{.CostMultiplier}}× cost multiplier</strong> set for this city in <code>forecast.cost_multiplier</code>.
                             {{- else if .OwnCosts}}, worked out from repair prices and a repair cycle set for this city.
-                            {{- else}}. It assumes typical city repair prices and work on each street about every 12 years, and is probably too high for most cities. We compared it with 21 other cities’ own reports. It was close for San Diego and too low for Albany and Long Beach, but the other 18 typically put the cost at a little over half of ours. The gap is widest where streets are in poor condition.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                            {{- else}}. It assumes typical city repair prices and work on each street about every 12 years, and is probably too high for most cities. We compared it with 21 other cities’ own reports. It was close for San Diego and too low for Albany and Long Beach, but the other 18 typically put the cost at a little over half of ours, mostly for the easier goal of keeping the average condition level. The gap is widest where streets are in poor condition.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                        {{- end}}
                         {{- range .Notes}}
                         <li><strong{{if .Weak}} class="weak"{{end}}>{{.Label}}.</strong>{{with .Note}} {{.}}.{{end}}{{with .More}} {{.}}{{end}}
                             {{- if .Sources}} Source: {{$many := gt (len .Sources) 1}}{{range $i, $s := .Sources}}{{if $i}}; {{end}}{{if $many}}{{$s.Money}}, {{end}}<a href="{{$s.URL}}" target="_blank" rel="noopener"{{with $s.Accessed}} title="Read {{.}}"{{end}}>{{$s.Source}}</a>{{end}}.{{end}}</li>

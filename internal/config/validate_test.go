@@ -769,8 +769,8 @@ name = "Oakland, CA"
 			wantKey: "forecast.cost_tiers.cost_per_smq (did you mean cost_per_sqm?)",
 		},
 		"word missing from a key": {
-			toml:    "[[cities]]\nname = \"Oakland, CA\"\noverpass = true\n[cities.forecast]\nbudget = 5\n",
-			wantKey: "cities[oakland-ca].forecast.budget (did you mean current_budget?)",
+			toml:    "[[cities]]\nname = \"Oakland, CA\"\noverpass = true\n[cities.forecast]\nmultiplier = 5\n",
+			wantKey: "cities[oakland-ca].forecast.multiplier (did you mean cost_multiplier?)",
 		},
 		"near a renamed key": {
 			toml:    "[forecast]\nyeers = 20\n[[cities]]\nname = \"Oakland, CA\"\noverpass = true\n",

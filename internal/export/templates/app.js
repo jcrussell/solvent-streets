@@ -59,7 +59,7 @@
         // DATA_DIMS are the data-quality tags' dimensions: they describe the
         // city's data, not the city. Each of their values carries a note on
         // what it means.
-        const DATA_DIMS = ['condition', 'budget', 'widths'];
+        const DATA_DIMS = ['condition', 'budget', 'published', 'widths'];
         // PILL_LEAD says what a city's pills do, before the first.
         const PILL_LEAD = 'Filter cities by:';
 
@@ -5364,8 +5364,9 @@
                 : text;
         }
 
-        // sourceItems is a city's citations as list items: where its budget
-        // and its starting condition come from. [] when neither is cited.
+        // sourceItems is a city's citations as list items: where its budget,
+        // published upkeep cost and starting condition come from. [] when none is
+        // cited.
         /** @param {PvmtForecastEntry | null | undefined} fe @returns {string[]} */
         function sourceItems(fe) {
             if (!fe) return [];
@@ -5378,6 +5379,7 @@
                     + lines.map((l) => { return (lines.length > 1 ? fmtMoney(l.amount) + ', ' : '') + citationHTML(l); }).join('; ')
                     + (funding.caveat ? '. It is ' + esc(funding.caveat) + '.' : '') + '</li>');
             }
+            if (fe.hold_pci_budget_cite) items.push('<li>Published cost (' + fmtMoney(fe.hold_pci_budget || 0) + '/yr to hold the average condition): ' + citationHTML(fe.hold_pci_budget_cite) + '</li>');
             if (fe.initial_pci_cite) items.push('<li>Condition: ' + citationHTML(fe.initial_pci_cite) + '</li>');
             return items;
         }

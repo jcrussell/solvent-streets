@@ -674,6 +674,8 @@ hex_edge_m = 150
 name = "Cincinnati, OH"
 forecast.initial_pci = 61
 forecast.initial_pci_cite = {source = "City pavement condition survey, 2025", url = "https://vendorselfservice.cincinnati-oh.gov/sites/dote/assets/Street%20Rehab%20Program/Cincinnati-2025-Results-of-Pavement-Condition-Survey-Final-Report.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 21000000.0
+forecast.hold_pci_budget_cite = {source = "City pavement condition survey, 2025", url = "https://vendorselfservice.cincinnati-oh.gov/sites/dote/assets/Street%20Rehab%20Program/Cincinnati-2025-Results-of-Pavement-Condition-Survey-Final-Report.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -846,6 +848,8 @@ hex_edge_m = 150
 name = "Glendale, AZ"
 forecast.initial_pci = 58
 forecast.initial_pci_cite = {source = "City pavement management update, 2023 survey", url = "https://public.destinyhosted.com/glenddocs/2023/AACC/20230912_4747/9175_Item_4_Pavement_Management_Program_Update.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 20800000.0
+forecast.hold_pci_budget_cite = {source = "Pavement management workshop, Feb 2024, 10-year figure", url = "https://public.destinyhosted.com/glenddocs/2024/AACC/20240227_5069/9946_PMP_Workshop_Feb27_24_jm.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150
@@ -1187,6 +1191,8 @@ hex_edge_m = 150
 name = "Oxnard, CA"
 forecast.initial_pci = 67
 forecast.initial_pci_cite = {source = "City pavement management report, 2023, alleys included", url = "https://www.oxnard.gov/wp-content/uploads/2024-04-02-Citywide-Pavement-Management-Program-Overview-Agenda-Report.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 23300000.0
+forecast.hold_pci_budget_cite = {source = "Pavement management overview to City Council, Apr 2024, soft costs included", url = "https://www.oxnard.gov/wp-content/uploads/2024-04-02-Citywide-Pavement-Management-Program-Overview-Agenda-Report.pdf", accessed = "2026-12-31"}
 forecast.growth_rate = 0.005
 overpass = true
 hex_edge_m = 150

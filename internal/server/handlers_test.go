@@ -661,7 +661,7 @@ func TestHandleCitiesList_DerivesStateTag(t *testing.T) {
 	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Bay Area", "state:CA", "condition:Assumed PCI", "budget:No budget"}
+	want := []string{"Bay Area", "state:CA", "condition:Assumed PCI", "budget:No budget", "published:No published cost"}
 	if len(got) != 1 || !slices.Equal(got[0].Tags, want) {
 		t.Errorf("/api/cities tags = %+v; want %v", got, want)
 	}

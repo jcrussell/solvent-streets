@@ -100,15 +100,19 @@ func TestShippedExamplesAgreeOnCitedFigures(t *testing.T) {
 			if city.Forecast == nil {
 				continue
 			}
+			fc := city.Forecast
 			figures := map[string]cite{
-				"initial_pci":    {value: city.Forecast.InitialPCI},
-				"current_budget": {value: city.Forecast.CurrentBudget},
+				"initial_pci":     {value: fc.InitialPCI},
+				"hold_pci_budget": {value: fc.HoldPCIBudget},
+				"current_budget":  {value: fc.CurrentBudget},
 			}
-			if c := city.Forecast.InitialPCICite; c != nil {
-				figures["initial_pci"] = cite{value: city.Forecast.InitialPCI, source: c.URL}
+			for field, c := range map[string]*config.Citation{"initial_pci": fc.InitialPCICite, "hold_pci_budget": fc.HoldPCIBudgetCite} {
+				if c != nil {
+					figures[field] = cite{value: figures[field].value, source: c.URL}
+				}
 			}
-			if f := city.Forecast.Funding; f != nil {
-				figures["current_budget"] = cite{value: city.Forecast.CurrentBudget, source: *f}
+			if f := fc.Funding; f != nil {
+				figures["current_budget"] = cite{value: fc.CurrentBudget, source: *f}
 			}
 			for field, figure := range figures {
 				if figure.value == 0 {

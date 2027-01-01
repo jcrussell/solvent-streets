@@ -159,6 +159,18 @@ func validateFundingYears(years []int) error {
 	return nil
 }
 
+// validateCite checks c as the source of the setting called figure: valid, and
+// with no source for a figure that is unset. A nil c is no source.
+func validateCite(c *Citation, figure string, unset bool) error {
+	if c == nil {
+		return nil
+	}
+	if unset {
+		return fmt.Errorf("%s_cite describes %s, which is not set beside it", figure, figure)
+	}
+	return c.validate(figure + "_cite")
+}
+
 // validate checks c, naming it where in messages. The site links to URL, so
 // only http and https are allowed.
 func (c Citation) validate(where string) error {

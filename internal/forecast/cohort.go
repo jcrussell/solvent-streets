@@ -31,6 +31,7 @@ type CohortSummary struct {
 type CohortInput struct {
 	Classification string
 	Area           float64
+	CostScale      float64 // Cohort.CostScale
 }
 
 // IsRoadClass returns true if the classification is a road type (not parking or sidewalks).
@@ -93,10 +94,27 @@ type SeedCohort struct {
 	Classification string  `json:"classification"`
 	Area           float64 `json:"area"`
 	DecayRate      float64 `json:"decay_rate"`
+	// CostScale is what treating the cohort costs relative to its resource's
+	// own rate; 0 means 1. A city's published upkeep cost can set it for its
+	// roads (BreakEvenScale).
+	CostScale float64 `json:"cost_scale,omitempty"`
+}
+
+// RoadMultiplier is the multiplier that prices a road with no cohort of its
+// own (a hex of the game's board) as roads' cohorts are priced: multiplier
+// times the CostScale they share.
+func RoadMultiplier(multiplier float64, roads []SeedCohort) float64 {
+	if multiplier <= 0 {
+		multiplier = 1
+	}
+	if len(roads) > 0 {
+		multiplier *= resolveCostScale(roads[0].CostScale)
+	}
+	return multiplier
 }
 
 // RawCohorts converts seed cohorts for SpreadCohorts, each priced at its
-// resource's cost scale.
+// resource's cost scale times its own.
 func RawCohorts(seeds []SeedCohort) []RawCohort {
 	raw := make([]RawCohort, len(seeds))
 	for i, s := range seeds {
@@ -104,7 +122,7 @@ func RawCohorts(seeds []SeedCohort) []RawCohort {
 			Classification: s.Classification,
 			Area:           s.Area,
 			DecayRate:      s.DecayRate,
-			CostScale:      ResourceCostScale(s.ResourceType),
+			CostScale:      ResourceCostScale(s.ResourceType) * resolveCostScale(s.CostScale),
 		}
 	}
 	return raw
@@ -149,6 +167,7 @@ func CohortsFromInputs(inputs []CohortInput, initialPCI, overrideDecayRate float
 	for i, in := range inputs {
 		raw[i] = RawCohort{
 			Classification: in.Classification,
+			CostScale:      in.CostScale,
 			Area:           in.Area,
 			DecayRate:      ClassDecayRate(in.Classification, overrideDecayRate),
 		}

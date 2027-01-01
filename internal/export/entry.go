@@ -506,7 +506,8 @@ func (entry CityEntry) population(ctx context.Context) (float64, error) {
 // tags is the city's tags as the site shows them: EffectiveTags (the config's
 // and its state) and, in each dimension the config does not name, one derived
 // from the city's data: its population band, where its starting PCI comes
-// from, what kind of budget is on file and whether its widths were measured.
+// from, what kind of budget is on file, whether it publishes an upkeep cost
+// and whether its widths were measured.
 // A city with no census population or no width summary has no such tag, and an
 // entry with no Config none of the forecast's.
 func (entry CityEntry) tags(ctx context.Context, population float64) ([]string, error) {
@@ -516,6 +517,7 @@ func (entry CityEntry) tags(ctx context.Context, population float64) ([]string, 
 		tags = config.WithDerivedTag(tags, config.ConditionTagDimension,
 			config.ConditionTagValue(entry.Config.InitialPCISource(&entry.City).Kind))
 		tags = config.WithDerivedTag(tags, config.BudgetTagDimension, config.BudgetTagValue(&fc))
+		tags = config.WithDerivedTag(tags, config.PublishedTagDimension, config.PublishedTagValue(&fc))
 	}
 	widths, ok, err := loadCityWidths(ctx, entry)
 	if err != nil {

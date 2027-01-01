@@ -285,6 +285,7 @@ interface PvmtSeedCohort {
   classification: string;
   area: number;
   decay_rate: number;
+  cost_scale?: number;
 }
 
 // Material quantities (forecast.MaterialQuantities).
@@ -394,6 +395,9 @@ interface PvmtForecastEntry {
   break_even_budget?: number;
   current_budget?: number;
   funding_gap?: number;
+  modeled_break_even_budget?: number;
+  hold_pci_budget?: number;
+  hold_pci_budget_cite?: PvmtCitation;
   roads_area?: number;
   initial_pci_source?: string;
   initial_pci_cite?: PvmtCitation;

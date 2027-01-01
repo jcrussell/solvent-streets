@@ -298,13 +298,22 @@ type ForecastConfig struct {
 	// "not provided" — no real city budgets a literal $0 — and disables
 	// the budget-dependent metrics for that city. Must be a cited figure
 	// in shipped examples (the site makes dollar claims about named cities).
-	CurrentBudget float64 `toml:"current_budget,omitempty"`
+	CurrentBudget float64 `toml:"current_budget,omitzero"`
 
 	// InitialPCICite and Budget say where InitialPCI and CurrentBudget come
 	// from. Each belongs to the figure beside it: a layer that sets the figure
 	// also replaces (or clears) its source.
 	InitialPCICite *Citation `toml:"initial_pci_cite,omitempty"`
 	Funding        *Funding  `toml:"funding,omitempty"`
+
+	// HoldPCIBudget is the city's own published cost of holding its streets'
+	// average PCI, in dollars a year. That usually lets the backlog grow, so
+	// it does not stand for the break-even budget, which is never below it
+	// (forecast.BreakEvenScale). 0 means none is published.
+	HoldPCIBudget float64 `toml:"hold_pci_budget,omitzero"`
+	// HoldPCIBudgetCite says where HoldPCIBudget comes from, as
+	// InitialPCICite does for InitialPCI.
+	HoldPCIBudgetCite *Citation `toml:"hold_pci_budget_cite,omitempty"`
 
 	// CostMultiplier multiplies the cost tiers to turn BARE construction prices
 	// into the LOADED program cost a municipality actually budgets. Berkeley's
@@ -393,11 +402,18 @@ func (fc *ForecastConfig) Validate() error {
 	if err := in.Validate(forecastInputNames); err != nil {
 		return fmt.Errorf("forecast.%w", err)
 	}
-	if fc.InitialPCICite != nil {
-		if fc.InitialPCI == 0 {
-			return errors.New("forecast.initial_pci_cite describes initial_pci, which is not set beside it")
-		}
-		if err := fc.InitialPCICite.validate("initial_pci_cite"); err != nil {
+	if !(fc.HoldPCIBudget >= 0) || !stats.IsFinite(fc.HoldPCIBudget) {
+		return fmt.Errorf("forecast.hold_pci_budget %v must be a positive number of dollars a year", fc.HoldPCIBudget)
+	}
+	for _, f := range []struct {
+		name  string
+		unset bool
+		cite  *Citation
+	}{
+		{"initial_pci", fc.InitialPCI == 0, fc.InitialPCICite},
+		{"hold_pci_budget", fc.HoldPCIBudget == 0, fc.HoldPCIBudgetCite},
+	} {
+		if err := validateCite(f.cite, f.name, f.unset); err != nil {
 			return fmt.Errorf("forecast.%w", err)
 		}
 	}

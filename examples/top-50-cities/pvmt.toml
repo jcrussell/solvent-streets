@@ -122,6 +122,8 @@ hex_edge_m = 300  # ~1,548,422 residents; large land area
 name = "San Diego, CA"
 forecast.initial_pci = 63
 forecast.initial_pci_cite = {source = "San Diego citywide network-average PCI, \"Fair\" category, 2023 assessment", url = "https://www.sandiego.gov/transportation/programs/pavement-management-plan", accessed = "2026-06-14"}
+forecast.hold_pci_budget = 180000000.0
+forecast.hold_pci_budget_cite = {source = "Pavement Management Plan, FY2026 update: $1.8 billion over 10 years", url = "https://www.sandiego.gov/sites/default/files/2026-04/fy2026-pmp-update.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 83100000.0
 forecast.funding.scope = "pavement"
 forecast.funding.years = [2026]
@@ -401,6 +403,8 @@ overpass = true
 name = "Sacramento, CA"
 forecast.initial_pci = 59
 forecast.initial_pci_cite = {source = "Citywide avg PCI 59, 2022 Pavement Condition Update", url = "https://www.cityofsacramento.org/public-works/maintenance-services/street-maintenance", accessed = "2026-06-14"}
+forecast.hold_pci_budget = 84400000.0
+forecast.hold_pci_budget_cite = {source = "2025 Pavement Condition Report", url = "https://www.cityofsacramento.gov/content/dam/portal/pw/Maintenance-Services/Sacramento%202025%20Pavement%20Condition%20Report.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 15120560.0
 forecast.funding.scope = "pavement"
 forecast.funding.years = [2024]

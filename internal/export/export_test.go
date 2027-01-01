@@ -52,7 +52,8 @@ const (
 func cityTags(info CityInfo) []string {
 	return slices.DeleteFunc(slices.Clone(info.Tags), func(tag string) bool {
 		dim, _ := config.ParseTag(tag)
-		return dim == config.ConditionTagDimension || dim == config.BudgetTagDimension || dim == config.WidthsTagDimension
+		return dim == config.ConditionTagDimension || dim == config.BudgetTagDimension ||
+			dim == config.PublishedTagDimension || dim == config.WidthsTagDimension
 	})
 }
 
@@ -165,21 +166,23 @@ func TestCityEntry_InfoDerivesDataTags(t *testing.T) {
 		want     []string
 	}{
 		{"nothing on file", nil, nil, nil,
-			[]string{"condition:Assumed PCI", "budget:No budget"}},
+			[]string{"condition:Assumed PCI", "budget:No budget", "published:No published cost"}},
 		{"everything on file", nil, cited, widths(900),
-			[]string{"condition:Cited PCI", "budget:City budget", "widths:Measured widths"}},
+			[]string{"condition:Cited PCI", "budget:City budget", "published:No published cost", "widths:Measured widths"}},
 		{"undescribed budget, widths not read", nil, budget(nil), widths(0),
-			[]string{"condition:Assumed PCI", "budget:City budget", "widths:Estimated widths"}},
+			[]string{"condition:Assumed PCI", "budget:City budget", "published:No published cost", "widths:Estimated widths"}},
 		{"broader budget", nil, budget(&config.Funding{Scope: config.BudgetScopeStreets}), nil,
-			[]string{"condition:Assumed PCI", "budget:City budget"}},
+			[]string{"condition:Assumed PCI", "budget:City budget", "published:No published cost"}},
 		{"one project", nil, budget(&config.Funding{Scope: config.BudgetScopePavement, OneOff: true}), nil,
-			[]string{"condition:Assumed PCI", "budget:Partial budget"}},
+			[]string{"condition:Assumed PCI", "budget:Partial budget", "published:No published cost"}},
 		{"reported spending", nil, budget(&config.Funding{Scope: config.BudgetScopePavement, Reported: true}), nil,
-			[]string{"condition:Assumed PCI", "budget:Reported spending"}},
+			[]string{"condition:Assumed PCI", "budget:Reported spending", "published:No published cost"}},
 		{"part of reported spending", nil, budget(&config.Funding{Scope: config.BudgetScopePavement, Reported: true, Partial: true}), nil,
-			[]string{"condition:Assumed PCI", "budget:Partial budget"}},
+			[]string{"condition:Assumed PCI", "budget:Partial budget", "published:No published cost"}},
+		{"published hold-steady cost", nil, &config.ForecastConfig{HoldPCIBudget: 1e6}, nil,
+			[]string{"condition:Assumed PCI", "budget:No budget", "published:Published cost"}},
 		{"explicit tags win", []string{"condition:Surveyed", "budget:Bond"}, nil, widths(900),
-			[]string{"condition:Surveyed", "budget:Bond", "widths:Measured widths"}},
+			[]string{"condition:Surveyed", "budget:Bond", "published:No published cost", "widths:Measured widths"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			entry := exportTestEntry(&config.Config{}, "Reno", "reno", exportBoundaryA, nil)

@@ -514,10 +514,14 @@ func unionForecast(dst, src *ForecastConfig) []string {
 	var conflicts []string
 	// A source follows its figure: it is taken with a backfilled figure, or
 	// when both files state the same figure and only the later one cites it.
-	unionFloat(&dst.InitialPCI, src.InitialPCI, "forecast.initial_pci", &conflicts)
-	if dst.InitialPCICite == nil && dst.InitialPCI == src.InitialPCI {
-		dst.InitialPCICite = src.InitialPCICite
+	cited := func(dst *float64, dstCite **Citation, src float64, srcCite *Citation, name string) {
+		unionFloat(dst, src, name, &conflicts)
+		if *dstCite == nil && *dst == src {
+			*dstCite = srcCite
+		}
 	}
+	cited(&dst.InitialPCI, &dst.InitialPCICite, src.InitialPCI, src.InitialPCICite, "forecast.initial_pci")
+	cited(&dst.HoldPCIBudget, &dst.HoldPCIBudgetCite, src.HoldPCIBudget, src.HoldPCIBudgetCite, "forecast.hold_pci_budget")
 	unionFloat(&dst.DecayRate, src.DecayRate, "forecast.decay_rate", &conflicts)
 	unionGrowthRate(dst, src, &conflicts)
 	unionFloat(&dst.TreatmentCycleYears, src.TreatmentCycleYears, "forecast.treatment_cycle_years", &conflicts)
@@ -672,5 +676,5 @@ func forecastIsZero(fc ForecastConfig) bool {
 	return fc.InitialPCI == 0 && fc.DecayRate == 0 && fc.GrowthRate == 0 &&
 		fc.HorizonYears == 0 && len(fc.CostTiers) == 0 &&
 		fc.TreatmentCycleYears == 0 && fc.CurrentBudget == 0 &&
-		fc.CostMultiplier == 0
+		fc.CostMultiplier == 0 && fc.HoldPCIBudget == 0
 }

@@ -452,7 +452,7 @@ func encodeResolvedTOML(v any) string {
 	if err := enc.Encode(v); err != nil {
 		return "# error encoding config"
 	}
-	return plainFloats(stripZeroCurrentBudget(buf.String()))
+	return plainFloats(buf.String())
 }
 
 // plainFloats rewrites the floats BurntSushi encodes in exponent form
@@ -575,26 +575,6 @@ func effectiveForecast(fc *config.ForecastConfig) {
 		}
 		fc.CostTiers = tiers
 	}
-}
-
-// stripZeroCurrentBudget removes `current_budget = 0.0` lines from encoded
-// TOML. current_budget uses 0 as a "not provided" sentinel, but BurntSushi's
-// isEmpty (encode.go) has no float case, so the `,omitempty` tag is decorative
-// — a zero value is always emitted. Removing it here keeps the published Config
-// tab from showing a fabricated $0 budget for uncalibrated cities. Operating on
-// the encoded text (rather than zeroing struct fields) also covers the per-city
-// [[cities.forecast]] blocks without mutating the caller's shared *ForecastConfig
-// pointers, which `resolved := *cfg` aliases.
-func stripZeroCurrentBudget(s string) string {
-	lines := slices.DeleteFunc(strings.Split(s, "\n"), func(ln string) bool {
-		key, val, ok := strings.Cut(ln, "=")
-		if !ok || strings.TrimSpace(key) != "current_budget" {
-			return false
-		}
-		f, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
-		return err == nil && f == 0
-	})
-	return strings.Join(lines, "\n")
 }
 
 // writeBoundary writes the city's display boundary, if it has one.

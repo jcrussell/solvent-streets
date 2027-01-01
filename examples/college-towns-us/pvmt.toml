@@ -205,6 +205,8 @@ overpass = true
 name = "Davis, CA"  # 33.1% students, pop. 66,801; UC Davis
 forecast.initial_pci = 62
 forecast.initial_pci_cite = {source = "Pavement survey presented to City Council, Apr 2025", url = "https://documents.cityofdavis.org/Media/CityCouncil/Documents/PDF/PW/Engineering-and-Transportation/Pavement-Management/2025-Update/PMP-2025-April-15-Council-Mtg-04152025-a.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 8950000.0
+forecast.hold_pci_budget_cite = {source = "Pavement management update to City Council, Apr 2025, streets, 10-year figure", url = "https://documents.cityofdavis.org/Media/CityCouncil/Documents/PDF/PW/Engineering-and-Transportation/Pavement-Management/2025-Update/PMP-2025-April-15-Council-Mtg-04152025-a.pdf", accessed = "2026-12-31"}
 forecast.current_budget = 4149781.0
 forecast.funding.scope = "pavement"
 forecast.funding.reported = true
@@ -228,6 +230,8 @@ overpass = true
 name = "Manhattan, KS"  # 32.5% students, pop. 53,951; Kansas State
 forecast.initial_pci = 70
 forecast.initial_pci_cite = {source = "City pavement management presentation, 2023", url = "https://1350kman.com/wp-content/uploads/2023/05/1.-Pavement-Management.pdf", accessed = "2026-12-31"}
+forecast.hold_pci_budget = 3000000.0
+forecast.hold_pci_budget_cite = {source = "City pavement management presentation, 2023", url = "https://1350kman.com/wp-content/uploads/2023/05/1.-Pavement-Management.pdf", accessed = "2026-12-31"}
 overpass = true
 
 [[cities]]

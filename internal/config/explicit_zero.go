@@ -21,7 +21,7 @@ var (
 	zeroIsUnsetGrid     = []string{"hex_edge_m", "min_hex_area"}
 	zeroIsUnsetForecast = []string{
 		"initial_pci", "decay_rate", "horizon_years",
-		"treatment_cycle_years", "current_budget", "cost_multiplier",
+		"treatment_cycle_years", "current_budget", "hold_pci_budget", "cost_multiplier",
 	}
 )
 

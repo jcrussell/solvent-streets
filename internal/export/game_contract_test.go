@@ -182,6 +182,7 @@ func TestForecastSeedJSON_PlayContract(t *testing.T) {
 		{".city_cohorts[].classification", []string{"string", "absent"}},
 		{".city_cohorts[].area", []string{"number", "absent"}},
 		{".city_cohorts[].decay_rate", []string{"number", "absent"}},
+		{".cohorts[].cost_scale", []string{"number", "absent"}},
 	})
 }
 
@@ -208,14 +209,17 @@ func TestHexGridJSON_PlayContract(t *testing.T) {
 // TestPlayConfig_FromExportStartsAGame: the gameInit config game.js builds
 // from an export starts a game, and its pregame projection at the roads
 // budget names the year forecast.json's tipping_point_year does — bare and at a
-// loaded cost multiplier, at budgets that run out and one that does not.
+// loaded cost multiplier, at the modeled break-even budget and one a
+// published cost raises, at
+// budgets that run out and one that does not.
 func TestPlayConfig_FromExportStartsAGame(t *testing.T) {
 	entry := boardEntry(t)
 	insolvent := 0
-	for _, multiplier := range []float64{1, 1.5} {
+	for _, costs := range []struct{ multiplier, published float64 }{{1, 0}, {1.5, 0}, {1, 5e5}} {
+		multiplier := costs.multiplier
 		for _, budgetShare := range []float64{0.05, 0.2, 0.5, 2} {
 			fc := exporttest.ForecastConfig()
-			fc.CostMultiplier = multiplier
+			fc.CostMultiplier, fc.HoldPCIBudget = multiplier, costs.published
 			// Long enough for an underfunded network to defer a full
 			// treatment cycle of need, which the fixture's 10 years is not.
 			fc.HorizonYears = 30

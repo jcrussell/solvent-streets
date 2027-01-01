@@ -160,12 +160,14 @@ value is everything after the first colon.
   derives none.
 - A city with census population gets a `size:` tag at export for its band:
   `Under 25k`, `25k–100k`, `100k–500k` or `500k+`.
-- Three more dimensions say how good the city's data is:
+- Four more dimensions say how good the city's data is:
   - `condition:` is `Cited PCI` or `Assumed PCI`, by whether an `initial_pci`
     is set for it.
   - `budget:` is `City budget`, `Partial budget` (one project, or one line of
     the program), `Reported spending` or `No budget`, from `current_budget` and
     `funding`.
+  - `published:` is `Published cost` or `No published cost`, by whether a
+    `hold_pci_budget` is set for it.
   - `widths:` is `Measured widths` or `Estimated widths`, by whether any street
     width was read from imagery. A city whose roads have not been computed has
     neither.
@@ -389,7 +391,9 @@ means is in the [methodology](methodology.md). Every setting except
 | `cost_multiplier` | 1.0 | 0–5 | a factor on every tier's cost ([Bare construction cost vs. loaded program cost](methodology.md#bare-construction-cost-vs-loaded-program-cost)) |
 | `treatment_cycle_years` | 12 | 1–40 | the share of the network treated per year, 1/N ([Treatment cycle](methodology.md#treatment-cycle)) |
 | `current_budget` | unset | > 0 | the annual pavement budget in dollars; enables the year the city falls a full round of repairs behind, and the funding gap ([Solvency metrics](methodology.md#solvency-metrics-streetsroads-only)) |
+| `hold_pci_budget` | unset | > 0 | the city's own published cost of holding its average PCI, in dollars a year; the hold-steady budget is never below it ([Published upkeep costs](methodology.md#published-upkeep-costs)) |
 | `initial_pci_cite` | unset | | where `initial_pci` comes from |
+| `hold_pci_budget_cite` | unset | | where `hold_pci_budget` comes from |
 | `funding` | unset | | what `current_budget` covers and where it comes from |
 
 Leave a key out to get its default. Writing `0` is refused, except for
@@ -405,12 +409,15 @@ city prices, and with the default cycle the model already comes out above what
 most cities publish ([validation](validation.md#eighteen-more-city-reports)),
 which is why `cost_multiplier` defaults to 1.0.
 
-**Sources.** `initial_pci_cite` and `funding` say where the two figures come
-from. The site shows them beside the figures, and links to them:
+**Sources.** `initial_pci_cite`, `hold_pci_budget_cite` and `funding` say
+where the three figures come from. The site shows them beside the figures, and
+links to them:
 
 ```toml
 initial_pci = 79
 initial_pci_cite = {source = "2024 pavement report", url = "https://example.com/pci", accessed = "2026-06-28"}
+hold_pci_budget = 6200000
+hold_pci_budget_cite = {source = "2024 pavement report", url = "https://example.com/pci", accessed = "2026-06-28"}
 current_budget = 4800000
 funding.scope = "pavement"
 funding.years = [2024, 2027]
@@ -431,7 +438,8 @@ funding.lines = [
 - `accessed` is the day the source was read, and may be left out.
 
 A source belongs to the figure beside it. A city that sets its own
-`current_budget` or `initial_pci` does not take the top level's source for it.
+`current_budget`, `initial_pci` or `hold_pci_budget` does not take the top
+level's source for it.
 The scope and the three marks set the budget's grade
 ([Solvency Score](methodology.md#solvency-score)).
 

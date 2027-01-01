@@ -266,8 +266,9 @@ func New(cfg Config) (*Game, error) {
 
 	// The game charges treatments, bounds affordability and prices the board's
 	// need off the loaded tiers, so all three carry the multiplier the macro
-	// forecast applies.
-	cost := &forecast.TieredCostProjector{Tiers: cfg.CostTiers, Multiplier: cfg.CostMultiplier}
+	// forecast applies, and the scale of a city whose published upkeep
+	// cost its roads are priced up to.
+	cost := &forecast.TieredCostProjector{Tiers: cfg.CostTiers, Multiplier: forecast.RoadMultiplier(cfg.CostMultiplier, cfg.Cohorts)}
 	tiers := cost.LoadedTiers()
 
 	startBudget := noDebt(cfg.AnnualBudget)

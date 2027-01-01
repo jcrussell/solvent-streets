@@ -343,6 +343,34 @@ reported for every city. Read it precisely:
   funded or a gap worked out from it then makes a city look worse off than
   its own engineers would say.
 
+### Published upkeep costs
+
+Some cities publish what it would cost to hold their streets' average PCI.
+That is an easier target than hold-steady: a city can keep its average level
+by letting failed streets wait, while the repairs it has put off pile up. Of
+five reports that price both targets, four put holding the backlog at 1.2 to
+3.3 times the cost of holding the average
+([evidence](validation.md#eighteen-more-city-reports)).
+
+So a published figure (`hold_pci_budget`) is a minimum, not the hold-steady
+budget:
+
+- **Below the modeled cost**, it is shown beside the headline with its source
+  and changes nothing.
+- **Above it**, the model prices that city too low. The city's road costs are
+  all multiplied by one scale, so that the hold-steady budget comes out at the
+  published figure and the score, charts, budget slider and Play agree with it.
+  Parking and sidewalks are not scaled, and the tier prices shown are the ones
+  before the scale. Since holding the backlog likely costs more still, the
+  score is then if anything too high.
+
+A figure qualifies when it is in the city's own report or presentation, dated
+2019 or later, covers the whole city street network, and holds the average PCI
+rather than a ride-quality index. The `published:` tag says which cities have
+one.
+
+### Funding gap and full round behind
+
 **Funding gap.** `(break-even − current budget) / current budget`. Negative
 when a city budgets at or above hold-steady. Needs a current budget.
 
@@ -494,8 +522,11 @@ and for the few roads mapped as areas, which have area but no length.
 ## Solvency Score
 
 The road-budget coverage ratio, `current_budget / break_even_budget`, on a
-0–100 scale, rounded down. 100 is funded to hold the network steady, 50 needs
-twice today's budget. Explore sorts by it and Compare shows it.
+0–100 scale, rounded down. 100 is funded
+to hold the network steady, 50 needs twice today's budget. A city short of 100
+has a modeled backlog of put-off repairs that grows, and a [published upkeep
+cost](#published-upkeep-costs) can only raise the break-even budget. Explore
+sorts by the score and Compare shows it.
 
 - Over-funded cities cap at 100 for display but sort by their uncapped
   coverage.

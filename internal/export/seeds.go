@@ -197,37 +197,35 @@ func (a *areaSplit) add(area float64, asphalt bool) {
 // footprint are deduped union geometry — a different basis — and a share
 // taken from those would leave a residual error in the Materials figures.
 func collectCohortSeeds(ctx context.Context, store db.Store, fc *config.ForecastConfig) (cohortSet, error) {
+	stats, err := results.LoadCohortsByType(ctx, store, resource.AllTypes(resource.ScopeAll, resource.ScopeCity))
+	if err != nil {
+		return cohortSet{}, fmt.Errorf("list cohort stats: %w", err)
+	}
+	// Seeds need a class split, so there is no area to fall back on.
+	cohorts := newCityCohorts(nil, stats, fc)
 	var out cohortSet
-	var err error
-	if out.All, out.AllAsphaltShare, err = scopeCohortSeeds(ctx, store, fc, resource.ScopeAll); err != nil {
-		return cohortSet{}, err
-	}
-	if out.City, out.CityAsphaltShare, err = scopeCohortSeeds(ctx, store, fc, resource.ScopeCity); err != nil {
-		return cohortSet{}, err
-	}
+	out.All, out.AllAsphaltShare = cohorts.seeds(resource.ScopeAll)
+	out.City, out.CityAsphaltShare = cohorts.seeds(resource.ScopeCity)
 	return out, nil
 }
 
-// scopeCohortSeeds is one scope's cohorts, in resource.All order, and the
-// asphalt share of their area. A classification can recur across resources
-// (roads "default" and parking "default"): those are separate cohorts.
-func scopeCohortSeeds(ctx context.Context, store db.Store, fc *config.ForecastConfig, scope resource.Scope) ([]CohortSeed, float64, error) {
-	statsByType, err := results.LoadCohortsByType(ctx, store, resource.AllTypes(scope))
-	if err != nil {
-		return nil, 0, fmt.Errorf("list cohort stats: %w", err)
-	}
+// seeds is one scope's cohorts, in resource.All order, and the asphalt share
+// of their area. A classification can recur across resources (roads "default"
+// and parking "default"): those are separate cohorts.
+func (cc cityCohorts) seeds(scope resource.Scope) ([]CohortSeed, float64) {
 	var out []CohortSeed
 	var split areaSplit
 	for _, rt := range resource.All {
-		for _, st := range statsByType[rt.Type().With(scope)] {
+		for _, st := range cc.stats[rt.Type().With(scope)] {
 			split.add(st.Area, rt.AsphaltSurfaced())
 			out = append(out, CohortSeed{
 				ResourceType:   string(rt.Type()),
 				Classification: st.Class,
-				DecayRate:      forecast.ClassDecayRate(st.Class, fc.DecayRate),
+				DecayRate:      forecast.ClassDecayRate(st.Class, cc.fc.DecayRate),
 				Area:           st.Area,
+				CostScale:      cc.costScale(rt.Type()),
 			})
 		}
 	}
-	return out, split.share(), nil
+	return out, split.share()
 }

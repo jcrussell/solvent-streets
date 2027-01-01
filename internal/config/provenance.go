@@ -162,6 +162,7 @@ type forecastProvenance struct {
 	HorizonYears        Source
 	CostTiers           Source
 	CurrentBudget       Source
+	HoldPCIBudget       Source
 	TreatmentCycleYears Source
 	CostMultiplier      Source
 }
@@ -214,6 +215,9 @@ func fileForecastProv(fc *ForecastConfig) forecastProvenance {
 	}
 	if fc.CurrentBudget > 0 {
 		p.CurrentBudget = Source{Kind: SourceFile, Detail: "forecast.current_budget"}
+	}
+	if fc.HoldPCIBudget > 0 {
+		p.HoldPCIBudget = Source{Kind: SourceFile, Detail: "forecast.hold_pci_budget"}
 	}
 	if fc.TreatmentCycleYears > 0 {
 		p.TreatmentCycleYears = Source{Kind: SourceFile, Detail: "forecast.treatment_cycle_years"}
@@ -268,6 +272,10 @@ func applyCityForecastProv(fc *ForecastConfig, p *forecastProvenance, city *City
 		fc.CurrentBudget, fc.Funding = ov.CurrentBudget, ov.Funding
 		p.CurrentBudget = citySource(slug, "forecast.current_budget")
 	}
+	if ov.HoldPCIBudget > 0 {
+		fc.HoldPCIBudget, fc.HoldPCIBudgetCite = ov.HoldPCIBudget, ov.HoldPCIBudgetCite
+		p.HoldPCIBudget = citySource(slug, "forecast.hold_pci_budget")
+	}
 	// A positive test is the correct presence check here, unlike growth_rate
 	// above: cost_multiplier has no meaningful 0 (Validate rejects it), so 0 is
 	// unambiguously "unset". A city that wants bare pricing writes 1.0.
@@ -313,6 +321,9 @@ func applyDefaultForecastProv(fc *ForecastConfig, p *forecastProvenance) {
 	}
 	if (p.CurrentBudget == Source{}) {
 		p.CurrentBudget = Source{Kind: SourceDefault}
+	}
+	if (p.HoldPCIBudget == Source{}) {
+		p.HoldPCIBudget = Source{Kind: SourceDefault}
 	}
 	// Resolved to forecast.DefaultTreatmentCycleYears downstream (in the forecast
 	// core, like DecayRate), so config reports SourceDefault when no layer set it.
@@ -407,6 +418,9 @@ func (c *Config) Resolve(flagUnits string) []ResolvedField {
 	if fc.CurrentBudget > 0 {
 		fields = append(fields, ResolvedField{Key: "forecast.current_budget", Value: fc.CurrentBudget, Source: fprov.CurrentBudget})
 	}
+	if fc.HoldPCIBudget > 0 {
+		fields = append(fields, ResolvedField{Key: "forecast.hold_pci_budget", Value: fc.HoldPCIBudget, Source: fprov.HoldPCIBudget})
+	}
 	// Emitted only when configured (>0); when unset the effective value is the
 	// forecast-package default, resolved downstream like decay_rate.
 	if fc.TreatmentCycleYears > 0 {
@@ -433,35 +447,43 @@ func (c *Config) Resolve(flagUnits string) []ResolvedField {
 	fields = c.appendServiceFields(fields)
 
 	for i := range c.Cities {
-		city := &c.Cities[i]
-		slug := city.Slug()
-		if city.HexEdgeM > 0 {
-			fields = append(fields, cityField(slug, "hex_edge_m", city.HexEdgeM))
-		}
-		if city.MinHexArea > 0 {
-			fields = append(fields, cityField(slug, "min_hex_area", city.MinHexArea))
-		}
-		if city.Forecast == nil {
-			continue
-		}
-		if validInitialPCI(city.Forecast.InitialPCI) {
-			fields = append(fields, cityField(slug, "forecast.initial_pci", city.Forecast.InitialPCI))
-		}
-		if city.Forecast.CurrentBudget > 0 {
-			fields = append(fields, cityField(slug, "forecast.current_budget", city.Forecast.CurrentBudget))
-		}
-		if city.Forecast.TreatmentCycleYears > 0 {
-			fields = append(fields, cityField(slug, "forecast.treatment_cycle_years", city.Forecast.TreatmentCycleYears))
-		}
-		// Without this the top-level forecast.cost_multiplier line misleads: a
-		// city overriding the multiplier to 1.8
-		// would print `forecast.cost_multiplier = 1 (default)` and nothing else,
-		// reading as "every city prices bare". A positive test is the right
-		// presence check (Validate rejects 0), matching applyCityForecastProv.
-		if city.Forecast.CostMultiplier > 0 {
-			fields = append(fields, cityField(slug, "forecast.cost_multiplier", city.Forecast.CostMultiplier))
-		}
+		fields = appendCityFields(fields, &c.Cities[i])
 	}
 
+	return fields
+}
+
+// appendCityFields adds the fields city overrides.
+func appendCityFields(fields []ResolvedField, city *CityConfig) []ResolvedField {
+	slug := city.Slug()
+	if city.HexEdgeM > 0 {
+		fields = append(fields, cityField(slug, "hex_edge_m", city.HexEdgeM))
+	}
+	if city.MinHexArea > 0 {
+		fields = append(fields, cityField(slug, "min_hex_area", city.MinHexArea))
+	}
+	if city.Forecast == nil {
+		return fields
+	}
+	if validInitialPCI(city.Forecast.InitialPCI) {
+		fields = append(fields, cityField(slug, "forecast.initial_pci", city.Forecast.InitialPCI))
+	}
+	if city.Forecast.CurrentBudget > 0 {
+		fields = append(fields, cityField(slug, "forecast.current_budget", city.Forecast.CurrentBudget))
+	}
+	if city.Forecast.HoldPCIBudget > 0 {
+		fields = append(fields, cityField(slug, "forecast.hold_pci_budget", city.Forecast.HoldPCIBudget))
+	}
+	if city.Forecast.TreatmentCycleYears > 0 {
+		fields = append(fields, cityField(slug, "forecast.treatment_cycle_years", city.Forecast.TreatmentCycleYears))
+	}
+	// Without this the top-level forecast.cost_multiplier line misleads: a
+	// city overriding the multiplier to 1.8
+	// would print `forecast.cost_multiplier = 1 (default)` and nothing else,
+	// reading as "every city prices bare". A positive test is the right
+	// presence check (Validate rejects 0), matching applyCityForecastProv.
+	if city.Forecast.CostMultiplier > 0 {
+		fields = append(fields, cityField(slug, "forecast.cost_multiplier", city.Forecast.CostMultiplier))
+	}
 	return fields
 }

@@ -218,6 +218,8 @@ func cohortProblem(c RawCohort) string {
 		return fmt.Sprintf("area %g must be a non-negative finite number", c.Area)
 	case !nonNegative(c.DecayRate):
 		return fmt.Sprintf("decay_rate %g must be a non-negative finite number", c.DecayRate)
+	case !nonNegative(c.CostScale):
+		return fmt.Sprintf("cost_scale %g must be a non-negative finite number", c.CostScale)
 	}
 	return ""
 }
