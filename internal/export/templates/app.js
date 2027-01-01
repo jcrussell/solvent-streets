@@ -5407,8 +5407,8 @@
             const el = document.getElementById('multiplier-value');
             if (!el) return;
             el.title = currentMultiplier() <= 1
-                ? 'Calibrated default cost basis'
-                : fmtMultiplier(currentMultiplier()) + '\u00d7 the calibrated default cost basis';
+                ? 'The default prices'
+                : fmtMultiplier(currentMultiplier()) + '\u00d7 the default prices';
         }
 
         // Render the cohort breakdown from the scope-appropriate forecast
@@ -5750,9 +5750,8 @@
         syncPCISliderFromSeed();
 
         // Cost multiplier: scales every cost tier. The default is 1.0 — the
-        // shipped tiers plus the treatment cycle are already calibrated against
-        // Berkeley's published hold-steady cost, so no load is applied on top (see
-        // Methodology). Seeded per city from forecast_seed.json so
+        // model's annual cost already comes out above what most cities publish,
+        // so no load is applied on top (see Methodology). Seeded per city from forecast_seed.json so
         // the interactive line prices work the same way the static export lines
         // did — the same reason the treatment cycle is seeded rather than
         // hardcoded. A missing or non-finite value falls back to 1.0 (bare)

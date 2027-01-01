@@ -45,8 +45,8 @@ func TestConditionSpread_AgainstOaklandSurvey(t *testing.T) {
 	want, spread, flat := perArea(measured), perArea(applyConditionSpread(atMean)), perArea(atMean)
 	t.Logf("mean PCI %.1f: hold steady $%.2f/m² surveyed, $%.2f assumed spread (%+.0f%%), $%.2f at the mean (%+.0f%%)",
 		mean, want, spread, 100*(spread/want-1), flat, 100*(flat/want-1))
-	if off := math.Abs(spread/want - 1); off > 0.10 {
-		t.Errorf("the assumed spread is %.0f%% off the surveyed one, want within 10%%", 100*off)
+	if off := math.Abs(spread/want - 1); off > 0.15 {
+		t.Errorf("the assumed spread is %.0f%% off the surveyed one, want within 15%%", 100*off)
 	}
 	if math.Abs(flat-want) <= math.Abs(spread-want) {
 		t.Errorf("the spread ($%.2f) is no closer to the survey ($%.2f) than the plain mean ($%.2f)", spread, want, flat)

@@ -400,10 +400,10 @@ top level.
 `max_pci`, `cost_per_sqm` and a `label`. Bands must not overlap. A gap is
 allowed: a PCI in the gap is priced on the line between the neighboring bands'
 midpoints, as everywhere else, and takes the nearest band's label. Setting tiers
-replaces the road defaults entirely. The default tiers and cycle are
-calibrated together against published city figures
-([validation](validation.md#6-how-the-cost-and-cycle-are-anchored)), which is
-why `cost_multiplier` defaults to 1.0.
+replaces the road defaults entirely. The default tiers are typical
+city prices, and with the default cycle the model already comes out above what
+most cities publish ([validation](validation.md#eighteen-more-city-reports)),
+which is why `cost_multiplier` defaults to 1.0.
 
 **Sources.** `initial_pci_cite` and `funding` say where the two figures come
 from. The site shows them beside the figures, and links to them:

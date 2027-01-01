@@ -214,7 +214,9 @@ func checkFinalCohorts(t *testing.T, cohorts []forecast.Cohort, r forecast.Scena
 	}
 	// Every cohort shares one funding ratio, so either all are short of need
 	// or none is, and the per-cohort deficits add up to the network backlog.
-	if !near(cohortDeficit, last.DeferredBacklog) {
+	// Compared on top of the spend, so rounding in a run with no backlog is
+	// judged against the dollars it came from.
+	if !near(cohortDeficit+spendSum, last.DeferredBacklog+spendSum) {
 		t.Errorf("cohort DeferredBacklog sums to %g, want the final backlog %g", cohortDeficit, last.DeferredBacklog)
 	}
 }

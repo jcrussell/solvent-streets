@@ -142,11 +142,12 @@ m², and costs between bands are interpolated linearly at the tier midpoints,
 so the cost-versus-PCI curve is smooth. Beyond the outermost midpoints the
 cost is clamped, not extrapolated.
 
-The default tiers are bare-construction contractor bid prices: $5 per m² for
-preventive treatment, $50 for mill-and-overlay rehabilitation and $150 for
-full-depth reconstruction. They are calibration inputs, not measurements.
+The default tiers are the typical prices in cities' own pavement reports: $5
+per m² for a seal coat, $35 for an overlay and $125 for full-depth
+reconstruction ([evidence](validation.md#what-cities-pay-on-their-own-streets)).
 Sidewalks are priced at 0.6× the road tiers in every band, including a
-config's own `cost_tiers`.
+config's own `cost_tiers`. That ratio is an assumption: no sidewalk prices
+were collected.
 
 The site shows PCI as a whole number. A forecast year's tier and label are
 taken at that shown number. The dollars are not: each road class is priced at
@@ -154,19 +155,15 @@ its own unrounded condition.
 
 ## Bare construction cost vs. loaded program cost
 
-The tiers are **bare construction** prices: what a contractor bids to lay the
-pavement. A city's budget line for the same work carries more. Berkeley's
+The tiers are close to **bare construction** prices: what a contractor bids to
+lay the pavement. A city's budget line for the same work carries more. Berkeley's
 StreetSaver schedule itemizes +20% ADA curb-ramp compliance, +15% soft costs
 and +10% contingency, together roughly 1.5×.
 
 No such multiplier is applied by default, deliberately. The model's
-whole-program output already matches one loaded municipal budget: bare tiers,
-the condition spread and the treatment cycle together reproduce Berkeley's
-published hold-steady cost, so loading the tiers as well would count the
-overhead twice
-([evidence](validation.md#3-cost-basis-bare-construction-vs-loaded-program-cost)).
-Berkeley's cost is high: 18 other cities' own reports typically come to less
-than half of what the model gives them
+whole-program output is already higher than most cities' own: 18 city reports
+typically come to a little over half of what the model gives them, so loading
+the tiers would widen that gap
 ([evidence](validation.md#eighteen-more-city-reports)).
 
 `cost_multiplier` (default 1.0) makes the regime explicit and adjustable, and

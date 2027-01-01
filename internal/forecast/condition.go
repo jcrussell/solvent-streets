@@ -12,7 +12,7 @@ import "math"
 // the single-average assumption under-stating modeled cost by ~24–27% (the real spread costs ~32–37% more).
 //
 // Few cities publish per-segment condition, so applyConditionSpread models the
-// distribution parametrically (within 10% of a surveyed one in Oakland:
+// distribution parametrically (within 15% of a surveyed one in Oakland:
 // TestConditionSpread_AgainstOaklandSurvey): a Beta on [0,100] re-centered on each cohort's
 // InitialPCI, discretized into equal-probability sub-cohorts. This is a deliberate
 // *conservative partial* correction — a unimodal Beta cannot reproduce a true

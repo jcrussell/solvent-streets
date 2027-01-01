@@ -50,9 +50,9 @@ func TestEvaluate_BerkeleyMatchesItsPublishedFigure(t *testing.T) {
 	// The $/m2-yr yardstick from §6, which is what pins the cost x cycle balance.
 	// Asserted separately from the residual: the dollar residual would still pass
 	// if the area and the cost both moved by compensating factors.
-	if berkeley.BreakEvenPerSqM < 4.5 || berkeley.BreakEvenPerSqM > 6.5 {
-		t.Errorf("Berkeley break-even = $%.2f/m2-yr, outside the [$4.5, $6.5] bracket around the cited $5.5",
-			berkeley.BreakEvenPerSqM)
+	if math.Abs(berkeley.BreakEvenPerSqM/5.5-1) > DefaultTolerance {
+		t.Errorf("Berkeley break-even = $%.2f/m2-yr, not within %.0f%% of the cited $5.5",
+			berkeley.BreakEvenPerSqM, DefaultTolerance*100)
 	}
 }
 

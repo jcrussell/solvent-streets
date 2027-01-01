@@ -10,7 +10,8 @@ import (
 )
 
 // CostTier is one PCI band's treatment cost ($/sq m). The defaults are
-// bare-construction contractor bid prices (docs/validation.md §3).
+// the medians of city pavement reports' own price lists, to the nearest $5
+// (docs/validation.md §3).
 type CostTier struct {
 	MinPCI     float64 `json:"min_pci"` // inclusive
 	MaxPCI     float64 `json:"max_pci"` // exclusive; last tier uses 101 as sentinel so PCI=100 matches via pci < 101
@@ -28,15 +29,15 @@ const (
 )
 
 var DefaultCostTiers = []CostTier{
-	{MinPCI: 70, MaxPCI: MaxTierPCI, CostPerSqM: 5.00, Label: TierPreventive}, // microsurfacing + crack seal (~$3-5/sq m)
-	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 50.00, Label: TierRehab},             // mill & overlay ($30-72/sq m median)
-	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 150.00, Label: TierReconstruction},    // full-depth reconstruction ($96-239/sq m median)
+	{MinPCI: 70, MaxPCI: MaxTierPCI, CostPerSqM: 5.00, Label: TierPreventive}, // seal coat
+	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 35.00, Label: TierRehab},             // overlay, or mill and overlay
+	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 125.00, Label: TierReconstruction},    // full-depth reconstruction
 }
 
 var DefaultSidewalkCostTiers = []CostTier{
 	{MinPCI: 70, MaxPCI: MaxTierPCI, CostPerSqM: 3.00, Label: TierPreventive}, // crack sealing, joint repair
-	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 30.00, Label: TierRehab},             // panel replacement
-	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 90.00, Label: TierReconstruction},     // full replacement
+	{MinPCI: 40, MaxPCI: 70, CostPerSqM: 21.00, Label: TierRehab},             // panel replacement
+	{MinPCI: 0, MaxPCI: 40, CostPerSqM: 75.00, Label: TierReconstruction},     // full replacement
 }
 
 // costAnchor is a PCI→cost anchor point derived from a tier's midpoint.

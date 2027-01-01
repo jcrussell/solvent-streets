@@ -34,7 +34,7 @@ func NewParams(growthRate float64, costTiers []CostTier, cycleYears, costMultipl
 
 // SidewalkCostRatio is the sidewalk-to-road cost ratio implied by the default
 // tiers: DefaultSidewalkCostTiers is exactly 0.6× DefaultCostTiers in every
-// band (3/5, 30/50, 90/150). See sidewalkCostTiers.
+// band (3/5, 21/35, 75/125). See sidewalkCostTiers.
 const SidewalkCostRatio = 0.6
 
 // ResourceCostScale is what treating a resource costs relative to the road

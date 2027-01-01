@@ -83,23 +83,14 @@ const (
 	// (export.cityHexGrid) and the area figures behind
 	// meta.json's CityArea/PavedShare read store.GetBoundary directly.
 	DefaultBoundarySimplifyM = 10.0
-	// DefaultCostMultiplier is 1.0 — no multiplier — and that is a calibrated
-	// choice, not an oversight. Read docs/validation.md §6 before changing it.
+	// DefaultCostMultiplier is 1.0 — no multiplier. Read docs/validation.md §3
+	// and §6 before changing it.
 	//
-	// The cost tiers are BARE construction prices, and a per-treatment
-	// comparison (§3) does show them ~2-3x under Berkeley's loaded StreetSaver
-	// schedule, which invites exactly the mistake of loading them by ~1.5x
-	// (+20% ADA, +15% soft costs, +10% contingency). But the system output is
-	// already loaded-equivalent: bare tiers x the §4 condition spread x the
-	// N=12 treatment cycle reproduce Berkeley's cited real hold-steady spend of
-	// $5.5/m2-yr, and that cited figure is itself a loaded municipal number.
-	//
-	// Measured against the committed backtest fixtures:
-	//   multiplier 1.0 -> Berkeley break_even $18.69M ($5.66/m2-yr) vs cited $18.3M
-	//   multiplier 1.5 -> Berkeley break_even $28.04M ($8.50/m2-yr), +53% over
-	// The second also breaks backtest_test.go's [$4.5, $6.5]/m2-yr calibration
-	// bracket. The overhead the tiers appear to be missing is already absorbed
-	// by the cycle and the spread; applying it again double-counts it.
+	// The cost tiers sit well under Berkeley's loaded StreetSaver schedule
+	// (+20% ADA, +15% soft costs, +10% contingency), which invites loading
+	// them by ~1.5x. But they are what cities' own reports say they pay, and
+	// the annual cost the model makes of them already comes out above what
+	// most of those reports publish. A load would widen that gap.
 	//
 	// The knob exists so the regime is EXPLICIT and adjustable — a city whose
 	// own numbers say otherwise sets it, and the Forecast page exposes it as a
@@ -321,10 +312,9 @@ type ForecastConfig struct {
 	// (federal law: touch a street, rebuild the ramps), +15% soft costs
 	// (design, inspection, project management) and +10% contingency —
 	// 1.20 x 1.15 x 1.10 = 1.518. That stack is what this knob EXPRESSES, but
-	// it is NOT the default: DefaultCostMultiplier is 1.0, because the shipped
-	// tiers and treatment cycle are calibrated against Berkeley's published
-	// hold-steady cost and so already absorb it. Applying 1.5 on top
-	// double-counts. See DefaultCostMultiplier and docs/validation.md §3.
+	// it is NOT the default: DefaultCostMultiplier is 1.0, because the model's
+	// annual cost already comes out above what most cities publish, and
+	// applying 1.5 on top would widen that. See DefaultCostMultiplier and docs/validation.md §3.
 	//
 	// This is a separate knob from cost_tiers because the two vary
 	// independently: regional construction PRICING belongs in the tiers, which

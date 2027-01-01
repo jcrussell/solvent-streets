@@ -15,23 +15,22 @@ output and condition distribution. Every figure has a [source](#sources).
 | Pavement area, other cities | In line with the eight | 77 more Bay Area cities: median 16.9 ft per lane-mile against 17.7, a mark set beforehand (§1) |
 | Decay form | Sound | the do-nothing curve is a lower bound on every city (§2) |
 | Decay rate | Not verifiable from public data | published PCI already includes maintenance (§2) |
-| Spending response | Set by five-year budgeted history | six cities at their cited budgets: RMSE 4.1 PCI (§2) |
-| Spending response, held out | Passes a mark set beforehand, narrowly | 63 Bay Area cities on the spending they reported: 81% within 6 PCI; one city decides whether it beats predicting no change (§2) |
-| Spending response, stop-start cities | Misses a mark set beforehand | 16 cities with a year or two of no reported paving: 56% within 6 PCI, 4 PCI low (§2) |
-| Price level | Not twice as high; could be half | the reported-spending backtest rules out doubled prices, not halved ones (§2) |
-| Unit costs | Normal, but overlays high | against 23 to 29 cities' own street prices: seal coat and reconstruction inside the quartiles, overlay 1.4 times the median (§3) |
+| Spending response | Set by five-year budgeted history | six cities at their cited budgets: RMSE 4.2 PCI (§2) |
+| Spending response, held out | Passes a mark set beforehand, narrowly | 63 Bay Area cities on the spending they reported: 83% within 6 PCI; one city decides whether it beats predicting no change (§2) |
+| Spending response, stop-start cities | Misses a mark set beforehand | 16 cities with a year or two of no reported paving: 69% within 6 PCI, 3 PCI low (§2) |
+| Price level | Not half as high; could be twice | the reported-spending backtest rules out halved prices, not doubled ones (§2) |
+| Unit costs | Set to what cities pay | the medians of 23 to 29 cities' own street prices (§3) |
 | Amount of work scheduled | Too much on poor networks | at their own prices, about right for five cities at PCI 70 and over, 2.6 to 5.6 times too high for four below, Berkeley included (§6) |
-| Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
+| Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it, and comes 11% under Oakland's surveyed one (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
-| Break-even budget, three California cities | Passes a mark set beforehand | Albany 9% under, San Diego 21% over, Long Beach 28% under (§6) |
-| Break-even budget, 18 city reports | **Misses a mark set beforehand** | typically 2.3 times what the city publishes; 5 of 18 within a factor of 1.5 (§6) |
-| Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.0M against the cited $18.3M (§6) |
+| Break-even budget, three California cities | **Misses a mark set beforehand** | San Diego 6% under, Albany 29% under, Long Beach 43% under (§6) |
+| Break-even budget, 18 city reports | **Misses a mark set beforehand** | typically 1.8 times what the city publishes; 8 of 18 within a factor of 1.5 (§6) |
+| Break-even budget, Berkeley | Inside its ±25% gate | $4.46/m²·yr against the cited $5.5; $15.0M against the cited $18.3M (§6) |
 
-The solvency model reproduces Berkeley's hold-steady figure, which its cycle
-was set from, but only because low prices offset too much work. It comes
-within 28% of three other large or nearby California cities. Against 18 more
-cities' own reports it is typically 2.3 times too high, and further off the
-worse the streets are. Read the solvency dollars as
+The solvency model comes 18% under Berkeley's hold-steady figure, which its
+cycle was set from, and under three other California cities' by 6 to 43%.
+Against 18 more cities' own reports it is typically 1.8 times too high, and
+further off the worse the streets are. Read the solvency dollars as
 an upper estimate for most cities, not a budget line item. The area rests on
 street widths measured from aerial imagery ([widths](widths.md)).
 
@@ -164,31 +163,32 @@ budget" line runs it, on its city-maintained road classes from the §1 compute
 
 | City | Budget | PCI 2019 | Predicted 2024 | Audited 2024 | Residual |
 |---|---|---|---|---|---|
-| Oakland | $60.0M | 53 | 52.0 | 58 | −6.0 |
-| Berkeley | $15.0M | 57 | 56.4 | 56 | +0.4 |
-| Hayward | $10.1M | 70 | 67.4 | 73 | −5.6 |
-| Livermore | $4.85M | 79 | 74.9 | 75 | −0.1 |
-| Pleasanton | $4.8M | 79 | 75.9 | 76 | −0.1 |
-| Dublin | $3.7M | 85 | 83.8 | 78 | +5.8 |
+| Oakland | $60.0M | 53 | 52.7 | 58 | −5.3 |
+| Berkeley | $15.0M | 57 | 58.3 | 56 | +2.3 |
+| Hayward | $10.1M | 70 | 68.3 | 73 | −4.7 |
+| Livermore | $4.85M | 79 | 75.8 | 75 | +0.8 |
+| Pleasanton | $4.8M | 79 | 77.0 | 76 | +1.0 |
+| Dublin | $3.7M | 85 | 85.1 | 78 | +7.1 |
 
-RMSE 4.1 PCI.
+RMSE 4.2 PCI.
 
-Every city runs below its hold-steady need here, so this tests the
+Every city but Berkeley and Dublin runs below its hold-steady need here, so
+this mostly tests the
 partial-funding response: how much of a year's decay a budget short of need
 recovers.
 
 - That response and the decay rate trade off almost one for one over five
   years, so the data cannot set both. The decay rates stay at their
   LTPP-derived values, and the response's strength (the worst-first
-  efficiency, 3.0) sits on the flat floor of the fit at those rates: an
-  efficiency of 5.0 lowers the RMSE only to 4.0, improving Hayward while
-  Dublin and Livermore run higher.
+  efficiency, 3.0) was fitted on these six cities, at prices of $5, $50 and
+  $150 per m². It was not refitted when the prices changed.
 - Oakland and Hayward improved on budgets the model reads as underfunded, so
-  they stay about 6 PCI low under any setting. Today's budgets stand in for
+  they stay about 5 PCI low. Today's budgets stand in for
   2019–24 spending, and MTC's three-year average smooths the 2024 value.
 - The gate fits and checks the same six cities, so it guards against a
   regression rather than validating independently.
-- Spending above need is not tested: no city's budget covers its need.
+- Spending above need is barely tested: only two budgets cover their need, and
+  only just.
 
 ### Backtest on reported spending
 
@@ -202,12 +202,16 @@ was written down before any run (`TestBacktest_ReportedSpending`):
 
 | Test | Pass mark | Result |
 |---|---|---|
-| Median residual | within 3 PCI | −0.95 |
-| Cities within 6 PCI | at least two thirds | 81% |
-| Rank correlation of predicted and actual change | at least 0.3 | 0.39 |
-| RMSE | below predicting no change (6.2) | 5.3 |
+| Median residual | within 3 PCI | +0.06 |
+| Cities within 6 PCI | at least two thirds | 83% |
+| Rank correlation of predicted and actual change | at least 0.3 | 0.38 |
+| RMSE | below predicting no change (6.2) | 5.2 |
 
-It passes. What each city spent carries real information: giving cities each
+It passes. The prices were since set from city price lists (§3), not from this
+test.
+
+The shuffles, the earlier window and the spending-line checks below were run at
+prices of $5, $50 and $150 per m². What each city spent carries real information: giving cities each
 other's spending per m² did as well on neither the correlation nor the RMSE in
 any of 1,000 shuffles, and with nothing spent the model runs 10 PCI low.
 
@@ -240,18 +244,18 @@ rule was fixed first; the spending and scores had already been seen.
 
 | Change | Median residual | Within 6 PCI | Correlation | RMSE | Worse than default | Ruled out |
 |---|---|---|---|---|---|---|
-| none (default) | −0.95 | 81% | 0.39 | 5.34 | | |
-| prices × 0.5 | +2.39 | 75% | 0.40 | 5.52 | 71% | no |
-| prices × 0.75 | +0.24 | 83% | 0.38 | 5.20 | 17% | no |
-| prices × 1.5 | −2.25 | 75% | 0.43 | 5.91 | 100% | no |
-| prices × 2 | −3.00 | 73% | 0.44 | 6.47 | 100% | yes |
-| decay × 0.5 | +1.24 | 87% | 0.37 | 5.05 | 4% | no |
-| decay × 1.5 | −2.82 | 75% | 0.42 | 6.28 | 100% | yes |
-| straight-line spending response | −4.10 | 67% | 0.44 | 6.87 | 100% | yes |
+| none (default) | +0.06 | 83% | 0.38 | 5.20 | | |
+| prices × 0.5 | +3.58 | 68% | 0.41 | 6.02 | 99% | yes |
+| prices × 0.75 | +1.54 | 81% | 0.39 | 5.32 | 78% | no |
+| prices × 1.5 | −1.46 | 79% | 0.41 | 5.53 | 94% | no |
+| prices × 2 | −2.35 | 75% | 0.43 | 5.99 | 99% | no |
+| decay × 0.5 | +1.81 | 87% | 0.37 | 5.13 | 34% | no |
+| decay × 1.5 | −1.64 | 78% | 0.40 | 5.83 | 100% | no |
+| straight-line spending response | −2.89 | 78% | 0.43 | 6.25 | 100% | yes |
 
 - **It bounds one side only.** With the rest of the model as it is, prices
-  twice as high, wear half as fast again, or a response with no diminishing
-  returns do not fit. Prices half as high, or wear half as fast, do. The
+  half as high, or a response with no diminishing returns, do not fit. Prices
+  twice as high, or wear half as fast or half as fast again, do. The
   backtest does not confirm the price level or the decay rate.
 - **No default was changed.** Slower wear scores slightly better, but prices,
   wear and response trade off, and tuning to this data would leave nothing to
@@ -259,7 +263,7 @@ rule was fixed first; the spending and scores had already been seen.
 - **It beats a simple rule, though not decisively.** Low scores tend to rise
   and high ones to fall. That tendency, estimated on 2013 to 2018 scores alone,
   gives an RMSE of 6.09 and a correlation of 0.14; it does worse than the model
-  in 87% of resamples. Without Larkspur, its 4.70 and the model's 4.43 both
+  in 90% of resamples. Without Larkspur, its 4.70 and the model's 4.36 both
   trail no change, 4.34.
 
 ### Cities the backtest left out
@@ -269,10 +273,10 @@ two of the five years. They had not been looked at, so they were run once, as
 a holdout (`TestBacktest_Holdout`). The mark was a median residual within
 3 PCI and at least 11 of the 16 within 6.
 
-**It misses.** The median residual is −3.87, 9 of 16 are within 6, and the RMSE
-is 7.5 against 6.0 for no change. The model runs low on these cities.
+**It misses.** The median residual is −3.17, 11 of 16 are within 6, and the RMSE
+is 7.2 against 6.0 for no change. The model runs low on these cities.
 
-Looked at afterwards: with the same dollars spread evenly over the five years,
+Looked at afterwards, at prices of $5, $50 and $150 per m²: with the same dollars spread evenly over the five years,
 13 of 16 are within 6 and the median residual is −2.0, though the RMSE, 6.5, is
 still worse than no change. Either the empty years are gaps in reporting or in
 the timing of the books, or the model is too hard on a city that paves in some
@@ -301,9 +305,10 @@ score.
 
 ## 3. Cost basis: bare construction vs. loaded program cost
 
-The default tiers are $5, $50 and $150 per m² for preventive work,
-rehabilitation and reconstruction. They are compared below against three
-sources: Caltrans bid prices, which are bare construction; historical FHWA
+The default tiers are $5, $35 and $125 per m² for preventive work,
+rehabilitation and reconstruction: the typical prices in cities' own reports
+([below](#what-cities-pay-on-their-own-streets)). Here they are set against three
+other sources: Caltrans bid prices, which are bare construction; historical FHWA
 guidance; and Berkeley's StreetSaver schedule, which is
 [loaded](methodology.md#bare-construction-cost-vs-loaded-program-cost) with
 ADA, soft-cost and contingency allowances.
@@ -313,10 +318,10 @@ The conversions used are 1 lane-mile = 5,886 m² and 1 SY = 0.836 m².
 | Tier | Default | Caltrans bare bid | FHWA historical | Berkeley StreetSaver (loaded) |
 |---|---|---|---|---|
 | Preventive | $5 | slurry ~$3.6; crack seal ~$1 | slurry $4.5–5.5 (2009) | slurry/micro $10–14; heavy preventive $24–32 |
-| Rehab | $50 | mill + 2″ overlay ≈ $30–45 | mill-and-fill $18–41 (2009) | overlay / mill-and-fill $62–124 |
-| Reconstruction | $150 | removal + full depth ≈ $120–200 | — | full reconstruction $196–287 |
+| Rehab | $35 | mill + 2″ overlay ≈ $30–45 | mill-and-fill $18–41 (2009) | overlay / mill-and-fill $62–124 |
+| Reconstruction | $125 | removal + full depth ≈ $120–200 | — | full reconstruction $196–287 |
 
-The tiers match **bare construction** bids, and sit about 2–3× below
+The tiers match **bare construction** bids, and sit about 2 to 3.5 times below
 Berkeley's **loaded** program costs. Every shipped example runs on them, so Compare sets
 cities against each other at one price: a city's own tiers or
 `cost_multiplier` need a cited source, and none has one yet.
@@ -325,39 +330,37 @@ cities against each other at one price: a city's own tiers or
 
 Highway bids are a loose guide to local streets, where jobs are small and the
 pavement thin. Cities' own pavement reports list what they expect to pay. Two
-readers took the prices from each report separately, and how to judge them was
-written down first: a default is normal if it falls between the cities'
-quartiles. Each city counts once, at its median price for local streets. The
+readers took the prices from each report separately. The defaults are the
+medians, to the nearest $5. All three were set this way at once, and no
+hold-steady cost or PCI result was used to choose them. Each city counts once, at its median price for local streets. The
 Fresno County cities, whose reports come from one joint program, count as one.
 
-| Per m² | Default | Cities | Lower quartile | Median | Upper quartile | Reading |
-|---|---|---|---|---|---|---|
-| Seal coat | $5 | 23 | $3.2 | $5.3 | $10 | normal |
-| Overlay | $50 | 29 | $27 | $35 | $48 | high, 1.4 times the median |
-| Reconstruction | $150 | 24 | $70 | $125 | $202 | normal |
+| Per m² | Default | Cities | Lower quartile | Median | Upper quartile |
+|---|---|---|---|---|---|
+| Seal coat | $5 | 23 | $3.2 | $5.3 | $10 |
+| Overlay | $35 | 29 | $27 | $35 | $48 |
+| Reconstruction | $125 | 24 | $70 | $125 | $202 |
 
-Counting each Fresno County city by itself puts the overlay median at $41 and
-the default inside the quartiles. The reports run from 2015 to 2026, no index
+Counting each Fresno County city by itself puts the overlay median at $41. The reports run from 2015 to 2026, no index
 was applied, and some prices include design and contingency while others do
 not. Berkeley is the most expensive city in all three rows, at $41, $148 and
 $318.
 
-**Don't load the tiers to "fix" this.** This section compares *per-treatment
+**Why the tiers are not loaded.** This section compares *per-treatment
 unit costs*. §6 compares *whole-program annual dollars*, which is what the
-site publishes. At that level the bare tiers, with the condition spread (§4)
-and the 12-year cycle (§5), already reproduce Berkeley's loaded hold-steady
-rate (§6). Multiplying the tiers by 1.5 would put that rate at about $8.50,
-53% above it. A city whose program costs genuinely run higher has
+site publishes. At that level the default tiers already come out above what
+most cities publish (§6). A city whose program costs genuinely run higher has
 `cost_multiplier` (see the
 [methodology](methodology.md#bare-construction-cost-vs-loaded-program-cost)).
 
 ## 4. Condition spread
 
 A real network is a distribution of conditions. Cost rises convexly as PCI
-falls: the tier midpoints anchor PCI 85 at $5, PCI 55 at $50 and PCI 20 at
-$150. So pricing the network at its *average* PCI understates the
+falls: the tier midpoints anchor PCI 85 at $5, PCI 55 at $35 and PCI 20 at
+$125. So pricing the network at its *average* PCI understates the
 area-weighted cost of the real spread. Here is what each published
-distribution costs, against pricing at its mean:
+distribution costs, against pricing at its mean. It was worked out at $5, $50
+and $150; at the default prices, which rise more steeply, the gap is wider:
 
 | City (source) | Avg PCI | cost(mean) | cost(distribution) | Real spread costs more by |
 |---|---|---|---|---|
@@ -374,7 +377,7 @@ tabulated.
 
 The forecast prices an assumed spread around the configured average (see the
 [methodology](methodology.md#condition-spread)). It moves Berkeley's
-break-even from about $4.7 to $5.67 per m² a year. A single-peaked spread
+break-even from about $3.5 to $4.5 per m² a year. A single-peaked spread
 cannot reproduce a barbell, though, so the correction is partial.
 
 Oakland publishes the condition of each street segment, so there the spread
@@ -384,9 +387,9 @@ more. The table prices that network three ways at the default costs:
 
 | Starting condition | Hold-steady, $/m²·yr | Against the survey |
 |---|---|---|
-| each segment as surveyed | $4.87 | |
-| assumed spread around the survey's average | $4.43 | −9% |
-| every street at the average | $3.60 | −26% |
+| each segment as surveyed | $3.92 | |
+| assumed spread around the survey's average | $3.47 | −11% |
+| every street at the average | $2.54 | −35% |
 
 So the spread recovers about two thirds of what the average alone misses, and
 what is left is smaller than the uncertainty in the unit costs (§3). This is
@@ -441,7 +444,7 @@ The model schedules 1/N of the network each year, with N = 12, the middle of
 the 10–14-year municipal range (see the
 [methodology](methodology.md#treatment-cycle)). The cycle has to be in the
 model. Pricing the whole network every year (N = 1) multiplies every
-break-even by 12, which would put Berkeley at about $68 per m² a year against
+break-even by 12, which would put Berkeley at about $54 per m² a year against
 its real $5.5. The threshold for a full round of repairs behind would
 shrink to a single year's need, which a city funding only a small share of it
 crosses within a year or two, so the metric could not tell cities apart. With the cycle,
@@ -458,16 +461,15 @@ on a 14.1-year cadence at $15M a year. Its $18.3M hold-steady budget buys
 proportionally more, a cadence of 14.1 × 15 / 18.3 ≈ 11.6 years, which is the
 model's N = 12. With the cycle fixed there, the cost level is no longer free:
 
-- Bare tiers with the §4 spread give **$5.67/m²·yr**, against Berkeley's cited
-  **$5.5** ($18.3M over 3.3M m²). Without the spread they give $4.7, so the spread is load-bearing.
-- Loaded tiers (~2.5×) would give ~$14, which only N ≈ 30 could match, and
+- The default tiers with the §4 spread give **$4.46/m²·yr**, against Berkeley's
+  cited **$5.5** ($18.3M over 3.3M m²). Without the spread they give about $3.5.
+- Loaded tiers (~2.5×) would give ~$11, which only N ≈ 24 could match, and
   that contradicts the published cadence.
 
-So the shipped cost tiers, condition spread and cycle together reproduce
-Berkeley's published cost rate, at the decay rate the reference data gives
-Berkeley (below). The dollar break-even is that rate times the tool's area
-(§1): $19.0M against the published $18.3M, 4.1% over. The tool prices 3.36M m²
-where Berkeley maintains about 3.3M m², at a rate 2% above Berkeley's.
+So the default prices, spread and cycle come 18% under Berkeley's published
+cost: $15.0M on the tool's area (§1) against $18.3M, at the decay rate the
+reference data gives Berkeley (below). That is the expected direction, since
+Berkeley pays the highest prices of any city collected (§3).
 
 `pvmt validate` prints this for Berkeley and five more cities with committed
 reference data (`pkg/cmd/validate/reference.json`). Its figures are not the
@@ -476,8 +478,8 @@ and decay rate in that file, with 0.5% annual growth over 25 years, where the
 dashboard prices each road class at the configured settings. The file gives
 Berkeley and Oakland a decay rate of 0.045 and Hayward 0.040, against the
 residential default of 0.040, and cites no source for them. §2 finds no
-grounds to tune the rate per city, so the Berkeley match rests on that choice
-too.
+grounds to tune the rate per city, so the Berkeley comparison rests on that
+choice too.
 
 ### Other cities' hold-steady figures
 
@@ -489,11 +491,12 @@ of the three within 25%, and all within a factor of 1.5.
 
 | City | PCI | Published, per year | Model | Model against published |
 |---|---|---|---|---|
-| Albany | 56 | $2.8M, 2022–26 | $2.5M | −9% |
-| San Diego | 65 | $180M, FY2027–36 | $217M | +21% |
-| Long Beach | 61 | $95M, FY2028–32 | $69M | −28% |
+| Albany | 56 | $2.8M, 2022–26 | $2.0M | −29% |
+| San Diego | 65 | $180M, FY2027–36 | $170M | −6% |
+| Long Beach | 61 | $95M, FY2028–32 | $54M | −43% |
 
-It passes, narrowly for San Diego. How far to trust it:
+**It misses both.** One city is within 25%, and Long Beach is 1.75 times the
+model. How far to trust the comparison:
 
 - **Albany was not a blind test.** Its own figure per m², $5.84, was seen before
   the run and is close to Berkeley's at nearly the same PCI.
@@ -516,39 +519,39 @@ area takes the tool's area error out.
 
 The mark and the list were written down before the run: a median of model over
 published between 0.75 and 1.33, and at least half the cities between 0.67 and
-1.5. **It misses both.** The median is 2.34, and 5 of 18 are in the band.
+1.5. **It misses both.** The median is 1.82, and 8 of 18 are in the band.
 
 | City | PCI | Published, $/m²·yr | Model, $/m²·yr | Model ÷ published |
 |---|---|---|---|---|
-| Salem, NH | 80 | 2.26 | 1.97 | 0.87 |
-| Gardena, CA | 81 | 2.06 | 1.89 | 0.91 |
-| Veneta, OR | 84 | 1.32 | 1.52 | 1.15 |
-| Oxnard, CA | 67 | 2.63 | 3.64 | 1.38 |
-| Dunwoody, GA | 75 | 1.73 | 2.54 | 1.47 |
-| Rohnert Park, CA | 66 | 2.27 | 3.79 | 1.67 |
-| Sierra Madre, CA | 77 | 1.36 | 2.32 | 1.71 |
-| Lomita, CA | 75 | 1.49 | 2.57 | 1.72 |
-| Hermosa Beach, CA | 70 | 1.56 | 3.21 | 2.06 |
-| West Covina, CA | 71 | 1.15 | 3.03 | 2.63 |
-| Signal Hill, CA | 74 | 1.01 | 2.71 | 2.68 |
-| Glendale, AZ | 58 | 1.57 | 5.04 | 3.21 |
-| Cincinnati, OH | 61 | 1.40 | 4.58 | 3.27 |
-| Manhattan, KS | 70 | 0.96 | 3.21 | 3.35 |
-| West Linn, OR | 65 | 1.02 | 3.95 | 3.86 |
-| Oak Harbor, WA | 78 | 0.46 | 2.17 | 4.72 |
-| Berwyn, IL | 54 | 1.11 | 5.64 | 5.10 |
-| South Gate, CA | 52 | 0.86 | 6.03 | 7.04 |
+| Salem, NH | 80 | 2.26 | 1.54 | 0.68 |
+| Gardena, CA | 81 | 2.06 | 1.48 | 0.72 |
+| Veneta, OR | 84 | 1.32 | 1.21 | 0.91 |
+| Oxnard, CA | 67 | 2.63 | 2.83 | 1.08 |
+| Dunwoody, GA | 75 | 1.73 | 1.97 | 1.14 |
+| Rohnert Park, CA | 66 | 2.27 | 2.95 | 1.30 |
+| Sierra Madre, CA | 77 | 1.36 | 1.80 | 1.33 |
+| Lomita, CA | 75 | 1.49 | 1.99 | 1.34 |
+| Hermosa Beach, CA | 70 | 1.56 | 2.49 | 1.60 |
+| West Covina, CA | 71 | 1.15 | 2.35 | 2.04 |
+| Signal Hill, CA | 74 | 1.01 | 2.10 | 2.08 |
+| Glendale, AZ | 58 | 1.57 | 3.96 | 2.52 |
+| Cincinnati, OH | 61 | 1.40 | 3.59 | 2.57 |
+| Manhattan, KS | 70 | 0.96 | 2.49 | 2.60 |
+| West Linn, OR | 65 | 1.02 | 3.08 | 3.01 |
+| Oak Harbor, WA | 78 | 0.46 | 1.69 | 3.67 |
+| Berwyn, IL | 54 | 1.11 | 4.46 | 4.04 |
+| South Gate, CA | 52 | 0.86 | 4.78 | 5.58 |
 
 Where the miss is:
 
 | | Cities | Published, median | Model ÷ published, median |
 |---|---|---|---|
-| PCI 75 and over | 6 | $1.55 | 1.31 |
-| PCI 65 to 75 | 8 | $1.32 | 2.34 |
-| PCI under 65 | 4 | $1.26 | 4.19 |
-| California | 9 | | 1.72 |
-| elsewhere | 9 | | 3.27 |
-| reports by one firm, Bucknam | 6 | | 2.18 |
+| PCI 75 and over | 6 | $1.55 | 1.03 |
+| PCI 65 to 75 | 8 | $1.32 | 1.82 |
+| PCI under 65 | 4 | $1.26 | 3.31 |
+| California | 9 | | 1.34 |
+| elsewhere | 9 | | 2.57 |
+| reports by one firm, Bucknam | 6 | | 1.69 |
 
 - **Condition is the main pattern.** The model charges far more to hold a poor
   network than a good one. The cities' own figures hardly change with
@@ -568,9 +571,9 @@ Where the miss is:
 
 Nine reports were left out by the rules, for ride quality in the index, a cost
 for part of the network, a press source and the like. They miss the same way,
-at a median of 3.01. Eleven Fresno County cities give a cost but no area in
+at a median of 2.34. Eleven Fresno County cities give a cost but no area in
 their own reports. With areas from the county council's 2025 memo their median
-is 1.45, again worst where streets are worst.
+is 1.13, again worst where streets are worst.
 
 **Price or amount of work?** Eight of the 18 reports, and Berkeley's, also list
 the city's own repair prices. Pricing each network at its own prices leaves
@@ -579,25 +582,23 @@ the amount of work the model schedules as the main thing under test
 
 | City | PCI | Model ÷ published, default prices | Its own prices |
 |---|---|---|---|
-| Veneta, OR | 84 | 1.15 | 0.58 |
-| Salem, NH | 80 | 0.87 | 0.96 |
-| Oak Harbor, WA | 78 | 4.72 | 1.45 |
-| Dunwoody, GA | 75 | 1.47 | 0.93 |
-| Hermosa Beach, CA | 70 | 2.06 | 1.14 |
-| West Linn, OR | 65 | 3.86 | 3.94 |
-| Cincinnati, OH | 61 | 3.27 | 5.58 |
-| Berkeley, CA | 55 | 1.01 | 2.56 |
-| Berwyn, IL | 54 | 5.10 | 2.75 |
+| Veneta, OR | 84 | 0.91 | 0.58 |
+| Salem, NH | 80 | 0.68 | 0.96 |
+| Oak Harbor, WA | 78 | 3.67 | 1.45 |
+| Dunwoody, GA | 75 | 1.14 | 0.93 |
+| Hermosa Beach, CA | 70 | 1.60 | 1.14 |
+| West Linn, OR | 65 | 3.01 | 3.94 |
+| Cincinnati, OH | 61 | 2.57 | 5.58 |
+| Berkeley, CA | 55 | 0.79 | 2.56 |
+| Berwyn, IL | 54 | 4.04 | 2.75 |
 
 With price settled, the model is about right for the five cities at PCI 70 and
 over (median 0.96) and 2.6 to 5.6 times too high for the four below. So it
-schedules far more work on poor networks than cities plan for. **The match to
-Berkeley is two errors canceling:** prices well below Berkeley's, and too much
-work. Typical city prices alone would bring the 18 from a median of 2.34 down
-to 1.82. Nine cities is few, and only four are in poor condition.
+schedules far more work on poor networks than cities plan for. **That the model
+is near Berkeley is two errors canceling:** prices well below Berkeley's, and
+too much work. Nine cities is few, and only four are in poor condition.
 
-No default was changed on this result. It agrees with the reported-spending
-backtest (§2), which could not rule out prices half as high.
+No default was changed on this result.
 
 **The limit.** The anchor rests on Berkeley, the only city found with an
 independent budget, hold-steady cost and cadence, and the 18 reports say it is
@@ -639,8 +640,8 @@ because none has an independent hold-steady figure in that file.
 The band is wide on purpose: the model is calibrated on one city, with an
 unverifiable decay rate and an assumed spread. The gate exists to catch a
 change to the cost level or the cycle that moves the dollars by a factor.
-Separately, `internal/forecast/backtest_test.go` brackets Berkeley's $/m²·yr
-between $4.5 and $6.5.
+Separately, `internal/forecast/backtest_test.go` holds Berkeley's $/m²·yr to
+within 25% of $5.5.
 
 Four things remain open:
 
@@ -649,7 +650,7 @@ Four things remain open:
   is not tested](widths.md#what-is-not-tested)). These eight cities are all
   measured. A city with no measured widths is priced on other cities' mean
   widths ([how far off](widths.md#no-readings)).
-- **Cost level away from Berkeley.** The break-even is about twice what most
+- **Cost level away from Berkeley.** The break-even is nearly twice what most
   cities publish, and the gap grows as condition falls (§6). Whether to change
   the anchor, and to what, is undecided. At cities' own prices the excess is in
   the amount of work scheduled on networks below about PCI 70.

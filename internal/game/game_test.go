@@ -148,7 +148,7 @@ func TestTreatDebitsLiftsAndReopens(t *testing.T) {
 	if !treat(g, "a", "reconstruction") {
 		t.Fatal("reconstruction should be affordable")
 	}
-	cost := 150.0 * 1000.0
+	cost := forecast.DefaultCostTiers[2].CostPerSqM * 1000
 	if math.Abs((treasuryBefore-g.treasury)-cost) > 1e-6 {
 		t.Fatalf("debit wrong: got %v want %v", treasuryBefore-g.treasury, cost)
 	}

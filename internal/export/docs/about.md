@@ -54,9 +54,10 @@ Commission](https://mtc.ca.gov/news/bay-area-pavement-marked-mediocrity-pothole-
 reports by; the descriptions are ours.
 
 In the model every street wears down a little each year, side streets faster
-than main roads, and repairs cost more the worse a road gets: about $5 per square meter to seal a good road, $50 to resurface a worn one
-and $150 to rebuild a failed one. Those prices and the 30 years are the
-model's defaults. Some cities set their own repair prices, often in more
+than main roads, and repairs cost more the worse a road gets: about $5 per square meter to
+seal a good road, $35 to resurface a worn one and $125 to rebuild a failed
+one. Those are typical prices from cities' own reports. They and the 30 years
+are the model's defaults. Some cities set their own repair prices, often in more
 condition tiers, and Facts' Settings section shows the prices and the horizon
 each city uses. The **hold-steady budget** is what a city would have to
 spend each year to keep its streets from falling further behind.

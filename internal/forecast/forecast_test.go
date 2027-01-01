@@ -47,31 +47,31 @@ func TestTieredCostProjector(t *testing.T) {
 	if math.Abs(cost-50000) > 10 {
 		t.Errorf("PCI 85 (preventive midpoint): expected $50000, got %f", cost)
 	}
-	// Rehab midpoint: (40+70)/2 = 55 → $50.00/sqm
+	// Rehab midpoint: (40+70)/2 = 55 → $35.00/sqm
 	cost = p.ProjectCost(10000, 55)
-	if math.Abs(cost-500000) > 10 {
-		t.Errorf("PCI 55 (rehab midpoint): expected $500000, got %f", cost)
+	if math.Abs(cost-350000) > 10 {
+		t.Errorf("PCI 55 (rehab midpoint): expected $350000, got %f", cost)
 	}
-	// Reconstruction midpoint: (0+40)/2 = 20 → $150.00/sqm
+	// Reconstruction midpoint: (0+40)/2 = 20 → $125.00/sqm
 	cost = p.ProjectCost(10000, 20)
-	if math.Abs(cost-1500000) > 10 {
-		t.Errorf("PCI 20 (reconstruction midpoint): expected $1500000, got %f", cost)
+	if math.Abs(cost-1250000) > 10 {
+		t.Errorf("PCI 20 (reconstruction midpoint): expected $1250000, got %f", cost)
 	}
 
 	// Between midpoints, cost is interpolated (no step-function jump)
-	// PCI 80: between anchors 85→$5.00 and 55→$50.00
-	// t = (85-80)/(85-55) = 5/30; cost = 5.00 + (5/30)*45.00 = ~$12.50/sqm → ~$125000
+	// PCI 80: between anchors 85→$5.00 and 55→$35.00
+	// t = (85-80)/(85-55) = 5/30; cost = 5.00 + (5/30)*30.00 = $10.00/sqm → $100000
 	cost = p.ProjectCost(10000, 80)
-	if math.Abs(cost-125000) > 1000 {
-		t.Errorf("PCI 80 (interpolated): expected ~$125000, got %f", cost)
+	if math.Abs(cost-100000) > 1000 {
+		t.Errorf("PCI 80 (interpolated): expected ~$100000, got %f", cost)
 	}
 
 	// At tier boundary (PCI 70), cost transitions smoothly
-	// Between anchors 85→$5.00 and 55→$50.00
-	// t = (85-70)/(85-55) = 15/30 = 0.5; cost = 5.00 + 0.5*45.00 = $27.50/sqm
+	// Between anchors 85→$5.00 and 55→$35.00
+	// t = (85-70)/(85-55) = 15/30 = 0.5; cost = 5.00 + 0.5*30.00 = $20.00/sqm
 	cost = p.ProjectCost(10000, 70)
-	if math.Abs(cost-275000) > 1000 {
-		t.Errorf("PCI 70 (boundary): expected ~$275000, got %f", cost)
+	if math.Abs(cost-200000) > 1000 {
+		t.Errorf("PCI 70 (boundary): expected ~$200000, got %f", cost)
 	}
 
 	// Above highest midpoint, clamped to preventive rate
@@ -82,8 +82,8 @@ func TestTieredCostProjector(t *testing.T) {
 
 	// Below lowest midpoint, clamped to reconstruction rate
 	cost = p.ProjectCost(10000, 5)
-	if math.Abs(cost-1500000) > 10 {
-		t.Errorf("PCI 5 (clamped): expected $1500000, got %f", cost)
+	if math.Abs(cost-1250000) > 10 {
+		t.Errorf("PCI 5 (clamped): expected $1250000, got %f", cost)
 	}
 }
 

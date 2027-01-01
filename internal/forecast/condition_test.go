@@ -104,10 +104,10 @@ func TestConditionSpreadCalibration(t *testing.T) {
 		return s.Years[0].AnnualNeed/b.Years[0].AnnualNeed - 1
 	}
 	// Representative mid-range (most shipped cities are PCI 56–78): a material
-	// but conservative correction.
+	// correction, from half of the gap §4 measures to no more than all of it.
 	for _, tc := range []struct{ mu, lo, hi float64 }{
-		{55, 0.12, 0.24},
-		{67, 0.16, 0.28},
+		{55, 0.16, 0.37},
+		{67, 0.16, 0.37},
 		{78, 0.22, 0.40},
 	} {
 		if u := uplift(tc.mu); u < tc.lo || u > tc.hi {
