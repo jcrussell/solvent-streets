@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // The checks on MTC's tables and reported spending that follow the backtest.
@@ -226,7 +228,7 @@ func TestLaneMiles_RoadArea(t *testing.T) {
 		}
 	}
 	slices.Sort(feet)
-	mid, share := median(feet), float64(within)/float64(len(feet))
+	mid, share := stats.Median(feet), float64(within)/float64(len(feet))
 	t.Logf("%d cities: median %.1f ft per lane mile, range %.1f to %.1f, %.0f%% within 12-21", len(feet), mid, feet[0], feet[len(feet)-1], 100*share)
 	if mid < 15.9 || mid > 19.4 || share < 0.8 {
 		t.Error("road area per lane mile does not meet its pass mark (solvent-streets-o7cs)")

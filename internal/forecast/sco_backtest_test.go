@@ -5,6 +5,8 @@ import (
 	"math"
 	"slices"
 	"testing"
+
+	"github.com/jcrussell/solvent-streets/internal/stats"
 )
 
 // scoCity is a city of testdata/sco_backtest.json: the paving spending it
@@ -23,9 +25,8 @@ type scoCity struct {
 // (TestBacktest_BudgetedFiveYears), which cannot also check it.
 var scoGateCities = []string{"berkeley-ca", "dublin-ca", "hayward-ca", "livermore-ca", "oakland-ca", "pleasanton-ca"}
 
-// runSpending simulates cohorts worst-first with a budget of its own each year
-// and returns the last year's PCI. Simulate takes one budget, so each year is a
-// run of its own from the state the last one left.
+// runSpending simulates cohorts under the status quo with a budget of its own
+// each year and returns the last year's PCI.
 func runSpending(cohorts []Cohort, spending []float64, p *Params) float64 {
 	return runBudgets(cohorts, len(spending), p, func(year int, _ float64) float64 { return spending[year] })
 }
@@ -33,29 +34,8 @@ func runSpending(cohorts []Cohort, spending []float64, p *Params) float64 {
 // runBudgets is runSpending with each year's budget worked out from that
 // year's hold-steady need.
 func runBudgets(cohorts []Cohort, years int, p *Params, budgetFor func(year int, need float64) float64) float64 {
-	pci := blendCohorts(cohorts)
-	for year := range years {
-		need := Simulate(Scenario{Strategy: StrategyDoNothing}, cohorts, 1, p).Years[0].AnnualNeed
-		budget := budgetFor(year, need)
-		r := Simulate(Scenario{Strategy: StrategyWorstFirst, AnnualBudget: budget}, cohorts, 1, p)
-		pci = r.Years[0].PCI
-		next := slices.Clone(cohorts)
-		for i, f := range r.FinalCohorts {
-			next[i].InitialPCI = f.EndPCI
-			next[i].Area = f.Area
-		}
-		cohorts = next
-	}
-	return pci
-}
-
-func blendCohorts(cohorts []Cohort) float64 {
-	var sum, area float64
-	for _, c := range cohorts {
-		sum += c.InitialPCI * c.Area
-		area += c.Area
-	}
-	return sum / area
+	r := simulateBudgets(Scenario{Strategy: StatusQuoStrategy}, cohorts, years, p, budgetFor)
+	return r.Years[years-1].PCI
 }
 
 func loadSCOCities(t *testing.T, path string) []scoCity {
@@ -141,45 +121,8 @@ func scoreOf(cities []scoCity, predicted []float64) score {
 	}
 	slices.Sort(resid)
 	return score{
-		n: len(cities), median: median(resid), within: within / n,
-		rho:  pearson(ranks(change), ranks(actual)),
+		n: len(cities), median: stats.Median(resid), within: within / n,
+		rho:  stats.Spearman(change, actual),
 		rmse: math.Sqrt(sse / n), noChange: math.Sqrt(still / n),
 	}
-}
-
-// median is the middle of v, which is sorted.
-func median(v []float64) float64 {
-	return (v[(len(v)-1)/2] + v[len(v)/2]) / 2
-}
-
-// ranks are the 1-based ranks of v, ties sharing their mean.
-func ranks(v []float64) []float64 {
-	out := make([]float64, len(v))
-	for i, x := range v {
-		below, same := 0, 0
-		for _, y := range v {
-			if y < x {
-				below++
-			} else if y == x {
-				same++
-			}
-		}
-		out[i] = float64(below) + float64(same+1)/2
-	}
-	return out
-}
-
-func pearson(a, b []float64) float64 {
-	var ma, mb float64
-	for i := range a {
-		ma += a[i] / float64(len(a))
-		mb += b[i] / float64(len(b))
-	}
-	var ab, aa, bb float64
-	for i := range a {
-		ab += (a[i] - ma) * (b[i] - mb)
-		aa += (a[i] - ma) * (a[i] - ma)
-		bb += (b[i] - mb) * (b[i] - mb)
-	}
-	return ab / math.Sqrt(aa*bb)
 }

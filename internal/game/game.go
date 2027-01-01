@@ -199,22 +199,6 @@ func (cfg Config) forecastInputs(budget float64) forecast.Inputs {
 	}
 }
 
-// loadedTiers returns a copy of tiers with every cost scaled by multiplier (a
-// value <= 0 is bare, as forecast.TieredCostProjector reads it). The game
-// charges treatments, bounds affordability and prices the board's need off
-// these, so all three carry the multiplier the macro forecast applies.
-func loadedTiers(tiers []forecast.CostTier, multiplier float64) []forecast.CostTier {
-	if multiplier <= 0 {
-		multiplier = 1
-	}
-	out := make([]forecast.CostTier, len(tiers))
-	for i, t := range tiers {
-		t.CostPerSqM *= multiplier
-		out[i] = t
-	}
-	return out
-}
-
 // noDebt is the game's funding rule: there is no debt model, so a negative
 // annual rate is no funding at all rather than a drain on the treasury.
 func noDebt(rate float64) float64 {
@@ -280,7 +264,11 @@ func New(cfg Config) (*Game, error) {
 		return nil, err
 	}
 
-	tiers := loadedTiers(cfg.CostTiers, cfg.CostMultiplier)
+	// The game charges treatments, bounds affordability and prices the board's
+	// need off the loaded tiers, so all three carry the multiplier the macro
+	// forecast applies.
+	cost := &forecast.TieredCostProjector{Tiers: cfg.CostTiers, Multiplier: cfg.CostMultiplier}
+	tiers := cost.LoadedTiers()
 
 	startBudget := noDebt(cfg.AnnualBudget)
 
@@ -290,7 +278,7 @@ func New(cfg Config) (*Game, error) {
 		horizon:      cfg.HorizonYears,
 		endless:      cfg.Endless,
 		status:       statusRunning,
-		cost:         &forecast.TieredCostProjector{Tiers: tiers},
+		cost:         cost,
 		tiers:        tiers,
 		initialPCI:   cfg.InitialPCI,
 		cycleYears:   forecast.ResolveCycleYears(cfg.TreatmentCycleYears),
@@ -554,12 +542,7 @@ func insolvencyFromForecast(in forecast.Inputs) (int, bool) {
 	cohorts := forecast.SpreadCohorts(in.Cohorts, in.InitialPCI)
 	cycleYears := forecast.ResolveCycleYears(in.CycleYears)
 	params := forecast.NewParams(in.GrowthRate, in.CostTiers, cycleYears, in.CostMultiplier)
-	scenario := forecast.Scenario{
-		Name:         "game",
-		AnnualBudget: in.Budget,
-		Strategy:     forecast.StrategyWorstFirst,
-	}
-	result := forecast.Simulate(scenario, cohorts, int(in.Years), params)
+	result := forecast.CurrentBudgetRun(in.Budget, cohorts, int(in.Years), params)
 	return forecast.TippingPointYear(result, cycleYears)
 }
 

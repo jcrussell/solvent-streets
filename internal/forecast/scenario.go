@@ -412,10 +412,22 @@ func EmittedPCI(pci float64) float64 {
 // at 70.
 func ShownPCI(pci float64) float64 { return math.Round(EmittedPCI(pci)) }
 
+// StatusQuoStrategy is how a city is taken to spend its budget: the strategy
+// of every figure that describes the city rather than a what-if (the
+// current-budget run, the hold-steady budget, the comparison runs).
+const StatusQuoStrategy = StrategyWorstFirst
+
 // Simulate runs one scenario over the given number of years with per-cohort
 // decay rates. Each cohort decays independently; budget is distributed
 // proportional to need; PCI is area-weighted blended.
 func Simulate(s Scenario, cohorts []Cohort, years int, p *Params) ScenarioResult {
+	return simulateBudgets(s, cohorts, years, p, func(int, float64) float64 { return s.AnnualBudget })
+}
+
+// simulateBudgets is Simulate with a budget of its own each year: budgetFor
+// gives the one for the year at index i, whose need is need. s.AnnualBudget is
+// not read.
+func simulateBudgets(s Scenario, cohorts []Cohort, years int, p *Params, budgetFor func(i int, need float64) float64) ScenarioResult {
 	// Clamp negative years to 0 (house style: clamp-in-place, not error-return);
 	// make([]ScenarioYear, years) panics on a negative length. EstimateGrowth
 	// below already self-clamps, so this is the remaining panic site.
@@ -479,7 +491,7 @@ func Simulate(s Scenario, cohorts []Cohort, years int, p *Params) ScenarioResult
 				totalSpend = totalNeed
 				fullFund = true
 			} else {
-				totalSpend = s.AnnualBudget
+				totalSpend = budgetFor(i, totalNeed)
 			}
 		}
 

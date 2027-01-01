@@ -6,9 +6,9 @@ package forecast
 func DefaultComparisons(year1Need float64) []Scenario {
 	return []Scenario{
 		// Funding levels; the baseline they are sized off is BaselineScenario.
-		{Name: "fund-25pct", Label: "25% Funding", AnnualBudget: year1Need * 0.25, Strategy: StrategyWorstFirst},
-		{Name: "fund-50pct", Label: "50% Funding", AnnualBudget: year1Need * 0.50, Strategy: StrategyWorstFirst},
-		{Name: "fund-100pct", Label: "Full Funding", FullFunding: true, Strategy: StrategyWorstFirst},
+		{Name: "fund-25pct", Label: "25% Funding", AnnualBudget: year1Need * 0.25, Strategy: StatusQuoStrategy},
+		{Name: "fund-50pct", Label: "50% Funding", AnnualBudget: year1Need * 0.50, Strategy: StatusQuoStrategy},
+		{Name: "fund-100pct", Label: "Full Funding", FullFunding: true, Strategy: StatusQuoStrategy},
 	}
 }
 

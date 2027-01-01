@@ -2,6 +2,7 @@ package forecast
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"sync"
 
@@ -146,6 +147,16 @@ func (p *TieredCostProjector) resolvedMultiplier() float64 {
 	return p.Multiplier
 }
 
+// LoadedTiers is the schedule with the multiplier applied: what ProjectCost
+// charges at each tier's midpoint.
+func (p *TieredCostProjector) LoadedTiers() []CostTier {
+	tiers := slices.Clone(p.resolvedTiers())
+	for i := range tiers {
+		tiers[i].CostPerSqM *= p.resolvedMultiplier()
+	}
+	return tiers
+}
+
 // resolvedAnchors returns the memoized anchor set, building it lazily from Tiers
 // (falling back to DefaultCostTiers when Tiers is empty) on first call.
 // The multiplier is folded into the memoized anchors rather than applied at each
@@ -154,13 +165,7 @@ func (p *TieredCostProjector) resolvedMultiplier() float64 {
 // by construction rather than by remembering to multiply.
 func (p *TieredCostProjector) resolvedAnchors() []costAnchor {
 	p.anchorsOnce.Do(func() {
-		anchors := buildAnchors(p.resolvedTiers())
-		if mult := p.resolvedMultiplier(); mult != 1 {
-			for i := range anchors {
-				anchors[i].cost *= mult
-			}
-		}
-		p.anchors = anchors
+		p.anchors = buildAnchors(p.LoadedTiers())
 	})
 	return p.anchors
 }

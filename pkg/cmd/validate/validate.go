@@ -57,6 +57,35 @@ type Yardstick struct {
 type Reference struct {
 	Yardstick Yardstick       `json:"yardstick_per_sqm_year"`
 	Cities    []ReferenceCity `json:"cities"`
+	Reports   []CityReport    `json:"reports"`
+}
+
+// The sets of city reports: where the area comes from, and whether the report
+// counts toward the mark its comparison was given.
+const (
+	ReportSetOwn     = "own report"
+	ReportSetTool    = "tool area"
+	ReportSetCouncil = "council area"
+	ReportSetLeftOut = "left out"
+)
+
+// CityReport is a city whose own pavement report publishes what holding its
+// condition costs a year.
+type CityReport struct {
+	Name string `json:"name"`
+	Set  string `json:"set"`
+	// LeftOut is the rule a ReportSetLeftOut report fails.
+	LeftOut                  string  `json:"left_out,omitempty"`
+	PCI                      float64 `json:"pci"`
+	Years                    int     `json:"years"`
+	PublishedBreakEvenBudget float64 `json:"published_break_even_budget"`
+	PavedAreaSqM             float64 `json:"paved_area_sqm"`
+	// ClassAreasSqM splits the area by road class; without it the network is
+	// priced as residential.
+	ClassAreasSqM map[string]float64 `json:"class_areas_sqm,omitempty"`
+	// CostPerSqM is the city's own price for each of forecast.DefaultCostTiers.
+	CostPerSqM []float64 `json:"cost_per_sqm,omitempty"`
+	Source     string    `json:"source"`
 }
 
 // Result.Status values. A city is gated only when it publishes an independent
@@ -251,7 +280,7 @@ func evaluateCity(c ReferenceCity, tolerance float64) Result {
 	// shipped calibration is bare tiers x spread x N=12 — see
 	// config.DefaultCostMultiplier.
 	params := forecast.NewParams(0.005, nil, forecast.DefaultTreatmentCycleYears, 1)
-	breakEven := forecast.BreakEvenBudget(cohorts, 25, params, forecast.StrategyWorstFirst)
+	breakEven := forecast.BreakEvenBudget(cohorts, 25, params, forecast.StatusQuoStrategy)
 
 	res := Result{
 		Slug:                     c.Slug,

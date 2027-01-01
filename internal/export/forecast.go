@@ -257,7 +257,8 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 	// available — what a city budget covers). Break-even is budget-independent;
 	// insolvency year and funding gap need a configured current_budget.
 	if t == resource.TypeRoads {
-		fe.BreakEvenBudget = forecast.BreakEvenBudget(primaryCohorts, years, rtParams, forecast.StrategyWorstFirst)
+		sv := forecast.NewSolvency(fc.CurrentBudget, primaryCohorts, years, rtParams)
+		fe.BreakEvenBudget, fe.TippingPointYear, fe.FundingGap = sv.BreakEvenBudget, sv.TippingPointYear, sv.FundingGap
 		if len(baseline.Years) > 0 {
 			fe.RoadsArea = baseline.Years[0].Area
 		}
@@ -268,17 +269,6 @@ func buildResourceForecast(rt resource.Source, fc *config.ForecastConfig, latest
 		if fc.InitialPCICite != nil {
 			cite := newCitationJSON(*fc.InitialPCICite)
 			fe.InitialPCICite = &cite
-		}
-		// With no streets to maintain there is no gap or insolvency to state.
-		// A class can be stored with no area (every road in it unpaved), so
-		// the test is on the area, not on having classes.
-		if fc.CurrentBudget > 0 && fe.RoadsArea > 0 {
-			currentRun := forecast.CurrentBudgetRun(fc.CurrentBudget, primaryCohorts, years, rtParams)
-			if yr, ok := forecast.TippingPointYear(currentRun, rtParams.CycleYears); ok {
-				fe.TippingPointYear = &yr
-			}
-			gap := forecast.FundingGap(fe.BreakEvenBudget, fc.CurrentBudget)
-			fe.FundingGap = &gap
 		}
 	}
 	return fe, nil

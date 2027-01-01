@@ -42,7 +42,7 @@ func (c BacktestCity) Run() (budgeted, doNothing float64) {
 	}
 	cohorts := CohortsFromInputs(inputs, c.PCI2019, 0)
 	p := NewParams(c.GrowthRate, nil, DefaultTreatmentCycleYears, 1)
-	r := Simulate(Scenario{Strategy: StrategyWorstFirst, AnnualBudget: c.CurrentBudget}, cohorts, BacktestYears, p)
+	r := Simulate(Scenario{Strategy: StatusQuoStrategy, AnnualBudget: c.CurrentBudget}, cohorts, BacktestYears, p)
 	dn := Simulate(Scenario{Strategy: StrategyDoNothing}, cohorts, BacktestYears, p)
 	return r.Years[BacktestYears-1].PCI, dn.Years[BacktestYears-1].PCI
 }

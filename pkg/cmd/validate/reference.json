@@ -15,9 +15,19 @@
     "about geometry. §1 validates the geometry separately against MTC lane-mile",
     "counts.",
     "",
-    "published_break_even_budget is the only truly independent target. Of these cities",
-    "only Berkeley has one in citable form; §6 checks three others apart from this",
-    "file. Cities without it are reported for context and are not gated."
+    "published_break_even_budget is the only truly independent target. Of the cities",
+    "only Berkeley has one in citable form. Cities without it are reported for",
+    "context and are not gated.",
+    "",
+    "reports are the cities whose own pavement reports publish a yearly cost to hold",
+    "their condition. TestCityReports runs the model on them; the command does not.",
+    "Each was read by two readers. set says where the area comes from and whether the",
+    "row counts toward the mark fixed before the run (docs/validation.md §6): own",
+    "report does; tool area is the tool's road area, by class where class_areas_sqm",
+    "gives it; council area is from the Fresno Council of Governments' 2025 memo;",
+    "left out fails the rule left_out names. cost_per_sqm is the city's own seal",
+    "coat, overlay and reconstruction price for local streets, $5 standing in for a",
+    "seal coat price it does not give."
   ],
   "yardstick_per_sqm_year": {
     "value": 5.5,
@@ -98,6 +108,460 @@
         "MTC 2024 PCI table (mtc.ca.gov) — PCI 58",
         "examples/bay-area-ca/pvmt.toml cited current_budget"
       ]
+    }
+  ],
+  "reports": [
+    {
+      "name": "Berkeley, CA",
+      "set": "tool area",
+      "pci": 55,
+      "years": 5,
+      "published_break_even_budget": 18300000,
+      "paved_area_sqm": 3359791,
+      "cost_per_sqm": [
+        41.3,
+        148.3,
+        318.1
+      ],
+      "source": "City of Berkeley 2022 PMP / PTAP-23 Final Report (berkeleyca.gov); prices from its 2024 PMP Update, https://berkeleyca.gov/sites/default/files/2026-07/2024%20Pavement%20Management%20Plan%20Update%20%28PTAP25%29.pdf"
+    },
+    {
+      "name": "Albany, CA",
+      "set": "tool area",
+      "pci": 56,
+      "years": 5,
+      "published_break_even_budget": 2800000,
+      "paved_area_sqm": 477066,
+      "class_areas_sqm": {
+        "residential": 315944,
+        "secondary": 59048,
+        "service": 518,
+        "tertiary": 101556
+      },
+      "source": "City of Albany 2021 PMP Update, March 2022 (albanyca.gov)"
+    },
+    {
+      "name": "San Diego, CA",
+      "set": "tool area",
+      "pci": 65,
+      "years": 10,
+      "published_break_even_budget": 180000000,
+      "paved_area_sqm": 55526756,
+      "class_areas_sqm": {
+        "primary": 8056105,
+        "residential": 27316206,
+        "secondary": 8163529,
+        "service": 1352796,
+        "tertiary": 10638120
+      },
+      "source": "City of San Diego Pavement Management Plan, FY26 Update, §4.4 (sandiego.gov)"
+    },
+    {
+      "name": "Long Beach, CA",
+      "set": "tool area",
+      "pci": 61,
+      "years": 5,
+      "published_break_even_budget": 95000000,
+      "paved_area_sqm": 15086506,
+      "class_areas_sqm": {
+        "primary": 1221202,
+        "residential": 8077949,
+        "secondary": 2617364,
+        "service": 1080599,
+        "tertiary": 2089392
+      },
+      "source": "City of Long Beach, Pavement Management Program page (longbeach.gov)"
+    },
+    {
+      "name": "Gardena, CA",
+      "set": "own report",
+      "pci": 80.6,
+      "years": 5,
+      "published_break_even_budget": 4132700,
+      "paved_area_sqm": 2003414,
+      "source": "https://cityofgardena.org/wp-content/uploads/2026/05/Gardena-2024-PMP-Final-Report_.pdf"
+    },
+    {
+      "name": "Hermosa Beach, CA",
+      "set": "own report",
+      "pci": 70,
+      "years": 10,
+      "published_break_even_budget": 1000000,
+      "paved_area_sqm": 641031,
+      "cost_per_sqm": [
+        3.3,
+        21.6,
+        102.4
+      ],
+      "source": "https://hermosabeach.gov/home/showpublisheddocument/11994/637001018228830000"
+    },
+    {
+      "name": "Lomita, CA",
+      "set": "own report",
+      "pci": 74.8,
+      "years": 5,
+      "published_break_even_budget": 807000,
+      "paved_area_sqm": 541218,
+      "source": "https://lomitacity.com/wp-content/uploads/2023/10/2024-04-17-PSTC-Meeting-Full-Agenda-Packet.pdf"
+    },
+    {
+      "name": "Oxnard, CA",
+      "set": "own report",
+      "pci": 67,
+      "years": 5,
+      "published_break_even_budget": 23300000,
+      "paved_area_sqm": 8867656,
+      "source": "https://www.oxnard.gov/wp-content/uploads/2024-04-02-Citywide-Pavement-Management-Program-Overview-Agenda-Report.pdf"
+    },
+    {
+      "name": "Sierra Madre, CA",
+      "set": "own report",
+      "pci": 76.7,
+      "years": 3,
+      "published_break_even_budget": 743500,
+      "paved_area_sqm": 548672,
+      "source": "https://www.sierramadreca.gov/media/zwjmt0at/pavement-management-program-final-report-bucknam-street-road-assessment.pdf"
+    },
+    {
+      "name": "South Gate, CA",
+      "set": "own report",
+      "pci": 51.6,
+      "years": 5,
+      "published_break_even_budget": 2000000,
+      "paved_area_sqm": 2334330,
+      "source": "https://www.cityofsouthgate.org/files/sharedassets/public/departments/public-works/documents/final-citywide-submittal-5-22-17-rev5.pdf"
+    },
+    {
+      "name": "West Covina, CA",
+      "set": "own report",
+      "pci": 71.3,
+      "years": 5,
+      "published_break_even_budget": 5104200,
+      "paved_area_sqm": 4425741,
+      "source": "https://www.westcovina.gov/DocumentCenter/View/2383"
+    },
+    {
+      "name": "Signal Hill, CA",
+      "set": "own report",
+      "pci": 73.7,
+      "years": 5,
+      "published_break_even_budget": 681200,
+      "paved_area_sqm": 674194,
+      "source": "https://cityofsignalhill.org/DocumentCenter/View/14435"
+    },
+    {
+      "name": "Rohnert Park, CA",
+      "set": "own report",
+      "pci": 66,
+      "years": 5,
+      "published_break_even_budget": 4016000,
+      "paved_area_sqm": 1769803,
+      "source": "https://rpcity.org/DocumentCenter/View/694/Pavement-Maintenance-Plan-PDF"
+    },
+    {
+      "name": "West Linn, OR",
+      "set": "own report",
+      "pci": 65,
+      "years": 5,
+      "published_break_even_budget": 1529000,
+      "paved_area_sqm": 1496360,
+      "cost_per_sqm": [
+        5.9,
+        31.7,
+        203.3
+      ],
+      "source": "https://westlinnoregon.gov/sites/default/files/fileattachments/public_works/page/7522/bor_westlinn_final_2025-12-07.pdf"
+    },
+    {
+      "name": "Veneta, OR",
+      "set": "own report",
+      "pci": 84,
+      "years": 6,
+      "published_break_even_budget": 424800,
+      "paved_area_sqm": 320889,
+      "cost_per_sqm": [
+        3.9,
+        23.3,
+        52.6
+      ],
+      "source": "https://venetaoregon.gov/DocumentCenter/View/374/Pavement-Management-Report-2019-PDF"
+    },
+    {
+      "name": "Oak Harbor, WA",
+      "set": "own report",
+      "pci": 78,
+      "years": 5,
+      "published_break_even_budget": 500000,
+      "paved_area_sqm": 1087928,
+      "cost_per_sqm": [
+        2.8,
+        14.3,
+        37.1
+      ],
+      "source": "https://oakharbor.gov/DocumentCenter/View/658"
+    },
+    {
+      "name": "Glendale, AZ",
+      "set": "own report",
+      "pci": 58,
+      "years": 10,
+      "published_break_even_budget": 20800000,
+      "paved_area_sqm": 13235357,
+      "source": "https://public.destinyhosted.com/glenddocs/2024/AACC/20240227_5069/9946_PMP_Workshop_Feb27_24_jm.pdf"
+    },
+    {
+      "name": "Manhattan, KS",
+      "set": "own report",
+      "pci": 70,
+      "years": 5,
+      "published_break_even_budget": 3000000,
+      "paved_area_sqm": 3133148,
+      "source": "https://1350kman.com/wp-content/uploads/2023/05/1.-Pavement-Management.pdf"
+    },
+    {
+      "name": "Berwyn, IL",
+      "set": "own report",
+      "pci": 54,
+      "years": 5,
+      "published_break_even_budget": 1100000,
+      "paved_area_sqm": 994909,
+      "cost_per_sqm": [
+        5,
+        32.3,
+        70
+      ],
+      "source": "https://berwyn-il.gov/home/showpublisheddocument/650/638089573309570000"
+    },
+    {
+      "name": "Cincinnati, OH",
+      "set": "own report",
+      "pci": 61,
+      "years": 5,
+      "published_break_even_budget": 21000000,
+      "paved_area_sqm": 15014496,
+      "cost_per_sqm": [
+        15.7,
+        53.8,
+        313.9
+      ],
+      "source": "https://vendorselfservice.cincinnati-oh.gov/sites/dote/assets/Street%20Rehab%20Program/Cincinnati-2025-Results-of-Pavement-Condition-Survey-Final-Report.pdf"
+    },
+    {
+      "name": "Dunwoody, GA",
+      "set": "own report",
+      "pci": 75,
+      "years": 5,
+      "published_break_even_budget": 3600000,
+      "paved_area_sqm": 2079651,
+      "cost_per_sqm": [
+        4.3,
+        38.3,
+        53.8
+      ],
+      "source": "https://dunwoodyga.gov/home/showpublisheddocument/3247/638415287378730000"
+    },
+    {
+      "name": "Salem, NH",
+      "set": "own report",
+      "pci": 79.77,
+      "years": 5,
+      "published_break_even_budget": 5250000,
+      "paved_area_sqm": 2322025,
+      "cost_per_sqm": [
+        5,
+        40.7,
+        257.1
+      ],
+      "source": "https://salemnh.gov/DocumentCenter/View/4109"
+    },
+    {
+      "name": "Payson, AZ",
+      "set": "left out",
+      "left_out": "ride quality in the index",
+      "pci": 61,
+      "years": 5,
+      "published_break_even_budget": 3750000,
+      "paved_area_sqm": 1454608,
+      "source": "https://paysonaz.gov/home/showpublisheddocument/3203/638376287508970000"
+    },
+    {
+      "name": "Watertown, SD",
+      "set": "left out",
+      "left_out": "ride quality in the index",
+      "pci": 61,
+      "years": 5,
+      "published_break_even_budget": 2100000,
+      "paved_area_sqm": 2632762,
+      "source": "https://dot.sd.gov/media/58c7a091/Watertown_Report_Rev2_w_appendices.pdf"
+    },
+    {
+      "name": "Federal Way, WA",
+      "set": "left out",
+      "left_out": "ride quality in the index",
+      "pci": 75,
+      "years": 5,
+      "published_break_even_budget": 10860000,
+      "paved_area_sqm": 3936856,
+      "source": "https://www.federalwaywa.gov/sites/default/files/2024-05/Federal%20Way%20Pavement%20Management%20Report.pdf"
+    },
+    {
+      "name": "Tucker, GA",
+      "set": "left out",
+      "left_out": "ride quality in the index",
+      "pci": 71,
+      "years": 5,
+      "published_break_even_budget": 3650000,
+      "paved_area_sqm": 2256409,
+      "source": "https://tuckerga.gov/wp-content/uploads/2023/10/2024-PCI-Report.pdf"
+    },
+    {
+      "name": "Oviedo, FL",
+      "set": "left out",
+      "left_out": "the cost holds another PCI than the one measured",
+      "pci": 76,
+      "years": 10,
+      "published_break_even_budget": 1300000,
+      "paved_area_sqm": 1670011,
+      "source": "https://cityofoviedo.net/DocumentCenter/View/8868/City-of-Oviedo-PAVER-Pavement-Management-System-Final-Report"
+    },
+    {
+      "name": "Johnsburg, IL",
+      "set": "left out",
+      "left_out": "the cost is for part of the network",
+      "pci": 55,
+      "years": 5,
+      "published_break_even_budget": 111000,
+      "paved_area_sqm": 594743,
+      "source": "https://www.johnsburg.org/Documents/Services/Public%20Works/pavement_management_plan.pdf"
+    },
+    {
+      "name": "Rolling Hills Estates, CA",
+      "set": "left out",
+      "left_out": "the cost is for part of the network",
+      "pci": 68.6,
+      "years": 5,
+      "published_break_even_budget": 550000,
+      "paved_area_sqm": 486998,
+      "source": "https://rollinghillsestates.gov/home/showpublisheddocument/20993/638118865866400000"
+    },
+    {
+      "name": "Palm Coast, FL",
+      "set": "left out",
+      "left_out": "the report does not say whether the cost is per year",
+      "pci": 72,
+      "years": 5,
+      "published_break_even_budget": 12355000,
+      "paved_area_sqm": 6503678,
+      "source": "https://flaglerlive.com/wp-content/uploads/pavement-management-1.pdf"
+    },
+    {
+      "name": "Greensboro, NC",
+      "set": "left out",
+      "left_out": "a press source",
+      "pci": 61,
+      "years": 5,
+      "published_break_even_budget": 16000000,
+      "paved_area_sqm": 15301131,
+      "source": "https://www.theassemblync.com/newsletter/greensboro-roads-mayor-campaign/"
+    },
+    {
+      "name": "Coalinga, CA",
+      "set": "council area",
+      "pci": 58,
+      "years": 10,
+      "published_break_even_budget": 3600000,
+      "paved_area_sqm": 1016386,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP25_Coalinga_Final-Report.pdf"
+    },
+    {
+      "name": "Kerman, CA",
+      "set": "council area",
+      "pci": 71,
+      "years": 10,
+      "published_break_even_budget": 2860000,
+      "paved_area_sqm": 1129011,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP2025_Final_Kerman_Signed.pdf"
+    },
+    {
+      "name": "Reedley, CA",
+      "set": "council area",
+      "pci": 51,
+      "years": 10,
+      "published_break_even_budget": 5600000,
+      "paved_area_sqm": 1814298,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/2025PMP-Final-Report-Reedley-Signed.pdf"
+    },
+    {
+      "name": "San Joaquin, CA",
+      "set": "council area",
+      "pci": 34,
+      "years": 10,
+      "published_break_even_budget": 640000,
+      "paved_area_sqm": 263515,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP2025-Final-Report-SanJoaquin-Signed.pdf"
+    },
+    {
+      "name": "Firebaugh, CA",
+      "set": "council area",
+      "pci": 54,
+      "years": 10,
+      "published_break_even_budget": 1120000,
+      "paved_area_sqm": 402952,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP25_Firebaugh_Final-Report.pdf"
+    },
+    {
+      "name": "Fowler, CA",
+      "set": "council area",
+      "pci": 63,
+      "years": 10,
+      "published_break_even_budget": 2150000,
+      "paved_area_sqm": 732399,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP25_Fowler_Final-Report.pdf"
+    },
+    {
+      "name": "Huron, CA",
+      "set": "council area",
+      "pci": 46,
+      "years": 10,
+      "published_break_even_budget": 700000,
+      "paved_area_sqm": 215921,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP2025_Final_Huron_Signed.pdf"
+    },
+    {
+      "name": "Kingsburg, CA",
+      "set": "council area",
+      "pci": 66,
+      "years": 10,
+      "published_break_even_budget": 2400000,
+      "paved_area_sqm": 871396,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP25_Kingsburg_Final-Report.pdf"
+    },
+    {
+      "name": "Orange Cove, CA",
+      "set": "council area",
+      "pci": 34,
+      "years": 10,
+      "published_break_even_budget": 2000000,
+      "paved_area_sqm": 576704,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP2025-OrangeCove-Final-Report.pdf"
+    },
+    {
+      "name": "Sanger, CA",
+      "set": "council area",
+      "pci": 66,
+      "years": 10,
+      "published_break_even_budget": 6500000,
+      "paved_area_sqm": 1643848,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP25_Sanger_Final-Report.pdf"
+    },
+    {
+      "name": "Selma, CA",
+      "set": "council area",
+      "pci": 60,
+      "years": 10,
+      "published_break_even_budget": 5680000,
+      "paved_area_sqm": 1563754,
+      "source": "https://www.fresnocog.org/wp-content/uploads/2026/05/PMP25_Selma_Final-Report_09122025.pdf"
     }
   ]
 }

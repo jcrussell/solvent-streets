@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 
 	"github.com/jcrussell/solvent-streets/internal/config"
@@ -243,51 +242,36 @@ func scopeLabel(scope string) string {
 	return "all jurisdictions"
 }
 
-// currentRun is the forecast at a city's current_budget with what it takes to
-// hold the streets steady.
-type currentRun struct {
-	result    fcpkg.ScenarioResult
-	breakEven float64
-	// tippingPoint is 0 when the city does not reach it within the horizon.
-	tippingPoint int
-}
-
-// runCurrentBudget is t's run at fc's current_budget, computed as the
-// dashboard's headline is (export.buildResourceForecast). nil when there is no
-// budget, it does not pay for what is being forecast, or there is no pavement
-// to spend it on.
-func runCurrentBudget(t resource.Type, scopeFlag string, fc *config.ForecastConfig, cohorts []fcpkg.Cohort) *currentRun {
-	paved := slices.ContainsFunc(cohorts, func(c fcpkg.Cohort) bool { return c.Area > 0 })
-	if t != resource.TypeRoads || scopeFlag != export.ForecastScopeCity || fc.CurrentBudget <= 0 || !paved {
+// currentSolvency is the solvency of t's cohorts at fc's current_budget. nil
+// when there is no budget, it does not pay for what is being forecast, or
+// there is no pavement to spend it on.
+func currentSolvency(t resource.Type, scopeFlag string, fc *config.ForecastConfig, cohorts []fcpkg.Cohort) *fcpkg.Solvency {
+	if t != resource.TypeRoads || scopeFlag != export.ForecastScopeCity || fc.CurrentBudget <= 0 {
 		return nil
 	}
-	p := fc.Params(string(t))
-	run := &currentRun{
-		result:    fcpkg.CurrentBudgetRun(fc.CurrentBudget, cohorts, fc.HorizonYears, p),
-		breakEven: fcpkg.BreakEvenBudget(cohorts, fc.HorizonYears, p, fcpkg.StrategyWorstFirst),
+	sv := fcpkg.NewSolvency(fc.CurrentBudget, cohorts, fc.HorizonYears, fc.Params(string(t)))
+	if sv.CurrentRun == nil {
+		return nil
 	}
-	if yr, ok := fcpkg.TippingPointYear(run.result, p.CycleYears); ok {
-		run.tippingPoint = yr
-	}
-	return run
+	return &sv
 }
 
-// addTo sets each baseline row's Budget to run's same year. A nil run adds
-// nothing.
-func (run *currentRun) addTo(rows []forecastRow) {
-	if run == nil {
+// addBudgetYears sets each baseline row's Budget to the current-budget run's
+// same year. A nil sv adds nothing.
+func addBudgetYears(rows []forecastRow, sv *fcpkg.Solvency) {
+	if sv == nil {
 		return
 	}
-	for i := range min(len(rows), len(run.result.Years)) {
-		rows[i].Budget = &run.result.Years[i]
+	for i := range min(len(rows), len(sv.CurrentRun.Years)) {
+		rows[i].Budget = &sv.CurrentRun.Years[i]
 	}
 }
 
 // renderFundingLevels prints the funding levels, led by the current budget
 // when there is one.
-func renderFundingLevels(ios *iostreams.IOStreams, current *currentRun, levels []fcpkg.ScenarioResult, funding *config.Funding, years int) error {
+func renderFundingLevels(ios *iostreams.IOStreams, current *fcpkg.Solvency, levels []fcpkg.ScenarioResult, funding *config.Funding, years int) error {
 	if current != nil {
-		levels = append([]fcpkg.ScenarioResult{current.result}, levels...)
+		levels = append([]fcpkg.ScenarioResult{*current.CurrentRun}, levels...)
 	}
 	if err := renderScenarioComparisons(ios, levels, years); err != nil {
 		return err
@@ -297,11 +281,11 @@ func renderFundingLevels(ios *iostreams.IOStreams, current *currentRun, levels [
 }
 
 // renderCurrentBudget prints what the current budget funds.
-func renderCurrentBudget(ios *iostreams.IOStreams, run *currentRun, funding *config.Funding, years int) {
-	if run == nil || run.breakEven <= 0 {
+func renderCurrentBudget(ios *iostreams.IOStreams, sv *fcpkg.Solvency, funding *config.Funding, years int) {
+	if sv == nil || sv.BreakEvenBudget <= 0 {
 		return
 	}
-	budget := run.result.Scenario.AnnualBudget
+	budget := sv.CurrentRun.Scenario.AnnualBudget
 	what, atLeast := "Current budget", ""
 	if funding != nil && funding.Reported {
 		what = "Reported spending"
@@ -309,16 +293,16 @@ func renderCurrentBudget(ios *iostreams.IOStreams, run *currentRun, funding *con
 	if funding.Grade() == config.BudgetGradeC {
 		atLeast = "at least "
 	}
-	if budget > fcpkg.MaxScoredCoverage*run.breakEven {
+	if budget > fcpkg.MaxScoredCoverage*sv.BreakEvenBudget {
 		fmt.Fprintf(ios.Out, "  %s is %s%s a year, and holding these streets steady takes %s. Not scored: the budget is over %d times that, so the two likely cover different streets.\n\n",
-			what, atLeast, units.FormatDollars(budget), units.FormatDollars(run.breakEven), fcpkg.MaxScoredCoverage)
+			what, atLeast, units.FormatDollars(budget), units.FormatDollars(sv.BreakEvenBudget), fcpkg.MaxScoredCoverage)
 		return
 	}
 	// Rounded down, like the dashboard, so a city short of need never reads 100%.
 	fmt.Fprintf(ios.Out, "  %s funds %s%.0f%% of the %s a year it takes to hold these streets steady.\n",
-		what, atLeast, math.Floor(100*budget/run.breakEven), units.FormatDollars(run.breakEven))
-	if run.tippingPoint > 0 {
-		fmt.Fprintf(ios.Out, "  A full round of repairs behind: year %d, when the repairs put off add up to a full treatment cycle.\n\n", run.tippingPoint)
+		what, atLeast, math.Floor(100*budget/sv.BreakEvenBudget), units.FormatDollars(sv.BreakEvenBudget))
+	if sv.TippingPointYear != nil {
+		fmt.Fprintf(ios.Out, "  A full round of repairs behind: year %d, when the repairs put off add up to a full treatment cycle.\n\n", *sv.TippingPointYear)
 		return
 	}
 	fmt.Fprintf(ios.Out, "  A full round of repairs behind: not within %d years.\n\n", years)
@@ -478,8 +462,8 @@ func forecastAllResources(ctx context.Context, opts *Options, store db.Store, ci
 		reference := fcpkg.CollapseAllBands(fcpkg.ReferenceScenarios(sc.Cohorts, years, fc.Params(string(t))))
 		baseline := reference[0]
 		rows, total := baselineRows(citySlug, scope, rt, baseline)
-		current := runCurrentBudget(t, opts.Scope, fc, sc.Cohorts)
-		current.addTo(rows)
+		current := currentSolvency(t, opts.Scope, fc, sc.Cohorts)
+		addBudgetYears(rows, current)
 		all = append(all, rows...)
 		forecasted = true
 		if opts.Exporter != nil {

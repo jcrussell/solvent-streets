@@ -321,12 +321,12 @@ func TestForecast_CurrentBudget(t *testing.T) {
 	}
 }
 
-// TestRunCurrentBudget_NoPavement: a city whose streets are all gravel has
+// TestCurrentSolvency_NoPavement: a city whose streets are all gravel has
 // road classes of no area, and no pavement for its budget to be spent on.
-func TestRunCurrentBudget_NoPavement(t *testing.T) {
+func TestCurrentSolvency_NoPavement(t *testing.T) {
 	fc := &config.ForecastConfig{HorizonYears: 5, CurrentBudget: 50_000}
-	run := func(area float64) *currentRun {
-		return runCurrentBudget(resource.TypeRoads, export.ForecastScopeCity, fc, []fcpkg.Cohort{{Classification: "residential", Area: area}})
+	run := func(area float64) *fcpkg.Solvency {
+		return currentSolvency(resource.TypeRoads, export.ForecastScopeCity, fc, []fcpkg.Cohort{{Classification: "residential", Area: area}})
 	}
 	if run(0) != nil {
 		t.Error("a budget run over no pavement")

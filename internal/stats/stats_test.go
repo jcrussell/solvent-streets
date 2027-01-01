@@ -108,3 +108,21 @@ func TestWeightedQuantiles(t *testing.T) {
 	// Weights too large to add up still give the values' quantiles.
 	check("huge weights", []Weighted{{9, 1e308}, {11, 1e308}}, []float64{9, 9, 9, 11, 11})
 }
+
+func TestSpearman(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		a, b []float64
+		want float64
+	}{
+		{"same order, any spacing", []float64{1, 2, 3}, []float64{10, 11, 500}, 1},
+		{"opposite order", []float64{1, 2, 3}, []float64{3, 2, 1}, -1},
+		{"ties share a rank", []float64{1, 1, 2, 2}, []float64{5, 5, 9, 9}, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Spearman(tt.a, tt.b); math.Abs(got-tt.want) > 1e-12 {
+				t.Errorf("Spearman = %g, want %g", got, tt.want)
+			}
+		})
+	}
+}

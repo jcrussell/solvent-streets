@@ -174,7 +174,7 @@ func Run(raw []byte) ([]byte, error) {
 	// streets, which are all asphalt-surfaced.
 	out := Output{ScenarioResult: forecast.CollapseBands(forecast.WithMaterials(result, forecast.DefaultMaterialTiers, 1))}
 	if in.Solvency {
-		be := forecast.BreakEvenBudget(cohorts, years, params, forecast.StrategyWorstFirst)
+		be := forecast.BreakEvenBudget(cohorts, years, params, forecast.StatusQuoStrategy)
 		out.BreakEvenBudget = &be
 		if yr, ok := forecast.TippingPointYear(result, params.CycleYears); ok {
 			out.TippingPointYear = &yr

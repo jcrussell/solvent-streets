@@ -1,5 +1,7 @@
 package forecast
 
+import "slices"
+
 // breakEvenEpsilonFraction is the solvency tolerance for break-even search,
 // expressed as a fraction of year-1 network need. Backlog spans $M to $B
 // across cities, so the threshold must be relative, not an absolute dollar
@@ -165,8 +167,43 @@ func FundingGap(breakEven, current float64) float64 {
 	return (breakEven - current) / current
 }
 
-// CurrentBudgetRun simulates cohorts at the city's current annual budget,
-// spent worst-first: the status quo the solvency figures describe.
+// Solvency is how a city's street budget stands against the cost of holding
+// its streets steady.
+type Solvency struct {
+	// BreakEvenBudget is the hold-steady budget (BreakEvenBudget).
+	BreakEvenBudget float64
+	// CurrentRun is the forecast at the current budget. It, TippingPointYear
+	// and FundingGap are nil without a budget, or with no pavement to spend it
+	// on.
+	CurrentRun *ScenarioResult
+	// TippingPointYear is also nil when the city does not reach it within the
+	// horizon.
+	TippingPointYear *int
+	FundingGap       *float64
+}
+
+// NewSolvency is the Solvency of cohorts under budget, 0 for a city with none
+// on file. Every surface that states a city's solvency takes it from here.
+func NewSolvency(budget float64, cohorts []Cohort, years int, p *Params) Solvency {
+	sv := Solvency{BreakEvenBudget: BreakEvenBudget(cohorts, years, p, StatusQuoStrategy)}
+	// A class can be stored with no area (every road in it unpaved), so the
+	// test is on the area, not on having classes.
+	paved := slices.ContainsFunc(cohorts, func(c Cohort) bool { return c.Area > 0 })
+	if budget <= 0 || !paved {
+		return sv
+	}
+	run := CurrentBudgetRun(budget, cohorts, years, p)
+	sv.CurrentRun = &run
+	if yr, ok := TippingPointYear(run, p.CycleYears); ok {
+		sv.TippingPointYear = &yr
+	}
+	gap := FundingGap(sv.BreakEvenBudget, budget)
+	sv.FundingGap = &gap
+	return sv
+}
+
+// CurrentBudgetRun simulates cohorts at the city's current annual budget: the
+// status quo the solvency figures describe.
 func CurrentBudgetRun(budget float64, cohorts []Cohort, years int, p *Params) ScenarioResult {
-	return Simulate(Scenario{Name: "current-budget", Label: "Current Budget", AnnualBudget: budget, Strategy: StrategyWorstFirst}, cohorts, years, p)
+	return Simulate(Scenario{Name: "current-budget", Label: "Current Budget", AnnualBudget: budget, Strategy: StatusQuoStrategy}, cohorts, years, p)
 }

@@ -60,6 +60,40 @@ func Stddev(v []float64) float64 {
 	return math.Sqrt(sum / float64(len(v)))
 }
 
+// Spearman is the rank correlation of a and b, which are the same length; ties
+// share their mean rank. NaN when either holds one value throughout.
+func Spearman(a, b []float64) float64 {
+	return pearson(ranks(a), ranks(b))
+}
+
+// ranks are the 1-based ranks of v, ties sharing their mean.
+func ranks(v []float64) []float64 {
+	out := make([]float64, len(v))
+	for i, x := range v {
+		below, same := 0, 0
+		for _, y := range v {
+			if y < x {
+				below++
+			} else if y == x {
+				same++
+			}
+		}
+		out[i] = float64(below) + float64(same+1)/2
+	}
+	return out
+}
+
+func pearson(a, b []float64) float64 {
+	ma, mb := Mean(a), Mean(b)
+	var ab, aa, bb float64
+	for i := range a {
+		ab += (a[i] - ma) * (b[i] - mb)
+		aa += (a[i] - ma) * (a[i] - ma)
+		bb += (b[i] - mb) * (b[i] - mb)
+	}
+	return ab / math.Sqrt(aa*bb)
+}
+
 // AppendFinite appends the values of v that are not NaN to dst, in v's
 // order.
 func AppendFinite(dst, v []float64) []float64 {

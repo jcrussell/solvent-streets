@@ -242,7 +242,7 @@ rule was fixed first; the spending and scores had already been seen.
 |---|---|---|---|---|---|---|
 | none (default) | −0.95 | 81% | 0.39 | 5.34 | | |
 | prices × 0.5 | +2.39 | 75% | 0.40 | 5.52 | 71% | no |
-| prices × 0.75 | +0.23 | 83% | 0.38 | 5.20 | 17% | no |
+| prices × 0.75 | +0.24 | 83% | 0.38 | 5.20 | 17% | no |
 | prices × 1.5 | −2.25 | 75% | 0.43 | 5.91 | 100% | no |
 | prices × 2 | −3.00 | 73% | 0.44 | 6.47 | 100% | yes |
 | decay × 0.5 | +1.24 | 87% | 0.37 | 5.05 | 4% | no |
@@ -484,7 +484,7 @@ too.
 Three more California cities publish what holding their condition would cost.
 Each was run from its own report's PCI, over the report's own years, on its
 city-maintained road classes, with every setting the default and no growth
-(`TestHoldSteady_OtherCities`). The mark was written down first: at least two
+(`TestCityReports`). The mark was written down first: at least two
 of the three within 25%, and all within a factor of 1.5.
 
 | City | PCI | Published, per year | Model | Model against published |
@@ -511,7 +511,7 @@ downloaded. Eighteen cities' own reports, from 2015 or later, give all three
 things a direct test needs: a measured average PCI, a yearly cost to hold it,
 and the pavement area both cover. Two readers worked separately on each. The
 model priced each report's own area from its own PCI over its own years, with
-every setting the default (`TestHoldSteady_CityReports`). Using the report's
+every setting the default (`TestCityReports`). Using the report's
 area takes the tool's area error out.
 
 The mark and the list were written down before the run: a median of model over
@@ -575,7 +575,7 @@ is 1.45, again worst where streets are worst.
 **Price or amount of work?** Eight of the 18 reports, and Berkeley's, also list
 the city's own repair prices. Pricing each network at its own prices leaves
 the amount of work the model schedules as the main thing under test
-(`TestHoldSteady_OwnPrices`, run after the miss, with no mark):
+(`TestCityReports_OwnPrices`, run after the miss, with no mark):
 
 | City | PCI | Model ÷ published, default prices | Its own prices |
 |---|---|---|---|

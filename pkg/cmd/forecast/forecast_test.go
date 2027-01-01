@@ -288,9 +288,9 @@ func TestRenderCurrentBudget_MismatchedBudgetIsNotScored(t *testing.T) {
 		scored bool
 	}{{25_000, true}, {75_000, true}, {555_722, false}} {
 		ios, _, out, _ := iostreams.Test()
-		renderCurrentBudget(ios, &currentRun{
-			result:    fcpkg.ScenarioResult{Scenario: fcpkg.Scenario{AnnualBudget: tc.budget}},
-			breakEven: 25_000,
+		renderCurrentBudget(ios, &fcpkg.Solvency{
+			CurrentRun:      &fcpkg.ScenarioResult{Scenario: fcpkg.Scenario{AnnualBudget: tc.budget}},
+			BreakEvenBudget: 25_000,
 		}, nil, 30)
 		if got := strings.Contains(out.String(), "%"); got != tc.scored {
 			t.Errorf("budget %.0f: shows a share = %v, want %v:\n%s", tc.budget, got, tc.scored, out.String())

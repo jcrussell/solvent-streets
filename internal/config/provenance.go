@@ -128,10 +128,7 @@ func (c *Config) resolveHexEdgeForCity(city *CityConfig) (float64, Source) {
 		return f, src
 	}
 	if city != nil && city.HexEdgeM > 0 {
-		return city.HexEdgeM, Source{
-			Kind:   SourceFile,
-			Detail: fmt.Sprintf("cities[%s].hex_edge_m", city.Slug()),
-		}
+		return city.HexEdgeM, citySource(city.Slug(), "hex_edge_m")
 	}
 	return c.resolveHexEdge()
 }
@@ -151,10 +148,7 @@ func (c *Config) resolveMinHexArea() (float64, Source) {
 // fields are coupled, so they resolve through the same shape.
 func (c *Config) resolveMinHexAreaForCity(city *CityConfig) (float64, Source) {
 	if city != nil && city.MinHexArea > 0 {
-		return city.MinHexArea, Source{
-			Kind:   SourceFile,
-			Detail: fmt.Sprintf("cities[%s].min_hex_area", city.Slug()),
-		}
+		return city.MinHexArea, citySource(city.Slug(), "min_hex_area")
 	}
 	return c.resolveMinHexArea()
 }
@@ -230,6 +224,18 @@ func fileForecastProv(fc *ForecastConfig) forecastProvenance {
 	return p
 }
 
+// citySource is the source of a value the config sets for one city, under key
+// in its [[cities]] entry.
+func citySource(slug, key string) Source {
+	return Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].%s", slug, key)}
+}
+
+// cityField is a per-city override as config show lists it.
+func cityField(slug, key string, value any) ResolvedField {
+	src := citySource(slug, key)
+	return ResolvedField{Key: src.Detail, Value: value, Source: src}
+}
+
 func applyCityForecastProv(fc *ForecastConfig, p *forecastProvenance, city *CityConfig) {
 	if city == nil || city.Forecast == nil {
 		return
@@ -238,11 +244,11 @@ func applyCityForecastProv(fc *ForecastConfig, p *forecastProvenance, city *City
 	ov := city.Forecast
 	if validInitialPCI(ov.InitialPCI) {
 		fc.InitialPCI, fc.InitialPCICite = ov.InitialPCI, ov.InitialPCICite
-		p.InitialPCI = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.initial_pci", slug)}
+		p.InitialPCI = citySource(slug, "forecast.initial_pci")
 	}
 	if ov.DecayRate > 0 {
 		fc.DecayRate = ov.DecayRate
-		p.DecayRate = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.decay_rate", slug)}
+		p.DecayRate = citySource(slug, "forecast.decay_rate")
 	}
 	// growth_rate is the one field here where 0 is a value, not a sentinel: a
 	// city that does not grow is a real thing to say, and saying it must
@@ -252,26 +258,26 @@ func applyCityForecastProv(fc *ForecastConfig, p *forecastProvenance, city *City
 	if ov.GrowthRate != 0 || ov.growthRateSet {
 		fc.GrowthRate = ov.GrowthRate
 		fc.growthRateSet = true
-		p.GrowthRate = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.growth_rate", slug)}
+		p.GrowthRate = citySource(slug, "forecast.growth_rate")
 	}
 	if len(ov.CostTiers) > 0 {
 		fc.CostTiers = ov.CostTiers
-		p.CostTiers = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.cost_tiers", slug)}
+		p.CostTiers = citySource(slug, "forecast.cost_tiers")
 	}
 	if ov.CurrentBudget > 0 {
 		fc.CurrentBudget, fc.Funding = ov.CurrentBudget, ov.Funding
-		p.CurrentBudget = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.current_budget", slug)}
+		p.CurrentBudget = citySource(slug, "forecast.current_budget")
 	}
 	// A positive test is the correct presence check here, unlike growth_rate
 	// above: cost_multiplier has no meaningful 0 (Validate rejects it), so 0 is
 	// unambiguously "unset". A city that wants bare pricing writes 1.0.
 	if ov.CostMultiplier > 0 {
 		fc.CostMultiplier = ov.CostMultiplier
-		p.CostMultiplier = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.cost_multiplier", slug)}
+		p.CostMultiplier = citySource(slug, "forecast.cost_multiplier")
 	}
 	if ov.TreatmentCycleYears > 0 {
 		fc.TreatmentCycleYears = ov.TreatmentCycleYears
-		p.TreatmentCycleYears = Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.treatment_cycle_years", slug)}
+		p.TreatmentCycleYears = citySource(slug, "forecast.treatment_cycle_years")
 	}
 }
 
@@ -430,42 +436,22 @@ func (c *Config) Resolve(flagUnits string) []ResolvedField {
 		city := &c.Cities[i]
 		slug := city.Slug()
 		if city.HexEdgeM > 0 {
-			fields = append(fields, ResolvedField{
-				Key:    fmt.Sprintf("cities[%s].hex_edge_m", slug),
-				Value:  city.HexEdgeM,
-				Source: Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].hex_edge_m", slug)},
-			})
+			fields = append(fields, cityField(slug, "hex_edge_m", city.HexEdgeM))
 		}
 		if city.MinHexArea > 0 {
-			fields = append(fields, ResolvedField{
-				Key:    fmt.Sprintf("cities[%s].min_hex_area", slug),
-				Value:  city.MinHexArea,
-				Source: Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].min_hex_area", slug)},
-			})
+			fields = append(fields, cityField(slug, "min_hex_area", city.MinHexArea))
 		}
 		if city.Forecast == nil {
 			continue
 		}
 		if validInitialPCI(city.Forecast.InitialPCI) {
-			fields = append(fields, ResolvedField{
-				Key:    fmt.Sprintf("cities[%s].forecast.initial_pci", slug),
-				Value:  city.Forecast.InitialPCI,
-				Source: Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.initial_pci", slug)},
-			})
+			fields = append(fields, cityField(slug, "forecast.initial_pci", city.Forecast.InitialPCI))
 		}
 		if city.Forecast.CurrentBudget > 0 {
-			fields = append(fields, ResolvedField{
-				Key:    fmt.Sprintf("cities[%s].forecast.current_budget", slug),
-				Value:  city.Forecast.CurrentBudget,
-				Source: Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.current_budget", slug)},
-			})
+			fields = append(fields, cityField(slug, "forecast.current_budget", city.Forecast.CurrentBudget))
 		}
 		if city.Forecast.TreatmentCycleYears > 0 {
-			fields = append(fields, ResolvedField{
-				Key:    fmt.Sprintf("cities[%s].forecast.treatment_cycle_years", slug),
-				Value:  city.Forecast.TreatmentCycleYears,
-				Source: Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.treatment_cycle_years", slug)},
-			})
+			fields = append(fields, cityField(slug, "forecast.treatment_cycle_years", city.Forecast.TreatmentCycleYears))
 		}
 		// Without this the top-level forecast.cost_multiplier line misleads: a
 		// city overriding the multiplier to 1.8
@@ -473,11 +459,7 @@ func (c *Config) Resolve(flagUnits string) []ResolvedField {
 		// reading as "every city prices bare". A positive test is the right
 		// presence check (Validate rejects 0), matching applyCityForecastProv.
 		if city.Forecast.CostMultiplier > 0 {
-			fields = append(fields, ResolvedField{
-				Key:    fmt.Sprintf("cities[%s].forecast.cost_multiplier", slug),
-				Value:  city.Forecast.CostMultiplier,
-				Source: Source{Kind: SourceFile, Detail: fmt.Sprintf("cities[%s].forecast.cost_multiplier", slug)},
-			})
+			fields = append(fields, cityField(slug, "forecast.cost_multiplier", city.Forecast.CostMultiplier))
 		}
 	}
 
