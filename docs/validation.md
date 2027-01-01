@@ -19,7 +19,8 @@ output and condition distribution. Every figure has a [source](#sources).
 | Spending response, held out | Passes a mark set beforehand, narrowly | 63 Bay Area cities on the spending they reported: 81% within 6 PCI; one city decides whether it beats predicting no change (§2) |
 | Spending response, stop-start cities | Misses a mark set beforehand | 16 cities with a year or two of no reported paving: 56% within 6 PCI, 4 PCI low (§2) |
 | Price level | Not twice as high; could be half | the reported-spending backtest rules out doubled prices, not halved ones (§2) |
-| Unit costs | Bare-construction level | they match contractor bids and run 2–3× below loaded municipal costs (§3) |
+| Unit costs | Normal, but overlays high | against 23 to 29 cities' own street prices: seal coat and reconstruction inside the quartiles, overlay 1.4 times the median (§3) |
+| Amount of work scheduled | Too much on poor networks | at their own prices, about right for five cities at PCI 70 and over, 2.6 to 5.6 times too high for four below, Berkeley included (§6) |
 | Condition spread | Partly corrected | pricing a single average understates cost by 24–27% (the real spread costs 32–37% more); the default spread recovers much of it (§4) |
 | Treatment cycle | Matches published cadences | N = 12 sits inside the 10–14-year cycles cities report (§5) |
 | Break-even budget, three California cities | Passes a mark set beforehand | Albany 9% under, San Diego 21% over, Long Beach 28% under (§6) |
@@ -27,9 +28,10 @@ output and condition distribution. Every figure has a [source](#sources).
 | Break-even budget | Rate and dollars match Berkeley | $5.67/m²·yr against the cited $5.5; $19.0M against the cited $18.3M (§6) |
 
 The solvency model reproduces Berkeley's hold-steady figure, which its cycle
-was set from, and comes within 28% of three other large or nearby California
-cities. Against 18 more cities' own reports it is typically 2.3 times too
-high, and further off the worse the streets are. Read the solvency dollars as
+was set from, but only because low prices offset too much work. It comes
+within 28% of three other large or nearby California cities. Against 18 more
+cities' own reports it is typically 2.3 times too high, and further off the
+worse the streets are. Read the solvency dollars as
 an upper estimate for most cities, not a budget line item. The area rests on
 street widths measured from aerial imagery ([widths](widths.md)).
 
@@ -314,10 +316,31 @@ The conversions used are 1 lane-mile = 5,886 m² and 1 SY = 0.836 m².
 | Rehab | $50 | mill + 2″ overlay ≈ $30–45 | mill-and-fill $18–41 (2009) | overlay / mill-and-fill $62–124 |
 | Reconstruction | $150 | removal + full depth ≈ $120–200 | — | full reconstruction $196–287 |
 
-The tiers match **bare construction** bids, and sit about 2–3× below **loaded**
-municipal program costs. Every shipped example runs on them, so Compare sets
+The tiers match **bare construction** bids, and sit about 2–3× below
+Berkeley's **loaded** program costs. Every shipped example runs on them, so Compare sets
 cities against each other at one price: a city's own tiers or
 `cost_multiplier` need a cited source, and none has one yet.
+
+### What cities pay on their own streets
+
+Highway bids are a loose guide to local streets, where jobs are small and the
+pavement thin. Cities' own pavement reports list what they expect to pay. Two
+readers took the prices from each report separately, and how to judge them was
+written down first: a default is normal if it falls between the cities'
+quartiles. Each city counts once, at its median price for local streets. The
+Fresno County cities, whose reports come from one joint program, count as one.
+
+| Per m² | Default | Cities | Lower quartile | Median | Upper quartile | Reading |
+|---|---|---|---|---|---|---|
+| Seal coat | $5 | 23 | $3.2 | $5.3 | $10 | normal |
+| Overlay | $50 | 29 | $27 | $35 | $48 | high, 1.4 times the median |
+| Reconstruction | $150 | 24 | $70 | $125 | $202 | normal |
+
+Counting each Fresno County city by itself puts the overlay median at $41 and
+the default inside the quartiles. The reports run from 2015 to 2026, no index
+was applied, and some prices include design and contingency while others do
+not. Berkeley is the most expensive city in all three rows, at $41, $148 and
+$318.
 
 **Don't load the tiers to "fix" this.** This section compares *per-treatment
 unit costs*. §6 compares *whole-program annual dollars*, which is what the
@@ -549,6 +572,30 @@ at a median of 3.01. Eleven Fresno County cities give a cost but no area in
 their own reports. With areas from the county council's 2025 memo their median
 is 1.45, again worst where streets are worst.
 
+**Price or amount of work?** Eight of the 18 reports, and Berkeley's, also list
+the city's own repair prices. Pricing each network at its own prices leaves
+the amount of work the model schedules as the main thing under test
+(`TestHoldSteady_OwnPrices`, run after the miss, with no mark):
+
+| City | PCI | Model ÷ published, default prices | Its own prices |
+|---|---|---|---|
+| Veneta, OR | 84 | 1.15 | 0.58 |
+| Salem, NH | 80 | 0.87 | 0.96 |
+| Oak Harbor, WA | 78 | 4.72 | 1.45 |
+| Dunwoody, GA | 75 | 1.47 | 0.93 |
+| Hermosa Beach, CA | 70 | 2.06 | 1.14 |
+| West Linn, OR | 65 | 3.86 | 3.94 |
+| Cincinnati, OH | 61 | 3.27 | 5.58 |
+| Berkeley, CA | 55 | 1.01 | 2.56 |
+| Berwyn, IL | 54 | 5.10 | 2.75 |
+
+With price settled, the model is about right for the five cities at PCI 70 and
+over (median 0.96) and 2.6 to 5.6 times too high for the four below. So it
+schedules far more work on poor networks than cities plan for. **The match to
+Berkeley is two errors canceling:** prices well below Berkeley's, and too much
+work. Typical city prices alone would bring the 18 from a median of 2.34 down
+to 1.82. Nine cities is few, and only four are in poor condition.
+
 No default was changed on this result. It agrees with the reported-spending
 backtest (§2), which could not rule out prices half as high.
 
@@ -604,7 +651,8 @@ Four things remain open:
   widths ([how far off](widths.md#no-readings)).
 - **Cost level away from Berkeley.** The break-even is about twice what most
   cities publish, and the gap grows as condition falls (§6). Whether to change
-  the anchor, and to what, is undecided.
+  the anchor, and to what, is undecided. At cities' own prices the excess is in
+  the amount of work scheduled on networks below about PCI 70.
 - **Decay rate.** It needs raw field-survey PCI over a low-maintenance period
   (§2).
 - **Real condition distribution.** Ingesting measured per-segment PCI would
@@ -632,7 +680,7 @@ All accessed 2026-06-27 unless noted.
 | 13 | City of Albany 2021 PMP Update, March 2022 (`albanyca.gov`), accessed 2026-12-30 | §1 area; §6 hold-steady cost |
 | 14 | City of San Diego Pavement Management Plan, FY26 Update, §4.4 (`sandiego.gov`), accessed 2026-12-30 | §6 hold-steady cost |
 | 15 | City of Long Beach, Pavement Management Program page (`longbeach.gov`), accessed 2026-12-30 | §6 hold-steady cost |
-| 16 | Pavement reports of the 18 cities in §6, and the Fresno Council of Governments' 2025 regional update, collected 2026-12-31 | §6 hold-steady cost |
+| 16 | Pavement reports of the 18 cities in §6 and the cities priced in §3, and the Fresno Council of Governments' 2025 regional update, collected 2026-12-31 | §6 hold-steady cost |
 
 MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 
