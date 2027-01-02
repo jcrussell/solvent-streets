@@ -97,15 +97,17 @@ test('play: the map is fitted to the board, not left on the region', async () =>
 
 // The game prices work at the multiplier the forecast priced the budget at, on
 // the board and in the start screen's projection alike.
-test('play: the board and the projection carry the seed cost multiplier', async () => {
-  const seed = { ...structuredClone(seedJSON), cost_multiplier: 1.35 };
+test('play: the board and the projection carry the seed cost multiplier and price gap', async () => {
+  const seed = { ...structuredClone(seedJSON), cost_multiplier: 1.35, excess_inflation: 0.02 };
   const h = await bootBoard(boardData(seed));
   assert.equal(h.get('gameConfig').cost_multiplier, 1.35);
+  assert.equal(h.get('gameConfig').excess_inflation, 0.02);
   const sent = [];
   h.win.gameProjectInsolvency = (json) => { sent.push(JSON.parse(json)); return '{}'; };
   h.get('refreshProjection()');
   await new Promise((r) => setTimeout(r, 100));
   assert.equal(sent.at(-1).cost_multiplier, 1.35, 'the projection priced work bare');
+  assert.equal(sent.at(-1).excess_inflation, 0.02, 'the projection left out the price gap');
 });
 
 // On a phone the HUD is a strip across the top of the map and the dock one

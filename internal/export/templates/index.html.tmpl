@@ -237,7 +237,7 @@
                         <input type="range" id="pci-slider" min="50" max="100" value="{{.ForecastDefaults.PCISlider}}" step="1" aria-valuemin="50" aria-valuemax="100" aria-valuenow="{{.ForecastDefaults.PCISlider}}">
                     </div>
                     <div class="control-group">
-                        <label for="multiplier-slider" title="Scales every cost tier. At 1.0, holding the streets steady costs our own estimate, which is higher than most cities’ own, or what the city has published where that is higher.">Cost multiplier: <span class="control-value" id="multiplier-value">1&times;</span></label>
+                        <label for="multiplier-slider" title="Scales every repair price. Our estimate is already higher than most cities’ own, so raise it only if your local costs run higher.">Cost multiplier: <span class="control-value" id="multiplier-value">1&times;</span></label>
                         <input type="range" id="multiplier-slider" min="1" max="2.5" value="1" step="0.05" aria-valuemin="1" aria-valuemax="2.5" aria-valuenow="1">
                     </div>
                     </div>
@@ -517,7 +517,7 @@
                 <div class="solvency-headline" id="solvency-headline"{{if not .Headline}} hidden{{end}}>
                     {{- with .Headline}}
                     <div class="lead">{{.Lead.Before}}{{with .Lead.Num}}<span class="num">{{.}}</span>{{end}}{{.Lead.After}}</div>
-                    <div class="detail">{{.Detail}}{{with .Tipping}} If its spending {{if .AtLeast}}is no more than the budget on file{{with $.Headline.PriceGap}} and grows {{.}} a year slower than repair prices{{end}}{{else if $.Headline.PriceGap}}grows {{$.Headline.PriceGap}} a year slower than repair prices{{else}}stays the same{{end}}, by <span class="num">{{.Year}}</span> it will be <a href="{{$.TabHref "about"}}#what-solvent-means-here" data-page-link="about-tab" data-section="what-solvent-means-here">a full round of repairs behind</a>, more than it could catch up on.{{end}}
+                    <div class="detail">{{.Detail}}{{with .Tipping}} If its spending {{if .AtLeast}}is no more than the budget on file and {{end}}{{$.Headline.BudgetGrowth}}, by <span class="num">{{.Year}}</span> it will be <a href="{{$.TabHref "about"}}#what-solvent-means-here" data-page-link="about-tab" data-section="what-solvent-means-here">a full round of repairs behind</a>, more than it could catch up on.{{end}}
                         <span id="headline-scope-note" hidden>These figures are for the streets {{.City}} maintains{{if .HasBudget}}, which its budget pays for{{end}}; the charts and tiles below cover every owner’s roads.</span></div>
                     <div class="detail your-settings" id="headline-your-settings" hidden></div>
                     <ul class="data-notes" aria-label="Where these figures come from">
@@ -528,7 +528,7 @@
                             {{- else}}. It assumes typical city repair prices and work on each street about every 12 years. Most cities’ own figures are lower. We checked 21 other cities’ own reports, leaving out inflation: 18 typically came to a little over half of our estimate, San Diego’s was close, and Albany’s and Long Beach’s were higher. Most of them price keeping the average condition level, even if the backlog grows. Ours is the cost of stopping the backlog from growing. The gap is widest where streets are in poor condition.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
                         {{- end}}
                         {{- if .PriceGap}}
-                        <li id="inflation-note"><strong>Inflation.</strong> We assume the city’s street budget grows every year, but repair prices grow {{.PriceGap}} faster.{{if .DefaultPriceGap}} That is a low estimate: in California, building costs outgrew cities’ street revenue by about 1 to 2 points a year between 2018 and 2025.{{end}} All figures are at today’s prices.</li>
+                        <li id="inflation-note"><strong>Inflation.</strong> {{if .DefaultPriceGap}}We assume the city’s street budget grows every year, but repair prices grow {{.PriceGap}} faster.{{else}}We assume the city’s street budget {{.BudgetGrowth}}.{{end}}{{if .DefaultPriceGap}} That is a low estimate: in California, building costs outgrew cities’ street revenue by about 1 to 2 points a year between 2018 and 2025.{{end}} All figures are at today’s prices.</li>
                         {{- end}}
                         {{- range .Notes}}
                         <li><strong{{if .Weak}} class="weak"{{end}}>{{.Label}}.</strong>{{with .Note}} {{.}}.{{end}}{{with .More}} {{.}}{{end}}

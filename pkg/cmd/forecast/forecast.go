@@ -117,7 +117,13 @@ budgets and, for roads, with the city's current_budget when one is set: the
 run the dashboard's Financials headline describes. In --json the budget_
 fields hold that run beside each do-nothing year. They are left out
 for a resource other than roads, without a current_budget, and under --scope
-all, since a city's budget pays for the pavement the city maintains.`,
+all, since a city's budget pays for the pavement the city maintains.
+
+Every dollar is at today's repair prices. A budget buys a little less each
+year, because repair prices are taken to rise faster than budgets
+([forecast].excess_inflation). What it takes to hold the streets steady is
+the model's estimate, or the city's own [forecast].hold_pci_budget where that
+is higher.`,
 		Example: `  # Run baseline + scenario comparisons for every configured city
   pvmt forecast
 

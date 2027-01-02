@@ -5409,8 +5409,8 @@
             const el = document.getElementById('multiplier-value');
             if (!el) return;
             el.title = currentMultiplier() <= 1
-                ? 'The default prices'
-                : fmtMultiplier(currentMultiplier()) + '\u00d7 the default prices';
+                ? 'The prices this city\u2019s forecast starts from'
+                : fmtMultiplier(currentMultiplier()) + '\u00d7 the prices this city\u2019s forecast starts from';
         }
 
         // Render the cohort breakdown from the scope-appropriate forecast
@@ -6288,9 +6288,8 @@
 
         // The budget slider's track is a percentage of the hold-steady budget,
         // in tenths of a percent: 0 to 150%, with Hold steady always at the same
-        // place (two-thirds along) and a notch every 25%. Every cited city spends
-        // well under hold steady (31-80% in docs/validation.md), so 150% leaves
-        // room to explore catching up without wasting the track. The budget
+        // place (two-thirds along) and a notch every 25%. 150% leaves room to
+        // explore catching up without wasting the track. The budget
         // itself stays in dollars (budgetDollars, ?budget=); the range only
         // grows, in 25% steps, to fit a cited or linked budget beyond 150%.
         // budgetScale converts between the two for the input handler.
@@ -7415,7 +7414,7 @@
             return [
                 { key: 'score', label: 'Solvency Score (of 100)', group: 'money', cityOnly: true, needs: ['roads'],
                   value: m => m.solvScore, sort: m => m.solvCoverage, fmt: v => String(Math.floor(v)), why: noBudget,
-                  note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep the streets as they are; 50 needs about twice today\u2019s budget.' },
+                  note: 'The share of its hold-steady street budget a city spends today. 100 is enough to keep put-off repairs from piling up; 50 needs about twice today\u2019s budget.' },
                 { key: 'pci', label: 'PCI', group: 'money', value: m => m.initialPCI, fmt: v => String(shownPCI(v)),
                   typical: (ms) => {
                       const assumed = ms.filter(m => cityTagsForSlug(m.slug).includes('condition:Assumed PCI')).length;
@@ -7425,7 +7424,7 @@
                 { key: 'budget', label: 'Budget', group: 'money', cityOnly: true, value: m => some(m.currentBudget), fmt: v => money(v) + '/yr', why: noBudget,
                   note: 'What the city spends on its street pavement a year, from its own budget or its reports to the state.' },
                 { key: 'hold', label: 'Hold steady', group: 'money', cityOnly: true, needs: ['roads'], value: m => some(m.breakEvenBudget), fmt: v => money(v) + '/yr',
-                  note: 'The yearly budget that keeps the city\u2019s streets at today\u2019s condition.' },
+                  note: 'The yearly budget that keeps put-off repairs on the city\u2019s streets from piling up.' },
                 { key: 'gap', label: 'Funding gap (raise needed)', group: 'money', cityOnly: true, needs: ['roads'], value: m => m.fundingGap, fmt: gapText, why: noBudget,
                   note: 'How much the budget would have to grow to hold the streets steady, or how much of it is to spare.' },
                 // Not within the forecast is an answer, later than any year; a
@@ -8130,23 +8129,26 @@
 
             // Forecast divergence note: per-city [forecast] can override
             // every setting that moves a city's dollars (initial PCI, decay,
-            // growth, treatment cycle, cost multiplier, cost tiers), and summed
+            // growth, treatment cycle, cost multiplier, cost tiers, published upkeep
+            // cost), and summed
             // dollars would then mix cost bases. forecast_seed.json carries
             // them all. The horizon is one per config, so it is not part of
             // the signature.
+            /** @param {PvmtForecastSeed} s */
+            const roadCostScale = (s) => (s.cohorts || []).find((c) => c.resource_type === 'roads')?.cost_scale || 1;
             /** @type {Record<string, boolean>} */
             const sigs = {};
             cityData.forEach((city, idx) => {
                 if (!allMetrics[idx].hasForecasts || !city.seed) return;
                 const s = city.seed;
                 sigs[JSON.stringify([s.initial_pci, s.decay_rate, s.growth_rate, s.treatment_cycle_years,
-                    s.cost_multiplier, s.cost_tiers])] = true;
+                    s.cost_multiplier, s.cost_tiers, roadCostScale(s)])] = true;
             });
             const noteEl = elementById('aggregate-divergence-note');
             if (Object.keys(sigs).length > 1) {
                 noteEl.hidden = false;
                 noteEl.textContent = 'Heads up: these cities use different forecast settings ' +
-                    '(initial PCI, decay, growth, treatment cycle, cost multiplier or cost tiers). ' +
+                    '(initial PCI, decay, growth, treatment cycle, cost multiplier, cost tiers or published upkeep cost). ' +
                     'Summed dollars may mix cost bases.';
             } else {
                 noteEl.hidden = true;

@@ -105,8 +105,8 @@ computed](../../../docs/methodology.md#color-by).
   OpenStreetMap's too, and can lag recent annexations.
 - **Pavement only.** A road or lot mapped as gravel or dirt is not counted as
   paved, and the cost of grading it is left out.
-- **Inflation.** We assume a city's street budget grows every year, but repair
-  prices grow 1 point faster. That is a low estimate: in California, building
+- **Inflation.** Unless Facts' Settings section says otherwise, we assume a
+  city's street budget grows every year, but repair prices grow 1 point faster. That is a low estimate: in California, building
   costs outgrew cities' street revenue by about 1 to 2 points a year between
   2018 and 2025. A city whose budget keeps up with prices does better than
   shown here. All figures are at today's prices.

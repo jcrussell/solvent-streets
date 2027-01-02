@@ -9,8 +9,8 @@
 //	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration ./internal/forecast -run TestIntegration_ -v
 //
 // The database is opened read-only (db.OpenReadOnly). Two readers starting at
-// once can find it locked, so run a second package's tests with -p 1. To see what a rule change does to the corpus, use
-// 'pvmt roads list --group-by ...' instead.
+// once can find it locked, so run a second package's tests with -p 1. To see
+// what a rule change does to the corpus, use 'pvmt roads list --group-by ...' instead.
 package corpustest
 
 import (

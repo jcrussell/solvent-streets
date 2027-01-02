@@ -392,8 +392,7 @@ func startingPCIs(hexes []HexConfig, initialPCI float64) []float64 {
 // Tick advances sim time by dt sim-years. Each open hex decays continuously by
 // exp(-k*dt); because exp composes (prod over a year of exp(-k*dt) == exp(-k*1)),
 // repeated ticks land exactly on the annual ExponentialPCIForecaster step with no
-// drift. The treasury refills at the
-// year's budget. The board's hold-steady need
+// drift. The treasury refills at the year's budget. The board's hold-steady need
 // accrues for the tick, each hex priced at the PCI it decays to by the end of
 // the sim-year and over that year's grown road area, as forecast.Simulate
 // prices a year's need; an idle board so accrues the forecast's need for the

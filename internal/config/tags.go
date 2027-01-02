@@ -47,7 +47,7 @@ const (
 	BudgetNone     = "No budget"
 
 	PublishedCost = "Published cost"
-	PublishedNone = "No published cost"
+	PublishedNone = "No published cost on file"
 
 	WidthsMeasured  = "Measured widths"
 	WidthsEstimated = "Estimated widths"
@@ -100,7 +100,7 @@ var dataTags = map[string]DataTag{
 	BudgetReported:   {Note: "No budget was found, so this is the average the city reported spending on its streets, which can be far from what it budgets", Weak: true},
 	BudgetNone:       {Note: "No street budget is on file, so the city has no score", Weak: true},
 	PublishedCost:    {Note: "The city has published what it would cost to keep its streets’ average condition level"},
-	PublishedNone:    {Note: "The city has published no upkeep cost to set beside our estimate", Weak: true},
+	PublishedNone:    {Note: "No upkeep cost published by the city is on file to set beside our estimate", Weak: true},
 	WidthsMeasured:   {Note: "Street widths were measured from aerial imagery"},
 	WidthsEstimated:  {Note: "No street here has been measured, so the road area is an estimate from other cities’ averages and map tags", Weak: true},
 }

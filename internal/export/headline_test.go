@@ -55,14 +55,14 @@ func TestHeadline(t *testing.T) {
 			ForecastExport{BreakEvenBudget: 10e6, CurrentBudget: 5e6, TippingPointYear: year(9)},
 			"Test City funds 50% of its streets’ upkeep.",
 			"It spends $5.0M of the $10.0M a year it takes to hold its streets steady: $5.0M a year short." +
-				" If its spending stays the same, by 2034 it will be a full round of repairs behind, more than it could catch up on.",
+				" If its spending keeps pace with repair prices, by 2034 it will be a full round of repairs behind, more than it could catch up on.",
 			"Test City funds an estimated 50% of its streets’ upkeep: $5.0M of the $10.0M a year it takes to hold them steady.",
 		},
 		"a budget that is a lower bound": {
 			ForecastExport{BreakEvenBudget: 10e6, CurrentBudget: 5e6, TippingPointYear: year(1), Funding: &FundingJSON{Grade: config.BudgetGradeC}},
 			"Test City funds at least 50% of its streets’ upkeep.",
 			"It spends at least $5.0M of the $10.0M a year it takes to hold its streets steady: up to $5.0M a year short." +
-				" If its spending is no more than the budget on file, by 2026 it will be a full round of repairs behind, more than it could catch up on.",
+				" If its spending is no more than the budget on file and keeps pace with repair prices, by 2026 it will be a full round of repairs behind, more than it could catch up on.",
 			"Test City funds at least an estimated 50% of its streets’ upkeep: $5.0M of the $10.0M a year it takes to hold them steady.",
 		},
 		"a dollar short": {
@@ -158,8 +158,10 @@ func TestHeadline_SaysWhatItAssumesOfPrices(t *testing.T) {
 		spending  string
 	}{
 		{"0.01", "repair prices grow 1 point faster. That is a low estimate", "points faster", "If its spending grows 1 point a year slower than repair prices, by"},
-		{"0.035", "repair prices grow 3.5 points faster", "low estimate", "If its spending grows 3.5 points a year slower than repair prices, by"},
-		{"0", "", "Inflation.", "If its spending stays the same, by"},
+		{"0.035", "budget grows 3.5 points a year slower than repair prices. All", "low estimate", "If its spending grows 3.5 points a year slower than repair prices, by"},
+		{"-0.02", "budget grows 2 points a year faster than repair prices. All", "low estimate", "If its spending grows 2 points a year faster than repair prices, by"},
+		{"0.0004", "budget grows 0.04 points a year slower than repair prices. All", "low estimate", "If its spending grows 0.04 points a year slower"},
+		{"0", "", "Inflation.", "If its spending keeps pace with repair prices, by"},
 	} {
 		t.Run(tt.gap, func(t *testing.T) {
 			td := TemplateData{Name: "Test City", ForecastSeed: template.JS(`{"excess_inflation":` + tt.gap + `}`),

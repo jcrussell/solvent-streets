@@ -66,6 +66,12 @@ test('the multiplier reaches the WASM bridge on every simulation of a run', asyn
   }
 });
 
+test('the price gap reaches the WASM bridge on every simulation of a run', async () => {
+  const { win } = await ready({ ...fullData, 'forecast_seed.json': { ...seedJSON, excess_inflation: 0.02 } });
+  assert.ok(win.__simCalls.some((c) => c.solvency), 'no solvency probe ran');
+  for (const call of win.__simCalls) assert.equal(call.excess_inflation, 0.02);
+});
+
 test('moving the slider re-runs the simulation at the new multiplier', async () => {
   const { win, $, resetSimCalls } = await ready(withSeedMultiplier(1.5));
   resetSimCalls();

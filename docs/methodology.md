@@ -539,11 +539,11 @@ and for the few roads mapped as areas, which have area but no length.
 ## Solvency Score
 
 The road-budget coverage ratio, `current_budget / break_even_budget`, on a
-0–100 scale, rounded down. 100 is funded
-to hold the network steady, 50 needs twice today's budget. A city short of 100
-has a modeled backlog of put-off repairs that grows, and a [published upkeep
-cost](#published-upkeep-costs) can only raise the break-even budget. Explore
-sorts by the score and Compare shows it.
+0–100 scale, rounded down. 100 is funded to hold the network steady, 50 needs
+twice today's budget. A city short of 100 has a modeled backlog of put-off
+repairs that grows, and a [published upkeep cost](#published-upkeep-costs) can
+only raise the break-even budget. Explore sorts by the score and Compare shows
+it.
 
 - Over-funded cities cap at 100 for display but sort by their uncapped
   coverage.

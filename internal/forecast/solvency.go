@@ -167,7 +167,7 @@ func FundingGap(breakEven, current float64) float64 {
 	return (breakEven - current) / current
 }
 
-// BreakEvenScale is theCostScale that brings cohorts' break-even budget up
+// BreakEvenScale is the CostScale that brings cohorts' break-even budget up
 // to holdPCI, the city's own published cost of holding its average PCI: 1 when
 // the modeled budget is already at least that, or nothing is published.
 // Keeping the backlog from growing should cost no less than keeping the

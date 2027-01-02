@@ -38,6 +38,7 @@ func TestHoldPCIBudget_RaisesBreakEvenEverywhere(t *testing.T) {
 		}
 	}
 	fc := exporttest.ForecastConfig()
+	fc.ExcessInflation = new(0.02)
 	modeled := build(fc)
 	published := 2 * modeled["roads"].BreakEvenBudget
 	fc.HoldPCIBudgetCite = &config.Citation{Source: "report", URL: "https://example.com"}
@@ -79,7 +80,7 @@ func TestHoldPCIBudget_RaisesBreakEvenEverywhere(t *testing.T) {
 		}
 		in := bridge.Input{InitialPCI: s.InitialPCI, DecayRate: s.DecayRate, GrowthRate: s.GrowthRate,
 			HorizonYears: s.HorizonYears, CycleYears: s.TreatmentCycleYears, CostTiers: s.CostTiers,
-			CostMultiplier: s.CostMultiplier, Strategy: "worst_first", Solvency: true}
+			CostMultiplier: s.CostMultiplier, ExcessInflation: s.ExcessInflation, Strategy: "worst_first", Solvency: true}
 		for _, c := range s.CityCohorts {
 			if c.ResourceType == string(resource.TypeRoads) {
 				in.Cohorts, in.Area = append(in.Cohorts, c), in.Area+c.Area

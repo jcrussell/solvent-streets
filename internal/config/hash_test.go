@@ -622,7 +622,7 @@ var configFieldRules = map[string]fieldRule{
 	"ForecastConfig.HoldPCIBudgetCite":   {class: nested},
 	"ForecastConfig.Funding":             {class: nested},
 	"ForecastConfig.CostMultiplier":      {simulated, func(c *Config) { c.Forecast.CostMultiplier = 1.5 }},
-	"ForecastConfig.ExcessInflation":     {simulated, func(c *Config) { c.Forecast.ExcessInflation = new(0.01) }},
+	"ForecastConfig.ExcessInflation":     {simulated, func(c *Config) { c.Forecast.ExcessInflation = new(0.02) }},
 	"ForecastConfig.growthRateSet":       {class: plumbing},
 
 	// Where a figure comes from: shown on the site, read by no producer.

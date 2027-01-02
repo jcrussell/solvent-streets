@@ -166,8 +166,8 @@ value is everything after the first colon.
   - `budget:` is `City budget`, `Partial budget` (one project, or one line of
     the program), `Reported spending` or `No budget`, from `current_budget` and
     `funding`.
-  - `published:` is `Published cost` or `No published cost`, by whether a
-    `hold_pci_budget` is set for it.
+  - `published:` is `Published cost` or `No published cost on file`, by
+    whether a `hold_pci_budget` is set for it.
   - `widths:` is `Measured widths` or `Estimated widths`, by whether any street
     width was read from imagery. A city whose roads have not been computed has
     neither.

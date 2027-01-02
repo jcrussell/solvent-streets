@@ -41,8 +41,11 @@ type Headline struct {
 	// city's own published one (ForecastExport.ModeledBreakEvenBudget); Notes
 	// then say where it is from.
 	CitedCost bool
-	// PriceGap is how much faster than the budget repair prices grow a year
-	// ("1 point"), "" when they do not.
+	// BudgetGrowth is how the city's street budget is taken to grow beside
+	// repair prices: "grows 1 point a year slower than repair prices".
+	BudgetGrowth string
+	// PriceGap is the size of the difference ("1 point"), "" when the budget
+	// keeps pace.
 	PriceGap string
 	// DefaultPriceGap reports that PriceGap is the default.
 	DefaultPriceGap bool
@@ -94,16 +97,28 @@ func (d TemplateData) Headline() *Headline {
 	if m := seed.CostMultiplier; m > 1 {
 		h.CostMultiplier = strings.TrimSuffix(strconv.FormatFloat(m, 'f', 2, 64), "0")
 	}
-	if e := seed.ExcessInflation; e > 0 {
-		h.PriceGap = strconv.FormatFloat(math.Round(1000*e)/10, 'f', -1, 64) + " point"
-		if h.PriceGap != "1 point" {
-			h.PriceGap += "s"
-		}
-		h.DefaultPriceGap = e == config.DefaultExcessInflation
-	}
+	h.PriceGap, h.BudgetGrowth = priceGapText(seed.ExcessInflation)
+	h.DefaultPriceGap = seed.ExcessInflation == config.DefaultExcessInflation
 	h.CitedCost = d.Forecasts[i].ModeledBreakEvenBudget > 0
 	h.Notes = d.dataNotes(d.Forecasts[i])
 	return &h
+}
+
+// priceGapText is Headline's PriceGap and BudgetGrowth for an excess_inflation
+// of e. A gap too small to show, under a hundredth of a point, is none.
+func priceGapText(e float64) (gap, growth string) {
+	points := math.Round(1e4*math.Abs(e)) / 100
+	if points == 0 {
+		return "", "keeps pace with repair prices"
+	}
+	gap = strconv.FormatFloat(points, 'f', -1, 64) + " points"
+	if points == 1 {
+		gap = "1 point"
+	}
+	if e < 0 {
+		return gap, "grows " + gap + " a year faster than repair prices"
+	}
+	return gap, "grows " + gap + " a year slower than repair prices"
 }
 
 // dataNotes are the Headline's Notes for the roads forecast fe.

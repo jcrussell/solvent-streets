@@ -189,6 +189,9 @@ test('the Aggregate divergence note signs every dollar-moving forecast setting',
     const note = win.document.getElementById('aggregate-divergence-note');
     assert.equal(note.hidden, false, 'cities differing only in ' + key + ' got no divergence note');
   }
+  // A published upkeep cost above the modeled one scales the road cohorts.
+  const scaled = await page([city('Alpha'), city('Beta', (c) => { c.seed.cohorts = [{ resource_type: 'roads', classification: 'residential', area: 1, decay_rate: 0.04, cost_scale: 1.2 }]; })]);
+  assert.equal(scaled.win.document.getElementById('aggregate-divergence-note').hidden, false, 'a city priced up to its published cost got no divergence note');
   const { win } = await page([city('Alpha'), city('Beta')]);
   assert.equal(win.document.getElementById('aggregate-divergence-note').hidden, true, 'identical cities got a divergence note');
 });
