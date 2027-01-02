@@ -517,7 +517,7 @@
                 <div class="solvency-headline" id="solvency-headline"{{if not .Headline}} hidden{{end}}>
                     {{- with .Headline}}
                     <div class="lead">{{.Lead.Before}}{{with .Lead.Num}}<span class="num">{{.}}</span>{{end}}{{.Lead.After}}</div>
-                    <div class="detail">{{.Detail}}{{with .Tipping}} If its spending {{if .AtLeast}}is no more than the budget on file{{else}}stays the same{{end}}, by <span class="num">{{.Year}}</span> it will be <a href="{{$.TabHref "about"}}#what-solvent-means-here" data-page-link="about-tab" data-section="what-solvent-means-here">a full round of repairs behind</a>, more than it could catch up on.{{end}}
+                    <div class="detail">{{.Detail}}{{with .Tipping}} If its spending {{if .AtLeast}}is no more than the budget on file{{with $.Headline.PriceGap}} and grows {{.}} a year slower than repair prices{{end}}{{else if $.Headline.PriceGap}}grows {{$.Headline.PriceGap}} a year slower than repair prices{{else}}stays the same{{end}}, by <span class="num">{{.Year}}</span> it will be <a href="{{$.TabHref "about"}}#what-solvent-means-here" data-page-link="about-tab" data-section="what-solvent-means-here">a full round of repairs behind</a>, more than it could catch up on.{{end}}
                         <span id="headline-scope-note" hidden>These figures are for the streets {{.City}} maintains{{if .HasBudget}}, which its budget pays for{{end}}; the charts and tiles below cover every owner’s roads.</span></div>
                     <div class="detail your-settings" id="headline-your-settings" hidden></div>
                     <ul class="data-notes" aria-label="Where these figures come from">
@@ -525,7 +525,10 @@
                         <li id="cost-regime-note"><strong>Modeled cost.</strong> What it takes to hold the streets steady is our estimate, not the city’s own figure
                             {{- if .CostMultiplier}}, with a <strong>{{.CostMultiplier}}× cost multiplier</strong> set for this city in <code>forecast.cost_multiplier</code>.
                             {{- else if .OwnCosts}}, worked out from repair prices and a repair cycle set for this city.
-                            {{- else}}. It assumes typical city repair prices and work on each street about every 12 years, and is probably too high for most cities. We compared it with 21 other cities’ own reports. It was close for San Diego and too low for Albany and Long Beach, but the other 18 typically put the cost at a little over half of ours, mostly for the easier goal of keeping the average condition level. The gap is widest where streets are in poor condition.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                            {{- else}}. It assumes typical city repair prices and work on each street about every 12 years, and is probably too high for most cities. Before inflation, we compared it with 21 other cities’ own reports. It was close for San Diego and too low for Albany and Long Beach, but the other 18 typically put the cost at a little over half of ours, mostly for the easier goal of keeping the average condition level. The gap is widest where streets are in poor condition.{{end}} <a href="{{$.TabHref "about"}}#how-the-forecast-works" data-page-link="about-tab" data-section="how-the-forecast-works">How the forecast works</a>.</li>
+                        {{- end}}
+                        {{- if .PriceGap}}
+                        <li id="inflation-note"><strong>Inflation.</strong> We assume the city’s street budget grows every year, but repair prices grow {{.PriceGap}} faster.{{if .DefaultPriceGap}} That is a low estimate: in California, building costs outgrew cities’ street revenue by about 1 to 2 points a year between 2018 and 2025.{{end}} All figures are at today’s prices.</li>
                         {{- end}}
                         {{- range .Notes}}
                         <li><strong{{if .Weak}} class="weak"{{end}}>{{.Label}}.</strong>{{with .Note}} {{.}}.{{end}}{{with .More}} {{.}}{{end}}

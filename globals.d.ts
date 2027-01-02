@@ -313,6 +313,7 @@ interface PvmtForecastSeed {
   growth_rate: number;
   horizon_years: number;
   treatment_cycle_years: number;
+  excess_inflation: number;
   maintained_area: number;
   city_maintained_area: number;
   cost_tiers: PvmtCostTier[];
@@ -606,6 +607,7 @@ interface PvmtGameConfig {
   endless: boolean;
   treatment_cycle_years: number;
   growth_rate: number;
+  excess_inflation: number;
   cohorts: PvmtSeedCohort[];
 }
 
@@ -664,6 +666,7 @@ interface PvmtSimInput {
   strategy: string;
   treatment_cycle_years: number;
   cost_multiplier?: number;
+  excess_inflation?: number;
   cohorts?: PvmtSeedCohort[];
   solvency?: boolean;
   scenarios?: boolean;

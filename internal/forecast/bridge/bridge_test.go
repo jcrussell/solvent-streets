@@ -370,6 +370,7 @@ func TestJSONKeyContract(t *testing.T) {
 		{"HorizonYears", "HorizonYears", "horizon_years"},
 		{"CostTiers", "CostTiers", "cost_tiers"},
 		{"CostMultiplier", "CostMultiplier", "cost_multiplier"},
+		{"ExcessInflation", "ExcessInflation", "excess_inflation"},
 		{"Cohorts", "Cohorts", "cohorts"},
 	}
 	for _, s := range inputShared {

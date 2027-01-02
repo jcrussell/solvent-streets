@@ -419,9 +419,11 @@ const StatusQuoStrategy = StrategyWorstFirst
 
 // Simulate runs one scenario over the given number of years with per-cohort
 // decay rates. Each cohort decays independently; budget is distributed
-// proportional to need; PCI is area-weighted blended.
+// proportional to need; PCI is area-weighted blended. Dollars are at today's
+// repair prices, so s.AnnualBudget is the first year's budget, and buys less
+// each year after when prices outrun it (Params.ExcessInflation).
 func Simulate(s Scenario, cohorts []Cohort, years int, p *Params) ScenarioResult {
-	return simulateBudgets(s, cohorts, years, p, func(int, float64) float64 { return s.AnnualBudget })
+	return simulateBudgets(s, cohorts, years, p, func(i int, _ float64) float64 { return s.AnnualBudget * p.BuyingPower(i) })
 }
 
 // simulateBudgets is Simulate with a budget of its own each year: budgetFor

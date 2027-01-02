@@ -1942,44 +1942,44 @@ func TestInclude_OneHorizon(t *testing.T) {
 			t.Errorf("HorizonYears = %d, want 25", got)
 		}
 	})
-	for name, files := range map[string][2]string{
-		"child sets, parent unset": {"[forecast]\nhorizon_years = 15\n", ""},
-		"parent sets, child unset": {"", "[forecast]\nhorizon_years = 15\n"},
-		"both set, differently":    {"[forecast]\nhorizon_years = 15\n", "[forecast]\nhorizon_years = 25\n"},
+	for name, tt := range map[string]struct{ child, parent, key string }{
+		"child sets, parent unset": {"[forecast]\nhorizon_years = 15\n", "", "forecast.horizon_years"},
+		"parent sets, child unset": {"", "[forecast]\nhorizon_years = 15\n", "forecast.horizon_years"},
+		"both set, differently":    {"[forecast]\nhorizon_years = 15\n", "[forecast]\nhorizon_years = 25\n", "forecast.horizon_years"},
+		"price gaps differ":        {"[forecast]\nexcess_inflation = 0\n", "", "forecast.excess_inflation"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			writeTOML(t, dir, "a/pvmt.toml", files[0]+city("Reno, NV"))
-			top := writeTOML(t, dir, "all/pvmt.toml", files[1]+"[[include]]\npath = \"../a/pvmt.toml\"\n")
+			writeTOML(t, dir, "a/pvmt.toml", tt.child+city("Reno, NV"))
+			top := writeTOML(t, dir, "all/pvmt.toml", tt.parent+"[[include]]\npath = \"../a/pvmt.toml\"\n")
 			_, err := Load(top)
 			if err == nil {
-				t.Fatal("load succeeded; want a horizon mismatch")
+				t.Fatalf("load succeeded; want a %s mismatch", tt.key)
 			}
 			if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), "../a/pvmt.toml") ||
-				!strings.Contains(err.Error(), "forecast.horizon_years") {
+				!strings.Contains(err.Error(), tt.key) {
 				t.Errorf("err = %v; want ErrInvalidConfig naming the include and the setting", err)
 			}
 		})
 	}
 }
 
-// TestValidate_PerCityYearsRejected: forecast.horizon_years is top-level only.
-// A per-city value fails to load with a hint
-// instead of giving one city its own horizon.
-func TestValidate_PerCityYearsRejected(t *testing.T) {
-	path := writeTOML(t, t.TempDir(), "pvmt.toml", `
-[[cities]]
-name = "Reno, NV"
-overpass = true
-[cities.forecast]
-horizon_years = 15
-`)
-	_, err := Load(path)
-	if err == nil {
-		t.Fatal("load succeeded; want per-city forecast.horizon_years rejected")
-	}
-	if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), "top-level [forecast]") {
-		t.Errorf("err = %v; want ErrInvalidConfig pointing at the top-level [forecast]", err)
+// TestValidate_PerCityOutlookRejected: forecast.horizon_years and
+// forecast.excess_inflation are top-level only. A per-city value fails to load
+// with a hint instead of giving one city its own outlook.
+func TestValidate_PerCityOutlookRejected(t *testing.T) {
+	for _, setting := range []string{"horizon_years = 15", "excess_inflation = 0.02"} {
+		t.Run(setting, func(t *testing.T) {
+			path := writeTOML(t, t.TempDir(), "pvmt.toml",
+				"[[cities]]\nname = \"Reno, NV\"\noverpass = true\n[cities.forecast]\n"+setting+"\n")
+			_, err := Load(path)
+			if err == nil {
+				t.Fatal("load succeeded; want the per-city setting rejected")
+			}
+			if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), "top-level [forecast]") {
+				t.Errorf("err = %v; want ErrInvalidConfig pointing at the top-level [forecast]", err)
+			}
+		})
 	}
 }
 

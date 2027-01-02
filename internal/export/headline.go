@@ -41,6 +41,11 @@ type Headline struct {
 	// city's own published one (ForecastExport.ModeledBreakEvenBudget); Notes
 	// then say where it is from.
 	CitedCost bool
+	// PriceGap is how much faster than the budget repair prices grow a year
+	// ("1 point"), "" when they do not.
+	PriceGap string
+	// DefaultPriceGap reports that PriceGap is the default.
+	DefaultPriceGap bool
 	// Notes say how sure the city's own figures are, one for each the
 	// headline rests on.
 	Notes []DataNote
@@ -88,6 +93,13 @@ func (d TemplateData) Headline() *Headline {
 		len(seed.CostTiers) > 0 && !slices.Equal(seed.CostTiers, forecast.DefaultCostTiers)
 	if m := seed.CostMultiplier; m > 1 {
 		h.CostMultiplier = strings.TrimSuffix(strconv.FormatFloat(m, 'f', 2, 64), "0")
+	}
+	if e := seed.ExcessInflation; e > 0 {
+		h.PriceGap = strconv.FormatFloat(math.Round(1000*e)/10, 'f', -1, 64) + " point"
+		if h.PriceGap != "1 point" {
+			h.PriceGap += "s"
+		}
+		h.DefaultPriceGap = e == config.DefaultExcessInflation
 	}
 	h.CitedCost = d.Forecasts[i].ModeledBreakEvenBudget > 0
 	h.Notes = d.dataNotes(d.Forecasts[i])

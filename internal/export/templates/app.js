@@ -6016,7 +6016,7 @@
         }
 
         // seedInput is a simulator input for cohorts at the seed's own growth,
-        // horizon and treatment cycle. at gives the rest: the condition, the
+        // horizon, treatment cycle and price gap. at gives the rest: the condition, the
         // costs and the budget.
         /** @param {PvmtSimInput['cohorts']} cohorts @param {Pick<PvmtSimInput, 'initial_pci' | 'cost_tiers' | 'cost_multiplier'> & Partial<PvmtSimInput>} at @returns {PvmtSimInput} */
         function seedInput(cohorts, at) {
@@ -6026,6 +6026,7 @@
                 growth_rate: FORECAST_SEED.growth_rate,
                 horizon_years: FORECAST_SEED.horizon_years,
                 treatment_cycle_years: FORECAST_SEED.treatment_cycle_years,
+                excess_inflation: FORECAST_SEED.excess_inflation,
                 annual_budget: 0,
                 strategy: DEFAULT_STRATEGY,
                 cohorts: cohorts,
@@ -6625,7 +6626,7 @@
                     (hold > 0 ? capitalize(coverageText(budgetDollars, hold)) + ' what holding steady takes' : 'Spent on street repairs') +
                     (t ? '. Today: ' + fmtMoney(budgetAnchors.today) : '')) +
                 (hold > 0 ? headlineTile('Holding steady takes', fmtMoney(hold),
-                    'A year, to keep the streets from getting worse') : '') +
+                    'A year, to keep put-off repairs from piling up') : '') +
                 headlineTile('Repairs put off by ' + endYear, fmtMoney(f.backlog),
                     'Work the streets need that the budget did not cover' + (t ? '. At today’s budget: ' + fmtMoney(t.backlog) : ''));
             elementById('summary-whatif').hidden = false;
@@ -6648,10 +6649,14 @@
             const endYear = forecastYearOne() + financialsHorizon() - 1;
             set('pci-sub', conditionText(start, f.endPCI, endYear));
             set('total-spend', fmtMoney(f.spend));
-            const budgeted = (budget || 0) * f.years;
-            set('spend-sub', budgeted > 0 && f.spend < budgeted * 0.995
-                ? 'Spent on repairs, of ' + fmtMoney(budgeted) + ' budgeted'
-                : 'Spent on repairs');
+            // What the budget comes to at today's prices, which every figure
+            // of the run is at.
+            const gap = FORECAST_SEED.excess_inflation || 0;
+            let budgeted = 0;
+            for (let y = 0; y < f.years; y++) budgeted += (budget || 0) / Math.pow(1 + gap, y);
+            set('spend-sub', 'Spent on repairs' +
+                (budgeted > 0 && f.spend < budgeted * 0.995 ? ', of ' + fmtMoney(budgeted) + ' budgeted' : '') +
+                (gap ? ', at today’s prices' : ''));
             set('total-deficit', fmtMoney(f.backlog));
             const t = todayResult ? tileFigures(todayResult) : null;
             /** @param {string} id @param {string} text */

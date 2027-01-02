@@ -226,7 +226,7 @@ func resolveOneInclude(parent *Config, inc IncludeSpec, i int, dir string,
 	if err != nil {
 		return fmt.Errorf("include %q: %w", inc.Path, err)
 	}
-	if err := checkIncludedHorizon(parent, child); err != nil {
+	if err := checkIncludedOutlook(parent, child); err != nil {
 		return fmt.Errorf("include %q: %w", inc.Path, err)
 	}
 	if err := mergeIncludedCities(parent, child, inc.Tags, incAbs, ms); err != nil {
@@ -235,14 +235,19 @@ func resolveOneInclude(parent *Config, inc IncludeSpec, i int, dir string,
 	return nil
 }
 
-// checkIncludedHorizon refuses an include whose forecast horizon differs from
-// the including file's. A config has one horizon (forecast.horizon_years, top-level
-// only) so that cities shown side by side -- Compare, Aggregate -- are
-// forecast over the same years; merging a 15-year metro into a 25-year list
-// would otherwise put one city's backlog under another's horizon.
-// Unset means the default on both sides, so leaving
-// years out everywhere always agrees.
-func checkIncludedHorizon(parent, child *Config) error {
+// checkIncludedOutlook refuses an include whose forecast horizon or price gap
+// differs from the including file's. A config has one of each
+// (forecast.horizon_years and forecast.excess_inflation, top-level only) so
+// that cities shown side by side -- Compare, Aggregate -- are forecast over the
+// same years and prices; merging a 15-year metro into a 25-year list would
+// otherwise put one city's backlog under another's horizon. Unset means the
+// default on both sides, so leaving them out everywhere always agrees.
+func checkIncludedOutlook(parent, child *Config) error {
+	if p, c := parent.Forecast.ResolvedExcessInflation(), child.Forecast.ResolvedExcessInflation(); p != c {
+		return errors.Join(ErrInvalidConfig, fmt.Errorf(
+			"forecast.excess_inflation is %g there but %g in the including file; "+
+				"set the same top-level forecast.excess_inflation in both (or leave both unset for the default %g)", c, p, DefaultExcessInflation))
+	}
 	py, cy := fileHorizon(parent), fileHorizon(child)
 	if py == cy {
 		return nil
@@ -649,14 +654,14 @@ func (c *Config) effectiveMinHexArea(city *CityConfig) float64 {
 // [forecast] (env and defaults are re-applied identically at runtime). Returns
 // nil when neither layer set anything, so no override is stored.
 //
-// forecast.horizon_years is left out: it is the config's one horizon, not a city's
-// calibration, and checkIncludedHorizon has already made it agree with the
-// including file's.
+// forecast.horizon_years and forecast.excess_inflation are left out: they are
+// the config's, not a city's calibration, and checkIncludedOutlook has already
+// made them agree with the including file's.
 func (c *Config) effectiveForecast(city *CityConfig) *ForecastConfig {
 	fc := c.Forecast
 	var prov forecastProvenance
 	applyCityForecastProv(&fc, &prov, city)
-	fc.HorizonYears = 0
+	fc.HorizonYears, fc.ExcessInflation = 0, nil
 	if forecastIsZero(fc) {
 		return nil
 	}
@@ -676,5 +681,5 @@ func forecastIsZero(fc ForecastConfig) bool {
 	return fc.InitialPCI == 0 && fc.DecayRate == 0 && fc.GrowthRate == 0 &&
 		fc.HorizonYears == 0 && len(fc.CostTiers) == 0 &&
 		fc.TreatmentCycleYears == 0 && fc.CurrentBudget == 0 &&
-		fc.CostMultiplier == 0 && fc.HoldPCIBudget == 0
+		fc.CostMultiplier == 0 && fc.HoldPCIBudget == 0 && fc.ExcessInflation == nil
 }

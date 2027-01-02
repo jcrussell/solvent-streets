@@ -97,6 +97,11 @@ var boundCases = []boundCase{
 	{"multiplier negative", func(in *forecast.Inputs) { in.CostMultiplier = -1 }, forecast.FieldCostMultiplier},
 	{"multiplier NaN", func(in *forecast.Inputs) { in.CostMultiplier = math.NaN() }, forecast.FieldCostMultiplier},
 
+	{"excess_inflation 0.1", func(in *forecast.Inputs) { in.ExcessInflation = 0.1 }, ""},
+	{"excess_inflation -0.1", func(in *forecast.Inputs) { in.ExcessInflation = -0.1 }, ""},
+	{"excess_inflation as a percentage", func(in *forecast.Inputs) { in.ExcessInflation = 2 }, forecast.FieldExcessInflation},
+	{"excess_inflation NaN", func(in *forecast.Inputs) { in.ExcessInflation = math.NaN() }, forecast.FieldExcessInflation},
+
 	{"tier cost 0", tier(func(t *forecast.CostTier) { t.CostPerSqM = 0 }), forecast.FieldCostTiers},
 	{"tier cost negative", tier(func(t *forecast.CostTier) { t.CostPerSqM = -5 }), forecast.FieldCostTiers},
 	{"tier cost NaN", tier(func(t *forecast.CostTier) { t.CostPerSqM = math.NaN() }), forecast.FieldCostTiers},
@@ -184,6 +189,7 @@ func surfaceVerdicts(t *testing.T, in forecast.Inputs) map[string]bool {
 			CurrentBudget:       in.Budget,
 			TreatmentCycleYears: in.CycleYears,
 			CostMultiplier:      in.CostMultiplier,
+			ExcessInflation:     new(in.ExcessInflation),
 		}
 		for _, t := range in.CostTiers {
 			fc.CostTiers = append(fc.CostTiers, config.CostTierCfg{
@@ -195,16 +201,17 @@ func surfaceVerdicts(t *testing.T, in forecast.Inputs) map[string]bool {
 
 	// The browser forecast.
 	bin := bridge.Input{
-		Area:           1000,
-		InitialPCI:     in.InitialPCI,
-		DecayRate:      in.DecayRate,
-		GrowthRate:     in.GrowthRate,
-		HorizonYears:   int(in.Years),
-		AnnualBudget:   in.Budget,
-		Strategy:       "worst_first",
-		CycleYears:     in.CycleYears,
-		CostMultiplier: in.CostMultiplier,
-		CostTiers:      in.CostTiers,
+		Area:            1000,
+		InitialPCI:      in.InitialPCI,
+		DecayRate:       in.DecayRate,
+		GrowthRate:      in.GrowthRate,
+		HorizonYears:    int(in.Years),
+		AnnualBudget:    in.Budget,
+		Strategy:        "worst_first",
+		CycleYears:      in.CycleYears,
+		CostMultiplier:  in.CostMultiplier,
+		ExcessInflation: in.ExcessInflation,
+		CostTiers:       in.CostTiers,
 	}
 	for _, c := range in.Cohorts {
 		bin.Cohorts = append(bin.Cohorts, bridge.Cohort{Classification: c.Classification, Area: c.Area, DecayRate: c.DecayRate})
@@ -218,6 +225,7 @@ func surfaceVerdicts(t *testing.T, in forecast.Inputs) map[string]bool {
 		InitialPCI:          in.InitialPCI,
 		CostTiers:           in.CostTiers,
 		CostMultiplier:      in.CostMultiplier,
+		ExcessInflation:     in.ExcessInflation,
 		AnnualBudget:        in.Budget,
 		HorizonYears:        in.Years,
 		TreatmentCycleYears: in.CycleYears,

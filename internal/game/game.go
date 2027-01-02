@@ -95,6 +95,11 @@ type Config struct {
 
 	GrowthRate float64 `json:"growth_rate"`
 
+	// ExcessInflation is how much faster than the budget repair prices rise
+	// (forecast.Params.ExcessInflation). Prices on the board stay at today's,
+	// so the treasury refills with less each sim-year.
+	ExcessInflation float64 `json:"excess_inflation"`
+
 	// Cohorts feed the macro forecast.Simulate call for the insolvency headline.
 	Cohorts []CohortConfig `json:"cohorts"`
 
@@ -163,6 +168,10 @@ type Game struct {
 	// growth_rate), which scales the board's need as the forecast's grows.
 	areaGrowth *forecast.LinearGrowthEstimator
 
+	// budgetPower is the share of its first-year work the budget still buys
+	// at each sim-year's index (forecast.Params.BuyingPower).
+	budgetPower func(year int) float64
+
 	// Insolvency, on the forecast's definition (forecast.TippingPointThreshold)
 	// applied to the player's own network. Each sim-year the hold-steady need
 	// of the board (every hex's tiered cost at the PCI it decays to by the
@@ -188,14 +197,15 @@ var inputNames = map[string]string{
 // budget: what New validates and what ProjectInsolvency simulates.
 func (cfg Config) forecastInputs(budget float64) forecast.Inputs {
 	return forecast.Inputs{
-		InitialPCI:     cfg.InitialPCI,
-		GrowthRate:     cfg.GrowthRate,
-		Years:          cfg.HorizonYears,
-		Budget:         budget,
-		CycleYears:     cfg.TreatmentCycleYears,
-		CostTiers:      cfg.CostTiers,
-		CostMultiplier: cfg.CostMultiplier,
-		Cohorts:        forecast.RawCohorts(cfg.Cohorts),
+		InitialPCI:      cfg.InitialPCI,
+		GrowthRate:      cfg.GrowthRate,
+		Years:           cfg.HorizonYears,
+		Budget:          budget,
+		CycleYears:      cfg.TreatmentCycleYears,
+		CostTiers:       cfg.CostTiers,
+		CostMultiplier:  cfg.CostMultiplier,
+		ExcessInflation: cfg.ExcessInflation,
+		Cohorts:         forecast.RawCohorts(cfg.Cohorts),
 	}
 }
 
@@ -284,6 +294,7 @@ func New(cfg Config) (*Game, error) {
 		initialPCI:   cfg.InitialPCI,
 		cycleYears:   forecast.ResolveCycleYears(cfg.TreatmentCycleYears),
 		areaGrowth:   &forecast.LinearGrowthEstimator{AnnualGrowthRate: cfg.GrowthRate},
+		budgetPower:  (&forecast.Params{ExcessInflation: cfg.ExcessInflation}).BuyingPower,
 	}
 
 	startPCI := startingPCIs(cfg.Hexes, cfg.InitialPCI)
@@ -381,7 +392,8 @@ func startingPCIs(hexes []HexConfig, initialPCI float64) []float64 {
 // Tick advances sim time by dt sim-years. Each open hex decays continuously by
 // exp(-k*dt); because exp composes (prod over a year of exp(-k*dt) == exp(-k*1)),
 // repeated ticks land exactly on the annual ExponentialPCIForecaster step with no
-// drift. The treasury refills at annualBudget*dt. The board's hold-steady need
+// drift. The treasury refills at the
+// year's budget. The board's hold-steady need
 // accrues for the tick, each hex priced at the PCI it decays to by the end of
 // the sim-year and over that year's grown road area, as forecast.Simulate
 // prices a year's need; an idle board so accrues the forecast's need for the
@@ -417,7 +429,7 @@ func (g *Game) Tick(dt float64) {
 // advance plays dt sim-years that end no later than the current year does.
 func (g *Game) advance(dt float64) {
 	g.simYears += dt
-	g.treasury += g.annualBudget * dt
+	g.treasury += g.annualBudget * g.budgetPower(g.yearsDone) * dt
 
 	for i := range g.hexes {
 		h := &g.hexes[i]
@@ -543,6 +555,7 @@ func insolvencyFromForecast(in forecast.Inputs) (int, bool) {
 	cohorts := forecast.SpreadCohorts(in.Cohorts, in.InitialPCI)
 	cycleYears := forecast.ResolveCycleYears(in.CycleYears)
 	params := forecast.NewParams(in.GrowthRate, in.CostTiers, cycleYears, in.CostMultiplier)
+	params.ExcessInflation = in.ExcessInflation
 	result := forecast.CurrentBudgetRun(in.Budget, cohorts, int(in.Years), params)
 	return forecast.TippingPointYear(result, cycleYears)
 }

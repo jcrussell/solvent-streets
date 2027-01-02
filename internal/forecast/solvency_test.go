@@ -1,6 +1,11 @@
 package forecast
 
-import "testing"
+import (
+	"cmp"
+	"math"
+	"reflect"
+	"testing"
+)
 
 // solvencyCohorts builds a single road cohort for solvency tests. A high decay
 // rate and low starting PCI keep the network firmly underfunded so the metrics
@@ -140,5 +145,57 @@ func TestBreakEvenBudget_HoldsSteadyWhenBetterPavementCostsMore(t *testing.T) {
 		if limit := breakEvenEpsilonFraction * run.Years[0].AnnualNeed; backlog > limit*1.001 {
 			t.Errorf("growth %v: at the hold-steady budget %.0f the final backlog is %.0f, want at most %.0f", growth, be, backlog, limit)
 		}
+	}
+}
+
+// TestExcessInflation: when prices outrun the budget, the same first-year
+// budget buys less each year, so it holds less and costs more to hold steady.
+// Full funding and the year-1 figures do not move.
+func TestExcessInflation(t *testing.T) {
+	const years = 30
+	cohorts := cycleCohorts(70, 0.05)
+	params := func(gap float64) *Params {
+		p := NewParams(0, nil, 0, 1)
+		p.ExcessInflation = gap
+		return p
+	}
+	level := params(0)
+	hold := BreakEvenBudget(cohorts, years, level, StatusQuoStrategy)
+	base := CurrentBudgetRun(hold/2, cohorts, years, level)
+
+	for _, tt := range []struct {
+		name  string
+		gap   float64
+		worse int // the direction the gap moves costs and backlog
+	}{
+		{"prices outrun the budget", 0.03, 1},
+		{"budget outruns prices", -0.03, -1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := params(tt.gap)
+			gapHold := BreakEvenBudget(cohorts, years, p, StatusQuoStrategy)
+			if cmp.Compare(gapHold, hold) != tt.worse {
+				t.Errorf("hold-steady budget %.0f against %.0f with no gap", gapHold, hold)
+			}
+			run := CurrentBudgetRun(gapHold, cohorts, years, p)
+			if left, limit := run.Years[years-1].DeferredBacklog, breakEvenEpsilonFraction*run.Years[0].AnnualNeed; left > limit {
+				t.Errorf("the hold-steady budget leaves a backlog of %.0f, over %.0f", left, limit)
+			}
+			half := CurrentBudgetRun(hold/2, cohorts, years, p)
+			if half.Years[0].AnnualSpend != base.Years[0].AnnualSpend {
+				t.Errorf("year 1 spend %.0f, want %.0f", half.Years[0].AnnualSpend, base.Years[0].AnnualSpend)
+			}
+			want := base.Years[1].AnnualSpend / (1 + tt.gap)
+			if got := half.Years[1].AnnualSpend; math.Abs(got-want) > 1e-6*want {
+				t.Errorf("year 2 spend %.2f at today's prices, want %.2f", got, want)
+			}
+			if got := cmp.Compare(half.Years[years-1].DeferredBacklog, base.Years[years-1].DeferredBacklog); got != tt.worse {
+				t.Errorf("final backlog compares %d with no gap's, want %d", got, tt.worse)
+			}
+			full := Scenario{Strategy: StatusQuoStrategy, FullFunding: true}
+			if !reflect.DeepEqual(Simulate(full, cohorts, years, p), Simulate(full, cohorts, years, level)) {
+				t.Error("full funding moved with the gap")
+			}
+		})
 	}
 }

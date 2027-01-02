@@ -149,6 +149,37 @@ func TestHeadline_NamesTheCostBasis(t *testing.T) {
 	}
 }
 
+// The page says what it assumes of prices, and only the default is called
+// a low estimate.
+func TestHeadline_SaysWhatItAssumesOfPrices(t *testing.T) {
+	for _, tt := range []struct {
+		gap       string
+		want, not string
+		spending  string
+	}{
+		{"0.01", "repair prices grow 1 point faster. That is a low estimate", "points faster", "If its spending grows 1 point a year slower than repair prices, by"},
+		{"0.035", "repair prices grow 3.5 points faster", "low estimate", "If its spending grows 3.5 points a year slower than repair prices, by"},
+		{"0", "", "Inflation.", "If its spending stays the same, by"},
+	} {
+		t.Run(tt.gap, func(t *testing.T) {
+			td := TemplateData{Name: "Test City", ForecastSeed: template.JS(`{"excess_inflation":` + tt.gap + `}`),
+				Forecasts: []ForecastExport{{ResourceType: "roads", BreakEvenBudget: 2, CurrentBudget: 1, TippingPointYear: new(5)}}}
+			page, err := RenderPage(ParseIndexTemplate, td)
+			if err != nil {
+				t.Fatal(err)
+			}
+			note := string(regexp.MustCompile(`(?s)id="inflation-note">.*?</li>`).Find(page))
+			note = regexp.MustCompile(`<[^>]*>`).ReplaceAllString(note, "")
+			if !strings.Contains(note, tt.want) || tt.not != "" && strings.Contains(note, tt.not) {
+				t.Errorf("note %q, want it to say %q and not %q", note, tt.want, tt.not)
+			}
+			if !strings.Contains(string(page), tt.spending) {
+				t.Errorf("the page does not say %q", tt.spending)
+			}
+		})
+	}
+}
+
 // Beside the claim, the page says of each of the city's figures whether it
 // was cited, reported, assumed or estimated, and links what it came from.
 func TestHeadline_SaysWhereItsFiguresComeFrom(t *testing.T) {

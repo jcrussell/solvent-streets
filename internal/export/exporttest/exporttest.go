@@ -110,6 +110,8 @@ func ForecastConfig() config.ForecastConfig {
 		// DefaultTreatmentCycleYears doesn't silently move the fixture. Gates
 		// annual_need/break_even by 1/12; PCI columns are unchanged.
 		TreatmentCycleYears: 12,
+		// Pinned for the same reason. At 0 a level budget's spend is level too.
+		ExcessInflation: new(0.0),
 		// Nonzero so the roads solvency metrics (tipping_point_year,
 		// break_even_budget, current_budget, funding_gap) in forecast.json
 		// serialize to real values — the solvency contract covers nothing

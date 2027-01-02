@@ -1,5 +1,7 @@
 package forecast
 
+import "math"
+
 // Params holds the forecasting components, constructed from config values.
 // Shared by the forecast command and export to avoid duplicate construction (DRY).
 type Params struct {
@@ -11,6 +13,17 @@ type Params struct {
 	// ResolveCycleYears, NOT in config, so every construction path (export, CLI,
 	// WASM bridge, tests) gets a safe non-zero divisor.
 	CycleYears float64
+	// ExcessInflation is how much faster than the budget repair prices rise,
+	// per year (0.02 = 2 points a year). Every dollar of a forecast is at
+	// today's repair prices, so the gap shows as a budget that buys less each
+	// year (BuyingPower). 0 means the budget keeps pace with prices.
+	ExcessInflation float64
+}
+
+// BuyingPower is the share of its first-year work a budget still buys at year
+// index i.
+func (p *Params) BuyingPower(i int) float64 {
+	return math.Pow(1+p.ExcessInflation, -float64(i))
 }
 
 // NewParams builds forecasting parameters from config values.

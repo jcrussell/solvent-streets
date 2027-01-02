@@ -286,9 +286,10 @@ func TestForecast_CurrentBudget(t *testing.T) {
 	if len(rows) != 30 {
 		t.Fatalf("got %d rows, want one a year", len(rows))
 	}
-	for _, r := range rows {
-		if spend, _ := r["budget_spend"].(float64); math.Abs(spend-50_000) > 1e-6 {
-			t.Fatalf("year %v spends %v, want the whole budget", r["year"], r["budget_spend"])
+	for i, r := range rows {
+		want := 50_000 / math.Pow(1+config.DefaultExcessInflation, float64(i))
+		if spend, _ := r["budget_spend"].(float64); math.Abs(spend-want) > 1e-6 {
+			t.Fatalf("year %v spends %v, want the whole budget at today's prices, %v", r["year"], r["budget_spend"], want)
 		}
 	}
 	last := rows[29]

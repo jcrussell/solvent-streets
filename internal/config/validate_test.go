@@ -847,6 +847,7 @@ func TestLoadFS_RejectsNonFiniteFloatKnobs(t *testing.T) {
 		"forecast.current_budget":        "[forecast]\ncurrent_budget = %s\n",
 		"forecast.treatment_cycle_years": "[forecast]\ntreatment_cycle_years = %s\n",
 		"forecast.cost_multiplier":       "[forecast]\ncost_multiplier = %s\n",
+		"forecast.excess_inflation":      "[forecast]\nexcess_inflation = %s\n",
 		"grid.min_hex_area":              "[grid]\nmin_hex_area = %s\n",
 		"grid.hex_edge_m":                "[grid]\nhex_edge_m = %s\n",
 	}

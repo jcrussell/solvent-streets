@@ -605,7 +605,8 @@
                     annual_budget: gameConfig.annual_budget,
                     horizon_years: gameConfig.horizon_years,
                     treatment_cycle_years: gameConfig.treatment_cycle_years,
-                    growth_rate: gameConfig.growth_rate
+                    growth_rate: gameConfig.growth_rate,
+                    excess_inflation: gameConfig.excess_inflation
                 };
                 const res = callWasm('gameProjectInsolvency', JSON.stringify(slim));
                 const el = document.getElementById('start-projection');
@@ -895,6 +896,7 @@
                 endless: false,
                 treatment_cycle_years: seed.treatment_cycle_years || 0,
                 growth_rate: seed.growth_rate || 0,
+                excess_inflation: seed.excess_inflation || 0,
                 cohorts: macroCohorts
             };
 

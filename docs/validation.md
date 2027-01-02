@@ -353,6 +353,36 @@ most cities publish (§6). A city whose program costs genuinely run higher has
 `cost_multiplier` (see the
 [methodology](methodology.md#bare-construction-cost-vs-loaded-program-cost)).
 
+### Inflation
+
+By default the forecast assumes repair prices grow one point a year faster than
+street budgets (`excess_inflation` 0.01). The comparisons on this page leave
+inflation out. What prices and budgets have done:
+
+| Growth per year | 2018–19 to 2024–25 | 2019–20 to 2024–25 |
+|---|---|---|
+| Building costs (California Construction Cost Index) | 6.7% | 7.4% |
+| California cities' street revenue, all cities together | 5.7% | 5.4% |
+| **Gap** | **1.0** | **2.0** |
+| Street revenue, median city | 6.6% | 6.0% |
+| Street spending, all cities together | 6.0% | 6.0% |
+
+Each pair of years is two fiscal years added together. Revenue leaves out bonds
+and investment gains.
+
+- **The default is the low end for cities together.** The median city did
+  better, with a gap of 0.1 to 1.4 points. Cities differ widely: a quarter's
+  revenue grew about 2% a year or less, and a quarter's over 11%.
+- **The price index is a stand-in.** It tracks building costs in Los Angeles
+  and San Francisco, not paving, and is matched to fiscal years only roughly.
+  Over the longer run from 2016 to 2025 it rose 5.3% a year.
+- **Cities plan for less.** Of 54 cities whose own pavement reports state the
+  price inflation their plans assume, 33 use 3% a year, and the range is 2% to
+  5%. About a dozen of them are in the one Fresno County program.
+- **The years are unusual.** They include the price jump of 2021 to 2023 and
+  new state fuel-tax money, so they say little about the next 30. No
+  comparable figures for cities outside California were found.
+
 ## 4. Condition spread
 
 A real network is a distribution of conditions. Cost rises convexly as PCI
@@ -677,11 +707,13 @@ All accessed 2026-06-27 unless noted.
 | 9 | Hayward FY2026 Pavement Improvement Project (`hayward-ca.gov`) | §2 Hayward budget |
 | 10 | Dublin Pavement Resurfacing, stated cycles (`dublin.ca.gov`) | §5 cadence; §2 Dublin budget |
 | 11 | Pleasanton FY23/24–26/27 CIP, programs 24503 and 24504 (`cityofpleasantonca.gov`), accessed 2026-06-28 | §2 Pleasanton budget |
-| 12 | California State Controller, Street Expenditures (`bythenumbers.sco.ca.gov/d/kpck-fpqv`), accessed 2026-12-22 | §2 reported-spending backtest; §6 reported spending |
+| 12 | California State Controller, Street Expenditures (`bythenumbers.sco.ca.gov/d/kpck-fpqv`), accessed 2026-12-22 | §2 reported-spending backtest; §3 inflation (spending); §6 reported spending |
 | 13 | City of Albany 2021 PMP Update, March 2022 (`albanyca.gov`), accessed 2026-12-30 | §1 area; §6 hold-steady cost |
 | 14 | City of San Diego Pavement Management Plan, FY26 Update, §4.4 (`sandiego.gov`), accessed 2026-12-30 | §6 hold-steady cost |
 | 15 | City of Long Beach, Pavement Management Program page (`longbeach.gov`), accessed 2026-12-30 | §6 hold-steady cost |
-| 16 | Pavement reports of the 18 cities in §6 and the cities priced in §3, and the Fresno Council of Governments' 2025 regional update, collected 2026-12-31 | §6 hold-steady cost |
+| 16 | Pavement reports of the 18 cities in §6 and the cities priced in §3, and the Fresno Council of Governments' 2025 regional update, collected 2026-12-31 | §3 prices and inflation; §6 hold-steady cost |
+| 17 | California Department of General Services, California Construction Cost Index (`dgs.ca.gov`), December to December; 2021–2025 from the department's page, 2016–2020 from web search results, 2027-01-02 | §3 inflation |
+| 18 | California State Controller, Street Revenues (`bythenumbers.sco.ca.gov`), accessed 2026-12-22 | §3 inflation |
 
 MTC table URLs, all under `mtc.ca.gov/sites/default/files`:
 

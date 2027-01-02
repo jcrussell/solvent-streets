@@ -411,21 +411,23 @@ func CityResolvedTOML(cfg *config.Config, city config.CityConfig, hexEdge float6
 		edges = map[string]float64{city.Slug(): hexEdge}
 	}
 	resolved := resolvedConfig(&one, edges)
-	// The horizon is a top-level setting that a city's block does not carry
-	// (resolvedConfig), so it is shown at the top level: the About tab
-	// sends readers here for it.
+	// The horizon and the price gap are top-level settings that a city's
+	// block does not carry (resolvedConfig), so they are shown at the top
+	// level: the About tab sends readers here for them.
 	view := struct {
 		Display struct {
 			Units string `toml:"units"`
 		} `toml:"display"`
 		Forecast struct {
-			HorizonYears int `toml:"horizon_years"`
+			HorizonYears    int     `toml:"horizon_years"`
+			ExcessInflation float64 `toml:"excess_inflation"`
 		} `toml:"forecast"`
 		Services []config.ServiceOverride `toml:"services,omitempty"`
 		Cities   []config.CityConfig      `toml:"cities"`
 	}{Services: cfg.ResolvedServices(&city), Cities: resolved.Cities}
 	view.Display.Units = resolved.Display.Units
-	view.Forecast.HorizonYears = cfg.ResolvedForecast(&city).HorizonYears
+	fc := cfg.ResolvedForecast(&city)
+	view.Forecast.HorizonYears, view.Forecast.ExcessInflation = fc.HorizonYears, fc.ResolvedExcessInflation()
 	return encodeResolvedTOML(view) + serviceDefaultsComment(view.Services)
 }
 
@@ -534,9 +536,9 @@ func resolvedConfig(cfg *config.Config, hexEdges map[string]float64) config.Conf
 			// resolved default.
 			cities[i].MinHexArea = cfg.ResolvedMinHexArea(&cities[i])
 			effectiveForecast(&rf)
-			// The horizon is a top-level setting; a city's block does not
-			// carry one.
-			rf.HorizonYears = 0
+			// The horizon and the price gap are top-level settings; a city's
+			// block does not carry them.
+			rf.HorizonYears, rf.ExcessInflation = 0, nil
 			cities[i].Forecast = &rf
 			census := cities[i].CensusEnabled()
 			cities[i].Census = &census

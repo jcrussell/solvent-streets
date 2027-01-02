@@ -48,8 +48,10 @@ type Input struct {
 	// (nothing at all under the current 1.0 default); blank ones are wrong by
 	// everything. A negative or non-finite one is a caller error and is
 	// refused by validateInput rather than read as bare.
-	CostMultiplier float64  `json:"cost_multiplier,omitempty"`
-	Cohorts        []Cohort `json:"cohorts,omitempty"`
+	CostMultiplier float64 `json:"cost_multiplier,omitempty"`
+	// ExcessInflation is forecast.Params.ExcessInflation.
+	ExcessInflation float64  `json:"excess_inflation,omitempty"`
+	Cohorts         []Cohort `json:"cohorts,omitempty"`
 	// Solvency asks for the solvency metrics of these inputs alongside the
 	// scenario: the worst-first hold-steady (break-even) budget, and the
 	// insolvency year of the scenario as run. The Financials page anchors its
@@ -94,15 +96,16 @@ func validateInput(in Input, cohorts []forecast.RawCohort) error {
 		return fmt.Errorf("area %g must be a non-negative finite number", in.Area)
 	}
 	return forecast.Inputs{
-		InitialPCI:     in.InitialPCI,
-		DecayRate:      in.DecayRate,
-		GrowthRate:     in.GrowthRate,
-		Years:          float64(in.HorizonYears),
-		Budget:         in.AnnualBudget,
-		CycleYears:     in.CycleYears,
-		CostMultiplier: in.CostMultiplier,
-		CostTiers:      in.CostTiers,
-		Cohorts:        cohorts,
+		InitialPCI:      in.InitialPCI,
+		DecayRate:       in.DecayRate,
+		GrowthRate:      in.GrowthRate,
+		Years:           float64(in.HorizonYears),
+		Budget:          in.AnnualBudget,
+		CycleYears:      in.CycleYears,
+		CostMultiplier:  in.CostMultiplier,
+		ExcessInflation: in.ExcessInflation,
+		CostTiers:       in.CostTiers,
+		Cohorts:         cohorts,
 	}.Validate(inputNames)
 }
 
@@ -118,6 +121,7 @@ func Translate(in Input) (forecast.Scenario, []forecast.Cohort, int, *forecast.P
 	}
 
 	params := forecast.NewParams(in.GrowthRate, in.CostTiers, in.CycleYears, in.CostMultiplier)
+	params.ExcessInflation = in.ExcessInflation
 
 	strategy, err := forecast.ParseStrategy(in.Strategy)
 	if err != nil {

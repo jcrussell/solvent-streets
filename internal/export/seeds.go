@@ -51,6 +51,9 @@ type ForecastSeedJSON struct {
 	// factor on the same chart. It also seeds the forecast page's multiplier
 	// slider. Key matches bridge.Input.CostMultiplier.
 	CostMultiplier float64 `json:"cost_multiplier"`
+	// ExcessInflation is how much faster than the budget repair prices rise,
+	// per year. Key matches bridge.Input.ExcessInflation.
+	ExcessInflation float64 `json:"excess_inflation"`
 	// MaterialTiers ships the per-tier physical material intensities (asphalt
 	// mix mass + binder fraction per m^2) behind each scenario year's materials
 	// in scenarios.json, for the Materials view's intensity table. Each tier
@@ -124,6 +127,7 @@ func marshalForecastSeed(fc *config.ForecastConfig, areas scenarioAreas, cohorts
 		// Deliberately NOT scaled by the multiplier — see the CostTiers field comment.
 		CostTiers:            costTiers,
 		CostMultiplier:       fc.ResolvedCostMultiplier(),
+		ExcessInflation:      fc.ResolvedExcessInflation(),
 		MaterialTiers:        materialTierSeeds(forecast.DefaultMaterialTiers),
 		BarrelsPerTonBinder:  forecast.BarrelsPerTonBinder,
 		Cohorts:              cohorts.All,

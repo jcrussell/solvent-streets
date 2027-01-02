@@ -165,6 +165,7 @@ type forecastProvenance struct {
 	HoldPCIBudget       Source
 	TreatmentCycleYears Source
 	CostMultiplier      Source
+	ExcessInflation     Source
 }
 
 // resolveForecast returns the merged forecast config (env > city > file >
@@ -224,6 +225,9 @@ func fileForecastProv(fc *ForecastConfig) forecastProvenance {
 	}
 	if fc.CostMultiplier > 0 {
 		p.CostMultiplier = Source{Kind: SourceFile, Detail: "forecast.cost_multiplier"}
+	}
+	if fc.ExcessInflation != nil {
+		p.ExcessInflation = Source{Kind: SourceFile, Detail: "forecast.excess_inflation"}
 	}
 	return p
 }
@@ -312,6 +316,9 @@ func applyDefaultForecastProv(fc *ForecastConfig, p *forecastProvenance) {
 	}
 	if (p.DecayRate == Source{}) {
 		p.DecayRate = Source{Kind: SourceDefault}
+	}
+	if d.ExcessInflation {
+		p.ExcessInflation = Source{Kind: SourceDefault}
 	}
 	if (p.GrowthRate == Source{}) {
 		p.GrowthRate = Source{Kind: SourceDefault}
@@ -433,6 +440,7 @@ func (c *Config) Resolve(flagUnits string) []ResolvedField {
 	// out made `config show --sources` unable to report which layer set the knob
 	// every priced dollar passes through.
 	fields = append(fields, ResolvedField{Key: "forecast.cost_multiplier", Value: fc.CostMultiplier, Source: fprov.CostMultiplier})
+	fields = append(fields, ResolvedField{Key: "forecast.excess_inflation", Value: fc.ResolvedExcessInflation(), Source: fprov.ExcessInflation})
 
 	// The fetch settings are emitted only when a layer sets them: their
 	// defaults are constants of the ingest and cache packages, applied

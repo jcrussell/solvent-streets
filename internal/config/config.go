@@ -50,6 +50,10 @@ const (
 	// [[include]]d files must agree with the file that includes them, so
 	// cities compared side by side are always forecast over the same years.
 	DefaultHorizonYears = 30
+	// DefaultExcessInflation is forecast.excess_inflation when unset: budgets
+	// grow, but repair prices grow a point a year faster. That is the low end
+	// of what California's cities saw (docs/validation.md, "Inflation").
+	DefaultExcessInflation = 0.01
 	// DefaultMinHexArea is the minimum projected hex area (in square
 	// meters) below which a clipped boundary sliver is dropped from the
 	// heatmap. A single feature inside a tiny clipped hex would render as
@@ -336,6 +340,12 @@ type ForecastConfig struct {
 	// construction pricing. Validate rejects non-positive and absurd values.
 	CostMultiplier float64 `toml:"cost_multiplier,omitempty"`
 
+	// ExcessInflation is how much faster than the budget repair prices rise,
+	// per year (forecast.Params.ExcessInflation). A pointer because 0 is a
+	// value, a budget that keeps pace; nil is DefaultExcessInflation. Top-level
+	// only, so cities shown side by side share one outlook.
+	ExcessInflation *float64 `toml:"excess_inflation,omitempty"`
+
 	// growthRateSet records that growth_rate was written explicitly in the
 	// TOML, as opposed to being absent and decoding to 0. GrowthRate is the one
 	// field here where 0 is a legitimate value a user might mean — "this city
@@ -372,7 +382,9 @@ func (fc *ForecastConfig) ForecastCostTiers() []forecast.CostTier {
 // an empty resourceType prices at the road tiers, for cohorts that carry
 // their own cost scale.
 func (fc *ForecastConfig) Params(resourceType string) *forecast.Params {
-	return forecast.NewParamsForResource(resourceType, fc.GrowthRate, fc.ForecastCostTiers(), fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
+	p := forecast.NewParamsForResource(resourceType, fc.GrowthRate, fc.ForecastCostTiers(), fc.TreatmentCycleYears, fc.ResolvedCostMultiplier())
+	p.ExcessInflation = fc.ResolvedExcessInflation()
+	return p
 }
 
 // Validate rejects forecast settings outside the bounds the forecast package
@@ -386,14 +398,15 @@ func (fc *ForecastConfig) Params(resourceType string) *forecast.Params {
 // cannot export a seed they refuse.
 func (fc *ForecastConfig) Validate() error {
 	in := forecast.Inputs{
-		InitialPCI:     fc.InitialPCI,
-		DecayRate:      fc.DecayRate,
-		GrowthRate:     fc.GrowthRate,
-		Years:          float64(fc.HorizonYears),
-		Budget:         fc.CurrentBudget,
-		CycleYears:     fc.TreatmentCycleYears,
-		CostMultiplier: fc.CostMultiplier,
-		CostTiers:      fc.ForecastCostTiers(),
+		InitialPCI:      fc.InitialPCI,
+		DecayRate:       fc.DecayRate,
+		GrowthRate:      fc.GrowthRate,
+		Years:           float64(fc.HorizonYears),
+		Budget:          fc.CurrentBudget,
+		CycleYears:      fc.TreatmentCycleYears,
+		CostMultiplier:  fc.CostMultiplier,
+		ExcessInflation: fc.ResolvedExcessInflation(),
+		CostTiers:       fc.ForecastCostTiers(),
 	}
 	// An unset horizon is the default one; a negative one stays out of range.
 	if fc.HorizonYears == 0 {
@@ -625,14 +638,23 @@ func horizonOrDefault(years int) int {
 	return years
 }
 
+// ResolvedExcessInflation is ExcessInflation, or DefaultExcessInflation when
+// unset.
+func (fc *ForecastConfig) ResolvedExcessInflation() float64 {
+	if fc.ExcessInflation == nil {
+		return DefaultExcessInflation
+	}
+	return *fc.ExcessInflation
+}
+
 // forecastDefaulted names the fields applyForecastDefaults filled.
 type forecastDefaulted struct {
-	InitialPCI, HorizonYears, CostMultiplier bool
+	InitialPCI, HorizonYears, CostMultiplier, ExcessInflation bool
 }
 
 // applyForecastDefaults is the one default step for a forecast config: it
-// fills an unset or out-of-range InitialPCI, HorizonYears and CostMultiplier with the
-// package defaults and reports which it filled. DecayRate, GrowthRate,
+// fills an unset or out-of-range InitialPCI, HorizonYears, CostMultiplier and
+// ExcessInflation with the package defaults and reports which it filled. DecayRate, GrowthRate,
 // CostTiers and TreatmentCycleYears take their defaults in the forecast
 // package and are left alone. Idempotent.
 func applyForecastDefaults(fc *ForecastConfig) forecastDefaulted {
@@ -645,6 +667,9 @@ func applyForecastDefaults(fc *ForecastConfig) forecastDefaulted {
 	}
 	if mult := fc.ResolvedCostMultiplier(); mult != fc.CostMultiplier {
 		fc.CostMultiplier, d.CostMultiplier = mult, true
+	}
+	if fc.ExcessInflation == nil {
+		fc.ExcessInflation, d.ExcessInflation = new(fc.ResolvedExcessInflation()), true
 	}
 	return d
 }
@@ -969,15 +994,15 @@ func (c *Config) validate(requireCities bool) error {
 	// per-city layer and stay legal in an including file (examples/all relies
 	// on them).
 	//
-	// forecast.horizon_years is the exception: it is not a per-city
-	// calibration but the config's one horizon, which included files must
-	// already agree with (checkIncludedHorizon), so stating it here
-	// re-calibrates nothing.
+	// forecast.horizon_years and forecast.excess_inflation are the exceptions:
+	// they are not per-city calibrations but the config's one outlook, which
+	// included files must already agree with (checkIncludedOutlook), so
+	// stating them here re-calibrates nothing.
 	calibration := c.Forecast
-	calibration.HorizonYears = 0
+	calibration.HorizonYears, calibration.ExcessInflation = 0, nil
 	if len(c.Include) > 0 && (!forecastIsZero(calibration) || c.Grid.HexEdgeM > 0 || c.Grid.MinHexArea > 0) {
 		return errors.Join(ErrInvalidConfig, errors.New(
-			"a config with [[include]] must keep top-level [grid] and [forecast] (other than forecast.horizon_years) empty; "+
+			"a config with [[include]] must keep top-level [grid] and [forecast] (other than forecast.horizon_years and forecast.excess_inflation) empty; "+
 				"they would silently re-calibrate included cities (set per-city or per-example instead)"))
 	}
 	if err := validateGrid("grid", c.Grid.HexEdgeM, c.Grid.MinHexArea); err != nil {
@@ -1259,6 +1284,12 @@ func validateCityFields(i int, city CityConfig) error {
 			return errors.Join(ErrInvalidConfig, fmt.Errorf(
 				"%s.forecast.horizon_years is set per config, not per city; "+
 					"move it to the top-level [forecast] (every city in a config shares one horizon)",
+				at))
+		}
+		if city.Forecast.ExcessInflation != nil {
+			return errors.Join(ErrInvalidConfig, fmt.Errorf(
+				"%s.forecast.excess_inflation is set per config, not per city; "+
+					"move it to the top-level [forecast] (every city in a config shares one)",
 				at))
 		}
 		if err := city.Forecast.Validate(); err != nil {

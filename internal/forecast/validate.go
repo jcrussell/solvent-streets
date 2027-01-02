@@ -40,20 +40,25 @@ const (
 	// MaxCostMultiplier bounds the loaded-cost multiplier. Documented load
 	// stacks run near 1.5; anything past 5 is a decimal slip or a percentage.
 	MaxCostMultiplier = 5.0
+	// MaxExcessInflation bounds the yearly gap between repair prices and the
+	// budget, either way. Past 10 points a year is a percentage typed for a
+	// fraction.
+	MaxExcessInflation = 0.1
 )
 
 // The names Inputs.Validate gives each input in an InputError. A caller whose
 // own vocabulary differs passes its names to Validate.
 const (
-	FieldInitialPCI     = "initial_pci"
-	FieldDecayRate      = "decay_rate"
-	FieldGrowthRate     = "growth_rate"
-	FieldHorizonYears   = "horizon_years"
-	FieldBudget         = "budget"
-	FieldCycleYears     = "treatment_cycle_years"
-	FieldCostMultiplier = "cost_multiplier"
-	FieldCostTiers      = "cost_tiers"
-	FieldCohorts        = "cohorts"
+	FieldInitialPCI      = "initial_pci"
+	FieldDecayRate       = "decay_rate"
+	FieldGrowthRate      = "growth_rate"
+	FieldHorizonYears    = "horizon_years"
+	FieldBudget          = "budget"
+	FieldCycleYears      = "treatment_cycle_years"
+	FieldCostMultiplier  = "cost_multiplier"
+	FieldExcessInflation = "excess_inflation"
+	FieldCostTiers       = "cost_tiers"
+	FieldCohorts         = "cohorts"
 )
 
 // Inputs is everything a forecast run is parameterized by, in the form the
@@ -78,6 +83,9 @@ type Inputs struct {
 	// CostMultiplier is the loaded-cost multiplier, in (0, MaxCostMultiplier];
 	// 0 is unset.
 	CostMultiplier float64
+	// ExcessInflation is Params.ExcessInflation, in [-MaxExcessInflation,
+	// MaxExcessInflation].
+	ExcessInflation float64
 	// CostTiers may be empty (DefaultCostTiers apply).
 	CostTiers []CostTier
 	// Cohorts may be empty.
@@ -144,6 +152,8 @@ func (in Inputs) validate() *InputError {
 			fmt.Sprintf("%g must be a non-negative finite number", in.Budget)},
 		{FieldCostMultiplier, in.CostMultiplier == 0 || (in.CostMultiplier > 0 && in.CostMultiplier <= MaxCostMultiplier),
 			fmt.Sprintf("%g out of range (0 = unset, else 0-%g)", in.CostMultiplier, MaxCostMultiplier)},
+		{FieldExcessInflation, between(in.ExcessInflation, -MaxExcessInflation, MaxExcessInflation),
+			fmt.Sprintf("%g out of range (%g to %g)", in.ExcessInflation, -MaxExcessInflation, MaxExcessInflation)},
 		{FieldCycleYears, in.CycleYears == 0 || between(in.CycleYears, MinTreatmentCycleYears, MaxTreatmentCycleYears),
 			fmt.Sprintf("%g out of range (%g-%g, or 0 for default)", in.CycleYears, MinTreatmentCycleYears, MaxTreatmentCycleYears)},
 	}

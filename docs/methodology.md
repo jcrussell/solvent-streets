@@ -318,6 +318,22 @@ Added area joins at the network's condition that year, with the same mix of
 classes, not as new pavement. So a fast-growing city's later need is
 overstated: at 4% a year, by about half in year 30 with no spending.
 
+## Inflation
+
+Every cost and backlog is at today's repair prices. What matters to a city is
+not how fast prices rise but whether its budget keeps up. `excess_inflation`
+is the gap between the two, `e` a year. In forecast year `y` a budget buys
+`1 / (1 + e)^(y − 1)` of the work it buys in the first.
+
+The default is one point (0.01): budgets grow, but prices grow a point a year
+faster. That is the low end of what California's cities saw as a whole
+([evidence](validation.md#inflation)). Against a budget
+that keeps pace with prices, a gap of one point a year raises a typical city's
+hold-steady budget by about 9%, two points by 18% and three by 29%.
+
+The Full Funding and do-nothing runs do not depend on the gap. In Play, the
+treasury refills with less each year.
+
 ## Solvency metrics (streets/roads only)
 
 A city's streets are **solvent** when its current budget at least matches the
@@ -337,7 +353,7 @@ reported for every city. Read it precisely:
   its break-even is sized for the larger late-horizon network, and in the
   early years the surplus raises condition.
 - It is in today's dollars. Compare it with a current budget, not with a
-  future year's appropriation.
+  future year's appropriation ([Inflation](#inflation)).
 - It is probably too high for most cities, most of all those with poor
   streets ([evidence](validation.md#eighteen-more-city-reports)). A share
   funded or a gap worked out from it then makes a city look worse off than
@@ -763,7 +779,8 @@ type, and grade separation beyond what OSM encodes.
 - No network effects are modeled: detours, closures, project bundling.
 - A hex averages the streets in it: one badly deteriorated street among three
   good ones reads as a moderately deteriorated hex.
-- All costs are in today's dollars, with no inflation or discounting.
+- All costs are at today's prices, with no discounting, and by default
+  budgets grow a point a year slower than prices ([Inflation](#inflation)).
 - Treatment effectiveness is an efficiency factor on how much condition a
   dollar buys, not a post-treatment PCI bump.
 - Boundaries are OpenStreetMap's. Where OSM lags the Census, a city is

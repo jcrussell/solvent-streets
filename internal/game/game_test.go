@@ -1022,3 +1022,19 @@ func TestClosuresWeighRoadArea(t *testing.T) {
 		t.Fatalf("closing the hex holding most of the road: status %q loss_reason %q, want %q", g.status, g.lossReason, LossClosures)
 	}
 }
+
+// TestExcessInflation: the treasury refills with what the year's budget still
+// buys at today's prices, as the forecast's budget does.
+func TestExcessInflation(t *testing.T) {
+	cfg := baseConfig()
+	cfg.ExcessInflation = 0.05
+	g, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.Tick(2)
+	want := cfg.AnnualBudget * (2 + 1/1.05) // the opening year's funds, then two years' refills
+	if math.Abs(g.treasury-want) > 1e-6*want {
+		t.Errorf("treasury %.2f after two years, want %.2f", g.treasury, want)
+	}
+}

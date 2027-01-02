@@ -168,6 +168,7 @@ func TestForecastSeedJSON_PlayContract(t *testing.T) {
 		{".horizon_years", []string{"number"}},
 		{".treatment_cycle_years", []string{"number"}},
 		{".growth_rate", []string{"number"}},
+		{".excess_inflation", []string{"number"}},
 		{".cost_multiplier", []string{"number"}},
 		{".cost_tiers[]", []string{"object"}},
 		{".cost_tiers[].min_pci", []string{"number"}},

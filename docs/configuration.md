@@ -202,8 +202,8 @@ city, the field, both values and both files.
 **What the including file may set.** An included file's calibration is
 flattened into per-city values, so the including file may not set top-level
 `[grid]` or `[forecast]`: those would silently recalibrate the included
-cities. The exception is `[forecast].horizon_years`
-([Forecast](#forecast)).
+cities. The exceptions are `[forecast].horizon_years` and
+`[forecast].excess_inflation` ([Forecast](#forecast)).
 
 **What is not carried over.** Only the loaded file's `[display]`, `[export]`,
 `[cache]` and `[overpass]` apply. An included file's `[[services]]` apply to
@@ -379,7 +379,8 @@ lag, so the endpoint is not part of the config hash.
 The forecast models each road class's condition decaying over the horizon,
 priced by PCI-banded cost tiers, against the city's budget. What each setting
 means is in the [methodology](methodology.md). Every setting except
-`horizon_years` goes in `[forecast]` or a city's `[cities.forecast]`.
+`horizon_years` and `excess_inflation` goes in `[forecast]` or a city's
+`[cities.forecast]`. Those two go in `[forecast]` alone.
 
 | Key | Default | Range | Sets |
 |---|---|---|---|
@@ -387,6 +388,7 @@ means is in the [methodology](methodology.md). Every setting except
 | `decay_rate` | per class | 0–1 | the annual decay constant of a typical road; every road class scales with it ([Decay model](methodology.md#decay-model)) |
 | `growth_rate` | 0 | −0.5–0.5 | linear annual growth of paved area, as a fraction ([Area growth](methodology.md#area-growth)) |
 | `horizon_years` | 30 | 1–200 | the forecast horizon, one per config |
+| `excess_inflation` | 0.01 | −0.1–0.1 | how much faster than street budgets repair prices rise each year, as a fraction; one per config ([Inflation](methodology.md#inflation)) |
 | `cost_tiers` | 3 tiers | PCI 0–101 | treatment cost per m² by PCI band ([Cost model](methodology.md#cost-model)) |
 | `cost_multiplier` | 1.0 | 0–5 | a factor on every tier's cost ([Bare construction cost vs. loaded program cost](methodology.md#bare-construction-cost-vs-loaded-program-cost)) |
 | `treatment_cycle_years` | 12 | 1–40 | the share of the network treated per year, 1/N ([Treatment cycle](methodology.md#treatment-cycle)) |
@@ -397,7 +399,7 @@ means is in the [methodology](methodology.md). Every setting except
 | `funding` | unset | | what `current_budget` covers and where it comes from |
 
 Leave a key out to get its default. Writing `0` is refused, except for
-`growth_rate`, where `0` is a rate: a per-city `growth_rate = 0` overrides the
+`growth_rate` and `excess_inflation`, where `0` is a rate: a per-city `growth_rate = 0` overrides the
 top level.
 
 **Cost tiers.** A tier is one `[[forecast.cost_tiers]]` table with `min_pci`,
@@ -443,10 +445,11 @@ level's source for it.
 The scope and the three marks set the budget's grade
 ([Solvency Score](methodology.md#solvency-score)).
 
-**One horizon per config.** Every city in a config, and so every city side by
-side on Compare and Totals, is forecast over the same years. A
-`horizon_years` inside `[cities.forecast]` fails to load, and an included
-file must resolve to the same horizon as the file that includes it.
+**One outlook per config.** Every city in a config, and so every city side by
+side on Compare and Totals, is forecast over the same years and the same price
+gap. A `horizon_years` or `excess_inflation` inside `[cities.forecast]` fails
+to load, and an included file must resolve to the same values as the file that
+includes it.
 
 The browser forecast checks the exported settings against these same ranges,
 so a config that loads exports a site whose forecast runs.
