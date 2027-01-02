@@ -354,10 +354,11 @@ reported for every city. Read it precisely:
   early years the surplus raises condition.
 - It is in today's dollars. Compare it with a current budget, not with a
   future year's appropriation ([Inflation](#inflation)).
-- It is probably too high for most cities, most of all those with poor
-  streets ([evidence](validation.md#eighteen-more-city-reports)). A share
-  funded or a gap worked out from it then makes a city look worse off than
-  its own engineers would say.
+- It is higher than most cities' own figures, most of all where streets are
+  poor ([evidence](validation.md#eighteen-more-city-reports)). Most of those
+  price an easier target (below). How much of the rest is the model's error
+  and how much is the cities' is not known. A share funded or a gap worked out
+  from it can make a city look worse off than its own engineers would say.
 
 ### Published upkeep costs
 
