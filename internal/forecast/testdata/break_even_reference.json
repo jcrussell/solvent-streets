@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Committed reference data for `pvmt validate`. Every figure here is either",
+    "What TestBreakEven_PublishedCities checks. Every figure here is either",
     "externally published or explicitly marked as derived. Sourced from",
     "docs/validation.md §5/§6 and its Sources table; do not add a row without a",
     "citation, and do not tune a row to make the gate pass — the point of the",
@@ -20,7 +20,7 @@
     "context and are not gated.",
     "",
     "reports are the cities whose own pavement reports publish a yearly cost to hold",
-    "their condition. TestCityReports runs the model on them; the command does not.",
+    "their condition. TestCityReports runs the model on them and only logs.",
     "Each was read by two readers. set says where the area comes from and whether the",
     "row counts toward the mark fixed before the run (docs/validation.md §6): own",
     "report does; tool area is the tool's road area, by class where class_areas_sqm",

@@ -6,11 +6,10 @@
 // package's TestMain calls Main, which opens the database once, and they
 // skip unless PVMT_CORPUS_DB names a database:
 //
-//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration -p 1 ./pkg/cmd/validate ./internal/forecast -run TestIntegration_ -v
+//	PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration ./internal/forecast -run TestIntegration_ -v
 //
-// The database is opened read-only (db.OpenReadOnly); -p 1 runs the
-// packages one at a time, because two readers starting at once can find it
-// locked. To see what a rule change does to the corpus, use
+// The database is opened read-only (db.OpenReadOnly). Two readers starting at
+// once can find it locked, so run a second package's tests with -p 1. To see what a rule change does to the corpus, use
 // 'pvmt roads list --group-by ...' instead.
 package corpustest
 

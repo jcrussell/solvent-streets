@@ -1,11 +1,10 @@
 //go:build integration
 
-package validate_test
+package forecast_test
 
 import (
 	"cmp"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -14,51 +13,44 @@ import (
 	"testing"
 
 	"github.com/jcrussell/solvent-streets/internal/corpustest"
+	"github.com/jcrussell/solvent-streets/internal/forecast"
 	"github.com/jcrussell/solvent-streets/internal/units"
-	"github.com/jcrussell/solvent-streets/pkg/cmd/validate"
 )
 
-var update = flag.Bool("update", false, "rewrite reference.json from the corpus's newest snapshot")
-
-func TestMain(m *testing.M) { corpustest.Main(m) }
-
-const bayAreaConfig = "../../../examples/bay-area-ca/pvmt.toml"
-
 // TestIntegration_ReferencePavedAreas checks that each city's paved_area_sqm
-// in reference.json is its city-maintained road area in the corpus's newest
+// in break_even_reference.json is its city-maintained road area in the corpus's newest
 // snapshot of examples/bay-area-ca, rounded to the m². With -update it
 // rewrites the file; every other field is published and kept as it is.
 //
 // It logs the figures docs/validation.md quotes, so a maintainer can bring
 // the page's tables and prose up to date by hand: the §1 pavement-area rows,
 // Berkeley's area against its published one, and each city's break-even
-// budget as `pvmt validate` will report it, against its published figure.
+// budget, against its published figure.
 func TestIntegration_ReferencePavedAreas(t *testing.T) {
 	snap := corpustest.NewestSnapshot(t, bayAreaConfig)
-	raw, err := os.ReadFile("reference.json")
+	raw, err := os.ReadFile(forecast.BreakEvenReferencePath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ref validate.Reference
+	var ref forecast.BreakEvenReference
 	if err := json.Unmarshal(raw, &ref); err != nil {
 		t.Fatal(err)
 	}
 	for i, c := range ref.Cities {
 		ref.Cities[i].PavedAreaSqM = math.Round(snap.CityRoads(t, c.Slug).Area)
 	}
-	corpustest.Golden(t, "reference.json", ref, "  ", *update)
+	corpustest.Golden(t, forecast.BreakEvenReferencePath, ref, "  ", *update)
 
 	logPavementArea(t, snap)
 	berkeley := snap.CityRoads(t, "berkeley-ca").Area
 	t.Logf("§1 Berkeley: %.2fM m², %+.1f%% against its published %.1fM m²",
 		berkeley/1e6, 100*(berkeley/berkeleyPublishedSqM-1), berkeleyPublishedSqM/1e6)
-	report := validate.EvaluateReference(ref, validate.DefaultTolerance)
-	for _, r := range report.Results {
-		residual := ""
-		if r.Residual != nil {
-			residual = fmt.Sprintf(", %+.1f%% against the published $%.1fM", 100**r.Residual, r.PublishedBreakEvenBudget/1e6)
+	for _, c := range ref.Cities {
+		got, published := c.BreakEvenBudget(), ""
+		if c.PublishedBreakEvenBudget > 0 {
+			published = fmt.Sprintf(", %+.1f%% against the published $%.1fM", 100*(got/c.PublishedBreakEvenBudget-1), c.PublishedBreakEvenBudget/1e6)
 		}
-		t.Logf("§6 %s: break-even $%.1fM, $%.2f/m²·yr%s, %s", r.Name, r.BreakEvenBudget/1e6, r.BreakEvenPerSqM, residual, r.Status)
+		t.Logf("§6 %s: break-even $%.1fM, $%.2f/m²·yr%s", c.Name, got/1e6, got/c.PavedAreaSqM, published)
 	}
 }
 

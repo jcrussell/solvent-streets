@@ -42,10 +42,10 @@ with Overpass as the only road source and each city's measured widths
 imported between the two. The `initial_pci` values there match the MTC 2024
 table. Cohort area does not depend on the hex edge.
 
-The solvency figures in §6 come from `pvmt validate`, which CI runs
+The solvency figures in §6 come from `TestBreakEven_PublishedCities`, which CI runs
 ([§7](#7-what-is-gated-and-what-remains-open)).
 
-The paved areas `pvmt validate` prices (`pkg/cmd/validate/reference.json`)
+The paved areas it prices (`internal/forecast/testdata/break_even_reference.json`)
 and the road classes of the budgeted backtest
 (`internal/forecast/testdata/mtc_budgeted_backtest.json`) come from the
 newest snapshot of these cities. Integration tests check both against a
@@ -501,8 +501,8 @@ cost: $15.0M on the tool's area (§1) against $18.3M, at the decay rate the
 reference data gives Berkeley (below). That is the expected direction, since
 Berkeley pays the highest prices of any city collected (§3).
 
-`pvmt validate` prints this for Berkeley and five more cities with committed
-reference data (`pkg/cmd/validate/reference.json`). Its figures are not the
+`go test ./internal/forecast -run TestBreakEven_PublishedCities -v` prints this
+for Berkeley and five more cities with committed reference data. Its figures are not the
 dashboard's. It prices each city as one residential cohort at the paved area
 and decay rate in that file, with 0.5% annual growth over 25 years, where the
 dashboard prices each road class at the configured settings. The file gives
@@ -662,8 +662,8 @@ more. Two cautions:
 
 ## 7. What is gated, and what remains open
 
-`pvmt validate` runs offline, from data that ships with the binary and cites
-a source on every row. CI fails if Berkeley's break-even leaves a ±25% band
+`TestBreakEven_PublishedCities` runs offline, from committed data that cites a
+source on every row. CI fails if Berkeley's break-even leaves a ±25% band
 around its published figure. The other cities are context and are not gated,
 because none has an independent hold-steady figure in that file.
 
@@ -681,8 +681,8 @@ Four things remain open:
   measured. A city with no measured widths is priced on other cities' mean
   widths ([how far off](widths.md#no-readings)).
 - **Cost level away from Berkeley.** The break-even is nearly twice what most
-  cities publish, and the gap grows as condition falls (§6). Whether to change
-  the anchor, and to what, is undecided. At cities' own prices the excess is in
+  cities publish, and the gap grows as condition falls (§6). How much of that
+  is the model's error is not known. At cities' own prices the excess is in
   the amount of work scheduled on networks below about PCI 70.
 - **Decay rate.** It needs raw field-survey PCI over a low-maintenance period
   (§2).

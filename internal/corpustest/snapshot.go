@@ -46,7 +46,7 @@ func NewestSnapshot(t *testing.T, configPath string) *Snapshot {
 
 // Roads is one city's city-maintained roads in a snapshot.
 type Roads struct {
-	// Area is the road area in m² that export and `pvmt validate` price.
+	// Area is the road area in m² that export prices.
 	Area float64
 	// Cohorts are the road classes the forecast builds its cohorts from
 	// (results.Load, as export.BuildScopedCohorts reads them), ordered by

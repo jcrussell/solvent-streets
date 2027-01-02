@@ -71,7 +71,7 @@ values.
 ## Exempt
 
 Upstream formats, HTTP cache entries, `pvmt.toml` keys,
-`pkg/cmd/validate/reference.json`, the deliberately short per-hex keys in
+the deliberately short per-hex keys in
 `hexgrid.geojson`, and the `values` and `refs` arrays of `hex-metrics.json`,
 which align with the file's one `ids` list and hold `null` for a hex the
 metric has nothing for. Its `unreachable` arrays hold positions in `ids`.

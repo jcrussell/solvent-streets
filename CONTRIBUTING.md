@@ -57,7 +57,7 @@ behind a build tag, so the default suite never needs a flag to stay green.
 | Suite | Run with | What it tests |
 |---|---|---|
 | unit | `go test -race ./...` | domain logic, parsing, SQL, migrations and persistence, HTTP clients |
-| `integration` | `go test -tags integration -p 1 ./...` with `PVMT_CORPUS_DB` | the validation figures, checked against a real ingested and computed database |
+| `integration` | `go test -tags integration ./internal/forecast` with `PVMT_CORPUS_DB` | the validation figures, checked against a real ingested and computed database |
 | `e2e` | `go test -tags e2e -race -timeout=25m -run TestE2ENetwork ./integration/...` | the live upstreams, by hand, to catch an upstream that changed |
 | `release` | `go test -tags release -run '^TestReleasedMigrations_' ./internal/db` | what only a release must hold (every shipped migration pinned) |
 
@@ -337,8 +337,8 @@ subshell inside `examples/all`, and the `make` targets run from the root):
 ```
 (cd examples/all && pvmt all ingest && pvmt all compute)   # every city; hours (one city: --city <slug>)
 (cd examples/all && pvmt snapshots create 2026-11)         # freeze every city's latest compute
-PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration -p 1 \
-  ./pkg/cmd/validate ./internal/forecast -run TestIntegration_ -update -v   # the validation figures
+PVMT_CORPUS_DB=~/.local/share/pvmt/pvmt.db go test -tags integration \
+  ./internal/forecast -run TestIntegration_ -update -v   # the validation figures
 make site          # render ./site/ from each city's newest snapshot
 make deploy        # check-site, then force-push ./site/ to gh-pages
 ```
@@ -357,10 +357,10 @@ Ingest does not fetch measured street widths. Import them after the ingest
 and before the compute ([widths](docs/widths.md#running-it)).
 
 The `-update` run rewrites what the validation gates read from the computed
-database: the paved areas in `pkg/cmd/validate/reference.json` and the road
+database: the paved areas in `internal/forecast/testdata/break_even_reference.json` and the road
 classes in the budgeted backtest fixture. Review its diff and commit it: a
-change there is a change to what the gates measure, so `make test` and `pvmt
-validate` must still pass. It logs the tables and figures
+change there is a change to what the gates measure, so `make test` must
+still pass. It logs the tables and figures
 [validation.md](docs/validation.md#method) quotes; update the page by hand
 where they moved. Without `-update` the same tests fail when a committed
 figure no longer matches the snapshot.

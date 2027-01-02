@@ -13,7 +13,7 @@ import (
 	"github.com/jcrussell/solvent-streets/internal/forecast"
 )
 
-var update = flag.Bool("update", false, "rewrite testdata/mtc_budgeted_backtest.json from the corpus's newest snapshot")
+var update = flag.Bool("update", false, "rewrite the golden files in testdata from the corpus's newest snapshot")
 
 func TestMain(m *testing.M) { corpustest.Main(m) }
 
